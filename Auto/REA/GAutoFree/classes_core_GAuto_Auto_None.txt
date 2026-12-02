@@ -1,0 +1,4948 @@
+﻿=== SmartBot.frmMain ===
+-- Fields --
+  _itemDnD : System.Windows.Forms.ListViewItem
+  AIModes : System.Windows.Forms.ComboBox
+  ẩnAutoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  ânCửaSổGameLoại2ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  ẩnHiệnDanhHiệuToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  autoPKToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  báchHoaDuyênToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bánĐồTrongDanhSáchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bánRácToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  báoChatMậtToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậtAutoPKToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậtAutoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậtTấtCảToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậttắtHộpThôngBáoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậttắtLogHướngDẫnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậtToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bậtToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  blCloseToTray : System.Boolean
+  bónHoaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bónThuHoạchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  bỏQuaKhôngAutoNhânVậtNàyToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  btnATExpand : System.Windows.Forms.Button
+  btnAutoPK : System.Windows.Forms.Button
+  btnBaoRuongExpand : System.Windows.Forms.Button
+  btnBHDVe : System.Windows.Forms.Button
+  btnBuyHour : System.Windows.Forms.Button
+  btnCD2acc : System.Windows.Forms.Button
+  btnCD50acc : System.Windows.Forms.Button
+  btnCD5acc : System.Windows.Forms.Button
+  btnChatDelete : System.Windows.Forms.Button
+  btnChatExpand : System.Windows.Forms.Button
+  btnChatRecord : System.Windows.Forms.Button
+  btnChayHuongNao : System.Windows.Forms.Button
+  btnCheDoSettings : System.Windows.Forms.Button
+  btnDanhGomQuai : System.Windows.Forms.Button
+  btnDanhTheoAi : System.Windows.Forms.Button
+  btnDanhTheoKey : System.Windows.Forms.Button
+  btnDanhTheoTen : System.Windows.Forms.Button
+  btnDanhTungCon : System.Windows.Forms.Button
+  btnDiCanTro : System.Windows.Forms.Button
+  btnDiTheoAi : System.Windows.Forms.Button
+  btnDuaHauExpand : System.Windows.Forms.Button
+  btnDuaHauStart : System.Windows.Forms.Button
+  btnFacebook : System.Windows.Forms.Button
+  btnGetCurrentPos : System.Windows.Forms.Button
+  btnHoiSucLenBai : System.Windows.Forms.Button
+  btnHuyNow : System.Windows.Forms.Button
+  btnItemMuaThem : System.Windows.Forms.Button
+  btnItemTuBan : System.Windows.Forms.Button
+  btnItemUse : System.Windows.Forms.Button
+  btnItemUseExpand : System.Windows.Forms.Button
+  btnKKExpand : System.Windows.Forms.Button
+  btnLenBai : System.Windows.Forms.Button
+  btnListNhat : System.Windows.Forms.Button
+  btnListNhatIgnore : System.Windows.Forms.Button
+  btnListNMBuff : System.Windows.Forms.Button
+  btnListTuHuy : System.Windows.Forms.Button
+  btnLKExpand : System.Windows.Forms.Button
+  btnMoiDoi : System.Windows.Forms.Button
+  btnMuaDoExpand : System.Windows.Forms.Button
+  btnMuaKNB : System.Windows.Forms.Button
+  btnMuaKNBExpand : System.Windows.Forms.Button
+  btnMuaNgay : System.Windows.Forms.Button
+  btnNhatBoc : System.Windows.Forms.Button
+  btnNhatBocOff : System.Windows.Forms.Button
+  btnNhiemVu2 : System.Windows.Forms.Button
+  btnOpenLog : System.Windows.Forms.Button
+  btnPetList : System.Windows.Forms.Button
+  btnPhanPKExpand : System.Windows.Forms.Button
+  btnPhatTest2 : System.Windows.Forms.Button
+  btnPhatTest3 : System.Windows.Forms.Button
+  btnPHLMExpand : System.Windows.Forms.Button
+  btnPhuBanOpen : System.Windows.Forms.Button
+  btnPhuBanRefresh : System.Windows.Forms.Button
+  btnPKEdit : System.Windows.Forms.Button
+  btnPKRemove : System.Windows.Forms.Button
+  btnPKThem : System.Windows.Forms.Button
+  btnPTAcceptList : System.Windows.Forms.Button
+  btnPTBlacklist : System.Windows.Forms.Button
+  btnPTChoVao : System.Windows.Forms.Button
+  btnQ12GroupExpand : System.Windows.Forms.Button
+  btnQ12Mua1H : System.Windows.Forms.Button
+  btnQ12Mua3H : System.Windows.Forms.Button
+  btnQSMDiVe : System.Windows.Forms.Button
+  btnQuaiKoDanh : System.Windows.Forms.Button
+  btnResetGio : System.Windows.Forms.Button
+  btnResetKhoangDuoc : System.Windows.Forms.Button
+  btnScheduler : System.Windows.Forms.Button
+  btnSearchNPC : System.Windows.Forms.Button
+  btnSellNow : System.Windows.Forms.Button
+  btnSendChat : System.Windows.Forms.Button
+  btnShutdown : System.Windows.Forms.Button
+  btnSkillBuffDelete : System.Windows.Forms.Button
+  btnSkillBuffExpand : System.Windows.Forms.Button
+  btnSkillBuffThem : System.Windows.Forms.Button
+  btnSkillPhaiExpand : System.Windows.Forms.Button
+  btnSkills : System.Windows.Forms.Button
+  btnSkillsOff : System.Windows.Forms.Button
+  btnSpeedExpand : System.Windows.Forms.Button
+  btnSuaSkillPlayList : System.Windows.Forms.Button
+  btnTAExpand : System.Windows.Forms.Button
+  btnTanThu : System.Windows.Forms.Button
+  btnTBBExpand : System.Windows.Forms.Button
+  btnThemSkill : System.Windows.Forms.Button
+  btnTheoSau : System.Windows.Forms.Button
+  btnTheoSauOff : System.Windows.Forms.Button
+  btnThuCommonGUI : System.Windows.Forms.Button
+  btnThuGon : System.Windows.Forms.Button
+  btnThuPet : System.Windows.Forms.Button
+  btnThuPetOff : System.Windows.Forms.Button
+  btnTKCEx : System.Windows.Forms.Button
+  btnTNChayDi : System.Windows.Forms.Button
+  btnTNChayVe : System.Windows.Forms.Button
+  btnTNStop : System.Windows.Forms.Button
+  btnToDoiExpand : System.Windows.Forms.Button
+  btnTrainExpReset : System.Windows.Forms.Button
+  btnTrieuTap : System.Windows.Forms.Button
+  btnTTNPC1Add : System.Windows.Forms.Button
+  btnTTNPC2Add : System.Windows.Forms.Button
+  btnTuyChonExpand : System.Windows.Forms.Button
+  btnUpdate : System.Windows.Forms.Button
+  btnVeThanhExpand : System.Windows.Forms.Button
+  btnXepTen1 : System.Windows.Forms.Button
+  btnXoaDuLieuTN : System.Windows.Forms.Button
+  btnXoaSkillPlayList : System.Windows.Forms.Button
+  btnYTO1h : System.Windows.Forms.Button
+  btnYTO3h : System.Windows.Forms.Button
+  btnYTOExtend : System.Windows.Forms.Button
+  buônDưaHấuToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  button1 : System.Windows.Forms.Button
+  button2 : System.Windows.Forms.Button
+  button3 : System.Windows.Forms.Button
+  button4 : System.Windows.Forms.Button
+  buyHoursBlockToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  càiTimeAnToàn1pToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  cầuNguyệnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  cầuPhúcToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  cboATMaps : System.Windows.Forms.ComboBox
+  cboBaoRuongMap : System.Windows.Forms.ComboBox
+  cboDHAlertTuu : System.Windows.Forms.CheckBox
+  cboDHAutoNV : System.Windows.Forms.CheckBox
+  cboDHAutoPick : System.Windows.Forms.CheckBox
+  cboDHFromCity : System.Windows.Forms.CheckBox
+  cboItemMua : System.Windows.Forms.ComboBox
+  cboItemTuHuy : System.Windows.Forms.CheckBox
+  cboItemUse : System.Windows.Forms.ComboBox
+  cboKenhChat : System.Windows.Forms.ComboBox
+  cboKhoangDuocMaps : System.Windows.Forms.ComboBox
+  cboLocDuoc : System.Windows.Forms.ComboBox
+  cboPetChien : System.Windows.Forms.ComboBox
+  cboPetCongSinh : System.Windows.Forms.ComboBox
+  cboPetFoodType : System.Windows.Forms.ComboBox
+  cboPetHuyetTe : System.Windows.Forms.ComboBox
+  cboPhuBanPP : System.Windows.Forms.ComboBox
+  cboPKSkills : System.Windows.Forms.ComboBox
+  cboQ12Xong : System.Windows.Forms.ComboBox
+  cboQ1Cau : System.Windows.Forms.ComboBox
+  cboSkillBuff : System.Windows.Forms.ComboBox
+  cboSkills : System.Windows.Forms.ComboBox
+  cboThanhQuayVe : System.Windows.Forms.ComboBox
+  cboTKCMaps : System.Windows.Forms.ComboBox
+  cboTNFriendItem : System.Windows.Forms.ComboBox
+  cboTNMinhItem : System.Windows.Forms.ComboBox
+  cboTrainExpMode : System.Windows.Forms.ComboBox
+  cboTrainMaps : System.Windows.Forms.ComboBox
+  cboTTLoai : System.Windows.Forms.ComboBox
+  cboTTTen : System.Windows.Forms.ComboBox
+  cboTTThuHoach : System.Windows.Forms.CheckBox
+  cboTuBaoBon : System.Windows.Forms.ComboBox
+  cboTuDuongCon : System.Windows.Forms.ComboBox
+  cboVeThanh : System.Windows.Forms.CheckBox
+  cboxABChayTim : System.Windows.Forms.CheckBox
+  cboxAnHienGame : System.Windows.Forms.CheckBox
+  cboxAOE : System.Windows.Forms.CheckBox
+  cboxATAB : System.Windows.Forms.CheckBox
+  cboxATRunPP : System.Windows.Forms.CheckBox
+  cboxAutoChat : System.Windows.Forms.CheckBox
+  cboxAutoPK : System.Windows.Forms.CheckBox
+  cboxBanKinh : System.Windows.Forms.CheckBox
+  cboxBHDThoatKhiXong : System.Windows.Forms.CheckBox
+  cboxBonHoa : System.Windows.Forms.CheckBox
+  cboxBRTLC : System.Windows.Forms.CheckBox
+  cboxBRXaPhu : System.Windows.Forms.CheckBox
+  cboxBTDPhuVe : System.Windows.Forms.CheckBox
+  cboxBTDXaPhu : System.Windows.Forms.CheckBox
+  cboxBuffBanThan : System.Windows.Forms.CheckBox
+  cboxBuffDanhSach : System.Windows.Forms.CheckBox
+  cboxBuffDongDoi : System.Windows.Forms.CheckBox
+  cboxBuffHoTroOnOff : System.Windows.Forms.CheckBox
+  cboxBuffPet : System.Windows.Forms.CheckBox
+  cboxBuffQuanDoan : System.Windows.Forms.CheckBox
+  cboxBuonDuaHau : System.Windows.Forms.CheckBox
+  cboxCanX2 : System.Windows.Forms.CheckBox
+  cboxCanX4 : System.Windows.Forms.CheckBox
+  cboxCaptchaReset : System.Windows.Forms.CheckBox
+  cboxCauNguyen : System.Windows.Forms.CheckBox
+  cboxCauPhuc : System.Windows.Forms.CheckBox
+  cboxChatSavedMsg : System.Windows.Forms.CheckBox
+  cboxChayNhanh : System.Windows.Forms.CheckBox
+  cboxChoHoiSinh : System.Windows.Forms.CheckBox
+  cboxChoParty : System.Windows.Forms.CheckBox
+  cboxCongSinh : System.Windows.Forms.CheckBox
+  cboxDanhQuai : System.Windows.Forms.CheckBox
+  cboxDebugLog : System.Windows.Forms.CheckBox
+  cboxDiTheoPP : System.Windows.Forms.CheckBox
+  cboxDongMon : System.Windows.Forms.CheckBox
+  cboxDuaHauCity : System.Windows.Forms.ComboBox
+  cboxDuaHauMaps : System.Windows.Forms.ComboBox
+  cboxDuY : System.Windows.Forms.CheckBox
+  cboxFixKetThanh : System.Windows.Forms.CheckBox
+  cboxFullStopNhat : System.Windows.Forms.CheckBox
+  cboxFullThungVT : System.Windows.Forms.CheckBox
+  cboxGiamDinh : System.Windows.Forms.CheckBox
+  cboxGiuVuKhi : System.Windows.Forms.CheckBox
+  cboxHaiDuoc : System.Windows.Forms.CheckBox
+  cboxHelpChat : System.Windows.Forms.CheckBox
+  cboxHongQPT : System.Windows.Forms.CheckBox
+  cboxHuyetTe : System.Windows.Forms.CheckBox
+  cboxHuyNVDanhQuai : System.Windows.Forms.CheckBox
+  cboxHuyNVNhatDo : System.Windows.Forms.CheckBox
+  cboxIsAcBa : System.Windows.Forms.CheckBox
+  cboxIsAcTac : System.Windows.Forms.CheckBox
+  cboxIsBachHoaDuyen : System.Windows.Forms.CheckBox
+  cboxIsBTD : System.Windows.Forms.CheckBox
+  cboxIsCheDo : System.Windows.Forms.CheckBox
+  cboxIsDoatBaoRuong : System.Windows.Forms.CheckBox
+  cboxIsKhaiKhoang : System.Windows.Forms.CheckBox
+  cboxIsLinhThu : System.Windows.Forms.CheckBox
+  cboxIsPHLM : System.Windows.Forms.CheckBox
+  cboxIsQ1 : System.Windows.Forms.CheckBox
+  cboxIsQ2 : System.Windows.Forms.CheckBox
+  cboxIsQSM : System.Windows.Forms.CheckBox
+  cboxIsTBB : System.Windows.Forms.CheckBox
+  cboxIsTKC : System.Windows.Forms.CheckBox
+  cboxIsTrongTrot : System.Windows.Forms.CheckBox
+  cboxIsTrungAc : System.Windows.Forms.CheckBox
+  cboxIsTuDuongCon : System.Windows.Forms.CheckBox
+  cboxIsXayDung : System.Windows.Forms.CheckBox
+  cboxIsYTO : System.Windows.Forms.CheckBox
+  cboxKhaiKhoang : System.Windows.Forms.CheckBox
+  cboxKhoangDuoc : System.Windows.Forms.CheckBox
+  cboxKhongResetGio : System.Windows.Forms.CheckBox
+  cboxKyCuoc : System.Windows.Forms.CheckBox
+  cboxKyCuocNhanh : System.Windows.Forms.CheckBox
+  cboxLKTuNhanNV : System.Windows.Forms.CheckBox
+  cboxLLTB : System.Windows.Forms.CheckBox
+  cboxLLTBNhanh : System.Windows.Forms.CheckBox
+  cboxLTNhanVN : System.Windows.Forms.CheckBox
+  cboxLuyenKim : System.Windows.Forms.CheckBox
+  cboxLuyenKimCham : System.Windows.Forms.CheckBox
+  cboxNhanHop : System.Windows.Forms.CheckBox
+  cboxNhatHop : System.Windows.Forms.CheckBox
+  cboxNhatTuyet : System.Windows.Forms.CheckBox
+  cboxNhatTuyetDungIm : System.Windows.Forms.CheckBox
+  cboxNMBuff : System.Windows.Forms.CheckBox
+  cboxNMBuffList : System.Windows.Forms.CheckBox
+  cboxNMBuffQuanDoan : System.Windows.Forms.CheckBox
+  cboxNMBuffSelectTarget : System.Windows.Forms.CheckBox
+  cboxNMPKBuff : System.Windows.Forms.CheckBox
+  cboxNMUutienboc : System.Windows.Forms.CheckBox
+  cboxNMUutienself : System.Windows.Forms.CheckBox
+  cboxNoKS : System.Windows.Forms.CheckBox
+  cboxOnlyPet : System.Windows.Forms.CheckBox
+  cboxPassCap2 : System.Windows.Forms.CheckBox
+  cboxPetList : System.Windows.Forms.CheckBox
+  cboxPhatQuangPhoChieu : System.Windows.Forms.CheckBox
+  cboxPhatTest2 : System.Windows.Forms.ComboBox
+  cboxPhatTest3 : System.Windows.Forms.ComboBox
+  cboxPhuBanTuyChinh : System.Windows.Forms.CheckBox
+  cboxPKThoatGame : System.Windows.Forms.CheckBox
+  cboxPKTuVe : System.Windows.Forms.CheckBox
+  cboxPMP : System.Windows.Forms.CheckBox
+  cboxPTChoVao : System.Windows.Forms.CheckBox
+  cboxPTLevel : System.Windows.Forms.CheckBox
+  cboxPTYeu : System.Windows.Forms.CheckBox
+  cboxQ12AutoExtend : System.Windows.Forms.CheckBox
+  cboxQ12Level : System.Windows.Forms.CheckBox
+  cboxScheduler : System.Windows.Forms.CheckBox
+  cboxSkillOnOff : System.Windows.Forms.CheckBox
+  cboxSupportLog : System.Windows.Forms.CheckBox
+  cboxTAHoiPhuc : System.Windows.Forms.CheckBox
+  cboxTANhanNV : System.Windows.Forms.CheckBox
+  cboxTanThu : System.Windows.Forms.CheckBox
+  cboxTAPhuDL : System.Windows.Forms.CheckBox
+  cboxTAPhuLD : System.Windows.Forms.CheckBox
+  cboxTAPhuToChau : System.Windows.Forms.CheckBox
+  cboxTAXaPhu : System.Windows.Forms.CheckBox
+  cboxTBBchaynhanh : System.Windows.Forms.CheckBox
+  cboxTBBPhiThuy : System.Windows.Forms.CheckBox
+  cboxTheoSau : System.Windows.Forms.CheckBox
+  cboxThoLinhChau : System.Windows.Forms.CheckBox
+  cboxThuHoach : System.Windows.Forms.CheckBox
+  cboxThuHoachHoaChinhMinh : System.Windows.Forms.CheckBox
+  cboxTKCNhanh : System.Windows.Forms.CheckBox
+  cboxTNAlert : System.Windows.Forms.CheckBox
+  cboxTNAlertPK : System.Windows.Forms.CheckBox
+  cboxTNFriendGiaHigher : System.Windows.Forms.CheckBox
+  cboxTNFullAuto : System.Windows.Forms.CheckBox
+  cboxTNMinhGiaHigher : System.Windows.Forms.CheckBox
+  cboxTNRunOnly : System.Windows.Forms.CheckBox
+  cboxTNTuNhanPhieu : System.Windows.Forms.CheckBox
+  cboxTrongHoa : System.Windows.Forms.CheckBox
+  cboxTuClickYes : System.Windows.Forms.CheckBox
+  cboxTuHuyNV : System.Windows.Forms.CheckBox
+  cboxTuMuaBan : System.Windows.Forms.CheckBox
+  cboxTuNhatVatPham : System.Windows.Forms.CheckBox
+  cboxTuTheo : System.Windows.Forms.CheckBox
+  cboxTuUpLevel : System.Windows.Forms.CheckBox
+  cboxTuVaoPT : System.Windows.Forms.CheckBox
+  cboxVeThanhHetBNM : System.Windows.Forms.CheckBox
+  cboxVeThanhHetThucAn : System.Windows.Forms.CheckBox
+  cboxVIPPM : System.Windows.Forms.CheckBox
+  cboxVutDoKhiFull : System.Windows.Forms.CheckBox
+  cboxXayDungPhu : System.Windows.Forms.CheckBox
+  cboxXDHoiMau : System.Windows.Forms.CheckBox
+  cboxXDXaPhu : System.Windows.Forms.CheckBox
+  cboxYTOGiaHan : System.Windows.Forms.CheckBox
+  chạyQToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  checkBox1 : System.Windows.Forms.CheckBox
+  CheckSQLIntegrity : System.Boolean
+  chiếnMinhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  chỉThuHoạchHoaCủaMìnhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  chọnĐườngDẫnGameexeToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  chốngLagKhiĐánhSkillToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  colCharacterHP : System.Windows.Forms.ColumnHeader
+  colCharacterMode : System.Windows.Forms.ColumnHeader
+  colCharacterMP : System.Windows.Forms.ColumnHeader
+  colCharacterName : System.Windows.Forms.ColumnHeader
+  colDelay : System.Windows.Forms.ColumnHeader
+  colHidden : System.Windows.Forms.ColumnHeader
+  colPetHP : System.Windows.Forms.ColumnHeader
+  colSkillName : System.Windows.Forms.ColumnHeader
+  colStatus : System.Windows.Forms.ColumnHeader
+  columnHeader1 : System.Windows.Forms.ColumnHeader
+  columnHeader10 : System.Windows.Forms.ColumnHeader
+  columnHeader11 : System.Windows.Forms.ColumnHeader
+  columnHeader12 : System.Windows.Forms.ColumnHeader
+  columnHeader13 : System.Windows.Forms.ColumnHeader
+  columnHeader14 : System.Windows.Forms.ColumnHeader
+  columnHeader15 : System.Windows.Forms.ColumnHeader
+  columnHeader16 : System.Windows.Forms.ColumnHeader
+  columnHeader17 : System.Windows.Forms.ColumnHeader
+  columnHeader18 : System.Windows.Forms.ColumnHeader
+  columnHeader19 : System.Windows.Forms.ColumnHeader
+  columnHeader2 : System.Windows.Forms.ColumnHeader
+  columnHeader20 : System.Windows.Forms.ColumnHeader
+  columnHeader21 : System.Windows.Forms.ColumnHeader
+  columnHeader22 : System.Windows.Forms.ColumnHeader
+  columnHeader23 : System.Windows.Forms.ColumnHeader
+  columnHeader24 : System.Windows.Forms.ColumnHeader
+  columnHeader25 : System.Windows.Forms.ColumnHeader
+  columnHeader26 : System.Windows.Forms.ColumnHeader
+  columnHeader27 : System.Windows.Forms.ColumnHeader
+  columnHeader28 : System.Windows.Forms.ColumnHeader
+  columnHeader29 : System.Windows.Forms.ColumnHeader
+  columnHeader3 : System.Windows.Forms.ColumnHeader
+  columnHeader4 : System.Windows.Forms.ColumnHeader
+  columnHeader5 : System.Windows.Forms.ColumnHeader
+  columnHeader6 : System.Windows.Forms.ColumnHeader
+  columnHeader7 : System.Windows.Forms.ColumnHeader
+  columnHeader8 : System.Windows.Forms.ColumnHeader
+  columnHeader9 : System.Windows.Forms.ColumnHeader
+  comboBox5 : System.Windows.Forms.ComboBox
+  components : System.ComponentModel.IContainer
+  côngCụToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  contextProcessList : System.Windows.Forms.ContextMenuStrip
+  contextTray : System.Windows.Forms.ContextMenuStrip
+  contextUserList : System.Windows.Forms.ContextMenuStrip
+  CS$<>9__CachedAnonymousMethodDelegate17 : System.Threading.ThreadStart
+  CS$<>9__CachedAnonymousMethodDelegate19 : System.Threading.ThreadStart
+  CS$<>9__CachedAnonymousMethodDelegate21 : System.Threading.ThreadStart
+  CS$<>9__CachedAnonymousMethodDelegate37 : System.Threading.ThreadStart
+  đạiLýToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đánhQuanhĐiểmToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đánhTựDoToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  đặtLịchToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  diChuyểnNhanhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  diễnĐànGAutoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổi10VạnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổi1VạnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổiKimTàmTiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổiKimTinhThạchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổiMụcTiêuNhanhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổiThầnBinhPhùTKToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đổiVậtPhẩmToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  đóngBăngX2ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  dựĐoánTốcĐộTrainToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  dùngKinhMạchNghịchHànhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  dừngNhiệmVụToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  facebookFanpageToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  fixLỗiCưỡngChếVNGToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  frmMainInstance : SmartBot.frmMain
+  groupAcTac : System.Windows.Forms.GroupBox
+  groupBaoRuong : System.Windows.Forms.GroupBox
+  groupBox2 : System.Windows.Forms.GroupBox
+  groupChat : System.Windows.Forms.GroupBox
+  groupDanhQuai : System.Windows.Forms.GroupBox
+  groupDied : System.Windows.Forms.GroupBox
+  groupDuaHau : System.Windows.Forms.GroupBox
+  groupItemUse : System.Windows.Forms.GroupBox
+  groupKhaiKhoang : System.Windows.Forms.GroupBox
+  groupKyNang : System.Windows.Forms.GroupBox
+  groupLuyenKim : System.Windows.Forms.GroupBox
+  groupMuaDo : System.Windows.Forms.GroupBox
+  groupMuaKNB : System.Windows.Forms.GroupBox
+  groupNgaMi : System.Windows.Forms.GroupBox
+  groupPhat : System.Windows.Forms.GroupBox
+  groupPhuBanTuyChinh : System.Windows.Forms.GroupBox
+  groupPhucHoi : System.Windows.Forms.GroupBox
+  groupPKSkills : System.Windows.Forms.GroupBox
+  groupQ123 : System.Windows.Forms.GroupBox
+  groupQSM : System.Windows.Forms.GroupBox
+  groupScheduler : System.Windows.Forms.GroupBox
+  groupSkillBuff : System.Windows.Forms.GroupBox
+  groupTBB : System.Windows.Forms.GroupBox
+  groupTheoSau : System.Windows.Forms.GroupBox
+  groupThuongNhan : System.Windows.Forms.GroupBox
+  groupTKC : System.Windows.Forms.GroupBox
+  groupTNThanhFriend : System.Windows.Forms.GroupBox
+  groupTNThanhMinh : System.Windows.Forms.GroupBox
+  groupTocDoTrain : System.Windows.Forms.GroupBox
+  groupToDoi : System.Windows.Forms.GroupBox
+  groupTrungAc : System.Windows.Forms.GroupBox
+  groupTuyChon : System.Windows.Forms.GroupBox
+  groupVeThanh : System.Windows.Forms.GroupBox
+  groupYTO : System.Windows.Forms.GroupBox
+  GUILocker : System.Object
+  hàngNgàyToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hiệnẨnLogToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hiệnẨnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hiệnGameBịMấtToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hiệnGameVàThuXuốngTaskbarToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hiệnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hoàngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hồiPhụcLênBãiToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  hồiPhụcToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hotkeyIsTuDuongCon : System.Boolean
+  hướngDẫnSửDụngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  hủyTấtCảVậtPhẩmNVToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  hủyVậtPhẩmNVToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  imgBuyHour : System.Windows.Forms.ToolStripStatusLabel
+  inhibitAutoCheck : System.Boolean
+  itemExit : System.Windows.Forms.ToolStripMenuItem
+  itemHelp : System.Windows.Forms.ToolStripMenuItem
+  itemRenew : System.Windows.Forms.ToolStripMenuItem
+  itemSysSep2 : System.Windows.Forms.ToolStripSeparator
+  itemSystem : System.Windows.Forms.ToolStripMenuItem
+  itemUserInfo : System.Windows.Forms.ToolStripMenuItem
+  KeyIDs : System.Collections.Generic.List`1[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  khoángDượcToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  khôngDùngNgựaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  kíchHoạtThẻTặngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  kíchHoạtX2ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  label1 : System.Windows.Forms.Label
+  label10 : System.Windows.Forms.Label
+  label11 : System.Windows.Forms.Label
+  label12 : System.Windows.Forms.Label
+  label13 : System.Windows.Forms.Label
+  label14 : System.Windows.Forms.Label
+  label15 : System.Windows.Forms.Label
+  label17 : System.Windows.Forms.Label
+  label18 : System.Windows.Forms.Label
+  label19 : System.Windows.Forms.Label
+  label2 : System.Windows.Forms.Label
+  label20 : System.Windows.Forms.Label
+  label21 : System.Windows.Forms.Label
+  label22 : System.Windows.Forms.Label
+  label23 : System.Windows.Forms.Label
+  label24 : System.Windows.Forms.Label
+  label25 : System.Windows.Forms.Label
+  label26 : System.Windows.Forms.Label
+  label27 : System.Windows.Forms.Label
+  label28 : System.Windows.Forms.Label
+  label29 : System.Windows.Forms.Label
+  label3 : System.Windows.Forms.Label
+  label30 : System.Windows.Forms.Label
+  label31 : System.Windows.Forms.Label
+  label32 : System.Windows.Forms.Label
+  label33 : System.Windows.Forms.Label
+  label34 : System.Windows.Forms.Label
+  label35 : System.Windows.Forms.Label
+  label36 : System.Windows.Forms.Label
+  label37 : System.Windows.Forms.Label
+  label38 : System.Windows.Forms.Label
+  label39 : System.Windows.Forms.Label
+  label4 : System.Windows.Forms.Label
+  label40 : System.Windows.Forms.Label
+  label41 : System.Windows.Forms.Label
+  label42 : System.Windows.Forms.Label
+  label44 : System.Windows.Forms.Label
+  label45 : System.Windows.Forms.Label
+  label46 : System.Windows.Forms.Label
+  label47 : System.Windows.Forms.Label
+  label49 : System.Windows.Forms.Label
+  label5 : System.Windows.Forms.Label
+  label50 : System.Windows.Forms.Label
+  label51 : System.Windows.Forms.Label
+  label52 : System.Windows.Forms.Label
+  label53 : System.Windows.Forms.Label
+  label54 : System.Windows.Forms.Label
+  label55 : System.Windows.Forms.Label
+  label56 : System.Windows.Forms.Label
+  label57 : System.Windows.Forms.Label
+  label58 : System.Windows.Forms.Label
+  label59 : System.Windows.Forms.Label
+  label6 : System.Windows.Forms.Label
+  label60 : System.Windows.Forms.Label
+  label61 : System.Windows.Forms.Label
+  label62 : System.Windows.Forms.Label
+  label63 : System.Windows.Forms.Label
+  label64 : System.Windows.Forms.Label
+  label65 : System.Windows.Forms.Label
+  label66 : System.Windows.Forms.Label
+  label67 : System.Windows.Forms.Label
+  label68 : System.Windows.Forms.Label
+  label69 : System.Windows.Forms.Label
+  label7 : System.Windows.Forms.Label
+  label70 : System.Windows.Forms.Label
+  label71 : System.Windows.Forms.Label
+  label72 : System.Windows.Forms.Label
+  label73 : System.Windows.Forms.Label
+  label74 : System.Windows.Forms.Label
+  label75 : System.Windows.Forms.Label
+  label8 : System.Windows.Forms.Label
+  label9 : System.Windows.Forms.Label
+  lạcDươngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  làmMớiPathpointsToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  làmNhẹAutotăngDelayToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  làmNổiCửaSổGameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lamToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lâuLanToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lbChatTimes : System.Windows.Forms.Label
+  lblABPhai : System.Windows.Forms.Label
+  lblActiveBocID : System.Windows.Forms.Label
+  lblCDCount : System.Windows.Forms.Label
+  lblCDTime : System.Windows.Forms.Label
+  lblCharLoc : System.Windows.Forms.ToolStripStatusLabel
+  lblDebugInfo : System.Windows.Forms.Label
+  lblItems : System.Windows.Forms.Label
+  lblLocation : System.Windows.Forms.ToolStripStatusLabel
+  lblNextChat : System.Windows.Forms.Label
+  lblNMParty : System.Windows.Forms.Label
+  lblNMPQSecond : System.Windows.Forms.Label
+  lblPath : System.Windows.Forms.Label
+  lblQ123Timer : System.Windows.Forms.Label
+  lblQ1Cau : System.Windows.Forms.Label
+  lblRemainHours : System.Windows.Forms.ToolStripStatusLabel
+  lblTBBCounter : System.Windows.Forms.Label
+  lblTimeOnline : System.Windows.Forms.Label
+  lblTNFriendGia : System.Windows.Forms.Label
+  lblTNMinhGia : System.Windows.Forms.Label
+  lblTotalBoc : System.Windows.Forms.Label
+  lblTotalQuai : System.Windows.Forms.Label
+  lblTrainSpeed : System.Windows.Forms.Label
+  lblTrainSpeed2 : System.Windows.Forms.Label
+  lblTrainSpeed3 : System.Windows.Forms.Label
+  lblTrainSpeed4 : System.Windows.Forms.Label
+  lblTTCity : System.Windows.Forms.Label
+  lblTTTime : System.Windows.Forms.Label
+  lblYTOTimer : System.Windows.Forms.Label
+  leftX : System.Windows.Forms.TextBox
+  leftY : System.Windows.Forms.TextBox
+  lênBãiTrainToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  lênNgựaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  linhHồnToáiPhiếnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lòLyHỏaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lụcToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lưuGóiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  luyệnKimChậmToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  luyệnKimToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lV2840ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  lvAllAccounts : SmartBot.ListViewEx
+  lvAllBoc : System.Windows.Forms.ListView
+  lvItemMua : System.Windows.Forms.ListView
+  lvItems : System.Windows.Forms.ListView
+  lvItemUse : System.Windows.Forms.ListView
+  lvPKSkills : System.Windows.Forms.ListView
+  lvQuai : System.Windows.Forms.ListView
+  lvSkillBuff : System.Windows.Forms.ListView
+  lvSkills : System.Windows.Forms.ListView
+  menuThoatGameNhanh : System.Windows.Forms.ToolStripMenuItem
+  mnuMain : System.Windows.Forms.MenuStrip
+  mnuTrayShutdownNoGame : System.Windows.Forms.ToolStripMenuItem
+  modeTUNGCON : System.Windows.Forms.RadioButton
+  mờiĐộiCảNhómToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  mởTàngBảoĐồToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  mởThêmgameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  mởThêmGameToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  mởThêmNhiềuGameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  muaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  newMessage : System.String
+  ngânLượngPhiếuTiềnVàngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  ngũHànhPhápThiệpToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhận4hX2ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnGameKhóGCafeToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnGameMớiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnKNBTiêuPhongTKToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhẫnLễBaoVNGToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  nhậnNhiệmVụToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnVậtPhẩmToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhậnX2FreeVNGToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  nhiệmVụToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  notifyIcon : System.Windows.Forms.NotifyIcon
+  numAutoChat : System.Windows.Forms.NumericUpDown
+  numAutoChatKeyed : System.Boolean
+  numBanKinhNhat : System.Windows.Forms.NumericUpDown
+  numBanKinhNhatKeyed : System.Boolean
+  numBHDBanKinh : System.Windows.Forms.NumericUpDown
+  numBHDBanKinhKeyed : System.Boolean
+  numBHDMax : System.Windows.Forms.NumericUpDown
+  numBHDMaxKeyed : System.Boolean
+  numBuffPartyPercent : System.Windows.Forms.NumericUpDown
+  numBuffPartyPercentKeyed : System.Boolean
+  numBuffPet : System.Windows.Forms.NumericUpDown
+  numBuffPetKeyed : System.Boolean
+  numBuffPhamVi : System.Windows.Forms.NumericUpDown
+  numBuffPhamViKeyed : System.Boolean
+  numChoHoiSinh : System.Windows.Forms.NumericUpDown
+  numChoHoiSinhKeyed : System.Boolean
+  numCongSinhKeyed : System.Boolean
+  numDelay : System.Windows.Forms.NumericUpDown
+  numDelayKeyed : System.Boolean
+  numDistance : System.Windows.Forms.NumericUpDown
+  numDistanceKeyed : System.Boolean
+  numFullThung : System.Windows.Forms.NumericUpDown
+  numFullThungKeyed : System.Boolean
+  numGiuDoDong : System.Windows.Forms.NumericUpDown
+  numGiuDoDongKeyed : System.Boolean
+  numGiuDoSao : System.Windows.Forms.NumericUpDown
+  numGiuDoSaoKeyed : System.Boolean
+  numGomMode : System.Windows.Forms.NumericUpDown
+  numGomModeKeyed : System.Boolean
+  numGomQuaiKeyed : System.Boolean
+  numGroupID : System.Windows.Forms.NumericUpDown
+  numGroupIDKeyed : System.Boolean
+  numHPPercent : System.Windows.Forms.NumericUpDown
+  numHPPercentKeyed : System.Boolean
+  numHuyetTeKeyed : System.Boolean
+  numItemMua : System.Windows.Forms.NumericUpDown
+  numItemUse : System.Windows.Forms.NumericUpDown
+  numMPPercent : System.Windows.Forms.NumericUpDown
+  numMPPercentKeyed : System.Boolean
+  numNgaMyBuff : System.Windows.Forms.NumericUpDown
+  numNgaMyBuffKeyed : System.Boolean
+  numPetAOEDelayKeyed : System.Boolean
+  numPetChoiKeyed : System.Boolean
+  numPetHPPercent : System.Windows.Forms.NumericUpDown
+  numPetHPPercentKeyed : System.Boolean
+  numPhatQuangDelay : System.Windows.Forms.NumericUpDown
+  numPhatQuangDelayKeyed : System.Boolean
+  numPKSkill : System.Windows.Forms.NumericUpDown
+  numPKThoatGame : System.Windows.Forms.NumericUpDown
+  numPKThoatGameKeyed : System.Boolean
+  numPTLevel : System.Windows.Forms.NumericUpDown
+  numPTLevelKeyed : System.Boolean
+  numQ12ChoPT : System.Windows.Forms.NumericUpDown
+  numQ12ChoPTKeyed : System.Boolean
+  numQ12Level : System.Windows.Forms.NumericUpDown
+  numQ12LevelKeyed : System.Boolean
+  numQSMMax : System.Windows.Forms.NumericUpDown
+  numQSMMaxKeyed : System.Boolean
+  numRadius : System.Windows.Forms.NumericUpDown
+  numRadiusKeyed : System.Boolean
+  numShutdownH : System.Windows.Forms.NumericUpDown
+  numShutdownHKeyed : System.Boolean
+  numShutdownM : System.Windows.Forms.NumericUpDown
+  numShutdownMKeyed : System.Boolean
+  numSkillBuffDelay : System.Windows.Forms.NumericUpDown
+  numSkillBuffLength : System.Windows.Forms.NumericUpDown
+  numSkillDelay : System.Windows.Forms.NumericUpDown
+  numsoHangTrongHoa : System.Windows.Forms.NumericUpDown
+  numsoHangTrongHoaKeyed : System.Boolean
+  numTBBKeyed : System.Boolean
+  numTheoSau : System.Windows.Forms.NumericUpDown
+  numTheoSauKeyed : System.Boolean
+  numTNRounds : System.Windows.Forms.NumericUpDown
+  numTNRoundsKeyed : System.Boolean
+  numUpLevel : System.Windows.Forms.NumericUpDown
+  numUpLevelKeyed : System.Boolean
+  numVeThanhHP : System.Windows.Forms.NumericUpDown
+  numVeThanhHPKeyed : System.Boolean
+  numVeThanhMP : System.Windows.Forms.NumericUpDown
+  numVeThanhMPKeyed : System.Boolean
+  phỉMậtHàmChíTônCHToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phímTắtToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  phụBảnKéoĐộiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phụBảnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phùĐạiLýToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phụngHoàngCổThànhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phụngMinhTrấnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  phùVềThànhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  pMPKhiêuChiếnToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  pMPSơChiếnToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  pnelFacebook : System.Windows.Forms.Panel
+  pnelFacebookHeight : System.Int32
+  pnelLog : System.Windows.Forms.Panel
+  quảnLýProfileToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  questSưMônToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  rdioDanhTheoAi : System.Windows.Forms.RadioButton
+  rdioDanhTheoKey : System.Windows.Forms.RadioButton
+  rdioGomQuai : System.Windows.Forms.RadioButton
+  rdioLenDiemTrain : System.Windows.Forms.RadioButton
+  rdioNhatHet : System.Windows.Forms.RadioButton
+  rdioNhatList : System.Windows.Forms.RadioButton
+  rdioNhatListIgnore : System.Windows.Forms.RadioButton
+  rdioTheoSauAiDo : System.Windows.Forms.RadioButton
+  rdioTheoSauPT : System.Windows.Forms.RadioButton
+  rdioThoatGame : System.Windows.Forms.RadioButton
+  rdioTNAutoMua : System.Windows.Forms.RadioButton
+  rdioTNTheoChiDinh : System.Windows.Forms.RadioButton
+  rdioUongTra : System.Windows.Forms.RadioButton
+  resetAutokhiGặpLỗiLạToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  resetAutoNhânVậtToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  resetGiờNgayVNGToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  richChat : System.Windows.Forms.RichTextBox
+  richLog : System.Windows.Forms.RichTextBox
+  RightX : System.Windows.Forms.TextBox
+  RightY : System.Windows.Forms.TextBox
+  rươngĐồToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  setNhómIDToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  stampAdsLicense : System.Int64
+  stampExtendTinhnang : System.Int64
+  statusStrip : System.Windows.Forms.StatusStrip
+  sửDụngSkillF1ToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tabCoBan : System.Windows.Forms.TabPage
+  TabColors : System.Collections.Generic.Dictionary`2[[System.Windows.Forms.TabPage, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]]
+  tabDebug : System.Windows.Forms.TabPage
+  tabDebugBoc : System.Windows.Forms.TabPage
+  tabDieuKhien : System.Windows.Forms.TabControl
+  tabKyNang : System.Windows.Forms.TabPage
+  tabNhiemVu : System.Windows.Forms.TabPage
+  tabPhat : System.Windows.Forms.TabPage
+  tabThuongNhan : System.Windows.Forms.TabPage
+  tabTienIch : System.Windows.Forms.TabPage
+  tabVatPham : System.Windows.Forms.TabPage
+  tắtÂmBáoĐộngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tắtAutoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tắtAutoToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  tắtMáyKhiThoátHếtGameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tắtTấtCảToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tắtTheoSauToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  tắtToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tắtToolStripMenuItem2 : System.Windows.Forms.ToolStripMenuItem
+  tắtToolStripMenuItem3 : System.Windows.Forms.ToolStripMenuItem
+  tắtToolStripMenuItem4 : System.Windows.Forms.ToolStripMenuItem
+  tboxIDBang : System.Windows.Forms.TextBox
+  tboxIDFriend : System.Windows.Forms.TextBox
+  testGameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thànhBangToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  theoSauKeyToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  thiênLongTuếHồngToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  thiếtLậpToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thoátGameKhiBịDis3pToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thoátToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thoátToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  thủBịChiếnMinhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thúcHàCổTrấnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thuGToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thưHKVDuyTuMộcTàiToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  thuHoạchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thươngHộiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  thửTàiVậnMayToolStripMenuItem1 : System.Windows.Forms.ToolStripMenuItem
+  thủyLaoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tiệnDụngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tiềnTrangToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tiềnVàngThỏiVàngTKToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  timeẨnGameToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  TimerThread : System.Threading.Thread
+  tmerUpdateUI : System.Windows.Forms.Timer
+  TNLocker : System.Object
+  tôChâuToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  toolStripMenuItem1 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem10 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem11 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem12 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem13 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem18 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem2 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem3 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem4 : System.Windows.Forms.ToolStripMenuItem
+  toolStripMenuItem8 : System.Windows.Forms.ToolStripSeparator
+  toolStripMenuItem9 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator1 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator2 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator3 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator4 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator5 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator6 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator7 : System.Windows.Forms.ToolStripSeparator
+  toolStripSeparator8 : System.Windows.Forms.ToolStripSeparator
+  trangChủToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  triệuTậpCảNhómToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  triệuTậpĐồngĐộiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  trồngBónThuHoạchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  trồngBónToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  trồngHoaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  trồngThuHoạchToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  trừngÁcToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựBấmĐồngÝChuyểnCảnhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tụBảoBồnToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựĐăngNhậpToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựĐồngÝPhùTổĐộiToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tuDưỡngConToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựGomCủaSổAutoToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựKếtNốiLạiSau5sToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựMuaCànKhônHồToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  tựNốiNhiệmVụToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  txtDanhTheoAi : System.Windows.Forms.TextBox
+  txtDHBangID : System.Windows.Forms.TextBox
+  txtKNB200 : System.Windows.Forms.TextBox
+  txtKNB50 : System.Windows.Forms.TextBox
+  txtKNB500 : System.Windows.Forms.TextBox
+  txtPassCap2 : System.Windows.Forms.TextBox
+  txtTheoSauName : System.Windows.Forms.TextBox
+  txtTNFriendGia : System.Windows.Forms.TextBox
+  txtTNMinhGiaHigher : System.Windows.Forms.TextBox
+  txtToaDoX : System.Windows.Forms.TextBox
+  txtToaDoY : System.Windows.Forms.TextBox
+  txtTTNPC1_ID : System.Windows.Forms.TextBox
+  txtTTNPC1_X : System.Windows.Forms.TextBox
+  txtTTNPC1_Y : System.Windows.Forms.TextBox
+  txtTTNPC2_ID : System.Windows.Forms.TextBox
+  txtTTNPC2_X : System.Windows.Forms.TextBox
+  txtTTNPC2_Y : System.Windows.Forms.TextBox
+  vềChươngTrìnhToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xâyDựngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xếpSkillTheoTênToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xóaBảngHashToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xóaDanhSáchProcessToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xóaTọaĐộTrồngToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  xpos : System.Int32
+  xuốngNgựaToolStripMenuItem : System.Windows.Forms.ToolStripMenuItem
+  ypos : System.Int32
+-- Properties --
+  lang_aboutAProduct : System.String
+  lang_aboutIntroduce : System.Object
+  lang_infoCannotMove : System.String
+  lang_profileTotal : System.String
+  lang_Select : System.String
+  lang1MoreTime : System.String
+  lang1Target : System.String
+  langABClass : System.String
+  langAboutUs : System.String
+  langABPhai : System.String
+  langABPhaiLog : System.String
+  langABStart : System.String
+  langABStop : System.String
+  langAcBa : System.String
+  langAcBaChayTim : System.String
+  langAcceptPT : System.String
+  langAcceptPT2 : System.String
+  langAcceptPTMsg : System.String
+  langAccountInUse : System.String
+  langAcTac : System.String
+  langAcTang : System.String
+  langAddBuffName : System.String
+  langAddBuffSkill : System.String
+  langAIError : System.String
+  langAlwaysFollowLead : System.String
+  langAppTitle : System.String
+  langATStart : System.String
+  langATStop : System.String
+  langAttack : System.String
+  langAttackFollow : System.String
+  langAttackFollow2 : System.String
+  langAttackQuaiError : System.String
+  langAttackTeam : System.String
+  langAttGather : System.String
+  langAutoALTQ : System.String
+  langAutoBuyEnough : System.String
+  langAutoCheDo : System.String
+  langAutoClose : System.String
+  langAutoFindPath : System.String
+  langAutoFindTLC : System.String
+  langAutoFollow : System.String
+  langAutoHuyQ : System.String
+  langAutoInvitePT : System.String
+  langAutoIsFree : System.String
+  langAutoIsFreeTitle : System.String
+  langAutoJoinPT : System.String
+  langAutoKyCuoc : System.String
+  langAutoLK : System.String
+  langAutoNoInfo : System.String
+  langAutoPet : System.String
+  langAutoPHLM : System.String
+  langAutoPKDisable : System.String
+  langAutoQ1 : System.String
+  langAutoQ2 : System.String
+  langAutoTKC : System.String
+  langAutoTKCNhanh : System.String
+  langAutoTrungAc : System.String
+  langAutoUseHP : System.String
+  langAutoVeThanh : System.String
+  langAutoX2 : System.String
+  langAutoX4 : System.String
+  langAutoXD : System.String
+  langAutoYTO : System.String
+  langBachHoaDuyenALTQ : System.String
+  langBaoHook : System.String
+  langBaoHook2 : System.String
+  langBaoThread : System.String
+  langBatAutoPK : System.String
+  langBatDatLich : System.String
+  langBHDStart : System.String
+  langBHDStop : System.String
+  langBKLooting : System.String
+  langBlockPT : System.String
+  langBlockPT2 : System.String
+  langBlockPTList : System.String
+  langBoDom : System.String
+  langBongNhieuMau : System.String
+  langBonHoaStart : System.String
+  langBonHoaStop : System.String
+  langBTDStart : System.String
+  langBTDStop : System.String
+  langbtnHuyNow : System.String
+  langbtnSellNow : System.String
+  langBuffPetName : System.String
+  langBuffQD : System.String
+  langBuffSkillOn : System.String
+  langBuyHours : System.String
+  langBuyHoursTitle : System.String
+  langBuyPetSuppliesError : System.String
+  langBuySupplies : System.String
+  langBuySuppliesError : System.String
+  langBuyToFast : System.String
+  langCaiBang : System.String
+  langCannotConnectAuto : System.String
+  langCannotFindLogFolder : System.String
+  langCannotFindWarpingSpell : System.String
+  langCannotFindWarpingSpell2 : System.String
+  langCannotGiftCode : System.String
+  langCannotLoadWeb : System.String
+  langCannotLogin : System.String
+  langCannotMultipleLogin : System.String
+  langCannotOffAI : System.String
+  langCannotOffBGT : System.String
+  langCannotReadInventory : System.String
+  langCannotreadlog : System.String
+  langCannotSkill : System.String
+  langCannotSkill1 : System.String
+  langCannotSkill2 : System.String
+  langCannotSkill3 : System.String
+  langCanWarpSpell : System.String
+  langCaoCao : System.String
+  langCaptcha : System.String
+  langCaptchaAlert : System.String
+  langCaptchaRequired : System.String
+  langCaptchaTK : System.String
+  langCatDang : System.String
+  langCauNguyenStart : System.String
+  langCauNguyenStop : System.String
+  langCauPhucStart : System.String
+  langCauPhucStop : System.String
+  langcboxBlacklist : System.String
+  langcboxPMP : System.String
+  langcboxScheduler : System.String
+  langcboxTanThu_Tip : System.String
+  langChangeDelay : System.String
+  langChangeDelay2 : System.String
+  langCharacter : System.String
+  langCharDied : System.String
+  langCharDied2 : System.String
+  langCharDied60s : System.String
+  langCharging : System.String
+  langChargingTitle : System.String
+  langChatDelete : System.String
+  langChatLimit : System.String
+  langChatLimitTitle : System.String
+  langChatRecord : System.String
+  langChatTimes : System.String
+  langChatTooFast : System.String
+  langChatWithItem : System.String
+  langChauChau : System.String
+  langCheckBlockHour : System.String
+  langCheckBlockHourTitle : System.String
+  langCheckConnection : System.String
+  langCheckConnection2 : System.String
+  langCheDoAdded : System.String
+  langCheDoAmount : System.String
+  langCheDoError : System.String
+  langCheDoFilterNumbers : System.String
+  langCheDoMore : System.String
+  langCheDoMore2 : System.String
+  langCheDoNoGG : System.String
+  langCheDoNoGG2 : System.String
+  langCheDoNoGG3 : System.String
+  langCheDoStart : System.String
+  langCheDoStop : System.String
+  langCheDoWarning1 : System.String
+  langCheDoWarning2 : System.String
+  langCheDoWarning3 : System.String
+  langCheVuKhiWarning : System.String
+  langCheXTheoYeuCau : System.String
+  langChoPT : System.String
+  langClickChayDi : System.String
+  langClickChayVe : System.String
+  langClickFollowAgain : System.String
+  langCollapse : System.String
+  langCommonGUI : System.String
+  langCompeteXBuildingQ : System.String
+  langComplete : System.String
+  langCompleteAcBa : System.String
+  langCompleteAcTac : System.String
+  langCompletedPMP : System.String
+  langCompletedYTO : System.String
+  langCompleteLinhThu : System.String
+  langCompleteThienLinh : System.String
+  langCompleteXBTD : System.String
+  langCompleteXPHLM : System.String
+  langCompleteXTDCQ : System.String
+  langCompleteXTKC : System.String
+  langCraftFinished : System.String
+  langCraftFinished2 : System.String
+  langCraftFinishedOutGame : System.String
+  langCraftFinishedShutdown : System.String
+  langCSHT : System.String
+  langDaHung : System.String
+  langDanhHieuError : System.String
+  langDatTinhLuyen : System.String
+  langDBRStart : System.String
+  langDBRStop : System.String
+  langDDDH : System.String
+  langDDHV : System.String
+  langDDPL : System.String
+  langDDQDT : System.String
+  langDelData : System.String
+  langDelDLLError : System.String
+  langDelTNPath : System.String
+  langDenyPTMsg : System.String
+  langDenyPTMsg2 : System.String
+  langDestroyingItems : System.String
+  langDiCanTro : System.String
+  langDisableNhiemVu : System.String
+  langDisableTinhNang : System.String
+  langDisableTinhNangKey : System.String
+  langDisconnect50sec : System.String
+  langDisconnectAuto : System.String
+  langDisconnectCaptcha : System.String
+  langDistance : System.String
+  langDLCity : System.String
+  langDoiLinhHonToaiPhien : System.String
+  langDoiPhieuTienVang : System.String
+  langDoiTBP : System.String
+  langDoiThoiVang : System.String
+  langDongBangX2EXP : System.String
+  langDongMon : System.String
+  langDuaHau : System.String
+  langDuongMon : System.String
+  langDXNTB : System.String
+  langEachHour : System.String
+  langEarlyType : System.String
+  langEmailWrongFormat : System.String
+  langEmailWrongFormatTitle : System.String
+  langEmergencyExitPK : System.String
+  langEnableAuto : System.String
+  langEnableAutoAllAccounts : System.String
+  langEnableGiamDinh : System.String
+  langErrorAcceptPT : System.String
+  langErrorAddingName : System.String
+  langErrorAddingPT : System.String
+  langErrorBGT3 : System.String
+  langErrorCheckingPTPos : System.String
+  langErrorCheckingPTPos2 : System.String
+  langErrorCheckInventory : System.String
+  langErrorCheckLockKey : System.String
+  langErrorCheckPTStatus : System.String
+  langErrorEatingHP : System.String
+  langErrorEatingMP : System.String
+  langErrorFeedingPet : System.String
+  langErrorFindingPath : System.String
+  langErrorFindingTreasurePath : System.String
+  langErrorFoundCau : System.String
+  langErrorFoundCauPhuc : System.String
+  langErrorFoundMobQ2 : System.String
+  langErrorGatheringMobs : System.String
+  langErrorGetPosBuilding : System.String
+  langErrorGettingPetName : System.String
+  langErrorGLogin1 : System.String
+  langErrorGroupingNearstPoint : System.String
+  langErrorLookforQuai : System.String
+  langErrorLookforQuai2 : System.String
+  langErrorLookingBag : System.String
+  langErrorLookingQuaiPHLM : System.String
+  langErrorLoopForPet : System.String
+  langErrorLotusBuff : System.String
+  langErrorLotusRevive : System.String
+  langErrorMsg2Reset : System.String
+  langErrorPartyDoST : System.String
+  langErrorPathPoint : System.String
+  langErrorPlayingPet : System.String
+  langErrorPlayingSkills : System.String
+  langErrorProcessingPath1 : System.String
+  langErrorQ12Time : System.String
+  langErrorQ2MissingMobs : System.String
+  langErrorReadingData2 : System.String
+  langErrorReadingSkill2 : System.String
+  langErrorReadingSQL : System.String
+  langErrorRemovePath : System.String
+  langErrorResetPT : System.String
+  langErrorResetString : System.String
+  langErrorReturnPet : System.String
+  langErrorSavingFile : System.String
+  langErrorSotBoc : System.String
+  langErrorStartup : System.String
+  langErrorTalkNPC : System.String
+  langErrorTreasureFinding : System.String
+  langErrorTreasureMapQuai : System.String
+  langErrorUnhook : System.String
+  langErrorUseItemDelay : System.String
+  langErrorUsingSpellingLoc : System.String
+  langErrorWhileCheckingSkills : System.String
+  langErrorWhileDestroyingItems : System.String
+  langEventActivated : System.String
+  langExistingLogin : System.String
+  langExitAuto : System.String
+  langExitAutoAuto : System.String
+  langExitAutoConfirm : System.String
+  langExpFullIn : System.String
+  langExtendGUI : System.String
+  langExtendQ12 : System.String
+  langFailToCallTeam : System.String
+  langFeatureLimit : System.String
+  langFeatureLimitBalance : System.String
+  langFeatureUnlock : System.String
+  langFightByName : System.String
+  langFightDevilRounds : System.String
+  langFightRadius : System.String
+  langFightTeamLead : System.String
+  langFilterMobs : System.String
+  langFinishedXRoundQ1 : System.String
+  langFinishedXRoundQ2 : System.String
+  langFollowSomeone : System.String
+  langForgotPassEmail : System.String
+  langFullQ12 : System.String
+  langfullq12Alert : System.String
+  langFullQ12Content : System.String
+  langFullQ12Shutdown : System.String
+  langFullQ12SitIdle : System.String
+  langFullQ12StopAuto : System.String
+  langFullQ1ChangeQ2 : System.String
+  langFullQ1ChuyenQ1 : System.String
+  langFullThungVT : System.String
+  langFullTokenToQ1 : System.String
+  langFulQ12ThoatGame : System.String
+  langGameEXE : System.String
+  langGameEXETitle : System.String
+  langGao : System.String
+  langGatherGroupID : System.String
+  langGathering : System.String
+  langGetCurrentPos : System.String
+  langGiamDinh1 : System.String
+  langGiamDinhAll : System.String
+  langGiamDinhOff : System.String
+  langGLoginEmpty : System.String
+  langGLoginInputCaptcha : System.String
+  langGLoginNhapMa : System.String
+  langGLoginOpenGame : System.String
+  langGomQuai : System.String
+  langGroup1Target : System.String
+  langGroupAutoFollow : System.String
+  langGroupByName : System.String
+  langGroupFightAfterLead : System.String
+  langGroupFightByName : System.String
+  langGroupGatherMob : System.String
+  langGroupID : System.String
+  langGroupNoFollow : System.String
+  langGroupOffSkills : System.String
+  langGroupOnSkills : System.String
+  langGroupPickItem : System.String
+  langGroupSingleTarget : System.String
+  langHanhHuyetTan : System.String
+  langHanhKhiTan : System.String
+  langHashFileDel : System.String
+  langHashFileError : System.String
+  langHave6Keys : System.String
+  langHaveEnoughKey : System.String
+  langHealingList : System.String
+  langHetBNM : System.String
+  langHetPetFood : System.String
+  langHidePet : System.String
+  langHidingTime : System.String
+  langHoaCai : System.String
+  langHoaHachCan : System.String
+  langHoanLinhDan : System.String
+  langHoatDongPoint1 : System.String
+  langHoatDongPoint2 : System.String
+  langHoatHuyetTan : System.String
+  langHoDienBao : System.String
+  langHoiSucLenBai : System.String
+  langHongHungVuong : System.String
+  langHongQ12 : System.String
+  langHookError : System.String
+  langHotKeyAuto : System.String
+  langHPMPUnderLimit : System.String
+  langHuyVatPhamInput : System.String
+  langIdleCrafting : System.String
+  langIgnoreQ4min : System.String
+  langIndexPetError : System.String
+  langInputMinutes : System.String
+  langInsertMapError : System.String
+  langInvalidData : System.String
+  langInvalidVersion : System.String
+  langInvalidVersionFull : System.String
+  langInventoryFull : System.String
+  langInventoryFull2 : System.String
+  langInventoryFull3 : System.String
+  langInventoryNotEnoughSpace : System.String
+  langInvitePT : System.String
+  langInvitePTGroupID : System.String
+  langIsAttackingYou : System.String
+  langItemDestroy : System.String
+  langItemHuy : System.String
+  langItemLines : System.String
+  langItemMuaThem : System.String
+  langItemStars : System.String
+  langItemToSell : System.String
+  langItemToSellName : System.String
+  langKeepWeapon : System.String
+  langKhaiKhoang : System.String
+  langKhuyuChanSau : System.String
+  langKhuyuChanTruoc : System.String
+  langKichHoatX2EXP : System.String
+  langKimSangDuoc : System.String
+  langKSMode : System.String
+  langLac : System.String
+  langLaCayTuVi : System.String
+  langLackofFiles1 : System.String
+  langLatestVersion : System.String
+  langLateType : System.String
+  langLDCity : System.String
+  langLenBai : System.String
+  langLimitAccVNG : System.String
+  langLimitFreeMode : System.String
+  langLiteSupport1Acc : System.String
+  langLiteVersionLimit : System.String
+  langLKGetPosError : System.String
+  langLKRounds : System.String
+  langLKStart : System.String
+  langLKStop : System.String
+  langLLCity : System.String
+  langLockedAccount : System.String
+  langLockedAccountTitle : System.String
+  langLoggingIn : System.String
+  langLogIn : System.String
+  langLoginError : System.String
+  langLoginInvalid : System.String
+  langLoiDuLieuAuto : System.String
+  langLootingError : System.String
+  langLootInList : System.String
+  langLootMissing : System.String
+  langLowBalance : System.String
+  langLowBalanceTitle : System.String
+  langLTStart : System.String
+  langLTStop : System.String
+  langLVCharname : System.String
+  langMapDH : System.String
+  langMapKH : System.String
+  langMapKiemCac : System.String
+  langMapNotSupport : System.String
+  langMapThaiHo : System.String
+  langMapTungSon : System.String
+  langMapVLS : System.String
+  langMaxExpExtra : System.String
+  langMaxExpNeed : System.String
+  langMinhGiaog : System.String
+  langMinorError : System.String
+  langMobName : System.String
+  langMoBTD : System.String
+  langMoDung : System.String
+  langMoreGame : System.String
+  langMoreGame2 : System.String
+  langMoreThanXDays : System.String
+  langMuaBlockAccount : System.String
+  langMuaBlockBalance : System.String
+  langMustBePTKey : System.String
+  langMustTOS : System.String
+  langMyGameTitle : System.String
+  langNameToFollow : System.String
+  langNeedBangInfo : System.String
+  langNeedConfirm : System.String
+  langNeedFiles : System.String
+  langNeedOK : System.String
+  langNgaMi : System.String
+  langNgo : System.String
+  langNguDoc : System.String
+  langNgungDanhNgay : System.String
+  langNguyTongQuanDoThong : System.String
+  langNguyTongQuanPhoDoThong : System.String
+  langNhanKNB : System.String
+  langNhanNLChedo : System.String
+  langNhanX2EXP : System.String
+  langNhatHopQuaDuaHau : System.String
+  langNhatTuyetStart : System.String
+  langNhatTuyetStop : System.String
+  langNhiemVuHuyItemNhiemVu : System.String
+  langNhiemVuHuyItemNhiemVuXong : System.String
+  langNhiemVuTanThuDeny : System.String
+  langNhiemVuTanThuStart : System.String
+  langNhiemVuTanThuStop : System.String
+  langNMBuffList : System.String
+  langNMBuffList2 : System.String
+  langNMBuffPetList : System.String
+  langNMBuffPhamVi : System.String
+  langNMBuffQD : System.String
+  langNMStart : System.String
+  langNMStop : System.String
+  langNoAttackList : System.String
+  langNoAttackName : System.String
+  langNoBalance : System.String
+  langNoBalance2 : System.String
+  langNoMoreCauNguyen : System.String
+  langNoPet : System.String
+  langNotEnoughInfo : System.String
+  langNotFoundCau : System.String
+  langNotFoundChiaNho : System.String
+  langNotFoundChiaNho2 : System.String
+  langNotFoundChiaNho3 : System.String
+  langNotFoundChiaNho4 : System.String
+  langNotFoundStr : System.String
+  langNotFoundTinhThiet : System.String
+  langNotFoundTLC : System.String
+  langNotFoundTLCMsg : System.String
+  langNotInGame : System.String
+  langNotLogin : System.String
+  langNotPTKey : System.String
+  langNotRightDaTaoDo : System.String
+  langNotSupportCrafting : System.String
+  langNotSure : System.String
+  langNotYet : System.String
+  langNPC1ID : System.String
+  langNPC1X : System.String
+  langNPC1Y : System.String
+  langNPC2ID : System.String
+  langNPC2X : System.String
+  langNPC2Y : System.String
+  langNumDelay : System.String
+  langOldVersion : System.String
+  langOnlineTime : System.String
+  langOnOffLooting : System.String
+  langOpenLogFile : System.String
+  langOpenRuongDo : System.String
+  langOutGameDisc : System.String
+  langOutOfTokenQ12 : System.String
+  langOutofTreasureMap : System.String
+  langPass2 : System.String
+  langPass2Warning : System.String
+  langPasswordMatching : System.String
+  langPasswordMatching2 : System.String
+  langPasswordWarning : System.String
+  langPathPoint : System.String
+  langPetAOE : System.String
+  langPetAOEError : System.String
+  langPetAttack : System.String
+  langPetAttackOnlyError : System.String
+  langPetBuffName : System.String
+  langPetBuffName2 : System.String
+  langPetCare : System.String
+  langPetSkillIndex : System.String
+  langPhiThuyMsg1 : System.String
+  langPhiThuyMsg2 : System.String
+  langPHLMStart : System.String
+  langPHLMStop : System.String
+  langPhuBanTitleWarning : System.String
+  langPickAllError : System.String
+  langPickAMap : System.String
+  langPickBuyItems : System.String
+  langPickItemList : System.String
+  langPickItemList2 : System.String
+  langPickItemList3 : System.String
+  langPickItemListIgnore : System.String
+  langPickItemListIgnore2 : System.String
+  langPickItemListIgnore3 : System.String
+  langPickNPC1 : System.String
+  langPickNPC2 : System.String
+  langPickOff : System.String
+  langPickPKBlackName : System.String
+  langPickPKName : System.String
+  langPickTarget : System.String
+  langPK2List : System.String
+  langPK3List : System.String
+  langPKEnable : System.String
+  langPKName : System.String
+  langPlantingCity : System.String
+  langPlantingNPC1 : System.String
+  langPlantingNPC2 : System.String
+  langPlantingTime : System.String
+  langPlayerName : System.String
+  langPlayerPTAccept : System.String
+  langPlaySkillYet : System.String
+  langPleaseClick : System.String
+  langPleaseResetPassword : System.String
+  langPMTCity : System.String
+  langProcessesDeleted : System.String
+  langProductName : System.String
+  langProOnly : System.String
+  langProStatus : System.String
+  langPTAttackKey : System.String
+  langQ12AutoExtend : System.String
+  langQ12BridgeSetup : System.String
+  langQ12Buy1h : System.String
+  langQ12Buy3h : System.String
+  langQ12BuyHour : System.String
+  langQ12ChoPT : System.String
+  langQ12Level : System.String
+  langQ12NoGG : System.String
+  langQ12Question1 : System.String
+  langQ12Remain : System.String
+  langQ12Start : System.String
+  langQ12Started : System.String
+  langQ1AskGG : System.String
+  langQ1AskGG2 : System.String
+  langQ1AskGG2MoreAcc : System.String
+  langQ1Bridge : System.String
+  langQ1KetMap : System.String
+  langQ1Stop : System.String
+  langQ1Warning : System.String
+  langQ2Over4min : System.String
+  langQ2Question1 : System.String
+  langQ2Start : System.String
+  langQ2Start2 : System.String
+  langQ2Started : System.String
+  langQ2Stop : System.String
+  langQ2Warning : System.String
+  langQSM : System.String
+  langQSMALT_Q : System.String
+  langQSMDiVe : System.String
+  langQSMErrorData : System.String
+  langQSMRemoveQ : System.String
+  langQuyLinhHoan : System.String
+  langQXDALTQ : System.String
+  langQXDErrorPos : System.String
+  langQXDRounds : System.String
+  langRadius : System.String
+  langReadDBError : System.String
+  langReceiveTraderLetter : System.String
+  langRemainSecond : System.String
+  langRemoveBuffSkill : System.String
+  langReportBGT : System.String
+  langReportBGT2 : System.String
+  langReportGAuto3 : System.String
+  langReportGAuto4 : System.String
+  langReportGAuto5 : System.String
+  langReportHook2 : System.String
+  langResetQData : System.String
+  langResetTime1 : System.String
+  langReTranh : System.String
+  langRunTrade : System.String
+  langSaveFileOK : System.String
+  langSaveSuccessfully : System.String
+  langSecurePassword1 : System.String
+  langSellingList : System.String
+  langSellItem : System.String
+  langSellItemError : System.String
+  langSellSupplies : System.String
+  langSetGroupID : System.String
+  langSetupCD : System.String
+  langShutDownPC : System.String
+  langShutDownPC2 : System.String
+  langSingleTarget : System.String
+  langSitIdle : System.String
+  langSkillOn : System.String
+  langSkillPlacement : System.String
+  langSMStart : System.String
+  langSMStop : System.String
+  langSoManyInvalidLogin : System.String
+  langStackTrace : System.String
+  langStart : System.String
+  langStartHealBack : System.String
+  langStartHunt : System.String
+  langStartLooting : System.String
+  langStartMining : System.String
+  langStartPK : System.String
+  langStartPlanting : System.String
+  langStartPlanting2 : System.String
+  langStartSupBuff : System.String
+  langStartUseSkill : System.String
+  langStatus : System.String
+  langStatusChayTN : System.String
+  langStatusDiChuyen : System.String
+  langStatusHoiMau : System.String
+  langStatusLongMove : System.String
+  langStatusMove : System.String
+  langStatusMuaDo : System.String
+  langStatusNhatBoc : System.String
+  langStatusPhuVe : System.String
+  langStatusRanh : System.String
+  langStatusTungChieu : System.String
+  langStatusUnknown : System.String
+  langStatusVeThanh : System.String
+  langStop : System.String
+  langStopAllAct : System.String
+  langStopAuto : System.String
+  langStopHunt : System.String
+  langStopLooting : System.String
+  langStopLootingMin : System.String
+  langStopMining : System.String
+  langStopPK : System.String
+  langStopPlanting : System.String
+  langStopSupBuff : System.String
+  langStopUseSkill : System.String
+  langSummonPetError : System.String
+  langSuspendAutoAllAccounts : System.String
+  langTABocError : System.String
+  langTam : System.String
+  langTAStart : System.String
+  langTAStop : System.String
+  langTBBPhiThuyCount : System.String
+  langTBBStart : System.String
+  langTBBStop : System.String
+  langTBBTimes : System.String
+  langTCCity : System.String
+  langTDCStart : System.String
+  langTDCStop : System.String
+  langTDDD : System.String
+  langTempSuspendAuto : System.String
+  langThaCau : System.String
+  langThanhQuayVe : System.String
+  langTHCTCity : System.String
+  langThienLinhALT_Q : System.String
+  langThienLong : System.String
+  langThienSon : System.String
+  langThieuLam : System.String
+  langThitNac : System.String
+  langThitTuoi : System.String
+  langThuGonGUI : System.String
+  langThuHoachHoaStart : System.String
+  langThuHoachHoaStop : System.String
+  langTienHoanhVu : System.String
+  langTieuDao : System.String
+  langTieuMach : System.String
+  langTimeAnGame : System.String
+  langTimeby1Min : System.String
+  langTimeby5Mins : System.String
+  langTimeby60Mins : System.String
+  langTimeChin : System.String
+  langTimeChin2 : System.String
+  langTimeoutQ12 : System.String
+  langTimThuLinhGH : System.String
+  langTimThuLinhGH2 : System.String
+  langTinhLuyen1 : System.String
+  langTinhTuc : System.String
+  langTKCLeftX : System.String
+  langTKCRightX : System.String
+  langTKCStart : System.String
+  langTKCStop : System.String
+  langTLCLimitTime : System.String
+  langTLKCStart : System.String
+  langTLKCStop : System.String
+  langTN_inputID : System.String
+  langTNModeNoBTTS : System.String
+  langToaDoX : System.String
+  langToaDoY : System.String
+  langTongHop : System.String
+  langTOS : System.String
+  langTraderAdded : System.String
+  langTraderAskGG : System.String
+  langTraderClick : System.String
+  langTraderReturnLetter : System.String
+  langTraderSellReport : System.String
+  langTraderStarted : System.String
+  langTrainExp : System.String
+  langTreasureItemError : System.String
+  langTrieuTap : System.String
+  langTrongHoaStart : System.String
+  langTrongHoaStop : System.String
+  langTrongTrot : System.String
+  langTrongTrotTip : System.String
+  langTuMuaBan : System.String
+  langTurnOffAutoThis : System.String
+  langTurnOffHunting : System.String
+  langTurnOffHuntingAllAccounts : System.String
+  langTurnoffLotusBuff : System.String
+  langTurnoffLotusBuffAll : System.String
+  langTurnOffNhatBoc : System.String
+  langTurnOffPickingBoxes : System.String
+  langTurnOffTheoSau : System.String
+  langTurnOffThuPet : System.String
+  langTurnOnAutoThis : System.String
+  langTurnonCharacter : System.String
+  langTurnOnCharacter2 : System.String
+  langTurnonHunting : System.String
+  langTurnOnHuntingAllAccounts : System.String
+  langTurnonLotusBuff : System.String
+  langTurnonLotusBuffAll : System.String
+  langTurnOnNhatBoc : System.String
+  langTurnOnTheoSau : System.String
+  langTurnOnThuPet : System.String
+  langTuVeThanhHTA : System.String
+  langUnderPK : System.String
+  langUnknownClase : System.String
+  langUpdateInfo : System.String
+  langUpdateNow : System.String
+  langUsedItem : System.String
+  langUsernameWarning : System.String
+  langUseTLCtoNPC : System.String
+  langVeThanhBalls : System.String
+  langVeThanhOutItem : System.String
+  langVoDang : System.String
+  langVutItem : System.String
+  langWaitForTeamMembers : System.String
+  langWaringSetup : System.String
+  langWarning : System.String
+  langWarpToCity : System.String
+  langWhileLookingforPT : System.String
+  langWillDestroyList : System.String
+  langXDStart : System.String
+  langXDStop : System.String
+  langXongQ1 : System.String
+  langXongQ1Alert1 : System.String
+  langXongQ1Alert2 : System.String
+  langXuatPetNeed : System.String
+  langYTOAutoExtend : System.String
+  langYTOBought : System.String
+  langYTOBuyHour : System.String
+  langYTOBuyHour2 : System.String
+  langYTOErrorTime : System.String
+  langYTOGiaHan : System.String
+  langYTONgaMi : System.String
+  langYTONoGG : System.String
+  langYTOQuestion1 : System.String
+  langYTOQuestion2 : System.String
+  langYTORemain : System.String
+  langYTOStart : System.String
+  langYTOStop : System.String
+  langYTOTimeout : System.String
+-- Methods --
+  <btnLenBai_Click>b__18()
+  <frmMain_Shown>b__15()
+  <frmMain_Shown>b__16()
+  <LamMoiPathPoint>b__2e()
+  <OpenHotKeyForm>b__36()
+  <phímTắtToolStripMenuItem_Click>b__20()
+  <RefreshPathPoints>b__2c()
+  ActivateProfile()
+  AddSkillToList()
+  AIModes_SelectedIndexChanged()
+  ẩnAutoToolStripMenuItem_Click()
+  ẩnCửaSổGame2ToolStripMenuItem_Click()
+  ẩnHiệnAutoToolStripMenuItem_Click()
+  ẩnHiệnCửaSổGameToolStripMenuItem_Click()
+  ẩnHiệnDanhHiệuToolStripMenuItem_Click()
+  Application_ApplicationExit()
+  autoPKToolStripMenuItem_Click()
+  autoPKToolStripMenuItem1_Click()
+  báchHoaDuyênToolStripMenuItem_Click()
+  bánĐồTrongDanhSáchToolStripMenuItem_Click()
+  báoChatMậtToolStripMenuItem_Click()
+  bậtAutoToolStripMenuItem_Click()
+  bậtAutoToolStripMenuItem_Click_1()
+  bậtTấtCảToolStripMenuItem_Click()
+  bậttắtHộpThôngBáoToolStripMenuItem_Click()
+  bậttắtLogHướngDẫnToolStripMenuItem_Click()
+  bậtToolStripMenuItem_Click()
+  bậtToolStripMenuItem1_Click()
+  BindListStringToListView()
+  BindPetListToListView()
+  BindPlayerListToListView()
+  bónHoaToolStripMenuItem_Click()
+  bónThuHoạchToolStripMenuItem_Click()
+  bỏQuaKhôngAutoNhânVậtNàyToolStripMenuItem_Click()
+  btnABStart_Click()
+  btnATExpand_Click()
+  btnATScriptEdit_Click()
+  btnATStart_Click()
+  btnAutoPK_Click()
+  btnBaoRuongExpand_Click()
+  btnBHDTiep_Click()
+  btnBHDVe_Click()
+  btnBuocTheoDoi_Click()
+  btnBuyHour_Click()
+  btnCD2acc_Click()
+  btnCD50acc_Click()
+  btnCD5acc_Click()
+  btnChatDelete_Click()
+  btnChatExpand_Click()
+  btnChatExpand_Click_1()
+  btnChatRecord_Click()
+  btnChayHuongNao_Click()
+  btnCheDoSettings_Click()
+  btnDanhGomQuai_Click()
+  btnDanhTheoAi_Click()
+  btnDanhTheoKey_Click()
+  btnDanhTheoTen_Click()
+  btnDanhTungCon_Click()
+  btnDeleteAOE_Click()
+  btnDiTheoAi_Click()
+  btnDuaHauExpand_Click()
+  btnDuaHauStart_Click()
+  btnEditSkillBuff_Click()
+  btnFacebook_Click()
+  btnGetCurrentPos_Click()
+  btnGiamDinh_Click()
+  btnHoiSucLenBai_Click()
+  btnHoiSucLenBai_EnabledChanged()
+  btnHuyNow_Click()
+  btnItemBanThem_Click()
+  btnItemMuaSua_Click()
+  btnItemMuaThem_Click()
+  btnItemMuaXoa_Click()
+  btnItemTuBan_Click()
+  btnItemUse_Click()
+  btnItemUseExpand_Click()
+  btnKKExpand_Click()
+  btnLaySkillAOE_Click()
+  btnLenBai_Click()
+  btnLinhThuStart_Click()
+  btnListNhat_Click()
+  btnListNhatIgnore_Click()
+  btnListNMBuff_Click()
+  btnListTuHuy_Click()
+  btnLKExpand_Click()
+  btnLoadKhoang_Click()
+  btnLoadScript_Click()
+  btnLuyenKimStart_Click()
+  btnMoiDoi_Click()
+  btnMuaDoExpand_Click()
+  btnMuaKNB_Click()
+  btnMuaKNBExpand_Click()
+  btnMuaNgay_Click()
+  btnNhatBoc_Click()
+  btnNhatBocOff_Click()
+  btnOpenLog_Click()
+  btnPetAOEExpand_Click()
+  btnPetList_Click()
+  btnPhanPKExpand_Click()
+  btnPhatTest2_Click()
+  btnPhatTest3_Click()
+  btnPHLMExpand_Click()
+  btnPhuBanOpen_Click()
+  btnPhuBanRefresh_Click()
+  btnPKEdit_Click()
+  btnPKRemove_Click()
+  btnPKThem_Click()
+  btnPTAcceptList_Click()
+  btnPTBlacklist_Click()
+  btnPTChoVao_Click()
+  btnQ12GroupExpand_Click()
+  btnQ12Mua1H_Click()
+  btnQ12Mua3H_Click()
+  btnQSMDiVe_Click()
+  btnQuaiKoDanh_Click()
+  btnResetGio_Click()
+  btnResetKhoangDuoc_Click()
+  btnScheduler_Click()
+  btnSearchNPC_Click()
+  btnSendChat_Click()
+  btnShutdown_Click()
+  btnSkillBuffDelete_Click()
+  btnSkillBuffEdit_Click()
+  btnSkillBuffExpand_Click()
+  btnSkillBuffThem_Click()
+  btnSkillPhaiExpand_Click()
+  btnSkills_Click()
+  btnSkillsOff_Click()
+  btnSpeedExpand_Click()
+  btnStampX2_Click()
+  btnSuaSkillPlayList_Click()
+  btnTAExpand_Click()
+  btnTanThu_Click()
+  btnTBBExpand_Click()
+  btnTBBStart_Click()
+  btnThemSkill_Click()
+  btnTheoSau_Click()
+  btnTheoSau_Click_1()
+  btnTheoSauOff_Click()
+  btnThuCommonGUI_Click()
+  btnThuGon_Click()
+  btnThuPet_Click()
+  btnThuPetOff_Click()
+  btnTKCEx_Click()
+  btnTKCStart_Click()
+  btnTNChayVe_Click()
+  btnToDoiExpand_Click()
+  btnTrainExpReset_Click()
+  btnTrieuTap_Click()
+  btnTrongTrot_Click()
+  btnTrongTrotExpand_Click()
+  btnTrungAcStart_Click()
+  btnTTNPC1Add_Click()
+  btnTTNPC2Add_Click()
+  btnTuyChonExpand_Click()
+  btnUpdate_Click()
+  btnVeThanhExpand_Click()
+  btnXayDungStart_Click()
+  btnXepTen1_Click()
+  btnXoaDuLieuTN_Click()
+  btnXoaSkillPlayList_Click()
+  btnYTO1h_Click()
+  btnYTO3h_Click()
+  btnYTOExtend_Click_2()
+  BuocDiTheoKey()
+  buộcĐiTheoKeyToolStripMenuItem_Click()
+  buônDưaHấuToolStripMenuItem_Click()
+  button1_Click()
+  button1_Click_1()
+  button10_Click()
+  button2_Click()
+  button3_Click()
+  button3_Click_1()
+  button3_Click_2()
+  button3_Click_3()
+  button3_Click_4()
+  button4_Click()
+  button4_Click_1()
+  button4_Click_2()
+  button5_Click()
+  button5_Click_1()
+  button5_Click_2()
+  button6_Click()
+  button6_Click_1()
+  button8_Click()
+  button8_Click_1()
+  buyHoursBlockToolStripMenuItem_Click()
+  càiTimeAnToàn1pToolStripMenuItem_Click()
+  CalcCheDoDuration()
+  CalcQuestPrice()
+  CaPTDonDame()
+  cầuNguyệnToolStripMenuItem_Click()
+  cầuPhúcToolStripMenuItem_Click()
+  cboABMaps_SelectedIndexChanged()
+  cboATMaps_SelectedIndexChanged()
+  cboBaoRuongMap_SelectedIndexChanged()
+  cboCongSinhSkill_SelectedIndexChanged()
+  cboDHAlertTuu_CheckedChanged()
+  cboDHAutoNV_CheckedChanged()
+  cboDHAutoPick_CheckedChanged()
+  cboDHFromCity_CheckedChanged()
+  cboHuyetTeSkill_SelectedIndexChanged()
+  cboItemMua_SelectedIndexChanged()
+  cboItemTuHuy_CheckedChanged()
+  cboItemUse_DropDown()
+  cboItemUse_MouseDoubleClick()
+  cboKenhChat_SelectedIndexChanged()
+  cboKhoangDuocMaps_SelectedIndexChanged()
+  cboLocDuoc_SelectedIndexChanged()
+  cboPetAOEName_SelectedIndexChanged()
+  cboPetChien_DropDown()
+  cboPetChien_SelectedIndexChanged()
+  cboPetCongSinh_DropDown()
+  cboPetCongSinh_SelectedIndexChanged()
+  cboPetFoodType_SelectedIndexChanged()
+  cboPetFoodType_SelectedIndexChanged_1()
+  cboPetHuyetTe_DropDown()
+  cboPetHuyetTe_SelectedIndexChanged()
+  cboPhuBanPP_SelectedIndexChanged()
+  cboPKSkills_DropDown()
+  cboQ12Xong_SelectedIndexChanged()
+  cboQ1Cau_SelectedIndexChanged()
+  cboSkillBuff_DropDown()
+  cboSkillBuff_SelectedIndexChanged()
+  cboSkills_DropDown()
+  cboSkills_SelectedIndexChanged()
+  cboThanhQuayVe_SelectedIndexChanged()
+  cboThanhQuayVeTxt()
+  cboTKCMaps_SelectedIndexChanged()
+  cboTNFriendItem_SelectedIndexChanged()
+  cboTNMinhItem_SelectedIndexChanged()
+  cboTrainExpMode_SelectedIndexChanged()
+  cboTrainMaps_SelectedIndexChanged()
+  cboTTLoai_SelectedIndexChanged()
+  cboTTTen_SelectedIndexChanged()
+  cboTTThuHoach_CheckedChanged()
+  cboTuBaoBon_SelectedIndexChanged()
+  cboTuDuongCon_SelectedIndexChanged()
+  cboVeThanh_CheckedChanged()
+  cboxABChayTim_CheckedChanged()
+  cboxAnHienGame_CheckedChanged()
+  cboxAOE_CheckedChanged()
+  cboxATAB_CheckedChanged()
+  cboxATRunPP_CheckedChanged()
+  cboxAutoChat_CheckedChanged()
+  cboxAutoPK_CheckedChanged()
+  cboxAutoPTKey_CheckedChanged()
+  cboxBanKinh_CheckedChanged()
+  cboxBHDThoatKhiXong_CheckedChanged()
+  cboxBonHoa_CheckedChanged()
+  cboxBRTLC_CheckedChanged()
+  cboxBRXaPhu_CheckedChanged()
+  cboxBTDPhuVe_CheckedChanged()
+  cboxBTDXaPhu_CheckedChanged()
+  cboxBuffBanThan_CheckedChanged()
+  cboxBuffDongDoi_CheckedChanged()
+  cboxBuffHoTroOnOff_CheckedChanged()
+  cboxBuffPartyPercent_CheckedChanged()
+  cboxBuffPet_CheckedChanged()
+  cboxBuffQuanDoan_CheckedChanged()
+  cboxBuocTheoSat_CheckedChanged()
+  cboxBuonDuaHau_CheckedChanged()
+  cboxCanX2_CheckedChanged()
+  cboxCanX4_CheckedChanged()
+  cboxCaptchaReset_CheckedChanged()
+  cboxCauNguyen_CheckedChanged()
+  cboxCauPhuc_CheckedChanged()
+  cboxChatSavedMsg_CheckedChanged()
+  cboxChayNhanh_CheckedChanged()
+  cboxCheDo_CheckedChanged()
+  cboxChoHoiSinh_CheckedChanged()
+  cboxChoParty_CheckedChanged()
+  cboxCongSinh_CheckedChanged()
+  cboxDanhHoTro_CheckedChanged()
+  cboxDanhQuai_CheckedChanged()
+  cboxDanhTheoKey_CheckedChanged()
+  cboxDebugLog_CheckedChanged()
+  cboxDinhViPhu_CheckedChanged()
+  cboxDiTheoPP_CheckedChanged()
+  cboxDongMon_CheckedChanged()
+  cboxDuaHauCity_SelectedIndexChanged()
+  cboxDuaHauMaps_SelectedIndexChanged()
+  cboxDuY_CheckedChanged()
+  cboxFixKetThanh_CheckedChanged()
+  cboxFullStopNhat_CheckedChanged()
+  cboxFullThungVT_CheckedChanged()
+  cboxGiamDinh_CheckedChanged()
+  cboxGietMucTieu_CheckedChanged()
+  cboxGiuVuKhi_CheckedChanged()
+  cboxGomQuaiKS_CheckedChanged()
+  cboxGomXongVeTam_CheckedChanged()
+  cboxHaiDuoc_CheckedChanged()
+  cboxHelpChat_CheckedChanged()
+  cboxHongQPT_CheckedChanged()
+  cboxHuyetTe_CheckedChanged()
+  cboxHuyNVDanhQuai_CheckedChanged()
+  cboxHuyNVNhatDo_CheckedChanged()
+  cboxIsAcBa_CheckedChanged()
+  cboxIsAcTac_CheckedChanged()
+  cboxIsBachHoaDuyen_CheckedChanged()
+  cboxIsBTD_CheckedChanged()
+  cboxIsDoatBaoRuong_CheckedChanged()
+  cboxIsKhaiKhoang_CheckedChanged()
+  cboxIsLinhThu_CheckedChanged()
+  cboxIsPHLM_CheckedChanged()
+  cboxIsQ1_CheckedChanged()
+  cboxIsQ2_CheckedChanged()
+  cboxIsQSM_CheckedChanged()
+  cboxIsTBB_CheckedChanged()
+  cboxIsTKC_CheckedChanged()
+  cboxIsTrongTrot_CheckedChanged()
+  cboxIsTrungAc_CheckedChanged()
+  cboxIsTuDuongCon_CheckedChanged()
+  cboxIsXayDung_CheckedChanged()
+  cboxIsYTO_CheckedChanged()
+  cboxKhaiKhoang_CheckedChanged()
+  cboxKhoangDuoc_CheckedChanged()
+  cboxKhongResetGio_CheckedChanged()
+  cboxKyCuoc_CheckedChanged()
+  cboxKyCuocNhanh_CheckedChanged()
+  cboxLKTuNhanNV_CheckedChanged()
+  cboxLLTB_CheckedChanged()
+  cboxLLTBNhanh_CheckedChanged()
+  cboxLTNhanVN_CheckedChanged()
+  cboxLuyenKim_CheckedChanged()
+  cboxLuyenKimCham_CheckedChanged()
+  cboxNhanHop_CheckedChanged()
+  cboxNhatHop_CheckedChanged()
+  cboxNhatTuyet_CheckedChanged()
+  cboxNhatTuyetDungIm_CheckedChanged()
+  cboxNMBuff_CheckedChanged()
+  cboxNMBuffBang_CheckedChanged()
+  cboxNMBuffList_CheckedChanged()
+  cboxNMBuffParty_CheckedChanged()
+  cboxNMBuffQuanDoan_CheckedChanged()
+  cboxNMBuffSelectTarget_CheckedChanged()
+  cboxNMBuffSelf_CheckedChanged()
+  cboxNMHoiSinhPT_CheckedChanged()
+  cboxNMPKBuff_CheckedChanged()
+  cboxNMUutienboc_CheckedChanged()
+  cboxNMUutienself_CheckedChanged()
+  cboxNoKS_CheckedChanged()
+  cboxNoKS_CheckedChanged_1()
+  cboxNoTheoSau_CheckedChanged()
+  cboxOnlyPet_CheckedChanged()
+  cboxOnlyTheoKey_CheckedChanged()
+  cboxPassCap2_CheckedChanged()
+  cboxPetAOE_CheckedChanged()
+  cboxPetList_CheckedChanged()
+  cboxPhatQuangPhoChieu_CheckedChanged()
+  cboxPhuBanTuyChinh_CheckedChanged()
+  cboxPhuDaiLy_CheckedChanged()
+  cboxPhuMonPhai_CheckedChanged()
+  cboxPhuQuaDaiLy_CheckedChanged()
+  cboxPhuQuaLD_CheckedChanged()
+  cboxPhuVeThanh_CheckedChanged()
+  cboxPKGiupDoAuto_CheckedChanged()
+  cboxPKThoatGame_CheckedChanged()
+  cboxPKTuVe_CheckedChanged()
+  cboxPMP_CheckedChanged()
+  cboxPTChoVao_CheckedChanged()
+  cboxPTLevel_CheckedChanged()
+  cboxPTYeu_CheckedChanged()
+  cboxQ12Level_CheckedChanged()
+  cboxScheduler_CheckedChanged()
+  cboxSkillOnOff_CheckedChanged()
+  cboxSupportLog_CheckedChanged()
+  cboxTADungPhu_CheckedChanged()
+  cboxTAHoiPhuc_CheckedChanged()
+  cboxTangHinh_CheckedChanged()
+  cboxTANhanNV_CheckedChanged()
+  cboxTanThu_CheckedChanged()
+  cboxTAXaPhu_CheckedChanged()
+  cboxTBBchaynhanh_CheckedChanged()
+  cboxTBBPhiThuy_CheckedChanged()
+  cboxTheoSau_CheckedChanged()
+  cboxThoLinhChau_CheckedChanged()
+  cboxThuHoach_CheckedChanged()
+  cboxThuHoachHoaChinhMinh_CheckedChanged()
+  cboxTKCNhanh_CheckedChanged()
+  cboxTNAlertPK_CheckedChanged()
+  cboxTNFriendGiaHigher_CheckedChanged()
+  cboxTNFullAuto_CheckedChanged()
+  cboxTNMinhGiaHigher_CheckedChanged()
+  cboxTNRunOnly_CheckedChanged()
+  cboxTNTuNhanPhieu_CheckedChanged()
+  cboxTrongHoa_CheckedChanged()
+  cboxTuClickYes_CheckedChanged()
+  cboxTuDongYVaoDoi_CheckedChanged()
+  cboxTuHuyNV_CheckedChanged()
+  cboxTuMuaBan_CheckedChanged()
+  cboxTuNhatVatPham_CheckedChanged()
+  cboxTuTheoDoi_CheckedChanged()
+  cboxTuUpLevel_CheckedChanged()
+  cboxTuVaoPT_CheckedChanged()
+  cboxVeThanhHetThucAn_CheckedChanged()
+  cboxVeThanhKhiFull_CheckedChanged()
+  cboxVIPPM_CheckedChanged()
+  cboxVutDoKhiFull_CheckedChanged()
+  cboxXayDungPhu_CheckedChanged()
+  cboxXDHoiMau_CheckedChanged()
+  cboxXDXaPhu_CheckedChanged()
+  cboxYTOGiaHan_CheckedChanged()
+  ChangeLanguage()
+  chạyThươngNhânToolStripMenuItem_Click()
+  ChayTNHuongNao()
+  CheckAndHideGame()
+  checkBox1_CheckedChanged()
+  checkBox1_CheckedChanged_1()
+  checkBox1_CheckedChanged_2()
+  checkBox1_CheckedChanged_3()
+  checkBox1_CheckedChanged_4()
+  checkBox1_CheckedChanged_5()
+  checkBox2_CheckedChanged()
+  checkBox5_CheckedChanged()
+  chiếnMinhToolStripMenuItem_Click()
+  chọnĐườngDẫnGameexeToolStripMenuItem_Click()
+  chốngLagKhiĐánhSkillToolStripMenuItem_Click()
+  comboBox5_SelectedIndexChanged()
+  côngCụToolStripMenuItem_DropDownOpened()
+  contextProcessList_Opening()
+  contextUserList_Opening()
+  ConvertToVBD()
+  đặgNhập6TàiKhoảnToolStripMenuItem_Click()
+  đạiLýToolStripMenuItem_Click()
+  đăngNhập3TàiKhoảnToolStripMenuItem_Click()
+  đăngNhập9TàiKhoảnToolStripMenuItem_Click()
+  đăngNhậpTấtCảToolStripMenuItem_Click()
+  đăngNhậpToolStripMenuItem_Click()
+  đánhQuanhĐiểmToolStripMenuItem_Click()
+  đánhTựDoToolStripMenuItem1_Click()
+  đặtLịchToolStripMenuItem_Click()
+  diễnĐànGAutoToolStripMenuItem_Click()
+  DisableNhiemVu()
+  DisplayAcBa()
+  DisplayAcTac()
+  DisplayBachDuyenHoa()
+  DisplayDaoBTD()
+  DisplayHaiDua()
+  DisplayKhaiKhoang()
+  DisplayLinhThu()
+  DisplayLuyenKim()
+  DisplayMuaKNB()
+  DisplaySkillList()
+  DisplayTKC()
+  DisplayTrongTrot()
+  DisplayTrungAc()
+  DisplayTuBaoBon()
+  DisplayTuDuongCon()
+  DisplayXayDung()
+  Dispose()
+  đổi10VạnToolStripMenuItem_Click()
+  đổi1VạnToolStripMenuItem_Click()
+  đổiKimTàmTiToolStripMenuItem_Click()
+  đổiKimTinhThạchToolStripMenuItem_Click()
+  đổiMụcTiêuNhanhToolStripMenuItem_Click()
+  đổiThầnBinhPhùTKToolStripMenuItem_Click()
+  đổiTimTàmTiToolStripMenuItem_Click()
+  đóngBăngX2ToolStripMenuItem_Click()
+  dựĐoánTốcĐộTrainToolStripMenuItem_Click()
+  dừngGLoginNgayLậpTứcToolStripMenuItem_Click()
+  dùngKinhMạchNghịchHànhToolStripMenuItem_Click()
+  dừngNhiệmVụToolStripMenuItem_Click()
+  EditSkillList()
+  EnableSkillLVItem()
+  ExitMyAuto()
+  ExtendQ12()
+  ExtendTinhnang()
+  ExtendYTO()
+  facebookFanpageToolStripMenuItem_Click()
+  FightAsParty_CheckedChanged()
+  FillInToolTip()
+  fixLỗiCưỡngChếVNGToolStripMenuItem_Click()
+  frmMain_FormClosed()
+  frmMain_FormClosing()
+  frmMain_KeyDown()
+  frmMain_Load()
+  frmMain_Resize()
+  frmMain_Shown()
+  FuckMeUp()
+  get_lang_aboutAProduct()
+  get_lang_aboutIntroduce()
+  get_lang_infoCannotMove()
+  get_lang_profileTotal()
+  get_lang_Select()
+  get_lang1MoreTime()
+  get_lang1Target()
+  get_langABClass()
+  get_langAboutUs()
+  get_langABPhai()
+  get_langABPhaiLog()
+  get_langABStart()
+  get_langABStop()
+  get_langAcBa()
+  get_langAcBaChayTim()
+  get_langAcceptPT()
+  get_langAcceptPT2()
+  get_langAcceptPTMsg()
+  get_langAccountInUse()
+  get_langAcTac()
+  get_langAcTang()
+  get_langAddBuffName()
+  get_langAddBuffSkill()
+  get_langAIError()
+  get_langAlwaysFollowLead()
+  get_langAppTitle()
+  get_langATStart()
+  get_langATStop()
+  get_langAttack()
+  get_langAttackFollow()
+  get_langAttackFollow2()
+  get_langAttackQuaiError()
+  get_langAttackTeam()
+  get_langAttGather()
+  get_langAutoALTQ()
+  get_langAutoBuyEnough()
+  get_langAutoCheDo()
+  get_langAutoClose()
+  get_langAutoFindPath()
+  get_langAutoFindTLC()
+  get_langAutoFollow()
+  get_langAutoHuyQ()
+  get_langAutoInvitePT()
+  get_langAutoIsFree()
+  get_langAutoIsFreeTitle()
+  get_langAutoJoinPT()
+  get_langAutoKyCuoc()
+  get_langAutoLK()
+  get_langAutoNoInfo()
+  get_langAutoPet()
+  get_langAutoPHLM()
+  get_langAutoPKDisable()
+  get_langAutoQ1()
+  get_langAutoQ2()
+  get_langAutoTKC()
+  get_langAutoTKCNhanh()
+  get_langAutoTrungAc()
+  get_langAutoUseHP()
+  get_langAutoVeThanh()
+  get_langAutoX2()
+  get_langAutoX4()
+  get_langAutoXD()
+  get_langAutoYTO()
+  get_langBachHoaDuyenALTQ()
+  get_langBaoHook()
+  get_langBaoHook2()
+  get_langBaoThread()
+  get_langBatAutoPK()
+  get_langBatDatLich()
+  get_langBHDStart()
+  get_langBHDStop()
+  get_langBKLooting()
+  get_langBlockPT()
+  get_langBlockPT2()
+  get_langBlockPTList()
+  get_langBoDom()
+  get_langBongNhieuMau()
+  get_langBonHoaStart()
+  get_langBonHoaStop()
+  get_langBTDStart()
+  get_langBTDStop()
+  get_langbtnHuyNow()
+  get_langbtnSellNow()
+  get_langBuffPetName()
+  get_langBuffQD()
+  get_langBuffSkillOn()
+  get_langBuyHours()
+  get_langBuyHoursTitle()
+  get_langBuyPetSuppliesError()
+  get_langBuySupplies()
+  get_langBuySuppliesError()
+  get_langBuyToFast()
+  get_langCaiBang()
+  get_langCannotConnectAuto()
+  get_langCannotFindLogFolder()
+  get_langCannotFindWarpingSpell()
+  get_langCannotFindWarpingSpell2()
+  get_langCannotGiftCode()
+  get_langCannotLoadWeb()
+  get_langCannotLogin()
+  get_langCannotMultipleLogin()
+  get_langCannotOffAI()
+  get_langCannotOffBGT()
+  get_langCannotReadInventory()
+  get_langCannotreadlog()
+  get_langCannotSkill()
+  get_langCannotSkill1()
+  get_langCannotSkill2()
+  get_langCannotSkill3()
+  get_langCanWarpSpell()
+  get_langCaoCao()
+  get_langCaptcha()
+  get_langCaptchaAlert()
+  get_langCaptchaRequired()
+  get_langCaptchaTK()
+  get_langCatDang()
+  get_langCauNguyenStart()
+  get_langCauNguyenStop()
+  get_langCauPhucStart()
+  get_langCauPhucStop()
+  get_langcboxBlacklist()
+  get_langcboxPMP()
+  get_langcboxScheduler()
+  get_langcboxTanThu_Tip()
+  get_langChangeDelay()
+  get_langChangeDelay2()
+  get_langCharacter()
+  get_langCharDied()
+  get_langCharDied2()
+  get_langCharDied60s()
+  get_langCharging()
+  get_langChargingTitle()
+  get_langChatDelete()
+  get_langChatLimit()
+  get_langChatLimitTitle()
+  get_langChatRecord()
+  get_langChatTimes()
+  get_langChatTooFast()
+  get_langChatWithItem()
+  get_langChauChau()
+  get_langCheckBlockHour()
+  get_langCheckBlockHourTitle()
+  get_langCheckConnection()
+  get_langCheckConnection2()
+  get_langCheDoAdded()
+  get_langCheDoAmount()
+  get_langCheDoError()
+  get_langCheDoFilterNumbers()
+  get_langCheDoMore()
+  get_langCheDoMore2()
+  get_langCheDoNoGG()
+  get_langCheDoNoGG2()
+  get_langCheDoNoGG3()
+  get_langCheDoStart()
+  get_langCheDoStop()
+  get_langCheDoWarning1()
+  get_langCheDoWarning2()
+  get_langCheDoWarning3()
+  get_langCheVuKhiWarning()
+  get_langCheXTheoYeuCau()
+  get_langChoPT()
+  get_langClickChayDi()
+  get_langClickChayVe()
+  get_langClickFollowAgain()
+  get_langCollapse()
+  get_langCommonGUI()
+  get_langCompeteXBuildingQ()
+  get_langComplete()
+  get_langCompleteAcBa()
+  get_langCompleteAcTac()
+  get_langCompletedPMP()
+  get_langCompletedYTO()
+  get_langCompleteLinhThu()
+  get_langCompleteThienLinh()
+  get_langCompleteXBTD()
+  get_langCompleteXPHLM()
+  get_langCompleteXTDCQ()
+  get_langCompleteXTKC()
+  get_langCraftFinished()
+  get_langCraftFinished2()
+  get_langCraftFinishedOutGame()
+  get_langCraftFinishedShutdown()
+  get_langCSHT()
+  get_langDaHung()
+  get_langDanhHieuError()
+  get_langDatTinhLuyen()
+  get_langDBRStart()
+  get_langDBRStop()
+  get_langDDDH()
+  get_langDDHV()
+  get_langDDPL()
+  get_langDDQDT()
+  get_langDelData()
+  get_langDelDLLError()
+  get_langDelTNPath()
+  get_langDenyPTMsg()
+  get_langDenyPTMsg2()
+  get_langDestroyingItems()
+  get_langDiCanTro()
+  get_langDisableNhiemVu()
+  get_langDisableTinhNang()
+  get_langDisableTinhNangKey()
+  get_langDisconnect50sec()
+  get_langDisconnectAuto()
+  get_langDisconnectCaptcha()
+  get_langDistance()
+  get_langDLCity()
+  get_langDoiLinhHonToaiPhien()
+  get_langDoiPhieuTienVang()
+  get_langDoiTBP()
+  get_langDoiThoiVang()
+  get_langDongBangX2EXP()
+  get_langDongMon()
+  get_langDuaHau()
+  get_langDuongMon()
+  get_langDXNTB()
+  get_langEachHour()
+  get_langEarlyType()
+  get_langEmailWrongFormat()
+  get_langEmailWrongFormatTitle()
+  get_langEmergencyExitPK()
+  get_langEnableAuto()
+  get_langEnableAutoAllAccounts()
+  get_langEnableGiamDinh()
+  get_langErrorAcceptPT()
+  get_langErrorAddingName()
+  get_langErrorAddingPT()
+  get_langErrorBGT3()
+  get_langErrorCheckingPTPos()
+  get_langErrorCheckingPTPos2()
+  get_langErrorCheckInventory()
+  get_langErrorCheckLockKey()
+  get_langErrorCheckPTStatus()
+  get_langErrorEatingHP()
+  get_langErrorEatingMP()
+  get_langErrorFeedingPet()
+  get_langErrorFindingPath()
+  get_langErrorFindingTreasurePath()
+  get_langErrorFoundCau()
+  get_langErrorFoundCauPhuc()
+  get_langErrorFoundMobQ2()
+  get_langErrorGatheringMobs()
+  get_langErrorGetPosBuilding()
+  get_langErrorGettingPetName()
+  get_langErrorGLogin1()
+  get_langErrorGroupingNearstPoint()
+  get_langErrorLookforQuai()
+  get_langErrorLookforQuai2()
+  get_langErrorLookingBag()
+  get_langErrorLookingQuaiPHLM()
+  get_langErrorLoopForPet()
+  get_langErrorLotusBuff()
+  get_langErrorLotusRevive()
+  get_langErrorMsg2Reset()
+  get_langErrorPartyDoST()
+  get_langErrorPathPoint()
+  get_langErrorPlayingPet()
+  get_langErrorPlayingSkills()
+  get_langErrorProcessingPath1()
+  get_langErrorQ12Time()
+  get_langErrorQ2MissingMobs()
+  get_langErrorReadingData2()
+  get_langErrorReadingSkill2()
+  get_langErrorReadingSQL()
+  get_langErrorRemovePath()
+  get_langErrorResetPT()
+  get_langErrorResetString()
+  get_langErrorReturnPet()
+  get_langErrorSavingFile()
+  get_langErrorSotBoc()
+  get_langErrorStartup()
+  get_langErrorTalkNPC()
+  get_langErrorTreasureFinding()
+  get_langErrorTreasureMapQuai()
+  get_langErrorUnhook()
+  get_langErrorUseItemDelay()
+  get_langErrorUsingSpellingLoc()
+  get_langErrorWhileCheckingSkills()
+  get_langErrorWhileDestroyingItems()
+  get_langEventActivated()
+  get_langExistingLogin()
+  get_langExitAuto()
+  get_langExitAutoAuto()
+  get_langExitAutoConfirm()
+  get_langExpFullIn()
+  get_langExtendGUI()
+  get_langExtendQ12()
+  get_langFailToCallTeam()
+  get_langFeatureLimit()
+  get_langFeatureLimitBalance()
+  get_langFeatureUnlock()
+  get_langFightByName()
+  get_langFightDevilRounds()
+  get_langFightRadius()
+  get_langFightTeamLead()
+  get_langFilterMobs()
+  get_langFinishedXRoundQ1()
+  get_langFinishedXRoundQ2()
+  get_langFollowSomeone()
+  get_langForgotPassEmail()
+  get_langFullQ12()
+  get_langfullq12Alert()
+  get_langFullQ12Content()
+  get_langFullQ12Shutdown()
+  get_langFullQ12SitIdle()
+  get_langFullQ12StopAuto()
+  get_langFullQ1ChangeQ2()
+  get_langFullQ1ChuyenQ1()
+  get_langFullThungVT()
+  get_langFullTokenToQ1()
+  get_langFulQ12ThoatGame()
+  get_langGameEXE()
+  get_langGameEXETitle()
+  get_langGao()
+  get_langGatherGroupID()
+  get_langGathering()
+  get_langGetCurrentPos()
+  get_langGiamDinh1()
+  get_langGiamDinhAll()
+  get_langGiamDinhOff()
+  get_langGLoginEmpty()
+  get_langGLoginInputCaptcha()
+  get_langGLoginNhapMa()
+  get_langGLoginOpenGame()
+  get_langGomQuai()
+  get_langGroup1Target()
+  get_langGroupAutoFollow()
+  get_langGroupByName()
+  get_langGroupFightAfterLead()
+  get_langGroupFightByName()
+  get_langGroupGatherMob()
+  get_langGroupID()
+  get_langGroupNoFollow()
+  get_langGroupOffSkills()
+  get_langGroupOnSkills()
+  get_langGroupPickItem()
+  get_langGroupSingleTarget()
+  get_langHanhHuyetTan()
+  get_langHanhKhiTan()
+  get_langHashFileDel()
+  get_langHashFileError()
+  get_langHave6Keys()
+  get_langHaveEnoughKey()
+  get_langHealingList()
+  get_langHetBNM()
+  get_langHetPetFood()
+  get_langHidePet()
+  get_langHidingTime()
+  get_langHoaCai()
+  get_langHoaHachCan()
+  get_langHoanLinhDan()
+  get_langHoatDongPoint1()
+  get_langHoatDongPoint2()
+  get_langHoatHuyetTan()
+  get_langHoDienBao()
+  get_langHoiSucLenBai()
+  get_langHongHungVuong()
+  get_langHongQ12()
+  get_langHookError()
+  get_langHotKeyAuto()
+  get_langHPMPUnderLimit()
+  get_langHuyVatPhamInput()
+  get_langIdleCrafting()
+  get_langIgnoreQ4min()
+  get_langIndexPetError()
+  get_langInputMinutes()
+  get_langInsertMapError()
+  get_langInvalidData()
+  get_langInvalidVersion()
+  get_langInvalidVersionFull()
+  get_langInventoryFull()
+  get_langInventoryFull2()
+  get_langInventoryFull3()
+  get_langInventoryNotEnoughSpace()
+  get_langInvitePT()
+  get_langInvitePTGroupID()
+  get_langIsAttackingYou()
+  get_langItemDestroy()
+  get_langItemHuy()
+  get_langItemLines()
+  get_langItemMuaThem()
+  get_langItemStars()
+  get_langItemToSell()
+  get_langItemToSellName()
+  get_langKeepWeapon()
+  get_langKhaiKhoang()
+  get_langKhuyuChanSau()
+  get_langKhuyuChanTruoc()
+  get_langKichHoatX2EXP()
+  get_langKimSangDuoc()
+  get_langKSMode()
+  get_langLac()
+  get_langLaCayTuVi()
+  get_langLackofFiles1()
+  get_langLatestVersion()
+  get_langLateType()
+  get_langLDCity()
+  get_langLenBai()
+  get_langLimitAccVNG()
+  get_langLimitFreeMode()
+  get_langLiteSupport1Acc()
+  get_langLiteVersionLimit()
+  get_langLKGetPosError()
+  get_langLKRounds()
+  get_langLKStart()
+  get_langLKStop()
+  get_langLLCity()
+  get_langLockedAccount()
+  get_langLockedAccountTitle()
+  get_langLoggingIn()
+  get_langLogIn()
+  get_langLoginError()
+  get_langLoginInvalid()
+  get_langLoiDuLieuAuto()
+  get_langLootingError()
+  get_langLootInList()
+  get_langLootMissing()
+  get_langLowBalance()
+  get_langLowBalanceTitle()
+  get_langLTStart()
+  get_langLTStop()
+  get_langLVCharname()
+  get_langMapDH()
+  get_langMapKH()
+  get_langMapKiemCac()
+  get_langMapNotSupport()
+  get_langMapThaiHo()
+  get_langMapTungSon()
+  get_langMapVLS()
+  get_langMaxExpExtra()
+  get_langMaxExpNeed()
+  get_langMinhGiaog()
+  get_langMinorError()
+  get_langMobName()
+  get_langMoBTD()
+  get_langMoDung()
+  get_langMoreGame()
+  get_langMoreGame2()
+  get_langMoreThanXDays()
+  get_langMuaBlockAccount()
+  get_langMuaBlockBalance()
+  get_langMustBePTKey()
+  get_langMustTOS()
+  get_langMyGameTitle()
+  get_langNameToFollow()
+  get_langNeedBangInfo()
+  get_langNeedConfirm()
+  get_langNeedFiles()
+  get_langNeedOK()
+  get_langNgaMi()
+  get_langNgo()
+  get_langNguDoc()
+  get_langNgungDanhNgay()
+  get_langNguyTongQuanDoThong()
+  get_langNguyTongQuanPhoDoThong()
+  get_langNhanKNB()
+  get_langNhanNLChedo()
+  get_langNhanX2EXP()
+  get_langNhatHopQuaDuaHau()
+  get_langNhatTuyetStart()
+  get_langNhatTuyetStop()
+  get_langNhiemVuHuyItemNhiemVu()
+  get_langNhiemVuHuyItemNhiemVuXong()
+  get_langNhiemVuTanThuDeny()
+  get_langNhiemVuTanThuStart()
+  get_langNhiemVuTanThuStop()
+  get_langNMBuffList()
+  get_langNMBuffList2()
+  get_langNMBuffPetList()
+  get_langNMBuffPhamVi()
+  get_langNMBuffQD()
+  get_langNMStart()
+  get_langNMStop()
+  get_langNoAttackList()
+  get_langNoAttackName()
+  get_langNoBalance()
+  get_langNoBalance2()
+  get_langNoMoreCauNguyen()
+  get_langNoPet()
+  get_langNotEnoughInfo()
+  get_langNotFoundCau()
+  get_langNotFoundChiaNho()
+  get_langNotFoundChiaNho2()
+  get_langNotFoundChiaNho3()
+  get_langNotFoundChiaNho4()
+  get_langNotFoundStr()
+  get_langNotFoundTinhThiet()
+  get_langNotFoundTLC()
+  get_langNotFoundTLCMsg()
+  get_langNotInGame()
+  get_langNotLogin()
+  get_langNotPTKey()
+  get_langNotRightDaTaoDo()
+  get_langNotSupportCrafting()
+  get_langNotSure()
+  get_langNotYet()
+  get_langNPC1ID()
+  get_langNPC1X()
+  get_langNPC1Y()
+  get_langNPC2ID()
+  get_langNPC2X()
+  get_langNPC2Y()
+  get_langNumDelay()
+  get_langOldVersion()
+  get_langOnlineTime()
+  get_langOnOffLooting()
+  get_langOpenLogFile()
+  get_langOpenRuongDo()
+  get_langOutGameDisc()
+  get_langOutOfTokenQ12()
+  get_langOutofTreasureMap()
+  get_langPass2()
+  get_langPass2Warning()
+  get_langPasswordMatching()
+  get_langPasswordMatching2()
+  get_langPasswordWarning()
+  get_langPathPoint()
+  get_langPetAOE()
+  get_langPetAOEError()
+  get_langPetAttack()
+  get_langPetAttackOnlyError()
+  get_langPetBuffName()
+  get_langPetBuffName2()
+  get_langPetCare()
+  get_langPetSkillIndex()
+  get_langPhiThuyMsg1()
+  get_langPhiThuyMsg2()
+  get_langPHLMStart()
+  get_langPHLMStop()
+  get_langPhuBanTitleWarning()
+  get_langPickAllError()
+  get_langPickAMap()
+  get_langPickBuyItems()
+  get_langPickItemList()
+  get_langPickItemList2()
+  get_langPickItemList3()
+  get_langPickItemListIgnore()
+  get_langPickItemListIgnore2()
+  get_langPickItemListIgnore3()
+  get_langPickNPC1()
+  get_langPickNPC2()
+  get_langPickOff()
+  get_langPickPKBlackName()
+  get_langPickPKName()
+  get_langPickTarget()
+  get_langPK2List()
+  get_langPK3List()
+  get_langPKEnable()
+  get_langPKName()
+  get_langPlantingCity()
+  get_langPlantingNPC1()
+  get_langPlantingNPC2()
+  get_langPlantingTime()
+  get_langPlayerName()
+  get_langPlayerPTAccept()
+  get_langPlaySkillYet()
+  get_langPleaseClick()
+  get_langPleaseResetPassword()
+  get_langPMTCity()
+  get_langProcessesDeleted()
+  get_langProductName()
+  get_langProOnly()
+  get_langProStatus()
+  get_langPTAttackKey()
+  get_langQ12AutoExtend()
+  get_langQ12BridgeSetup()
+  get_langQ12Buy1h()
+  get_langQ12Buy3h()
+  get_langQ12BuyHour()
+  get_langQ12ChoPT()
+  get_langQ12Level()
+  get_langQ12NoGG()
+  get_langQ12Question1()
+  get_langQ12Remain()
+  get_langQ12Start()
+  get_langQ12Started()
+  get_langQ1AskGG()
+  get_langQ1AskGG2()
+  get_langQ1AskGG2MoreAcc()
+  get_langQ1Bridge()
+  get_langQ1KetMap()
+  get_langQ1Stop()
+  get_langQ1Warning()
+  get_langQ2Over4min()
+  get_langQ2Question1()
+  get_langQ2Start()
+  get_langQ2Start2()
+  get_langQ2Started()
+  get_langQ2Stop()
+  get_langQ2Warning()
+  get_langQSM()
+  get_langQSMALT_Q()
+  get_langQSMDiVe()
+  get_langQSMErrorData()
+  get_langQSMRemoveQ()
+  get_langQuyLinhHoan()
+  get_langQXDALTQ()
+  get_langQXDErrorPos()
+  get_langQXDRounds()
+  get_langRadius()
+  get_langReadDBError()
+  get_langReceiveTraderLetter()
+  get_langRemainSecond()
+  get_langRemoveBuffSkill()
+  get_langReportBGT()
+  get_langReportBGT2()
+  get_langReportGAuto3()
+  get_langReportGAuto4()
+  get_langReportGAuto5()
+  get_langReportHook2()
+  get_langResetQData()
+  get_langResetTime1()
+  get_langReTranh()
+  get_langRunTrade()
+  get_langSaveFileOK()
+  get_langSaveSuccessfully()
+  get_langSecurePassword1()
+  get_langSellingList()
+  get_langSellItem()
+  get_langSellItemError()
+  get_langSellSupplies()
+  get_langSetGroupID()
+  get_langSetupCD()
+  get_langShutDownPC()
+  get_langShutDownPC2()
+  get_langSingleTarget()
+  get_langSitIdle()
+  get_langSkillOn()
+  get_langSkillPlacement()
+  get_langSMStart()
+  get_langSMStop()
+  get_langSoManyInvalidLogin()
+  get_langStackTrace()
+  get_langStart()
+  get_langStartHealBack()
+  get_langStartHunt()
+  get_langStartLooting()
+  get_langStartMining()
+  get_langStartPK()
+  get_langStartPlanting()
+  get_langStartPlanting2()
+  get_langStartSupBuff()
+  get_langStartUseSkill()
+  get_langStatus()
+  get_langStatusChayTN()
+  get_langStatusDiChuyen()
+  get_langStatusHoiMau()
+  get_langStatusLongMove()
+  get_langStatusMove()
+  get_langStatusMuaDo()
+  get_langStatusNhatBoc()
+  get_langStatusPhuVe()
+  get_langStatusRanh()
+  get_langStatusTungChieu()
+  get_langStatusUnknown()
+  get_langStatusVeThanh()
+  get_langStop()
+  get_langStopAllAct()
+  get_langStopAuto()
+  get_langStopHunt()
+  get_langStopLooting()
+  get_langStopLootingMin()
+  get_langStopMining()
+  get_langStopPK()
+  get_langStopPlanting()
+  get_langStopSupBuff()
+  get_langStopUseSkill()
+  get_langSummonPetError()
+  get_langSuspendAutoAllAccounts()
+  get_langTABocError()
+  get_langTam()
+  get_langTAStart()
+  get_langTAStop()
+  get_langTBBPhiThuyCount()
+  get_langTBBStart()
+  get_langTBBStop()
+  get_langTBBTimes()
+  get_langTCCity()
+  get_langTDCStart()
+  get_langTDCStop()
+  get_langTDDD()
+  get_langTempSuspendAuto()
+  get_langThaCau()
+  get_langThanhQuayVe()
+  get_langTHCTCity()
+  get_langThienLinhALT_Q()
+  get_langThienLong()
+  get_langThienSon()
+  get_langThieuLam()
+  get_langThitNac()
+  get_langThitTuoi()
+  get_langThuGonGUI()
+  get_langThuHoachHoaStart()
+  get_langThuHoachHoaStop()
+  get_langTienHoanhVu()
+  get_langTieuDao()
+  get_langTieuMach()
+  get_langTimeAnGame()
+  get_langTimeby1Min()
+  get_langTimeby5Mins()
+  get_langTimeby60Mins()
+  get_langTimeChin()
+  get_langTimeChin2()
+  get_langTimeoutQ12()
+  get_langTimThuLinhGH()
+  get_langTimThuLinhGH2()
+  get_langTinhLuyen1()
+  get_langTinhTuc()
+  get_langTKCLeftX()
+  get_langTKCRightX()
+  get_langTKCStart()
+  get_langTKCStop()
+  get_langTLCLimitTime()
+  get_langTLKCStart()
+  get_langTLKCStop()
+  get_langTN_inputID()
+  get_langTNModeNoBTTS()
+  get_langToaDoX()
+  get_langToaDoY()
+  get_langTongHop()
+  get_langTOS()
+  get_langTraderAdded()
+  get_langTraderAskGG()
+  get_langTraderClick()
+  get_langTraderReturnLetter()
+  get_langTraderSellReport()
+  get_langTraderStarted()
+  get_langTrainExp()
+  get_langTreasureItemError()
+  get_langTrieuTap()
+  get_langTrongHoaStart()
+  get_langTrongHoaStop()
+  get_langTrongTrot()
+  get_langTrongTrotTip()
+  get_langTuMuaBan()
+  get_langTurnOffAutoThis()
+  get_langTurnOffHunting()
+  get_langTurnOffHuntingAllAccounts()
+  get_langTurnoffLotusBuff()
+  get_langTurnoffLotusBuffAll()
+  get_langTurnOffNhatBoc()
+  get_langTurnOffPickingBoxes()
+  get_langTurnOffTheoSau()
+  get_langTurnOffThuPet()
+  get_langTurnOnAutoThis()
+  get_langTurnonCharacter()
+  get_langTurnOnCharacter2()
+  get_langTurnonHunting()
+  get_langTurnOnHuntingAllAccounts()
+  get_langTurnonLotusBuff()
+  get_langTurnonLotusBuffAll()
+  get_langTurnOnNhatBoc()
+  get_langTurnOnTheoSau()
+  get_langTurnOnThuPet()
+  get_langTuVeThanhHTA()
+  get_langUnderPK()
+  get_langUnknownClase()
+  get_langUpdateInfo()
+  get_langUpdateNow()
+  get_langUsedItem()
+  get_langUsernameWarning()
+  get_langUseTLCtoNPC()
+  get_langVeThanhBalls()
+  get_langVeThanhOutItem()
+  get_langVoDang()
+  get_langVutItem()
+  get_langWaitForTeamMembers()
+  get_langWaringSetup()
+  get_langWarning()
+  get_langWarpToCity()
+  get_langWhileLookingforPT()
+  get_langWillDestroyList()
+  get_langXDStart()
+  get_langXDStop()
+  get_langXongQ1()
+  get_langXongQ1Alert1()
+  get_langXongQ1Alert2()
+  get_langXuatPetNeed()
+  get_langYTOAutoExtend()
+  get_langYTOBought()
+  get_langYTOBuyHour()
+  get_langYTOBuyHour2()
+  get_langYTOErrorTime()
+  get_langYTOGiaHan()
+  get_langYTONgaMi()
+  get_langYTONoGG()
+  get_langYTOQuestion1()
+  get_langYTOQuestion2()
+  get_langYTORemain()
+  get_langYTOStart()
+  get_langYTOStop()
+  get_langYTOTimeout()
+  GetCurrentAccount()
+  GetCurrentAccounts()
+  GetCurrentIsTN()
+  GetCurrentPosMap()
+  GetGamEXEPath()
+  GetGLoginServers()
+  GetGLoginServersMod()
+  GetGLoginServersModv2()
+  GetSessionExpire()
+  GetTTNPC()
+  gLoginMenuItem_Click()
+  groupAcTac_Enter()
+  groupBaoRuong_Enter()
+  groupBox2_Enter()
+  groupBox3_Enter()
+  groupDied_Enter()
+  groupDuaHau_Enter()
+  groupTBB_Enter()
+  HasProLicense()
+  HideMyWindow()
+  hiệnẨnLogToolStripMenuItem_Click()
+  hiệnGameBịMấtToolStripMenuItem_Click()
+  hiệnGameVàThuXuốngTaskbarToolStripMenuItem_Click()
+  hiệnToolStripMenuItem_Click()
+  hoàngToolStripMenuItem_Click()
+  hồiPhụcLênBãiToolStripMenuItem1_Click()
+  hồiPhụcToolStripMenuItem_Click()
+  HoiSucLenBai()
+  hồiSứcLênBãiToolStripMenuItem_Click()
+  hồiSứcMuaBánToolStripMenuItem_Click()
+  HookToProcess()
+  hướngDẫnSửDụngToolStripMenuItem_Click()
+  hủyTấtCảVậtPhẩmNVToolStripMenuItem_Click()
+  hủyVậtPhẩmNVToolStripMenuItem_Click()
+  imgBuyHour_Click()
+  InitializeAccount()
+  InitializeComponent()
+  InMyIgnoredList()
+  InviteParty()
+  itemExit_Click()
+  itemHelp_DropDownOpened()
+  itemRenew_Click()
+  itemSystem_Click()
+  itemSystem_DropDownOpened()
+  itemUserInfo_Click()
+  khoángDượcToolStripMenuItem_Click()
+  khởiĐộngLạiToolStripMenuItem_Click()
+  khôngDùngNgựaToolStripMenuItem_Click()
+  kíchHoạtThẻTặngToolStripMenuItem_Click()
+  kíchHoạtX2ToolStripMenuItem_Click()
+  label30_Click()
+  label35_Click()
+  label36_Click()
+  label4_Click()
+  label43_Click()
+  label44_Click()
+  label46_Click()
+  label48_Click()
+  label5_Click()
+  label75_Click()
+  lạcDươngToolStripMenuItem_Click()
+  LamMoiPathPoint()
+  làmMớiPathpointsToolStripMenuItem_Click()
+  làmNhẹAutotăngDelayToolStripMenuItem_Click()
+  làmNổiCửaSổGameToolStripMenuItem_Click()
+  lamToolStripMenuItem_Click()
+  lâuLanToolStripMenuItem_Click()
+  lblCDTime_Click()
+  lblItems_Click()
+  lblPetAOESkill_Click()
+  lblQ123Timer_Click()
+  lblYTOTimer_Click()
+  leftX_TextChanged()
+  leftY_Enter()
+  leftY_TextChanged()
+  LenBai()
+  lênBãiToolStripMenuItem_Click()
+  lênBãiTrainToolStripMenuItem_Click()
+  lênBãiTrainToolStripMenuItem1_Click()
+  lênNgựaToolStripMenuItem_Click()
+  linhHồnToáiPhiếnToolStripMenuItem_Click()
+  linkLabel1_LinkClicked()
+  linkTabChat_LinkClicked()
+  linkTabSkills_LinkClicked()
+  linkTabThuongNhan_LinkClicked()
+  linkTabUtilities_LinkClicked()
+  lòLyHỏaToolStripMenuItem_Click()
+  lụcToolStripMenuItem_Click()
+  lưuGóiToolStripMenuItem_Click()
+  luyệnKimChậmToolStripMenuItem_Click()
+  luyệnKimToolStripMenuItem_Click()
+  lV2840ToolStripMenuItem_Click()
+  lvAllAccounts_ItemCheck()
+  lvAllAccounts_MouseClick()
+  lvAllAccounts_MouseDoubleClick()
+  lvAllAccounts_MouseDown()
+  lvAllAccounts_MouseMove()
+  lvAllAccounts_MouseUp()
+  lvAllAccounts_SelectedIndexChanged()
+  lvAutoParty_MouseDoubleClick()
+  lvItemKhongBan_DoubleClick()
+  lvItemKhongBan_SelectedIndexChanged()
+  lvItemMua_DoubleClick()
+  lvItemMua_SelectedIndexChanged()
+  lvItemUse_MouseDoubleClick()
+  lvItemUse_SelectedIndexChanged()
+  lvNhatItem_DoubleClick()
+  lvNhatItem_SelectedIndexChanged()
+  lvPKSkills_ItemChecked()
+  lvSkillBuff_ItemCheck()
+  lvSkillBuff_SelectedIndexChanged()
+  lvSkills_ItemCheck()
+  mnuTrayShutdownNoGame_Click()
+  modeBuffSelfOnly_CheckedChanged()
+  modeBuffTungNguoi_CheckedChanged()
+  modeTUNGCON_CheckedChanged()
+  MoiDoiCaNhom()
+  mờiĐộiCảNhómToolStripMenuItem_Click()
+  mờiĐộiTấtCảToolStripMenuItem_Click()
+  MoRongCommonGUI()
+  MoRongForm()
+  mởTàngBảoĐồToolStripMenuItem_Click()
+  mởThêmGameKhiĐăngNhậpToolStripMenuItem_Click()
+  mởThêmgameToolStripMenuItem_Click()
+  mởThêmGameToolStripMenuItem1_Click()
+  mởThêmNhiềuGameToolStripMenuItem_Click()
+  MuaDoDiTrain()
+  muaToolStripMenuItem_Click()
+  MyFormNapThe()
+  MyMemReadParse()
+  MyMuaGioForm()
+  ngânLượngPhiếuTiềnVàngToolStripMenuItem_Click()
+  ngũHànhPhápThiệpToolStripMenuItem_Click()
+  nhận4hX2ToolStripMenuItem_Click()
+  nhậnGameKhóGCafeToolStripMenuItem_Click()
+  nhậnGameMớiToolStripMenuItem_Click()
+  nhậnKNBTiêuPhongTKToolStripMenuItem_Click()
+  nhậnKNBTiêuPhongTKToolStripMenuItem1_Click()
+  nhẫnLễBaoVNGToolStripMenuItem_Click()
+  nhẫnLễBaoVNGToolStripMenuItem1_Click()
+  nhậnNguyênLiệuTiêuPhongTKToolStripMenuItem_Click()
+  nhậnToolStripMenuItem_Click()
+  nhânVậtToolStripMenuItem_Click()
+  nhânVậtToolStripMenuItem1_Click()
+  nhânVậtToolStripMenuItem2_Click()
+  NhiemVuThuBiChienMinh_Setup()
+  notifyIcon_MouseDoubleClick()
+  numAutoChat_KeyPress()
+  numAutoChat_ValueChanged()
+  numBanKinhNhat_KeyPress()
+  numBanKinhNhat_ValueChanged()
+  numBHDBanKinh_ValueChanged()
+  numBHDMax_KeyPress()
+  numBHDMax_ValueChanged()
+  numBuffPartyPercent_KeyPress()
+  numBuffPartyPercent_ValueChanged()
+  numBuffPet_KeyPress()
+  numBuffPet_ValueChanged()
+  numBuffPhamVi_KeyPress()
+  numBuffPhamVi_ValueChanged()
+  numChoHoiSinh_KeyPress()
+  numChoHoiSinh_ValueChanged()
+  numCongSinh_KeyPress()
+  numCongSinh_ValueChanged()
+  numDelay_ValueChanged()
+  numDistance_KeyPress()
+  numDistance_ValueChanged()
+  numericUpDown1_ValueChanged()
+  numFullThung_KeyPress()
+  numFullThung_ValueChanged()
+  numGiuDoDong_KeyPress()
+  numGiuDoDong_ValueChanged()
+  numGiuDoSao_KeyPress()
+  numGiuDoSao_ValueChanged()
+  numGomMode_KeyPress()
+  numGomMode_ValueChanged()
+  numGomQuai_KeyPress()
+  numGomQuai_ValueChanged()
+  numGroupID_KeyPress()
+  numGroupID_ValueChanged()
+  numHPPercent_KeyPress()
+  numHPPercent_ValueChanged()
+  numHuyetTe_KeyPress()
+  numHuyetTe_ValueChanged()
+  numItemMua_ValueChanged()
+  numMPPercent_KeyPress()
+  numMPPercent_ValueChanged()
+  numNgaMyBuff_KeyPress()
+  numNgaMyBuff_ValueChanged()
+  numPetAOEDelay_KeyPress()
+  numPetAOEDelay_ValueChanged()
+  numPetChoi_KeyPress()
+  numPetChoi_ValueChanged()
+  numPetHPPercent_KeyPress()
+  numPetHPPercent_ValueChanged()
+  numPhatQuangDelay_KeyPress()
+  numPhatQuangDelay_ValueChanged()
+  numPKSkill_ValueChanged()
+  numPKThoatGame_KeyPress()
+  numPKThoatGame_ValueChanged()
+  numPTLevel_KeyPress()
+  numPTLevel_ValueChanged()
+  numQ12ChoPT_KeyPress()
+  numQ12ChoPT_ValueChanged()
+  numQ12Level_KeyPress()
+  numQ12Level_ValueChanged()
+  numQSMMax_KeyPress()
+  numRadius_KeyPress()
+  numRadius_ValueChanged()
+  numShutdownH_KeyPress()
+  numShutdownH_ValueChanged()
+  numShutdownM_KeyPress()
+  numShutdownM_ValueChanged()
+  numSkillBuffDelay_ValueChanged()
+  numSkillBuffLength_ValueChanged()
+  numsoHangTrongHoa_KeyPress()
+  numsoHangTrongHoa_ValueChanged()
+  numTheoSau_KeyPress()
+  numTheoSau_ValueChanged()
+  numTNRounds_KeyPress()
+  numTNRounds_ValueChanged()
+  numUpLevel_KeyPress()
+  numUpLevel_ValueChanged()
+  numVeThanhHP_KeyPress()
+  numVeThanhHP_ValueChanged()
+  numVeThanhMP_KeyPress()
+  numVeThanhMP_ValueChanged()
+  NVAcBa()
+  NVAcTac()
+  NVAnGame()
+  NVBachHoaDuyen()
+  NVBonHoa()
+  NVBuonDuaHau()
+  NVCauNguyen()
+  NVCauPhuc()
+  NVGDanhSkillsOff()
+  NVGDanhSkillsOn()
+  NVGNhatBocOff()
+  NVGNhatBocOn()
+  NVGPetOff()
+  NVGPetOn()
+  NVHienGame()
+  NVKhaiKhoangHaiDuoc()
+  NVKyCuoc()
+  NVLayDiemHienTai()
+  NVLinhThu()
+  NVLLTB()
+  NVLuyenKim()
+  NVMoiDoiCaNhom()
+  NVMoTangBaoDo()
+  NVPHLM()
+  NVPMP()
+  NVQ1ToChau()
+  NVQ2ToChau()
+  NVQSuMon()
+  NVResetGioChoi()
+  NVSetDanhTungCon()
+  NVTangKinhCac()
+  NVTanThu()
+  NVThuHoach()
+  NvThuPet()
+  NVThuyLao()
+  NVTrieuTapNhomID()
+  NVTrongHoa()
+  NVTrongTrot()
+  NVTrungAc()
+  NVTuBaoBon()
+  NVTuDuongCon()
+  NVXayDung()
+  NVYenTuO()
+  OpenAutoPK()
+  OpenFrmLicenseNew()
+  OpenHotKeyForm()
+  OpenNewGame()
+  OpenPKForm()
+  OpenTanThuForm()
+  phỉMậtHàmChíTônCHToolStripMenuItem_Click()
+  phímTắtToolStripMenuItem_Click()
+  phímTắtToolStripMenuItem1_Click()
+  phụBảnKéoĐộiToolStripMenuItem_Click()
+  phùĐạiLýToolStripMenuItem_Click()
+  phụngHoàngCổThànhToolStripMenuItem_Click()
+  phụngMinhTrấnToolStripMenuItem_Click()
+  phùVềThànhToolStripMenuItem_Click()
+  picImportFile_Click()
+  pictureBox1_Click()
+  pictureBox2_Click()
+  pMPKhiêuChiếnToolStripMenuItem_Click()
+  pMPSơChiếnToolStripMenuItem_Click()
+  PopulateGroupChat()
+  PopulateGroupDied()
+  PopulateGroupToDoi()
+  PopulateGroupVeThanh()
+  PopulateSkillsToCombo()
+  PopulateTabCoBan()
+  PopulateTabDebug()
+  PopulateTabKyNang()
+  PopulateTabNhiemVu()
+  PopulateTabPhucHoiPet()
+  PopulateTabPK()
+  PopulateTabThuongNhan()
+  PopulateTabTienIch()
+  PopulateTabVatPham()
+  PrePopulateList()
+  ProcessHotKeyMsg()
+  quảnLýProfileToolStripMenuItem_Click()
+  questSưMônToolStripMenuItem_Click()
+  rdioDanhTheoAi_CheckedChanged()
+  rdioDanhTheoKey_CheckedChanged()
+  rdioExitGame_CheckedChanged()
+  rdioGomQuai_CheckedChanged()
+  rdioLenDiemTrain_CheckedChanged()
+  rdioNhatHet_CheckedChanged()
+  rdioNhatList_CheckedChanged()
+  rdioNhatListIgnore_CheckedChanged()
+  rdioTheoSauAiDo_CheckedChanged()
+  rdioTheoSauPT_CheckedChanged()
+  rdioThoatGame_CheckedChanged()
+  rdioTNAutoMua_CheckedChanged()
+  rdioTNTheoChiDinh_CheckedChanged()
+  rdioUongTra_CheckedChanged()
+  ReadDBInformation()
+  ReadMyValueString()
+  RefreshlvItemMua()
+  RefreshlvItemUse()
+  RefreshPathPoints()
+  RemoveListSkill()
+  RemoveTNLabels()
+  resetAutokhiGặpLỗiLạToolStripMenuItem_Click()
+  resetAutoNhânVậtĐangĐượcChọnToolStripMenuItem_Click()
+  resetAutoNhânVậtToolStripMenuItem_Click()
+  resetAutoTrênNhânVậtĐangChọnToolStripMenuItem_Click()
+  resetGiờNgayVNGToolStripMenuItem_Click()
+  ResetPhoBan()
+  ResetSelectAccounts()
+  richChat_TextChanged()
+  richLog_TextChanged()
+  RightX_TextChanged()
+  RightY_TextChanged()
+  RunGameEXE()
+  rươngĐồToolStripMenuItem_Click()
+  SendNamePipesInfo()
+  SendPatchInfo()
+  SetDanhGomQuai()
+  SetDanhQuanhDiem()
+  SetDanhTheoKey()
+  SetDanhTheoTen()
+  SetDanhTungCon()
+  setNhómSốToolStripMenuItem_Click()
+  SetTabHeader()
+  SetTNChayDi()
+  SetTNChayVe()
+  ShutdownNoGame()
+  SkilButtonComparer()
+  SkillButtonComparer2()
+  SkillButtonComparerName()
+  StopAllAction()
+  StripSkillName()
+  sửDụngSkillF1ToolStripMenuItem_Click()
+  tabControl1_DrawItem()
+  tabControl1_SelectedIndexChanged()
+  TaskMoRuong()
+  tắtÂmBáoĐộngToolStripMenuItem_Click()
+  tắtAutoToolStripMenuItem_Click()
+  tắtAutoToolStripMenuItem1_Click()
+  tấtCảmáyCựcMạnhToolStripMenuItem_Click()
+  tắtMáyKhiThoátHếtGameToolStripMenuItem_Click()
+  tắtTấtCảToolStripMenuItem_Click()
+  tắtTheoSauToolStripMenuItem_Click()
+  tắtTheoSauToolStripMenuItem1_Click()
+  tắtToolStripMenuItem_Click()
+  tắtToolStripMenuItem_Click_1()
+  tắtToolStripMenuItem1_Click()
+  tắtToolStripMenuItem2_Click()
+  tboxIDBang_TextChanged()
+  tboxIDFriend_TextChanged()
+  tboxItemKhongBan_TextChanged()
+  TestFeatures()
+  testGameToolStripMenuItem_Click()
+  TestThreadFunction()
+  ThangCheDoBuySlot()
+  thànhBangToolStripMenuItem_Click()
+  theoSauKeyToolStripMenuItem_Click()
+  theoSauKeyToolStripMenuItem1_Click()
+  thiênLongTuếHồngToolStripMenuItem_Click()
+  thiênLongTuếHồngToolStripMenuItem1_Click()
+  thiênThuĐiệnToolStripMenuItem_Click()
+  thiếtLậpToolStripMenuItem_DropDownOpened()
+  thoátGameĐangChọnToolStripMenuItem_Click()
+  thoátGameKhiBịDis3pToolStripMenuItem_Click()
+  thoátToolStripMenuItem_Click()
+  thủBịChiếnMinhToolStripMenuItem_Click()
+  thúcHàCổTrấnToolStripMenuItem_Click()
+  ThuGonCommonGUI()
+  ThuGonForm()
+  thuGToolStripMenuItem_Click()
+  thưHKVDuyTuMộcTàiToolStripMenuItem_Click()
+  thuHoạchToolStripMenuItem_Click()
+  thươngHộiToolStripMenuItem_Click()
+  thửTàiVậnMayToolStripMenuItem_Click()
+  thửTàiVậnMayToolStripMenuItem1_Click()
+  tiềnTrangToolStripMenuItem_Click()
+  tiềnVàngThỏiVàngTKToolStripMenuItem_Click()
+  timeẨnGameToolStripMenuItem_Click()
+  TimerThreadFunction()
+  tip1_Draw()
+  tmerUpdateUI_Tick()
+  tốcĐộTrainToolStripMenuItem_Click()
+  tôChâuToolStripMenuItem_Click()
+  trangChủToolStripMenuItem_Click()
+  triệuTậpCảNhómToolStripMenuItem_Click()
+  triệuTậpCảNhómToolStripMenuItem_Click_1()
+  triệuTậpĐồngĐộiToolStripMenuItem_Click()
+  trồngBónThuHoạchToolStripMenuItem_Click()
+  trồngBónToolStripMenuItem_Click()
+  trồngHoaToolStripMenuItem_Click()
+  trồngThuHoạchToolStripMenuItem_Click()
+  trừngÁcToolStripMenuItem_Click()
+  tựBấmĐồngÝChuyểnCảnhToolStripMenuItem_Click()
+  tụBảoBồnToolStripMenuItem_Click()
+  tựĐăngNhậpToolStripMenuItem_Click()
+  tựĐăngNhậpToolStripMenuItem_DropDownOpened()
+  tựĐồngÝPhùTổĐộiToolStripMenuItem_Click()
+  tuDưỡngConToolStripMenuItem_Click()
+  tựGomCủaSổAutoToolStripMenuItem_Click()
+  tựKếtNốiLạiSau5sToolStripMenuItem_Click()
+  tựMuaCànKhônHồToolStripMenuItem_Click()
+  TurnOnAutoNV()
+  TuyenChienNhanh()
+  txtDanhTheoAi_TextChanged()
+  txtDHBangID_TextChanged()
+  txtID_TextChanged()
+  txtKNB200_TextChanged()
+  txtKNB50_TextChanged()
+  txtKNB500_TextChanged()
+  txtLKMaThanh_TextChanged()
+  txtPassCap2_TextChanged()
+  txtTheoSauName_TextChanged()
+  txtTNFriendGia_TextChanged()
+  txtTNMinhGiaHigher_TextChanged()
+  txtToaDo_TextChanged()
+  txtTTNPC1_ID_TextChanged()
+  txtTTNPC1_X_TextChanged()
+  txtTTNPC1_Y_TextChanged()
+  txtTTNPC2_ID_TextChanged()
+  txtTTNPC2_X_TextChanged()
+  txtTTNPC2_Y_TextChanged()
+  uploadSupportLogToolStripMenuItem_Click()
+  vàoThànhBanToolStripMenuItem_Click()
+  vềChươngTrìnhToolStripMenuItem_Click()
+  vềĐạiLýToolStripMenuItem_Click()
+  vềĐạiLýToolStripMenuItem1_Click()
+  WndProc()
+  xâyDựngToolStripMenuItem_Click()
+  xếpSkillTheoTênToolStripMenuItem_Click()
+  xóaBảngHashToolStripMenuItem_Click()
+  xóaDanhSáchProcessToolStripMenuItem_Click()
+  xóaTọaĐộTrồngToolStripMenuItem_Click()
+  xuốngNgựaToolStripMenuItem_Click()
+
+=== SmartBot.AutoAccount ===
+-- Fields --
+  _isAIEnabled : System.Boolean
+  <Email>k__BackingField : System.String
+  <IsLicensed>k__BackingField : System.Boolean
+  <IsMainDisplayed>k__BackingField : System.Boolean
+  <LoginID>k__BackingField : System.String
+  <Password>k__BackingField : System.Security.SecureString
+  <SystemID>k__BackingField : System.String
+  ActiveBocItemsInstance : SmartBot.ActiveBocItems
+  AIThread : System.Threading.Thread
+  AutoProfile : SmartBot.LoginProfileClass
+  BGThread : System.Threading.Thread
+  CityList : System.Collections.Generic.List`1[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  eatHPStamp : System.Int64
+  eatMPStamp : System.Int64
+  firstGame : System.Boolean
+  GCTimeStamp : System.Diagnostics.Stopwatch
+  IsMainScript : System.Boolean
+  lvItem : System.Windows.Forms.ListViewItem
+  MyArmy : SmartBot.ArmyClass
+  MyBoc : SmartBot.BocClass
+  MyFlag : SmartBot.MyFlagClass
+  MyInventory : SmartBot.InventoryClass
+  MyParty : SmartBot.PartyClass
+  MyPet : SmartBot.PetClass
+  MyPlayers : SmartBot.PlayerInfo
+  MyQuai : SmartBot.QuaiClass
+  Myself : SmartBot.MainPlayerClass
+  MySkills : SmartBot.SkillsClass
+  NPCNhiemVu : System.Collections.Generic.List`1[[SmartBot.AutoAccount+NPCNhiemVuClass, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  PetFeedStamp : System.Int64
+  RingBoc : SmartBot.RingBocBuffer
+  RingHK : SmartBot.RingHKBuffer
+  RingMsg : SmartBot.RingMsgBuffer
+  RingNguoi : SmartBot.RingNguoiBuffer
+  RingQuai : SmartBot.RingQuaiBuffer
+  ScriptEngine : SmartBot.GScriptEngine
+  ScriptEngine2 : SmartBot.GScriptEngine
+  Settings : SmartBot.AutoSettings
+  Target : SmartBot.TargetProcess
+  tempBocShowID : System.Int32
+  thocbocFlag : System.Int32
+  TNNPCShopInstance : System.Collections.Generic.List`1[[SmartBot.TNNPCShopItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  UpdateLocker : System.Object
+-- Properties --
+  Email : System.String
+  IsAIEnabled : System.Boolean
+  IsLicensed : System.Boolean
+  IsMainDisplayed : System.Boolean
+  LoginID : System.String
+  Password : System.Security.SecureString
+  SystemID : System.String
+-- Methods --
+  <AIThreadFunction>b__3d()
+  <AIThreadFunction>b__3e()
+  <AIThreadFunction>b__3f()
+  <AIThreadFunction>b__40()
+  <AIThreadFunction>b__41()
+  <AIThreadFunction>b__42()
+  <AIThreadFunction>b__43()
+  <AIThreadFunction>b__44()
+  <AIThreadFunction>b__45()
+  <AIThreadFunction>b__46()
+  <AIThreadFunction>b__47()
+  <AIThreadFunction>b__48()
+  <AIThreadFunction>b__49()
+  <AIThreadFunction>b__4a()
+  <AIThreadFunction>b__4b()
+  <AIThreadFunction>b__4c()
+  <AIThreadFunction>b__4d()
+  <NhiemVuDietGon>b__15()
+  <NhiemVuTruHai>b__17()
+  AddLockInt()
+  AddNPCNameToArray()
+  AdjustDelay()
+  AdjustShootList()
+  AIActionSet()
+  AIDanhQuai()
+  AIThreadFunction()
+  AttackPlayer()
+  AttackQuai()
+  auto_paths_fix()
+  AutoAcceptPTInvite()
+  AutoInsertMap()
+  AutoIsLongMove()
+  AutoPartyList_OnAdd()
+  AutoPartyList_OnRemove()
+  BackToTrainSpot()
+  BanDoChoNPC()
+  BanRacNPC()
+  BGHandler()
+  BuffAPerson()
+  BuffHoTro()
+  BuffNPC()
+  BuyKNBItem()
+  BuyListItemKNB()
+  CalcNearPoint()
+  CalcNearPointForOutMap()
+  CalcTimeOut()
+  CalculateBestPath()
+  CallAcceptPartyFollowClick()
+  CallAcceptPartyInvite()
+  CallAddPetPoint()
+  CallAdjustLock()
+  CallAttackTarget()
+  CallAttackTargetFast()
+  CallAttackTargetPacket()
+  CallAttackTargetPacketFast()
+  CallAutoMoveToTarget()
+  CallBringWindowUp()
+  CallBuyItemPacket()
+  CallBuyTN()
+  CallChoVaoPT()
+  CallClearBoc()
+  CallClearInvite()
+  CallClearNhiemVuData()
+  CallClickAcceptBoxDaiLy()
+  CallClickCheDo()
+  CallClickItemInventory()
+  CallClickOpenInventory()
+  CallClickRuongTrongKho()
+  CallClickSkillMenu()
+  CallClickTabInventory()
+  CallConfirmTrungAc()
+  CallDanhHieuOnOff()
+  CallDenyPartyInvite()
+  CallDuaHauConfirm()
+  CallEnableThread()
+  CallEnterReconnect()
+  CallFeedMyActivePet()
+  CallFeedMyActivePetLUA()
+  CallFeedMyPet()
+  CallGetMemAlloc()
+  CallGetTargetID()
+  CallGetVIPdll()
+  CallHideWindow()
+  CallHoiSinh()
+  CallHuyItemNhiemVu()
+  CallInMapMove()
+  CallInterfaceClick()
+  CallInventoryItemDetail()
+  CallInviteParty()
+  CallJoinItemPacket()
+  CallKhinhCongPacket()
+  CallKhongChoVaoPT()
+  CallKNBTab()
+  CallLeavePT()
+  CallLenNgua()
+  CallMoPass2()
+  CallMoPass2Ruong()
+  CallMounting()
+  CallMoveFlashPos()
+  CallMoveTo()
+  CallMuaKNB()
+  CallNhanNhiemVu()
+  CallNPCSellItem()
+  CallOutGame()
+  CallOutMapMove()
+  CallPartyFollowMe()
+  CallPetSure()
+  CallPetXuatChien()
+  CallPhatTest()
+  CallPhatTest2()
+  CallPhatTest3()
+  CallPhuOrGoHome()
+  CallPickAllItems()
+  CallPickAllItemsList()
+  CallPickItemPacket()
+  CallPickTheoDanhSach()
+  CallPlayMyPet()
+  CallQuestItemChoice()
+  CallRemoveInventoryItem()
+  CallRemovePartyFollow()
+  CallRemovePartyFollowSafe()
+  CallRequestPartyFollow()
+  CallResetAutoMove()
+  CallResetInformation()
+  CallResetNhiemVuData()
+  CallResetPacketRing()
+  CallRunSkill()
+  CallSelectTarget()
+  CallSelectTargetOfTarget()
+  CallSellTN()
+  CallSendAcceptPTAsk()
+  CallSendAdsPM()
+  CallSendChatGroupID()
+  CallSendDisconnect()
+  CallSendMessage()
+  CallSendPass2()
+  CallSendPortalConfirmation()
+  CallSendPortalConfirmationClick()
+  CallSendSavedChat()
+  CallServerClick()
+  CallServerClickTK()
+  CallSetChatRecordFlag()
+  CallSetIsInGame()
+  CallSetupAutoMove()
+  CallSetUpNhiemVuData()
+  CallSoiItemOnOff()
+  CallSplitItemPacket()
+  CallStartAutoMoveClick()
+  CallStartPortalMove()
+  CallStringWithEnv()
+  CallTalkNPC()
+  CallTalkNPCAdv()
+  CallTalkNPCByPos()
+  CallTalkNPCByPos2()
+  CallTalkNPCQuest()
+  CallTangHinh()
+  CallThoatXac()
+  CallThocBocFunc()
+  CallThocBocPacket()
+  CallThocBocPacketNow()
+  CallThuPet()
+  CallToggleMission()
+  CallTraNhiemVu()
+  CallTransferPTKey()
+  CallTuyenChien()
+  CallUpdateHotKey()
+  CallUpLevelPacket()
+  CallUseItem()
+  CallXinVaoParty()
+  CallXuongNgua()
+  CanAction()
+  CanAttack()
+  CanAttackCheckValue()
+  CheckIgnoredArea()
+  CheckMemberDistance()
+  CheckMemberGPS()
+  CheckMemberRangeMin()
+  CheckNeedToBuy()
+  CheckPickStuck()
+  CheckQuaiPos0()
+  CheckThuHoach()
+  CheckToBuyItem()
+  CheckXayDungQ()
+  CleanUpInventory()
+  ClearPickedBocList()
+  CreatePseudo()
+  CustomSleep()
+  DanhQuaiPhuBan()
+  DisconnectGame()
+  DiTimBauVat()
+  DiXaPhu()
+  DoSomeThingDLL()
+  DungPhuWithMap()
+  ForceHoiMau()
+  ForcePartyFollow()
+  FuncAnHPMP()
+  FuncHuyItem()
+  FuncNgaMySupport()
+  FuncPetSupport()
+  get_Email()
+  get_IsAIEnabled()
+  get_IsLicensed()
+  get_IsMainDisplayed()
+  get_LoginID()
+  get_Password()
+  get_SystemID()
+  GetDVPDetails()
+  GetKhinhCongID()
+  GetMyExitXY()
+  GetPetFoodRange()
+  GetRunDelay()
+  GetThanhBangID()
+  GiamDinhThungDo()
+  GivePetToNPC()
+  GoToBang()
+  GoToMyBang()
+  GoToMyPos()
+  HandleGLogin()
+  HasActivePet()
+  HasPK()
+  HuyNhiemVu()
+  InitializeMethods()
+  InventorySearch()
+  InventorySearchByRange()
+  IsInCity()
+  isInDiaPhu()
+  IsInPhai()
+  IsInPhaiMap()
+  IsInPhaiPhuBan()
+  IsMoveStuck()
+  IsNhatBoc()
+  IsNPC()
+  IsNPC2()
+  IsPartyKey()
+  IsPartyKeyAlone()
+  IsPartyKeyInt()
+  IsPet()
+  IsPlayer()
+  isPlayerChinhXac()
+  isSkillNguTong()
+  IsThanhBangID()
+  isThisMyFriend()
+  isThisMyFriendbyName()
+  isTrangBiItem()
+  JoinMyItem()
+  KhaiKhoangHaiDuoc()
+  killNPCQuest()
+  ListItemNhatIgnore_OnAdd()
+  ListItemNhatIgnore_OnRemove()
+  ListItemToBuy_OnAdd()
+  ListItemToBuy_OnRemove()
+  ListItemToUse_OnAdd()
+  ListItemToUse_OnRemove()
+  ListScheduler_OnAdd()
+  ListScheduler_OnRemove()
+  LoadPathPoint()
+  Loadphubanpp()
+  LongMoveTrigger()
+  LureQuai()
+  MoveAttackScript()
+  MoveHaiDuocScript()
+  MoveTalkNPCByNameScript()
+  MoveTalkNPCScript()
+  MoveToScript()
+  MoveWithinMapFromLong()
+  MuaDoDiTrain()
+  MyMemReadParseCN()
+  NgaMiBuffPet()
+  NgaMiBuffSelf()
+  NhanQuaGame()
+  NhanQuestDuaHau()
+  NhatBoc()
+  NhiemVuAcTac()
+  NhiemVuBachHoaDuyen()
+  NhiemVuBonHoa()
+  NhiemVuBuonDuaHau()
+  NhiemVuCauNguyen()
+  NhiemVuCauPhuc()
+  NhiemVuCheDo()
+  NhiemVuCheDo_New()
+  NhiemVuDaoBTD()
+  NhiemVuDietGon()
+  NhiemVuDoatBaoRuong()
+  NhiemVuDoiChiTonCH()
+  NhiemVuDoiKimTamTi()
+  NhiemVuDoiKimTinhThach()
+  NhiemVuDoiLinhHonToaiPhien()
+  NhiemVuDoiPhieuTienVang()
+  NhiemVuDoiThanBinhPhu()
+  NhiemVuDoiThoiVang()
+  NhiemVuHuyItemNhiemVu()
+  NhiemVuKyCuoc()
+  NhiemVuLinhThu()
+  NhiemVuLLTamBao()
+  NhiemVuLoLyHoa()
+  NhiemVuLuyenKim()
+  NhiemVuMuaKNB()
+  NhiemVuNguHanhPhapThiep()
+  NhiemVuNhanBongCauPhuc()
+  NhiemVuNhanLeBao()
+  NhiemVuNhanX2EXP()
+  NhiemVuNhatTuyet()
+  NhiemVuPMP()
+  NhiemVuSuMon()
+  NhiemVuTangKinhCac()
+  NhiemVuTanThu()
+  NhiemVuTBB()
+  NhiemVuThienLongTueHong()
+  NhiemVuThuBiChienMinh()
+  NhiemVuThuHoachHoa()
+  NhiemVuThuTaiVanMay()
+  NhiemVuThuyLao()
+  NhiemVuTrongHoa()
+  NhiemVuTruHai()
+  NhiemVuTrungAc()
+  NhiemVuTuDuongCon()
+  NhiemVuXayDung()
+  NhiemVuYTO()
+  NMNeedSelfBuff()
+  NotTransitioning()
+  nowStamp()
+  OpenKNBShop()
+  PacketInfoGetPos()
+  PacketInfoGetXY()
+  PetCongSinh_HuyetTe()
+  PhuBanATAB()
+  PhuBanDacBiet()
+  PhuBanTangKinhCac()
+  PhuBanYTO()
+  PhucHoiSkillNM()
+  PhungHoangLangMo()
+  PickAllBoc()
+  PickBuffPerson()
+  PickupItems()
+  PKBangList_OnAdd()
+  PKBangList_OnRemove()
+  PKBlackList_OnAdd()
+  PKBlackList_OnRemove()
+  PKPlayerList_OnAdd()
+  PKPlayerList_OnRemove()
+  PlayCaptchaSound()
+  PlayMyLockSkill()
+  PlayMySkill()
+  PlayPetAOE()
+  PleaseUnhook()
+  PointComparison()
+  ProcessCaptcha()
+  ProcessLongMove()
+  ProcessPartyGrouping()
+  ProcessRegularMove()
+  PTBlacklist_OnAdd()
+  PTBlacklist_OnRemove()
+  QuaiNoAttackList_OnAdd()
+  QuaiNoAttackList_OnRemove()
+  RefreshItemInfo()
+  RefreshTNMenu()
+  RemovePartyFollowForce()
+  ResetBoc()
+  ResetBocPre()
+  ResetEventString()
+  ResetJustWarped()
+  ResetMoveStuckFlag()
+  ResetPacketMsg()
+  ResetTimeAdvanced()
+  ResetTNPrices()
+  ResetXYnow()
+  RunningQuest()
+  RunningTrade()
+  SafeToMove()
+  SaveIntList()
+  SaveListItemToBuy()
+  SaveListItemToUse()
+  SaveSchedulerEventList()
+  SaveSkillList()
+  SaveStringList()
+  SaveWindowHandle()
+  SearchDVP()
+  SearchItemIventory()
+  SearchNPCByName()
+  SearchNPCByPos()
+  SearchQuai()
+  SearchQuaiByInput()
+  SearchTLC()
+  SendPacket()
+  SendPatchInfoPattern()
+  set_Email()
+  set_IsAIEnabled()
+  set_IsLicensed()
+  set_IsMainDisplayed()
+  set_LoginID()
+  set_Password()
+  set_SystemID()
+  SetDLLValue()
+  SetJustWarpedFlag()
+  SetTimeAnToan()
+  SkillBuffList_OnAdd()
+  SkillBuffList_OnRemove()
+  SkillPKList_OnAdd()
+  SkillPKList_OnRemove()
+  SkillPlayList_OnAdd()
+  SkillPlayList_OnRemove()
+  StopAttackNow()
+  SwapScriptEngine()
+  TheoSauAiDo()
+  ThuHoachAction()
+  ThungDo_MuaBanItem()
+  TimQuaiPhuBan()
+  TimQuaiTheoID()
+  TimQuaiXungQuanh()
+  TrieuTapToQuestPoint()
+  TrongTrot()
+  TrongTrotAction()
+  VatPhamQuy()
+  VeThanhMuaDo()
+  WaitForConditionInt()
+  WaitPacketMsg()
+  WaitPartyFull()
+  waitQuestFrameShow()
+  WantMoveNow()
+  WarpingToCity()
+  whileSleep()
+  WriteFuncParams()
+
+=== SmartBot.PetClass ===
+-- Fields --
+  _AllInformationLoaded : System.Boolean
+  _AlwaysActivePetName : System.String
+  _CharDBID : System.Int32
+  _CongSinhPetName : System.String
+  _HuyetTePetName : System.String
+  ActivePetDBID : System.Int32
+  ActivePetGuidID : System.Int32
+  AllPets : System.Collections.Generic.List`1[[SmartBot.SinglePetClass, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  btnThuPetStamp : System.Int64
+  ClassSize : System.Int32
+  CongSinhTimeStamp : System.Int32
+  flagAllowPet : System.Boolean
+  HuyetTeTimeStamp : System.Int32
+  localTarget : SmartBot.TargetProcess
+  NoToy : System.Boolean
+  NoToyStamp : System.Int64
+  PetAction : SmartBot.AllEnums+PetActions
+  PetAOENeed : System.Boolean
+-- Properties --
+  ActivePetID : System.Int32
+  ActivePetIndex : System.Int32
+  AllInformationLoaded : System.Boolean
+  AlwaysActivePetDBID : System.Int32
+  AlwaysActivePetGuidID : System.Int32
+  AlwaysActivePetName : System.String
+  CharDBID : System.Int32
+  CongSinhPetName : System.String
+  HuyetTePetName : System.String
+-- Methods --
+  EverythingOK()
+  get_ActivePetID()
+  get_ActivePetIndex()
+  get_AllInformationLoaded()
+  get_AlwaysActivePetDBID()
+  get_AlwaysActivePetGuidID()
+  get_AlwaysActivePetName()
+  get_CharDBID()
+  get_CongSinhPetName()
+  get_HuyetTePetName()
+  GetPetByDBID()
+  GetPetByName()
+  GetPetDBIDFromName()
+  GetPetGuidIDFromName()
+  GetPetIDFromName()
+  GetPetNameFromDBID()
+  GetTableName()
+  Initialize()
+  SaveSingleSetting()
+  set_AllInformationLoaded()
+  set_AlwaysActivePetName()
+  set_CharDBID()
+  set_CongSinhPetName()
+  set_HuyetTePetName()
+
+=== SmartBot.LoginProfileClass ===
+-- Fields --
+  _AIEnabled : System.Boolean
+  _captchaCode : System.String
+  _charName : System.String
+  _gamePath : System.String
+  _gameStart : System.Boolean
+  _imgCaptcha : System.Drawing.Image
+  _minorServer : System.String
+  _nph : System.String
+  _refAccount : SmartBot.AutoAccount
+  _server : System.String
+  _username : System.String
+  clickCaptchaStamp : System.Int64
+  flagAI : System.Int32
+  GameHash : System.String
+  InvalidPassword : System.Boolean
+  IsAssigned : System.Boolean
+  IsHandled : System.Boolean
+  JustOpen : System.String
+  NeedHandle : System.Boolean
+  Password : System.Security.SecureString
+  ProcessID : System.Int32
+  PropertyChanged : System.ComponentModel.PropertyChangedEventHandler
+  retries : System.Int32
+  retriesStamp : System.Int64
+  stampOpenGame : System.Int64
+-- Properties --
+  AIEnabled : System.Boolean
+  captchaCode : System.String
+  CharName : System.String
+  GamePath : System.String
+  GameStarted : System.Boolean
+  imgCaptcha : System.Drawing.Image
+  MinorServer : System.String
+  NPH : System.String
+  NPHShortName : System.String
+  RefAutoAccount : SmartBot.AutoAccount
+  Server : System.String
+  Username : System.String
+-- Methods --
+  <NotifyPropertyChanged>b__0()
+  add_PropertyChanged()
+  get_AIEnabled()
+  get_captchaCode()
+  get_CharName()
+  get_GamePath()
+  get_GameStarted()
+  get_imgCaptcha()
+  get_MinorServer()
+  get_NPH()
+  get_NPHShortName()
+  get_RefAutoAccount()
+  get_Server()
+  get_Username()
+  LoginProfileClass_PropertyChanged()
+  NotifyPropertyChanged()
+  RefreshItem()
+  remove_PropertyChanged()
+  set_AIEnabled()
+  set_captchaCode()
+  set_CharName()
+  set_GamePath()
+  set_GameStarted()
+  set_imgCaptcha()
+  set_MinorServer()
+  set_NPH()
+  set_RefAutoAccount()
+  set_Server()
+  set_Username()
+
+=== SmartBot.AutoSettings ===
+-- Fields --
+  _AfterDeathSetting : SmartBot.AllEnums+AfterDeathSettings
+  _AllInformationLoaded : System.Boolean
+  _AutoChatContent : System.String
+  _AutoPartyList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _cboATMaps : System.Int32
+  _cboBaoRuongMap : System.Int32
+  _cboCheDoDTD : System.String
+  _cboCheDoMap : System.Int32
+  _cboCheDoXong : System.String
+  _cboDHAlertTuu : System.Boolean
+  _cboDHAutoNV : System.Boolean
+  _cboDHAutoPick : System.Boolean
+  _cboDHFromCity : System.Boolean
+  _cboItemCheDo : System.String
+  _cboItemTuHuy : System.Boolean
+  _cboKenhChat : System.Int32
+  _cboLocDuoc : System.String
+  _cboPetFoodType : System.Int32
+  _cboQ12Xong : System.String
+  _cboQ1Cau : System.String
+  _cboTKCMaps : System.Int32
+  _cboTNFriendItem : System.Int32
+  _cboTNMinhItem : System.Int32
+  _cboTNTuNhanPhieu : System.Boolean
+  _cboTrainExpMode : System.Int32
+  _cboTTThuHoach : System.Boolean
+  _cboTuBaoBon : System.Int32
+  _cboTuDuongCon : System.Int32
+  _cboxAOE : System.Boolean
+  _cboxBanChoNPC : System.Boolean
+  _cboxBanKinh : System.Boolean
+  _cboxBHDThoatKhiXong : System.Boolean
+  _cboxBlacklist : System.Boolean
+  _cboxBRTLC : System.Boolean
+  _cboxBRXaPhu : System.Boolean
+  _cboxBTDPhuVe : System.Boolean
+  _cboxBTDXaPhu : System.Boolean
+  _cboxBuffHoTroOnOff : System.Boolean
+  _cboxBuffPet : System.Boolean
+  _cboxBuffQuanDoan : System.Boolean
+  _cboxCanX2 : System.Boolean
+  _cboxCanX4 : System.Boolean
+  _cboxCaptchaReset : System.Boolean
+  _cboxChoHoiSinh : System.Boolean
+  _cboxChoParty : System.Boolean
+  _cboxCongSinh : System.Boolean
+  _cboxDanhHoTro : System.Boolean
+  _cboxDanhQuai : System.Boolean
+  _cboxDanhTheoAi : System.Boolean
+  _cboxDanhTheoKey : System.Boolean
+  _cboxDiTheoPP : System.Boolean
+  _cboxDongMon : System.Boolean
+  _cboxDuaHauCity : System.Int32
+  _cboxDuaHauMaps : System.Int32
+  _cboxDuY : System.Boolean
+  _cboxFullStopNhat : System.Boolean
+  _cboxFullThungVE : System.Boolean
+  _cboxGiu2DongTM : System.Boolean
+  _cboxGiuVuKhi : System.Boolean
+  _cboxHaiDuoc : System.Boolean
+  _cboxHelpChat : System.Boolean
+  _cboxHongQPT : System.Boolean
+  _cboxHuyCheDo : System.Boolean
+  _cboxHuyetTe : System.Boolean
+  _cboxHuyNLThua : System.Boolean
+  _cboxHuyNVDanhQuai : System.Boolean
+  _cboxHuyNVNhatDo : System.Boolean
+  _cboxKhaiKhoang : System.Boolean
+  _cboxKhongResetGio : System.Boolean
+  _cboxKyCuocNhanh : System.Boolean
+  _cboxLKTuNhanNV : System.Boolean
+  _cboxLLTBNhanh : System.Boolean
+  _cboxLTNhanVN : System.Boolean
+  _cboxNhanHop : System.Boolean
+  _cboxNhatHop : System.Boolean
+  _cboxNhatTuyetDungIm : System.Boolean
+  _cboxNMBuff : System.Boolean
+  _cboxNMBuffBang : System.Boolean
+  _cboxNMBuffList : System.Boolean
+  _cboxNMBuffQuanDoan : System.Boolean
+  _cboxNMHoiSinhPT : System.Boolean
+  _cboxNMPKBuff : System.Boolean
+  _cboxNMUutienboc : System.Boolean
+  _cboxNMUutienself : System.Boolean
+  _cboxOnlyPet : System.Boolean
+  _cboxPassCap2 : System.Boolean
+  _cboxPetAOE : System.Boolean
+  _cboxPetList : System.Boolean
+  _cboxPhuQuaDaiLy : System.Boolean
+  _cboxPhuQuaLD : System.Boolean
+  _cboxPhuVeThanh : System.Boolean
+  _cboxPKAnyOne : System.Boolean
+  _cboxPKBangList : System.Boolean
+  _cboxPKNgaMyFirst : System.Boolean
+  _cboxPKPlayerList : System.Boolean
+  _cboxPKThieuLamLast : System.Boolean
+  _cboxPKThoatGame : System.Boolean
+  _cboxPKTuVe : System.Boolean
+  _cboxPTChoVao : System.Boolean
+  _cboxPTLevel : System.Boolean
+  _cboxSkillOnOff : System.Boolean
+  _cboxTADungPhu : System.Boolean
+  _cboxTAHoiPhuc : System.Boolean
+  _cboxTANhanNV : System.Boolean
+  _cboxTAXaPhu : System.Boolean
+  _cboxTBBchaynhanh : System.Boolean
+  _cboxTBBPhiThuy : System.Boolean
+  _cboxTheoSau : System.Boolean
+  _cboxThoLinhChau : System.Boolean
+  _cboxThuHoachHoaChinhMinh : System.Boolean
+  _cboxTiepTucNhiemVuNgay : System.Boolean
+  _cboxTKCNhanh : System.Boolean
+  _cboxTNAlert : System.Boolean
+  _cboxTNAlertPK : System.Boolean
+  _cboxTNChayNhanh : System.Boolean
+  _cboxTNFriendGiaHigher : System.Boolean
+  _cboxTNFullAuto : System.Boolean
+  _cboxTNMinhGiaHigher : System.Boolean
+  _cboxTuClickYes : System.Boolean
+  _cboxTuHuyNV : System.Boolean
+  _cboxTuMuaBan : System.Boolean
+  _cboxTuNhatVatPham : System.Boolean
+  _cboxTurboMode : System.Boolean
+  _cboxTuUpLevel : System.Boolean
+  _cboxTuVaoPT : System.Boolean
+  _cboxVeThanhHetBNM : System.Boolean
+  _cboxVeThanhHetMau : System.Boolean
+  _cboxVeThanhHetThucAn : System.Boolean
+  _cboxVeThanhKhiFull : System.Boolean
+  _cboxVutDoKhiFull : System.Boolean
+  _cboxXayDung : System.Boolean
+  _cboxXayDungPhu : System.Boolean
+  _cboxXDHoiMau : System.Boolean
+  _cboxXDXaPhu : System.Boolean
+  _CenterX : System.Double
+  _CenterY : System.Double
+  _CharDBID : System.Int32
+  _ChatAlert : System.Boolean
+  _Diameter3 : System.Double
+  _FightMode : SmartBot.AllEnums+FightingModes
+  _FixLoiCuongChe : System.Boolean
+  _HealMapID : System.Int32
+  _KhoangDuocMapID : System.Int32
+  _ListItemNhatIgnore : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _ListItemToBuy : SmartBot.GAutoList`1[[SmartBot.ItemToBuy, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _ListItemToUse : SmartBot.GAutoList`1[[SmartBot.ItemToUse, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _ListScheduler : SmartBot.GAutoList`1[[SmartBot.GEventClass, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _MapID : System.Int32
+  _menuTestGame : System.Boolean
+  _MoveRange : System.Double
+  _NgaMiSkillID : System.Int32
+  _NhatItemMode : SmartBot.AllEnums+NhatItemModes
+  _nmBuffMode : SmartBot.AllEnums+NgaMyBuffModes
+  _numAutoChat : System.Int32
+  _numBanKinhNhat : System.Int32
+  _numBHDBanKinh : System.Int32
+  _numBHDMax : System.Int32
+  _numBuffPartyXH : System.Int32
+  _numBuffPet : System.Int32
+  _numBuffPhamVi : System.Int32
+  _numCheDoAmount : System.Int32
+  _numCheDoChiSo : System.Int32
+  _numCheDoDong : System.Int32
+  _numCheDoSao : System.Int32
+  _numCheDoSLmua : System.Int32
+  _numChoHoiSinh : System.Int32
+  _numFullThung : System.Int32
+  _numGomMode : System.Int32
+  _numGroupID : System.Int32
+  _numHPPercent : System.Int32
+  _numMPPercent : System.Int32
+  _numNgaMyBuff : System.Int32
+  _numPetChoi : System.Int32
+  _numPetHPPercent : System.Int32
+  _numPhatQuangDelay : System.Int32
+  _numPKThoatGame : System.Int32
+  _numPTLevel : System.Int32
+  _numQ12ChoPT : System.Int32
+  _numTheoSau : System.Int32
+  _numTNRounds : System.Int32
+  _numUpLevel : System.Int32
+  _numVeThanhHP : System.Int32
+  _numVeThanhMP : System.Int32
+  _PartySavedMapID : System.Int32
+  _PartySavedPosX : System.Int32
+  _PartySavedPosY : System.Int32
+  _PathPointSection : System.String
+  _PetSkillPlays : System.Collections.Generic.List`1[[SmartBot.PetSkillPlay, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _PKBangList : SmartBot.GAutoList`1[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _PKBlackList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _PKPlayerList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _PTBlacklist : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _PTTheoSauMode : System.Int32
+  _ptYeu : System.Boolean
+  _QuaiNoAttackList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  _SkillBuffList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _SkillPKList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _SkillPlayerList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  _tboxIDBang : System.Int32
+  _tBoxIDFriend : System.Int32
+  _TKCLeftX : System.Int32
+  _TKCLeftY : System.Int32
+  _TKCRightX : System.Int32
+  _TKCRightY : System.Int32
+  _TNBuyingMode : System.Int32
+  _TNLastDirection : System.String
+  _TrongTrotMapID : System.Int32
+  _TrongTrotNPCTime1 : System.Int64
+  _TrongTrotNPCTime2 : System.Int64
+  _TrongTrotTime : System.String
+  _TTCaySeTrong : System.String
+  _TTLoaiThuHoach : System.Int32
+  _txtDanhTheoAi : System.String
+  _txtDHBangID : System.Int32
+  _txtKNB200 : System.Int32
+  _txtKNB50 : System.Int32
+  _txtKNB500 : System.Int32
+  _txtPassCap2 : System.String
+  _txtTheoSauName : System.String
+  _txtTNFriendGia : System.Int32
+  _txtTNMinhGiaHigher : System.Int32
+  _txtTTNPC1_ID : System.Int32
+  _txtTTNPC1_X : System.Int32
+  _txtTTNPC1_Y : System.Int32
+  _txtTTNPC2_ID : System.Int32
+  _txtTTNPC2_X : System.Int32
+  _txtTTNPC2_Y : System.Int32
+  _usePhatQuangPhoChieu : System.Boolean
+  <cboxKhoangDuoc>k__BackingField : System.Boolean
+  <cboxNMUutienself>k__BackingField : System.Boolean
+  AcBaPhai : System.String
+  AcBaPhaiStamp : System.Int64
+  AIMode : SmartBot.AllEnums+AIModes
+  AIWhileLoop : System.Boolean
+  AOEPetName : System.String
+  cboABMaps : System.Int32
+  cboABMenuID : System.Int32
+  cboxABChayTim : System.Boolean
+  cboxATAB : System.Boolean
+  cboxAutoChat : System.Boolean
+  cboxChatSavedMsg : System.Boolean
+  cboxDebugLog : System.Boolean
+  cboxDinhViPhu : System.Boolean
+  cboxFixKetThanh : System.Boolean
+  cboxGomQuaiKS : System.Boolean
+  cboxGomXongVeTam : System.Boolean
+  cboxLuyenKimCham : System.Boolean
+  cboxNMBuffParty : System.Boolean
+  cboxNMBuffSelf : System.Boolean
+  cboxNoTheoSau : System.Boolean
+  cboxPhuDaiLy : System.Boolean
+  cboxPhuMonPhai : System.Boolean
+  cboxPKEnable : System.Boolean
+  cboxPKGiupDoAuto : System.Boolean
+  cboxTangHinh : System.Boolean
+  cboxTNRunOnly : System.Boolean
+  cboxTuTheoDoi : System.Boolean
+  cboxVIPPM : System.Boolean
+  checkDanhHieu : System.Boolean
+  DungNgua : System.Boolean
+  MultiAccPatch : System.Int32
+  nhathopDuaHauStamp : System.Int64
+  numGiuDoDong : System.Int32
+  numGiuDoSao : System.Int32
+  numGomQuai : System.Int32
+  numPetAOE : System.Int32
+  PetAOEDBID : System.Int32
+  PetAOESkillID : System.Int32
+  PetAOESkillName : System.String
+  SavedMapID : System.Int32
+  SavedPosX : System.Single
+  SavedPosY : System.Single
+  TraderMode : SmartBot.AllEnums+TraderModes
+  TraderStatus : SmartBot.AllEnums+CharStatuses
+  txtDHBangIDStamp : System.Int64
+  txtDHBangIDStampFalse : System.Int64
+-- Properties --
+  AfterDeathSetting : SmartBot.AllEnums+AfterDeathSettings
+  AIModeDisplay : System.String
+  AllInformationLoaded : System.Boolean
+  AutoChatContent : System.String
+  AutoPartyList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  cboATMaps : System.Int32
+  cboBaoRuongMap : System.Int32
+  cboCheDoDTD : System.String
+  cboCheDoMap : System.Int32
+  cboCheDoXong : System.String
+  cboDHAlertTuu : System.Boolean
+  cboDHAutoNV : System.Boolean
+  cboDHAutoPick : System.Boolean
+  cboDHFromCity : System.Boolean
+  cboItemCheDo : System.String
+  cboItemTuHuy : System.Boolean
+  cboKenhChat : System.Int32
+  cboLocDuoc : System.String
+  cboPetFoodType : System.Int32
+  cboQ12Xong : System.String
+  cboQ1Cau : System.String
+  cboTKCMaps : System.Int32
+  cboTNFriendItem : System.Int32
+  cboTNFriendItemName : System.String
+  cboTNMinhItem : System.Int32
+  cboTNMinhItemName : System.String
+  cboTNTuNhanPhieu : System.Boolean
+  cboTrainExpMode : System.Int32
+  cboTTThuHoach : System.Boolean
+  cboTuBaoBon : System.Int32
+  cboTuDuongCon : System.Int32
+  cboxAOE : System.Boolean
+  cboxBanChoNPC : System.Boolean
+  cboxBanKinh : System.Boolean
+  cboxBHDThoatKhiXong : System.Boolean
+  cboxBlacklist : System.Boolean
+  cboxBRTLC : System.Boolean
+  cboxBRXaPhu : System.Boolean
+  cboxBTDPhuVe : System.Boolean
+  cboxBTDXaPhu : System.Boolean
+  cboxBuffHoTroOnOff : System.Boolean
+  cboxBuffPet : System.Boolean
+  cboxBuffQuanDoan : System.Boolean
+  cboxCanX2 : System.Boolean
+  cboxCanX4 : System.Boolean
+  cboxCaptchaReset : System.Boolean
+  cboxChoHoiSinh : System.Boolean
+  cboxChoParty : System.Boolean
+  cboxCongSinh : System.Boolean
+  cboxDanhHoTro : System.Boolean
+  cboxDanhQuai : System.Boolean
+  cboxDanhTheoAi : System.Boolean
+  cboxDanhTheoKey : System.Boolean
+  cboxDiTheoPP : System.Boolean
+  cboxDongMon : System.Boolean
+  cboxDuaHauCity : System.Int32
+  cboxDuaHauMaps : System.Int32
+  cboxDuY : System.Boolean
+  cboxFullStopNhat : System.Boolean
+  cboxFullThungVE : System.Boolean
+  cboxGiu2DongTM : System.Boolean
+  cboxGiuVuKhi : System.Boolean
+  cboxHaiDuoc : System.Boolean
+  cboxHelpChat : System.Boolean
+  cboxHongQPT : System.Boolean
+  cboxHuyCheDo : System.Boolean
+  cboxHuyetTe : System.Boolean
+  cboxHuyNLThua : System.Boolean
+  cboxHuyNVDanhQuai : System.Boolean
+  cboxHuyNVNhatDo : System.Boolean
+  cboxKhaiKhoang : System.Boolean
+  cboxKhoangDuoc : System.Boolean
+  cboxKhongResetGio : System.Boolean
+  cboxKyCuocNhanh : System.Boolean
+  cboxLKTuNhanNV : System.Boolean
+  cboxLLTBNhanh : System.Boolean
+  cboxLTNhanVN : System.Boolean
+  cboxNhanHop : System.Boolean
+  cboxNhatHop : System.Boolean
+  cboxNhatTuyetDungIm : System.Boolean
+  cboxNMBuff : System.Boolean
+  cboxNMBuffBang : System.Boolean
+  cboxNMBuffList : System.Boolean
+  cboxNMBuffQuanDoan : System.Boolean
+  cboxNMHoiSinhPT : System.Boolean
+  cboxNMPKBuff : System.Boolean
+  cboxNMUutienboc : System.Boolean
+  cboxNMUutienself : System.Boolean
+  cboxOnlyPet : System.Boolean
+  cboxPassCap2 : System.Boolean
+  cboxPetAOE : System.Boolean
+  cboxPetList : System.Boolean
+  cboxPhuQuaDaiLy : System.Boolean
+  cboxPhuQuaLD : System.Boolean
+  cboxPhuVeThanh : System.Boolean
+  cboxPKAnyOne : System.Boolean
+  cboxPKBangList : System.Boolean
+  cboxPKNgaMyFirst : System.Boolean
+  cboxPKPlayerList : System.Boolean
+  cboxPKThieuLamLast : System.Boolean
+  cboxPKThoatGame : System.Boolean
+  cboxPKTuVe : System.Boolean
+  cboxPTChoVao : System.Boolean
+  cboxPTLevel : System.Boolean
+  cboxSkillOnOff : System.Boolean
+  cboxTADungPhu : System.Boolean
+  cboxTAHoiPhuc : System.Boolean
+  cboxTANhanNV : System.Boolean
+  cboxTAXaPhu : System.Boolean
+  cboxTBBchaynhanh : System.Boolean
+  cboxTBBPhiThuy : System.Boolean
+  cboxTheoSau : System.Boolean
+  cboxThoLinhChau : System.Boolean
+  cboxThuHoachHoaChinhMinh : System.Boolean
+  cboxTiepTucNhiemVuNgay : System.Boolean
+  cboxTKCNhanh : System.Boolean
+  cboxTNAlert : System.Boolean
+  cboxTNAlertPK : System.Boolean
+  cboxTNChayNhanh : System.Boolean
+  cboxTNFriendGiaHigher : System.Boolean
+  cboxTNFullAuto : System.Boolean
+  cboxTNMinhGiaHigher : System.Boolean
+  cboxTuClickYes2 : System.Boolean
+  cboxTuHuyNV : System.Boolean
+  cboxTuMuaBan : System.Boolean
+  cboxTuNhatVatPham : System.Boolean
+  cboxTurboMode : System.Boolean
+  cboxTuUpLevel : System.Boolean
+  cboxTuVaoPT : System.Boolean
+  cboxVeThanhHetBNM : System.Boolean
+  cboxVeThanhHetMau : System.Boolean
+  cboxVeThanhHetThucAn : System.Boolean
+  cboxVeThanhKhiFull : System.Boolean
+  cboxVutDoKhiFull : System.Boolean
+  cboxXayDung : System.Boolean
+  cboxXayDungPhu : System.Boolean
+  cboxXDHoiMau : System.Boolean
+  cboxXDXaPhu : System.Boolean
+  CenterX : System.Double
+  CenterY : System.Double
+  CharDBID : System.Int32
+  ChatAlert : System.Boolean
+  Diameter4 : System.Double
+  FightMode : SmartBot.AllEnums+FightingModes
+  FixLoiCuongChe : System.Boolean
+  HealMapID : System.Int32
+  KhoangDuocMapID : System.Int32
+  KhoangDuocMapName : System.String
+  ListItemNhatIgnore : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  ListItemToBuy : SmartBot.GAutoList`1[[SmartBot.ItemToBuy, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  ListItemToUse : SmartBot.GAutoList`1[[SmartBot.ItemToUse, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  ListScheduler : SmartBot.GAutoList`1[[SmartBot.GEventClass, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  MapID : System.Int32
+  MapName : System.String
+  menuTestGame : System.Boolean
+  MoveRange : System.Double
+  NgaMiSkillBuffID : System.Int32
+  NhatItemMode : SmartBot.AllEnums+NhatItemModes
+  nmBuffMode : SmartBot.AllEnums+NgaMyBuffModes
+  numAutoChat : System.Int32
+  numBanKinhNhat : System.Int32
+  numBHDBanKinh : System.Int32
+  numBHDMax : System.Int32
+  numBuffPartyXH : System.Int32
+  numBuffPet : System.Int32
+  numBuffPhamVi : System.Int32
+  numCheDoAmount : System.Int32
+  numCheDoChiSo : System.Int32
+  numCheDoDong : System.Int32
+  numCheDoSao : System.Int32
+  numCheDoSLmua : System.Int32
+  numChoHoiSinh : System.Int32
+  numFullThung : System.Int32
+  numGomMode : System.Int32
+  numGroupID : System.Int32
+  numHPPercent : System.Int32
+  numMPPercent : System.Int32
+  numNgaMyBuff : System.Int32
+  numPetChoi : System.Int32
+  numPetHPPercent : System.Int32
+  numPhatQuangDelay : System.Int32
+  numPKThoatGame : System.Int32
+  numPTLevel : System.Int32
+  numQ12ChoPT : System.Int32
+  numTheoSau : System.Int32
+  numTNRounds : System.Int32
+  numUpLevel : System.Int32
+  numVeThanhHP : System.Int32
+  numVeThanhMP : System.Int32
+  PartySavedMapID : System.Int32
+  PartySavedPosX : System.Int32
+  PartySavedPosY : System.Int32
+  PathPointSection : System.String
+  PetSkillPlays : System.Collections.Generic.List`1[[SmartBot.PetSkillPlay, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  PKBangList : SmartBot.GAutoList`1[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  PKBlackList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  PKPlayerList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  PTBlacklist : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  PTTheoSauMode : System.Int32
+  PTYeu : System.Boolean
+  QuaiNoAttackList : SmartBot.GAutoList`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]
+  SkillBuffList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  SkillPKList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  SkillPlayList : SmartBot.GAutoList`1[[SmartBot.SkillPlayItem, GAuto_Auto_None, Version=2.4.3.8, Culture=neutral, PublicKeyToken=null]]
+  tboxIDBang : System.Int32
+  tBoxIDFriend : System.Int32
+  TKCLeftX : System.Int32
+  TKCLeftY : System.Int32
+  TKCRightX : System.Int32
+  TKCRightY : System.Int32
+  TNBuyingMode : System.Int32
+  TNLastDirection : System.String
+  TrongTrotMapID : System.Int32
+  TrongTrotNPCTime1 : System.Int64
+  TrongTrotNPCTime2 : System.Int64
+  TrongTrotTime : System.String
+  TTCaySeTrong : System.String
+  TTLoaiThuHoach : System.Int32
+  txtDanhTheoAi : System.String
+  txtDHBangID : System.Int32
+  txtKNB200 : System.Int32
+  txtKNB50 : System.Int32
+  txtKNB500 : System.Int32
+  txtPassCap2 : System.String
+  txtTheoSauName : System.String
+  txtTNFriendGia : System.Int32
+  txtTNMinhGiaHigher : System.Int32
+  txtTrainExpMode : System.String
+  txtTTNPC1_ID : System.Int32
+  txtTTNPC1_X : System.Int32
+  txtTTNPC1_Y : System.Int32
+  txtTTNPC2_ID : System.Int32
+  txtTTNPC2_X : System.Int32
+  txtTTNPC2_Y : System.Int32
+  usePhatQuangPhoChieu : System.Boolean
+-- Methods --
+  get_AfterDeathSetting()
+  get_AIModeDisplay()
+  get_AllInformationLoaded()
+  get_AutoChatContent()
+  get_AutoPartyList()
+  get_cboATMaps()
+  get_cboBaoRuongMap()
+  get_cboCheDoDTD()
+  get_cboCheDoMap()
+  get_cboCheDoXong()
+  get_cboDHAlertTuu()
+  get_cboDHAutoNV()
+  get_cboDHAutoPick()
+  get_cboDHFromCity()
+  get_cboItemCheDo()
+  get_cboItemTuHuy()
+  get_cboKenhChat()
+  get_cboLocDuoc()
+  get_cboPetFoodType()
+  get_cboQ12Xong()
+  get_cboQ1Cau()
+  get_cboTKCMaps()
+  get_cboTNFriendItem()
+  get_cboTNFriendItemName()
+  get_cboTNMinhItem()
+  get_cboTNMinhItemName()
+  get_cboTNTuNhanPhieu()
+  get_cboTrainExpMode()
+  get_cboTTThuHoach()
+  get_cboTuBaoBon()
+  get_cboTuDuongCon()
+  get_cboxAOE()
+  get_cboxBanChoNPC()
+  get_cboxBanKinh()
+  get_cboxBHDThoatKhiXong()
+  get_cboxBlacklist()
+  get_cboxBRTLC()
+  get_cboxBRXaPhu()
+  get_cboxBTDPhuVe()
+  get_cboxBTDXaPhu()
+  get_cboxBuffHoTroOnOff()
+  get_cboxBuffPet()
+  get_cboxBuffQuanDoan()
+  get_cboxCanX2()
+  get_cboxCanX4()
+  get_cboxCaptchaReset()
+  get_cboxChoHoiSinh()
+  get_cboxChoParty()
+  get_cboxCongSinh()
+  get_cboxDanhHoTro()
+  get_cboxDanhQuai()
+  get_cboxDanhTheoAi()
+  get_cboxDanhTheoKey()
+  get_cboxDiTheoPP()
+  get_cboxDongMon()
+  get_cboxDuaHauCity()
+  get_cboxDuaHauMaps()
+  get_cboxDuY()
+  get_cboxFullStopNhat()
+  get_cboxFullThungVE()
+  get_cboxGiu2DongTM()
+  get_cboxGiuVuKhi()
+  get_cboxHaiDuoc()
+  get_cboxHelpChat()
+  get_cboxHongQPT()
+  get_cboxHuyCheDo()
+  get_cboxHuyetTe()
+  get_cboxHuyNLThua()
+  get_cboxHuyNVDanhQuai()
+  get_cboxHuyNVNhatDo()
+  get_cboxKhaiKhoang()
+  get_cboxKhoangDuoc()
+  get_cboxKhongResetGio()
+  get_cboxKyCuocNhanh()
+  get_cboxLKTuNhanNV()
+  get_cboxLLTBNhanh()
+  get_cboxLTNhanVN()
+  get_cboxNhanHop()
+  get_cboxNhatHop()
+  get_cboxNhatTuyetDungIm()
+  get_cboxNMBuff()
+  get_cboxNMBuffBang()
+  get_cboxNMBuffList()
+  get_cboxNMBuffQuanDoan()
+  get_cboxNMHoiSinhPT()
+  get_cboxNMPKBuff()
+  get_cboxNMUutienboc()
+  get_cboxNMUutienself()
+  get_cboxOnlyPet()
+  get_cboxPassCap2()
+  get_cboxPetAOE()
+  get_cboxPetList()
+  get_cboxPhuQuaDaiLy()
+  get_cboxPhuQuaLD()
+  get_cboxPhuVeThanh()
+  get_cboxPKAnyOne()
+  get_cboxPKBangList()
+  get_cboxPKNgaMyFirst()
+  get_cboxPKPlayerList()
+  get_cboxPKThieuLamLast()
+  get_cboxPKThoatGame()
+  get_cboxPKTuVe()
+  get_cboxPTChoVao()
+  get_cboxPTLevel()
+  get_cboxSkillOnOff()
+  get_cboxTADungPhu()
+  get_cboxTAHoiPhuc()
+  get_cboxTANhanNV()
+  get_cboxTAXaPhu()
+  get_cboxTBBchaynhanh()
+  get_cboxTBBPhiThuy()
+  get_cboxTheoSau()
+  get_cboxThoLinhChau()
+  get_cboxThuHoachHoaChinhMinh()
+  get_cboxTiepTucNhiemVuNgay()
+  get_cboxTKCNhanh()
+  get_cboxTNAlert()
+  get_cboxTNAlertPK()
+  get_cboxTNChayNhanh()
+  get_cboxTNFriendGiaHigher()
+  get_cboxTNFullAuto()
+  get_cboxTNMinhGiaHigher()
+  get_cboxTuClickYes2()
+  get_cboxTuHuyNV()
+  get_cboxTuMuaBan()
+  get_cboxTuNhatVatPham()
+  get_cboxTurboMode()
+  get_cboxTuUpLevel()
+  get_cboxTuVaoPT()
+  get_cboxVeThanhHetBNM()
+  get_cboxVeThanhHetMau()
+  get_cboxVeThanhHetThucAn()
+  get_cboxVeThanhKhiFull()
+  get_cboxVutDoKhiFull()
+  get_cboxXayDung()
+  get_cboxXayDungPhu()
+  get_cboxXDHoiMau()
+  get_cboxXDXaPhu()
+  get_CenterX()
+  get_CenterY()
+  get_CharDBID()
+  get_ChatAlert()
+  get_Diameter4()
+  get_FightMode()
+  get_FixLoiCuongChe()
+  get_HealMapID()
+  get_KhoangDuocMapID()
+  get_KhoangDuocMapName()
+  get_ListItemNhatIgnore()
+  get_ListItemToBuy()
+  get_ListItemToUse()
+  get_ListScheduler()
+  get_MapID()
+  get_MapName()
+  get_menuTestGame()
+  get_MoveRange()
+  get_NgaMiSkillBuffID()
+  get_NhatItemMode()
+  get_nmBuffMode()
+  get_numAutoChat()
+  get_numBanKinhNhat()
+  get_numBHDBanKinh()
+  get_numBHDMax()
+  get_numBuffPartyXH()
+  get_numBuffPet()
+  get_numBuffPhamVi()
+  get_numCheDoAmount()
+  get_numCheDoChiSo()
+  get_numCheDoDong()
+  get_numCheDoSao()
+  get_numCheDoSLmua()
+  get_numChoHoiSinh()
+  get_numFullThung()
+  get_numGomMode()
+  get_numGroupID()
+  get_numHPPercent()
+  get_numMPPercent()
+  get_numNgaMyBuff()
+  get_numPetChoi()
+  get_numPetHPPercent()
+  get_numPhatQuangDelay()
+  get_numPKThoatGame()
+  get_numPTLevel()
+  get_numQ12ChoPT()
+  get_numTheoSau()
+  get_numTNRounds()
+  get_numUpLevel()
+  get_numVeThanhHP()
+  get_numVeThanhMP()
+  get_PartySavedMapID()
+  get_PartySavedPosX()
+  get_PartySavedPosY()
+  get_PathPointSection()
+  get_PetSkillPlays()
+  get_PKBangList()
+  get_PKBlackList()
+  get_PKPlayerList()
+  get_PTBlacklist()
+  get_PTTheoSauMode()
+  get_PTYeu()
+  get_QuaiNoAttackList()
+  get_SkillBuffList()
+  get_SkillPKList()
+  get_SkillPlayList()
+  get_tboxIDBang()
+  get_tBoxIDFriend()
+  get_TKCLeftX()
+  get_TKCLeftY()
+  get_TKCRightX()
+  get_TKCRightY()
+  get_TNBuyingMode()
+  get_TNLastDirection()
+  get_TrongTrotMapID()
+  get_TrongTrotNPCTime1()
+  get_TrongTrotNPCTime2()
+  get_TrongTrotTime()
+  get_TTCaySeTrong()
+  get_TTLoaiThuHoach()
+  get_txtDanhTheoAi()
+  get_txtDHBangID()
+  get_txtKNB200()
+  get_txtKNB50()
+  get_txtKNB500()
+  get_txtPassCap2()
+  get_txtTheoSauName()
+  get_txtTNFriendGia()
+  get_txtTNMinhGiaHigher()
+  get_txtTrainExpMode()
+  get_txtTTNPC1_ID()
+  get_txtTTNPC1_X()
+  get_txtTTNPC1_Y()
+  get_txtTTNPC2_ID()
+  get_txtTTNPC2_X()
+  get_txtTTNPC2_Y()
+  get_usePhatQuangPhoChieu()
+  GetTableName()
+  SaveSingleSetting()
+  set_AfterDeathSetting()
+  set_AllInformationLoaded()
+  set_AutoChatContent()
+  set_AutoPartyList()
+  set_cboATMaps()
+  set_cboBaoRuongMap()
+  set_cboCheDoDTD()
+  set_cboCheDoMap()
+  set_cboCheDoXong()
+  set_cboDHAlertTuu()
+  set_cboDHAutoNV()
+  set_cboDHAutoPick()
+  set_cboDHFromCity()
+  set_cboItemCheDo()
+  set_cboItemTuHuy()
+  set_cboKenhChat()
+  set_cboLocDuoc()
+  set_cboPetFoodType()
+  set_cboQ12Xong()
+  set_cboQ1Cau()
+  set_cboTKCMaps()
+  set_cboTNFriendItem()
+  set_cboTNMinhItem()
+  set_cboTNTuNhanPhieu()
+  set_cboTrainExpMode()
+  set_cboTTThuHoach()
+  set_cboTuBaoBon()
+  set_cboTuDuongCon()
+  set_cboxAOE()
+  set_cboxBanChoNPC()
+  set_cboxBanKinh()
+  set_cboxBHDThoatKhiXong()
+  set_cboxBlacklist()
+  set_cboxBRTLC()
+  set_cboxBRXaPhu()
+  set_cboxBTDPhuVe()
+  set_cboxBTDXaPhu()
+  set_cboxBuffHoTroOnOff()
+  set_cboxBuffPet()
+  set_cboxBuffQuanDoan()
+  set_cboxCanX2()
+  set_cboxCanX4()
+  set_cboxCaptchaReset()
+  set_cboxChoHoiSinh()
+  set_cboxChoParty()
+  set_cboxCongSinh()
+  set_cboxDanhHoTro()
+  set_cboxDanhQuai()
+  set_cboxDanhTheoAi()
+  set_cboxDanhTheoKey()
+  set_cboxDiTheoPP()
+  set_cboxDongMon()
+  set_cboxDuaHauCity()
+  set_cboxDuaHauMaps()
+  set_cboxDuY()
+  set_cboxFullStopNhat()
+  set_cboxFullThungVE()
+  set_cboxGiu2DongTM()
+  set_cboxGiuVuKhi()
+  set_cboxHaiDuoc()
+  set_cboxHelpChat()
+  set_cboxHongQPT()
+  set_cboxHuyCheDo()
+  set_cboxHuyetTe()
+  set_cboxHuyNLThua()
+  set_cboxHuyNVDanhQuai()
+  set_cboxHuyNVNhatDo()
+  set_cboxKhaiKhoang()
+  set_cboxKhoangDuoc()
+  set_cboxKhongResetGio()
+  set_cboxKyCuocNhanh()
+  set_cboxLKTuNhanNV()
+  set_cboxLLTBNhanh()
+  set_cboxLTNhanVN()
+  set_cboxNhanHop()
+  set_cboxNhatHop()
+  set_cboxNhatTuyetDungIm()
+  set_cboxNMBuff()
+  set_cboxNMBuffBang()
+  set_cboxNMBuffList()
+  set_cboxNMBuffQuanDoan()
+  set_cboxNMHoiSinhPT()
+  set_cboxNMPKBuff()
+  set_cboxNMUutienboc()
+  set_cboxNMUutienself()
+  set_cboxOnlyPet()
+  set_cboxPassCap2()
+  set_cboxPetAOE()
+  set_cboxPetList()
+  set_cboxPhuQuaDaiLy()
+  set_cboxPhuQuaLD()
+  set_cboxPhuVeThanh()
+  set_cboxPKAnyOne()
+  set_cboxPKBangList()
+  set_cboxPKNgaMyFirst()
+  set_cboxPKPlayerList()
+  set_cboxPKThieuLamLast()
+  set_cboxPKThoatGame()
+  set_cboxPKTuVe()
+  set_cboxPTChoVao()
+  set_cboxPTLevel()
+  set_cboxSkillOnOff()
+  set_cboxTADungPhu()
+  set_cboxTAHoiPhuc()
+  set_cboxTANhanNV()
+  set_cboxTAXaPhu()
+  set_cboxTBBchaynhanh()
+  set_cboxTBBPhiThuy()
+  set_cboxTheoSau()
+  set_cboxThoLinhChau()
+  set_cboxThuHoachHoaChinhMinh()
+  set_cboxTiepTucNhiemVuNgay()
+  set_cboxTKCNhanh()
+  set_cboxTNAlert()
+  set_cboxTNAlertPK()
+  set_cboxTNChayNhanh()
+  set_cboxTNFriendGiaHigher()
+  set_cboxTNFullAuto()
+  set_cboxTNMinhGiaHigher()
+  set_cboxTuClickYes2()
+  set_cboxTuHuyNV()
+  set_cboxTuMuaBan()
+  set_cboxTuNhatVatPham()
+  set_cboxTurboMode()
+  set_cboxTuUpLevel()
+  set_cboxTuVaoPT()
+  set_cboxVeThanhHetBNM()
+  set_cboxVeThanhHetMau()
+  set_cboxVeThanhHetThucAn()
+  set_cboxVeThanhKhiFull()
+  set_cboxVutDoKhiFull()
+  set_cboxXayDung()
+  set_cboxXayDungPhu()
+  set_cboxXDHoiMau()
+  set_cboxXDXaPhu()
+  set_CenterX()
+  set_CenterY()
+  set_CharDBID()
+  set_ChatAlert()
+  set_Diameter4()
+  set_FightMode()
+  set_FixLoiCuongChe()
+  set_HealMapID()
+  set_KhoangDuocMapID()
+  set_ListItemNhatIgnore()
+  set_ListItemToBuy()
+  set_ListItemToUse()
+  set_ListScheduler()
+  set_MapID()
+  set_menuTestGame()
+  set_MoveRange()
+  set_NgaMiSkillBuffID()
+  set_NhatItemMode()
+  set_nmBuffMode()
+  set_numAutoChat()
+  set_numBanKinhNhat()
+  set_numBHDBanKinh()
+  set_numBHDMax()
+  set_numBuffPartyXH()
+  set_numBuffPet()
+  set_numBuffPhamVi()
+  set_numCheDoAmount()
+  set_numCheDoChiSo()
+  set_numCheDoDong()
+  set_numCheDoSao()
+  set_numCheDoSLmua()
+  set_numChoHoiSinh()
+  set_numFullThung()
+  set_numGomMode()
+  set_numGroupID()
+  set_numHPPercent()
+  set_numMPPercent()
+  set_numNgaMyBuff()
+  set_numPetChoi()
+  set_numPetHPPercent()
+  set_numPhatQuangDelay()
+  set_numPKThoatGame()
+  set_numPTLevel()
+  set_numQ12ChoPT()
+  set_numTheoSau()
+  set_numTNRounds()
+  set_numUpLevel()
+  set_numVeThanhHP()
+  set_numVeThanhMP()
+  set_PartySavedMapID()
+  set_PartySavedPosX()
+  set_PartySavedPosY()
+  set_PathPointSection()
+  set_PetSkillPlays()
+  set_PKBangList()
+  set_PKBlackList()
+  set_PKPlayerList()
+  set_PTBlacklist()
+  set_PTTheoSauMode()
+  set_PTYeu()
+  set_QuaiNoAttackList()
+  set_SkillBuffList()
+  set_SkillPKList()
+  set_SkillPlayList()
+  set_tboxIDBang()
+  set_tBoxIDFriend()
+  set_TKCLeftX()
+  set_TKCLeftY()
+  set_TKCRightX()
+  set_TKCRightY()
+  set_TNBuyingMode()
+  set_TNLastDirection()
+  set_TrongTrotMapID()
+  set_TrongTrotNPCTime1()
+  set_TrongTrotNPCTime2()
+  set_TrongTrotTime()
+  set_TTCaySeTrong()
+  set_TTLoaiThuHoach()
+  set_txtDanhTheoAi()
+  set_txtDHBangID()
+  set_txtKNB200()
+  set_txtKNB50()
+  set_txtKNB500()
+  set_txtPassCap2()
+  set_txtTheoSauName()
+  set_txtTNFriendGia()
+  set_txtTNMinhGiaHigher()
+  set_txtTTNPC1_ID()
+  set_txtTTNPC1_X()
+  set_txtTTNPC1_Y()
+  set_txtTTNPC2_ID()
+  set_txtTTNPC2_X()
+  set_txtTTNPC2_Y()
+  set_usePhatQuangPhoChieu()
+

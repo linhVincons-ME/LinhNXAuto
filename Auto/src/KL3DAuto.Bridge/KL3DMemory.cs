@@ -1,0 +1,633 @@
+﻿using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace KL3DAuto.Bridge
+{
+    /// <summary>
+    /// Cấu trúc lưu thông tin nhân vật đọc trực tiếp từ bộ nhớ KL3DClient.exe.
+    /// </summary>
+    public struct KL3DPlayerSnapshot
+    {
+        public int ProcessId;
+        public IntPtr MainWindowHandle;
+        public IntPtr BaseAddress;
+        public IntPtr ObjectManagerPtr;
+        public IntPtr PlayerMySelfPtr;
+        public string Name;
+        public float TargetHPPercent;
+    }
+
+    /// <summary>
+    /// Lớp Auto-Attach và đọc con trỏ bộ nhớ của Kiếm Long (KL3DClient.exe).
+    /// Toàn bộ RVA đều được trích xuất từ KL3DClient.exe (v100059) qua REA Ghidra.
+    /// </summary>
+    public sealed class KL3DMemory : IDisposable
+    {
+        // Window Class thực tế của KL3DClient.exe (thay cho "TianLongBaBu WndClass")
+        public const string KL3D_WINDOW_CLASS = "WuXiaShiJie WndClass";
+
+        // Các RVA tĩnh (ImageBase mặc định 0x400000) đã xác minh bằng Ghidra:
+        public const int RVA_OBJECT_MANAGER = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
+        public const int RVA_SCENE_MANAGER  = 0x0026F698; // DAT_0066f698 (GetSceneID)
+        public const int RVA_SCRIPT_SYSTEM  = 0x002820E0; // DAT_006820e0 (CScriptSystem*)
+        public const int RVA_WORLD_MANAGER  = 0x00282108; // DAT_00682108 (CWorldManager*)
+        public const int RVA_MAIN_HWND      = 0x0026F620; // DAT_0066f620 (HWND)
+
+        // Các Offset bên trong đối tượng CObjectManager / CObject_Character:
+        public const int OFF_PLAYER_MYSELF  = 0x3C;       // *(CObjectManager + 0x3C)
+        public const int OFF_CHAR_DATA_WRAP = 0x11C;      // obj[0x47]
+        public const int OFF_DATA_INNER     = 0x08;       // *(obj[0x47] + 0x08)
+        public const int OFF_HP_PERCENT     = 0x3C;       // float HPPercent
+        public const int OFF_SSO_NAME       = 0x08;       // std::string Name trong DataInner
+
+        private IntPtr _processHandle = IntPtr.Zero;
+        public int ProcessId { get; private set; }
+        public IntPtr WindowHandle { get; private set; }
+        public IntPtr BaseAddress { get; private set; }
+        public string LastErrorMessage { get; private set; }
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int dwSize, out int lpNumberOfBytesRead);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+        private const uint WM_KEYDOWN = 0x0100;
+        private const uint WM_KEYUP   = 0x0101;
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr VirtualAllocEx(IntPtr hProcess, IntPtr lpAddress, uint dwSize, uint flAllocationType, uint flProtect);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool WriteProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, uint nSize, out int lpNumberOfBytesWritten);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr CreateRemoteThread(IntPtr hProcess, IntPtr lpThreadAttributes, uint dwStackSize, IntPtr lpStartAddress, IntPtr lpParameter, uint dwCreationFlags, IntPtr lpThreadId);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        private static extern IntPtr GetModuleHandle(string lpModuleName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        private static extern IntPtr OpenFileMapping(uint dwDesiredAccess, bool bInheritHandle, string lpName);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr MapViewOfFile(IntPtr hFileMappingObject, uint dwDesiredAccess, uint dwFileOffsetHigh, uint dwFileOffsetLow, uint dwNumberOfBytesToMap);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool UnmapViewOfFile(IntPtr lpBaseAddress);
+
+        [DllImport("user32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        private static extern uint RegisterWindowMessage(string lpString);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool VirtualFreeEx(IntPtr hProcess, IntPtr lpAddress, uint dwSize, uint dwFreeType);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetExitCodeProcess(IntPtr hProcess, out uint lpExitCode);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        private const uint SMTO_ABORTIFHUNG = 0x0002;
+        private const uint MEM_RELEASE = 0x8000;
+        private const uint STILL_ACTIVE = 259;
+
+        // Bố cục vùng nhớ chia sẻ với KL3DAuto.Core.dll (phải khớp dllmain.cpp)
+        public const int SHARED_SIZE   = 65536;
+        public const int RESULT_OFFSET = 32768;
+        public const int MAX_CODE_LEN  = 32760;
+
+        /// <summary>Thời gian tối đa chờ game xử lý 1 lệnh Lua (ms). Quá hạn => bỏ qua, không treo GUI.</summary>
+        public uint LuaTimeoutMs = 3000;
+
+        /// <summary>
+        /// Bảng mã dùng để chuyển chuỗi C# <-> byte Lua trong game.
+        /// Mặc định = VISCII: bảng mã chữ thật của Kiếm Long (xác định từ tên vật phẩm trong game).
+        /// </summary>
+        public Encoding LuaEncoding = new VisciiEncoding();
+
+        private int _lastInjectTick = 0;
+        private bool _injectTried = false;
+
+        private const uint PROCESS_VM_READ = 0x0010;
+        private const uint PROCESS_VM_WRITE = 0x0020;
+        private const uint PROCESS_VM_OPERATION = 0x0008;
+        private const uint PROCESS_CREATE_THREAD = 0x0002;
+        private const uint PROCESS_QUERY_INFORMATION = 0x0400;
+        private const uint PROCESS_INJECT_ACCESS = PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ;
+        private const uint FILE_MAP_ALL_ACCESS = 0xF001F;
+
+        private uint _wmDoString = 0;
+
+        /// <summary>
+        /// Kiểm tra xem KL3DAuto.Core.dll đã được tiêm vào tiến trình game chưa.
+        /// </summary>
+        public bool IsCoreInjected()
+        {
+            if (ProcessId == 0) return false;
+            IntPtr hMap = OpenFileMapping(FILE_MAP_ALL_ACCESS, false, "KL3DAuto_Lua_" + ProcessId);
+            if (hMap != IntPtr.Zero)
+            {
+                CloseHandle(hMap);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Tiêm KL3DAuto.Core.dll vào KL3DClient.exe (tương tự cơ chế tinydll.dll của GAuto).
+        /// </summary>
+        public bool EnsureCoreInjected(string dllPath)
+        {
+            if (_processHandle == IntPtr.Zero || ProcessId == 0) return false;
+            if (IsCoreInjected()) return true;
+            if (!File.Exists(dllPath))
+            {
+                LastErrorMessage = "Không tìm thấy " + dllPath;
+                return false;
+            }
+
+            // Sửa lỗi: trước đây gọi CreateRemoteThread mỗi 180ms khi Core chưa sẵn sàng
+            // (Core cần vài giây để móc WndProc). Giờ chỉ thử lại sau mỗi 5 giây.
+            int now = Environment.TickCount;
+            if (_injectTried && unchecked(now - _lastInjectTick) < 5000) return false;
+            _injectTried = true;
+            _lastInjectTick = now;
+
+            byte[] pathBytes = Encoding.Default.GetBytes(dllPath + "\0");
+            IntPtr remoteMem = VirtualAllocEx(_processHandle, IntPtr.Zero, (uint)pathBytes.Length, 0x3000, 0x04);
+            if (remoteMem == IntPtr.Zero) return false;
+
+            try
+            {
+                int written;
+                if (!WriteProcessMemory(_processHandle, remoteMem, pathBytes, (uint)pathBytes.Length, out written))
+                    return false;
+
+                IntPtr loadLib = GetProcAddress(GetModuleHandle("kernel32.dll"), "LoadLibraryA");
+                if (loadLib == IntPtr.Zero) return false;
+
+                IntPtr hThread = CreateRemoteThread(_processHandle, IntPtr.Zero, 0, loadLib, remoteMem, 0, IntPtr.Zero);
+                if (hThread == IntPtr.Zero) return false;
+
+                WaitForSingleObject(hThread, 3000);
+                CloseHandle(hThread);
+            }
+            finally
+            {
+                // Sửa lỗi rò rỉ bộ nhớ trong tiến trình game (trước đây không giải phóng)
+                VirtualFreeEx(_processHandle, remoteMem, 0, MEM_RELEASE);
+            }
+            return IsCoreInjected();
+        }
+
+        /// <summary>
+        /// Thực thi chuỗi Lua trực tiếp trên Main Thread của KL3DClient.exe.
+        /// </summary>
+        public bool ExecuteLua(string luaCode)
+        {
+            if (string.IsNullOrEmpty(luaCode)) return false;
+            return SendLuaBytes(LuaEncoding.GetBytes(luaCode), false) != null;
+        }
+
+        /// <summary>
+        /// Gửi nguyên văn byte của một file Lua (không chuyển mã) — giống hệt khi game tự dofile().
+        /// File lớn hơn giới hạn 32KB của vùng nhớ chia sẻ được chia nhỏ, ghép lại trong game rồi loadstring
+        /// (sửa lỗi: bản cũ cắt cụt file > 32KB gây lỗi cú pháp).
+        /// </summary>
+        public bool ExecuteLuaFile(string path)
+        {
+            if (!File.Exists(path)) return false;
+            byte[] raw = File.ReadAllBytes(path);
+            int start = (raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF) ? 3 : 0; // bỏ BOM UTF-8
+            int len = raw.Length - start;
+            if (len <= MAX_CODE_LEN)
+            {
+                byte[] body = new byte[len];
+                Buffer.BlockCopy(raw, start, body, 0, len);
+                return SendLuaBytes(body, false) != null;
+            }
+
+            const int CHUNK = 7000; // sau khi escape tối đa ~4 lần => < 32760
+            if (SendLuaBytes(Encoding.ASCII.GetBytes("__KL3D_SRC = {}"), false) == null) return false;
+            for (int off = start; off < raw.Length; off += CHUNK)
+            {
+                int n = Math.Min(CHUNK, raw.Length - off);
+                var ms = new MemoryStream(n * 2 + 64);
+                byte[] head = Encoding.ASCII.GetBytes("table.insert(__KL3D_SRC, \"");
+                ms.Write(head, 0, head.Length);
+                for (int i = 0; i < n; i++)
+                {
+                    byte b = raw[off + i];
+                    if (b == (byte)'\\' || b == (byte)'"' || b < 32 || b == 127)
+                    {
+                        byte[] esc = Encoding.ASCII.GetBytes("\\" + ((int)b).ToString("000"));
+                        ms.Write(esc, 0, esc.Length);
+                    }
+                    else ms.WriteByte(b);
+                }
+                byte[] tail = Encoding.ASCII.GetBytes("\")");
+                ms.Write(tail, 0, tail.Length);
+                if (SendLuaBytes(ms.ToArray(), false) == null) return false;
+            }
+            // Ghi lỗi biên dịch/chạy vào __KL3D_LOADERR để GUI đọc lại và ghi log (trước đây chỉ hiện trong game).
+            string fin = "__KL3D_LOADERR = nil; local f, e = loadstring(table.concat(__KL3D_SRC)); __KL3D_SRC = nil; " +
+                         "if f then local ok, e2 = pcall(f); if not ok then __KL3D_LOADERR = tostring(e2) end else __KL3D_LOADERR = tostring(e) end; " +
+                         "if __KL3D_LOADERR and ShowSystemInfo then pcall(ShowSystemInfo, '[KL3D-Auto] Loi nap Lua: ' .. __KL3D_LOADERR) end";
+            return SendLuaBytes(Encoding.ASCII.GetBytes(fin), false) != null;
+        }
+
+        /// <summary>
+        /// Thực thi chuỗi Lua và đọc lại giá trị biến toàn cục __KL3D_OUT trả về từ game.
+        /// Sửa lỗi: luôn xóa __KL3D_OUT trước khi chạy, tránh đọc lại kết quả cũ của lệnh trước
+        /// (trước đây log "Tự hồi phục" bị lặp lại dù không dùng thuốc).
+        /// </summary>
+        public string QueryLua(string luaCode)
+        {
+            if (string.IsNullOrEmpty(luaCode)) return string.Empty;
+            byte[] res = SendLuaBytes(LuaEncoding.GetBytes("__KL3D_OUT=nil; " + luaCode), true);
+            return res == null ? string.Empty : LuaEncoding.GetString(res);
+        }
+
+        /// <summary>Lỗi cuối cùng khi gửi lệnh Lua (rỗng nếu thành công).</summary>
+        public string LastLuaError { get; private set; }
+
+        private byte[] SendLuaBytes(byte[] bytes, bool readResult)
+        {
+            LastLuaError = string.Empty;
+            if (ProcessId == 0 || bytes == null || bytes.Length == 0) return null;
+            if (WindowHandle == IntPtr.Zero || !IsWindow(WindowHandle))
+                WindowHandle = FindMainWindowOfProcess(ProcessId);
+            if (WindowHandle == IntPtr.Zero) { LastLuaError = "Không tìm thấy cửa sổ game"; return null; }
+
+            // Sửa lỗi: trước đây lệnh dài hơn 32760 byte bị cắt cụt âm thầm => lỗi cú pháp Lua trong game.
+            if (bytes.Length > MAX_CODE_LEN)
+            {
+                LastLuaError = string.Format("Lệnh Lua quá dài ({0} byte > {1}), không gửi.", bytes.Length, MAX_CODE_LEN);
+                return null;
+            }
+
+            if (_wmDoString == 0)
+                _wmDoString = RegisterWindowMessage("WM_KL3D_DOSTRING");
+
+            IntPtr hMap = OpenFileMapping(FILE_MAP_ALL_ACCESS, false, "KL3DAuto_Lua_" + ProcessId);
+            if (hMap == IntPtr.Zero) { LastLuaError = "Core chưa sẵn sàng"; return null; }
+
+            IntPtr pBuf = MapViewOfFile(hMap, FILE_MAP_ALL_ACCESS, 0, 0, SHARED_SIZE);
+            if (pBuf == IntPtr.Zero)
+            {
+                CloseHandle(hMap);
+                return null;
+            }
+
+            byte[] result = null;
+            try
+            {
+                // Lệnh trước còn đang chờ game xử lý (do timeout) => không ghi đè buffer.
+                if (Marshal.ReadByte(pBuf, 0) != 0)
+                {
+                    LastLuaError = "Game đang bận xử lý lệnh trước";
+                    return null;
+                }
+
+                Marshal.Copy(bytes, 0, pBuf, bytes.Length);
+                Marshal.WriteByte(pBuf, bytes.Length, 0);
+                if (readResult)
+                    Marshal.WriteByte(pBuf, RESULT_OFFSET, 0);
+
+                // Sửa lỗi: SendMessage đồng bộ làm treo GUI vĩnh viễn nếu game bị đơ / đang load map.
+                IntPtr dummy;
+                IntPtr ok = SendMessageTimeout(WindowHandle, _wmDoString, new IntPtr(readResult ? 1 : 0), IntPtr.Zero,
+                    SMTO_ABORTIFHUNG, LuaTimeoutMs, out dummy);
+                if (ok == IntPtr.Zero)
+                {
+                    LastLuaError = "Game không phản hồi (timeout)";
+                    return null;
+                }
+
+                result = new byte[0];
+                if (readResult)
+                {
+                    IntPtr pOut = IntPtr.Add(pBuf, RESULT_OFFSET);
+                    int outLen = 0;
+                    while (outLen < MAX_CODE_LEN && Marshal.ReadByte(pOut, outLen) != 0)
+                        outLen++;
+                    result = new byte[outLen];
+                    if (outLen > 0)
+                        Marshal.Copy(pOut, result, 0, outLen);
+                }
+            }
+            finally
+            {
+                UnmapViewOfFile(pBuf);
+                CloseHandle(hMap);
+            }
+            return result;
+        }
+
+        private static IntPtr FindMainWindowOfProcess(int pid)
+        {
+            IntPtr hwnd = IntPtr.Zero;
+            while (true)
+            {
+                hwnd = FindWindowEx(IntPtr.Zero, hwnd, KL3D_WINDOW_CLASS, null);
+                if (hwnd == IntPtr.Zero) return IntPtr.Zero;
+                uint wpid;
+                GetWindowThreadProcessId(hwnd, out wpid);
+                if (wpid == (uint)pid) return hwnd;
+            }
+        }
+
+        /// <summary>
+        /// Liệt kê toàn bộ tiến trình KL3DClient đang mở (hỗ trợ nhiều cửa sổ game như GAuto).
+        /// </summary>
+        public static int[] EnumerateGameProcessIds()
+        {
+            var list = new System.Collections.Generic.List<int>();
+            IntPtr hwnd = IntPtr.Zero;
+            while (true)
+            {
+                hwnd = FindWindowEx(IntPtr.Zero, hwnd, KL3D_WINDOW_CLASS, null);
+                if (hwnd == IntPtr.Zero) break;
+                uint wpid;
+                GetWindowThreadProcessId(hwnd, out wpid);
+                if (wpid != 0 && !list.Contains((int)wpid)) list.Add((int)wpid);
+            }
+            if (list.Count == 0)
+            {
+                foreach (Process p in Process.GetProcessesByName("KL3DClient"))
+                {
+                    using (p) { if (!list.Contains(p.Id)) list.Add(p.Id); }
+                }
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// Gửi phím trực tiếp vào cửa sổ Kiếm Long qua PostMessage (hoạt động cả khi chạy nền).
+        /// </summary>
+        public void SendKey(int virtualKey)
+        {
+            if (WindowHandle == IntPtr.Zero) return;
+            uint scan = MapVirtualKey((uint)virtualKey, 0);
+            uint lParamDown = 1 | (scan << 16);
+            uint lParamUp = 1 | (scan << 16) | (1u << 30) | (1u << 31);
+            PostMessage(WindowHandle, WM_KEYDOWN, new IntPtr(virtualKey), new IntPtr(unchecked((int)lParamDown)));
+            PostMessage(WindowHandle, WM_KEYUP, new IntPtr(virtualKey), new IntPtr(unchecked((int)lParamUp)));
+        }
+
+        /// <summary>
+        /// Tự động tìm cửa sổ game Kiếm Long (WuXiaShiJie WndClass) và gắn kết (Auto-Attach).
+        /// preferPid > 0: gắn đúng tiến trình đó (dùng khi chọn nhân vật trong danh sách nhiều game).
+        /// </summary>
+        public bool TryAutoAttach(int preferPid = 0)
+        {
+            LastErrorMessage = string.Empty;
+
+            // Đang gắn kết: kiểm tra tiến trình còn sống không (sửa lỗi giữ handle chết khi game tắt)
+            if (_processHandle != IntPtr.Zero)
+            {
+                uint code;
+                bool alive = GetExitCodeProcess(_processHandle, out code) && code == STILL_ACTIVE;
+                if (alive && (preferPid <= 0 || preferPid == ProcessId))
+                {
+                    if (WindowHandle == IntPtr.Zero || !IsWindow(WindowHandle))
+                        WindowHandle = FindMainWindowOfProcess(ProcessId);
+                    return true;
+                }
+                Dispose();
+            }
+
+            int pid = preferPid;
+            if (pid <= 0)
+            {
+                int[] all = EnumerateGameProcessIds();
+                if (all.Length > 0) pid = all[0];
+            }
+
+            if (pid <= 0)
+            {
+                LastErrorMessage = "Chưa tìm thấy cửa sổ KL3DClient.exe (WuXiaShiJie WndClass)";
+                return false;
+            }
+
+            IntPtr handle = OpenProcess(PROCESS_INJECT_ACCESS, false, pid);
+            if (handle == IntPtr.Zero)
+            {
+                int err = Marshal.GetLastWin32Error();
+                if (err == 5)
+                    LastErrorMessage = string.Format("Tìm thấy KL3DClient.exe (PID={0}) nhưng thiếu quyền Admin (Error 5). Hãy chạy Auto bằng Run as Administrator!", pid);
+                else
+                    LastErrorMessage = string.Format("Không thể mở KL3DClient.exe (PID={0}, Win32 Error={1})", pid, err);
+                return false;
+            }
+
+            IntPtr baseAddr;
+            try
+            {
+                // Sửa lỗi: Process.MainModule ném ngoại lệ nếu game vừa thoát / đang khởi tạo => crash Auto.
+                using (Process proc = Process.GetProcessById(pid))
+                    baseAddr = proc.MainModule.BaseAddress;
+            }
+            catch (Exception ex)
+            {
+                CloseHandle(handle);
+                LastErrorMessage = string.Format("KL3DClient.exe (PID={0}) chưa sẵn sàng: {1}", pid, ex.Message);
+                return false;
+            }
+
+            _processHandle = handle;
+            ProcessId = pid;
+            WindowHandle = FindMainWindowOfProcess(pid);
+            BaseAddress = baseAddr;
+            _injectTried = false;
+            return true;
+        }
+
+        public int ReadInt32(IntPtr address)
+        {
+            if (_processHandle == IntPtr.Zero || address == IntPtr.Zero) return 0;
+            byte[] buf = new byte[4];
+            int read;
+            if (ReadProcessMemory(_processHandle, address, buf, 4, out read) && read == 4)
+                return BitConverter.ToInt32(buf, 0);
+            return 0;
+        }
+
+        public float ReadFloat(IntPtr address)
+        {
+            if (_processHandle == IntPtr.Zero || address == IntPtr.Zero) return 0f;
+            byte[] buf = new byte[4];
+            int read;
+            if (ReadProcessMemory(_processHandle, address, buf, 4, out read) && read == 4)
+                return BitConverter.ToSingle(buf, 0);
+            return 0f;
+        }
+
+        /// <summary>
+        /// Đọc chuỗi std::string (MSVC SSO 16-byte buffer, dung lượng tại +0x14).
+        /// </summary>
+        public string ReadStdString(IntPtr strAddress)
+        {
+            if (_processHandle == IntPtr.Zero || strAddress == IntPtr.Zero) return string.Empty;
+            int capacity = ReadInt32(IntPtr.Add(strAddress, 0x14));
+            int length = ReadInt32(IntPtr.Add(strAddress, 0x10));
+            if (length <= 0 || length > 256) return string.Empty;
+
+            IntPtr textPtr = capacity >= 16
+                ? new IntPtr(ReadInt32(strAddress))
+                : strAddress;
+
+            if (textPtr == IntPtr.Zero) return string.Empty;
+            byte[] buf = new byte[length];
+            int read;
+            if (ReadProcessMemory(_processHandle, textPtr, buf, length, out read) && read > 0)
+                return LuaEncoding.GetString(buf, 0, read).TrimEnd('\0');
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// Đọc nhanh trạng thái nhân vật từ CObjectManager -> PlayerMySelf.
+        /// </summary>
+        public KL3DPlayerSnapshot ReadPlayerSnapshot()
+        {
+            var snap = new KL3DPlayerSnapshot
+            {
+                ProcessId = ProcessId,
+                MainWindowHandle = WindowHandle,
+                BaseAddress = BaseAddress,
+                Name = string.Empty
+            };
+
+            if (_processHandle == IntPtr.Zero || BaseAddress == IntPtr.Zero)
+                return snap;
+
+            int objMgr = ReadInt32(IntPtr.Add(BaseAddress, RVA_OBJECT_MANAGER));
+            snap.ObjectManagerPtr = new IntPtr(objMgr);
+            if (objMgr == 0) return snap;
+
+            int mySelf = ReadInt32(new IntPtr(objMgr + OFF_PLAYER_MYSELF));
+            snap.PlayerMySelfPtr = new IntPtr(mySelf);
+            if (mySelf == 0) return snap;
+
+            int charWrap = ReadInt32(new IntPtr(mySelf + OFF_CHAR_DATA_WRAP));
+            if (charWrap != 0)
+            {
+                int dataInner = ReadInt32(new IntPtr(charWrap + OFF_DATA_INNER));
+                if (dataInner != 0)
+                {
+                    snap.TargetHPPercent = ReadFloat(new IntPtr(dataInner + OFF_HP_PERCENT));
+                    snap.Name = ReadStdString(new IntPtr(dataInner + OFF_SSO_NAME));
+                }
+            }
+
+            return snap;
+        }
+
+        public void Dispose()
+        {
+            if (_processHandle != IntPtr.Zero)
+            {
+                CloseHandle(_processHandle);
+                _processHandle = IntPtr.Zero;
+            }
+            ProcessId = 0;
+            WindowHandle = IntPtr.Zero;
+            BaseAddress = IntPtr.Zero;
+        }
+    }
+
+    /// <summary>
+    /// Bảng mã VISCII 8-bit (chữ tiếng Việt trong Kiếm Long). Byte 0x00-0xFF &lt;-&gt; Unicode.
+    /// </summary>
+    public sealed class VisciiEncoding : Encoding
+    {
+        private static readonly char[] ToUni =
+        {
+            (char)0x0000, (char)0x0001, (char)0x1EB2, (char)0x0003, (char)0x0004, (char)0x1EB4, (char)0x1EAA, (char)0x0007, (char)0x0008, (char)0x0009, (char)0x000A, (char)0x000B, (char)0x000C, (char)0x000D, (char)0x000E, (char)0x000F,
+            (char)0x0010, (char)0x0011, (char)0x0012, (char)0x0013, (char)0x1EF6, (char)0x0015, (char)0x0016, (char)0x0017, (char)0x0018, (char)0x1EF8, (char)0x001A, (char)0x001B, (char)0x001C, (char)0x001D, (char)0x1EF4, (char)0x001F,
+            (char)0x0020, (char)0x0021, (char)0x0022, (char)0x0023, (char)0x0024, (char)0x0025, (char)0x0026, (char)0x0027, (char)0x0028, (char)0x0029, (char)0x002A, (char)0x002B, (char)0x002C, (char)0x002D, (char)0x002E, (char)0x002F,
+            (char)0x0030, (char)0x0031, (char)0x0032, (char)0x0033, (char)0x0034, (char)0x0035, (char)0x0036, (char)0x0037, (char)0x0038, (char)0x0039, (char)0x003A, (char)0x003B, (char)0x003C, (char)0x003D, (char)0x003E, (char)0x003F,
+            (char)0x0040, (char)0x0041, (char)0x0042, (char)0x0043, (char)0x0044, (char)0x0045, (char)0x0046, (char)0x0047, (char)0x0048, (char)0x0049, (char)0x004A, (char)0x004B, (char)0x004C, (char)0x004D, (char)0x004E, (char)0x004F,
+            (char)0x0050, (char)0x0051, (char)0x0052, (char)0x0053, (char)0x0054, (char)0x0055, (char)0x0056, (char)0x0057, (char)0x0058, (char)0x0059, (char)0x005A, (char)0x005B, (char)0x005C, (char)0x005D, (char)0x005E, (char)0x005F,
+            (char)0x0060, (char)0x0061, (char)0x0062, (char)0x0063, (char)0x0064, (char)0x0065, (char)0x0066, (char)0x0067, (char)0x0068, (char)0x0069, (char)0x006A, (char)0x006B, (char)0x006C, (char)0x006D, (char)0x006E, (char)0x006F,
+            (char)0x0070, (char)0x0071, (char)0x0072, (char)0x0073, (char)0x0074, (char)0x0075, (char)0x0076, (char)0x0077, (char)0x0078, (char)0x0079, (char)0x007A, (char)0x007B, (char)0x007C, (char)0x007D, (char)0x007E, (char)0x007F,
+            (char)0x1EA0, (char)0x1EAE, (char)0x1EB0, (char)0x1EB6, (char)0x1EA4, (char)0x1EA6, (char)0x1EA8, (char)0x1EAC, (char)0x1EBC, (char)0x1EB8, (char)0x1EBE, (char)0x1EC0, (char)0x1EC2, (char)0x1EC4, (char)0x1EC6, (char)0x1ED0,
+            (char)0x1ED2, (char)0x1ED4, (char)0x1ED6, (char)0x1ED8, (char)0x1EE2, (char)0x1EDA, (char)0x1EDC, (char)0x1EDE, (char)0x1ECA, (char)0x1ECE, (char)0x1ECC, (char)0x1EC8, (char)0x1EE6, (char)0x0168, (char)0x1EE4, (char)0x1EF2,
+            (char)0x00D5, (char)0x1EAF, (char)0x1EB1, (char)0x1EB7, (char)0x1EA5, (char)0x1EA7, (char)0x1EA9, (char)0x1EAD, (char)0x1EBD, (char)0x1EB9, (char)0x1EBF, (char)0x1EC1, (char)0x1EC3, (char)0x1EC5, (char)0x1EC7, (char)0x1ED1,
+            (char)0x1ED3, (char)0x1ED5, (char)0x1ED7, (char)0x1EE0, (char)0x01A0, (char)0x1ED9, (char)0x1EDD, (char)0x1EDF, (char)0x1ECB, (char)0x1EF0, (char)0x1EE8, (char)0x1EEA, (char)0x1EEC, (char)0x01A1, (char)0x1EDB, (char)0x01AF,
+            (char)0x00C0, (char)0x00C1, (char)0x00C2, (char)0x00C3, (char)0x1EA2, (char)0x0102, (char)0x1EB3, (char)0x1EB5, (char)0x00C8, (char)0x00C9, (char)0x00CA, (char)0x1EBA, (char)0x00CC, (char)0x00CD, (char)0x0128, (char)0x1EF3,
+            (char)0x0110, (char)0x1EE9, (char)0x00D2, (char)0x00D3, (char)0x00D4, (char)0x1EA1, (char)0x1EF7, (char)0x1EEB, (char)0x1EED, (char)0x00D9, (char)0x00DA, (char)0x1EF9, (char)0x1EF5, (char)0x00DD, (char)0x1EE1, (char)0x01B0,
+            (char)0x00E0, (char)0x00E1, (char)0x00E2, (char)0x00E3, (char)0x1EA3, (char)0x0103, (char)0x1EEF, (char)0x1EAB, (char)0x00E8, (char)0x00E9, (char)0x00EA, (char)0x1EBB, (char)0x00EC, (char)0x00ED, (char)0x0129, (char)0x1EC9,
+            (char)0x0111, (char)0x1EF1, (char)0x00F2, (char)0x00F3, (char)0x00F4, (char)0x00F5, (char)0x1ECF, (char)0x1ECD, (char)0x1EE5, (char)0x00F9, (char)0x00FA, (char)0x0169, (char)0x1EE7, (char)0x00FD, (char)0x1EE3, (char)0x1EEE,
+        };
+        private static readonly System.Collections.Generic.Dictionary<char, byte> FromUni = BuildRev();
+
+        private static System.Collections.Generic.Dictionary<char, byte> BuildRev()
+        {
+            var d = new System.Collections.Generic.Dictionary<char, byte>(256);
+            for (int i = 0; i < 256; i++)
+                if (!d.ContainsKey(ToUni[i])) d[ToUni[i]] = (byte)i;
+            return d;
+        }
+
+        public override string EncodingName { get { return "VISCII"; } }
+        public override int GetByteCount(char[] chars, int index, int count) { return count; }
+        public override int GetCharCount(byte[] bytes, int index, int count) { return count; }
+        public override int GetMaxByteCount(int charCount) { return charCount; }
+        public override int GetMaxCharCount(int byteCount) { return byteCount; }
+
+        public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex)
+        {
+            for (int i = 0; i < charCount; i++)
+            {
+                char c = chars[charIndex + i];
+                byte b;
+                if (!FromUni.TryGetValue(c, out b))
+                {
+                    // Chữ tổ hợp / ký tự lạ: bỏ dấu về chữ gốc nếu được, không thì '?'
+                    string baseCh = c.ToString().Normalize(NormalizationForm.FormD);
+                    b = (baseCh.Length > 0 && baseCh[0] < 128) ? (byte)baseCh[0] : (byte)'?';
+                }
+                bytes[byteIndex + i] = b;
+            }
+            return charCount;
+        }
+
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex)
+        {
+            for (int i = 0; i < byteCount; i++)
+                chars[charIndex + i] = ToUni[bytes[byteIndex + i]];
+            return byteCount;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+EnumCityShop()
+Info(total)
+Info(0)
+Info(1)
+Info(2)
+CityInfo
