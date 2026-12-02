@@ -346,13 +346,16 @@ function KL3DUI.IsDead()
     return dead
 end
 
+-- Kiếm Long: Player:GetPos() trả về tọa độ world (~1.6 lần tọa độ bản đồ nhỏ / AutoRunToTarget).
+-- Chia 1.6 để khớp hoàn toàn với tọa độ trên Minimap, AutoPaths, KhoangDuoc, ATAB và AutoRunToTarget.
+KL3DUI.COORD_SCALE = 1.6
 function KL3DUI.GetPos()
     local x, y = 0, 0
     if Player and type(Player.GetPos) == "function" then
         pcall(function()
             local a, b = Player:GetPos()
-            x = tonumber(a) or 0
-            y = tonumber(b) or 0
+            x = (tonumber(a) or 0) / KL3DUI.COORD_SCALE
+            y = (tonumber(b) or 0) / KL3DUI.COORD_SCALE
         end)
     end
     return x, y

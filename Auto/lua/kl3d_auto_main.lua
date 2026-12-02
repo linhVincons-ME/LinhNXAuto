@@ -17,7 +17,7 @@ function KL3DAuto.Step(nowMs)
     end
     if ModThuongNhan and ModThuongNhan.Config.Enabled then
         status = ModThuongNhan.Step(nowMs)
-    elseif ModKyNangSong and ModKyNangSong.Config.Enabled then
+    elseif ModKyNangSong and (ModKyNangSong.Config.Enabled or ModKyNangSong.Config.KhaiKhoang or ModKyNangSong.Config.HaiDuoc or ModKyNangSong.Config.TrongTrot) then
         GAutoAdapter.Config.UseRunFast = false
         status = ModKyNangSong.Step(nowMs)
     elseif ModAcTacAcBa and (ModAcTacAcBa.Config.EnabledAcTac or ModAcTacAcBa.Config.EnabledAcBa) then

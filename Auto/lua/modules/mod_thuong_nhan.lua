@@ -82,9 +82,10 @@ local function Scene()
     return s
 end
 local function Pos()
+    if KL3DUI and KL3DUI.GetPos then return KL3DUI.GetPos() end
     local x, y = 0, 0
     pcall(function() x, y = Player:GetPos() end)
-    return tonumber(x) or 0, tonumber(y) or 0
+    return (tonumber(x) or 0) / 1.6, (tonumber(y) or 0) / 1.6
 end
 
 -- ---------------------------------------------------------------------------

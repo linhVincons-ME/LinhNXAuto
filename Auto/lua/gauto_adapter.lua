@@ -56,7 +56,14 @@ function GAutoAdapter.GetPlayerInfo()
     pcall(function() info.Vigor = tonumber(Player:GetData("VIGOR")) or 0 end)
     pcall(function() info.Energy = tonumber(Player:GetData("ENERGY")) or 0 end)
     pcall(function()
-        local x, y = Player:GetPos()
+        local x, y
+        if KL3DUI and KL3DUI.GetPos then
+            x, y = KL3DUI.GetPos()
+        else
+            x, y = Player:GetPos()
+            x = (tonumber(x) or 0) / 1.6
+            y = (tonumber(y) or 0) / 1.6
+        end
         info.X = math.floor((tonumber(x) or 0) * 100 + 0.5) / 100
         info.Y = math.floor((tonumber(y) or 0) * 100 + 0.5) / 100
     end)

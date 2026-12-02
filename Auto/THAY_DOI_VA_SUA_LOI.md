@@ -112,3 +112,32 @@ GAutoFree gọi thẳng hàm C++ của game qua tinydll (nhận phiếu, mua, b�
 - Đọc hàng trong cửa hàng bằng `EnumAction(i, "boothitem")`, mua bằng cách bấm vào món, bán bằng cách dùng hàng trong túi khi cửa hàng đang mở.
 - Đọc tiền phiếu từ mô tả của ngân phiếu (2 số đầu tiên). Chưa đọc được thì Auto **không tự trả phiếu** và báo trong game.
 Dòng "Chẩn đoán" (bấm Hồi phục) có thêm các mục `Dong` (dòng hội thoại), `ShopMo`, `Ban` (hàng trong cửa hàng) và `Tui` (ngân phiếu, hàng trong túi kèm mô tả) để chỉnh các bước này theo game thật.
+
+## 8. Rà soát Trồng trọt và Khai khoáng / Hái dược theo GAutoFree (02/12)
+
+Nguồn đã đọc: `GAuto_Auto_None.exe` của GAutoFree (`E:\PHCT\GAUTOFREE\Release`, dịch ngược bằng dnSpy): `AutoAccount.TrongTrot`, `TrongTrotAction`, `ThuHoachAction`, `CheckThuHoach`, `KhaiKhoangHaiDuoc`, `DiTimBauVat`. GAutoFree có đủ hai tính năng này nên chỉ làm theo GAutoFree, không lấy thêm từ GAuto. Chỉ đọc hành vi rồi viết lại, không chép mã.
+
+### Cách GAutoFree làm
+- **Trồng trọt** chạy song song với chế độ chính, cứ 3 giây kiểm tra một lần. Mỗi lúc chỉ có **một vụ**: gieo ở NPC 1 thì bỏ cờ NPC 2, và ngược lại. Lúc gieo, nó nói chuyện với Người Rơm, chọn menu Sớm (254) hoặc Muộn (255) của script 714xxx, rồi chọn giống cây theo chỉ số Sớm/Muộn. Script tùy bản đồ: Lạc Dương 714021, Tô Châu 714093, Đại Lý 714057, Lâu Lan 714201, Thúc Hà 714129.
+- Cây chín sau 305 giây (Sớm) hoặc 4205 giây (Muộn). Quá 300 giây sau giờ chín mà chưa thu thì coi như mất vụ và trồng lại. Lúc thu hoạch, nó tới cách Người Rơm khoảng 1,5 ô, "thọc" tối đa 4 bọc nông sản trong vòng 3 ô, rồi nhặt hết. Nếu bỏ tích "Thu hoạch" thì bỏ qua vụ đã chín và gieo tiếp.
+- **Khai khoáng / Hái dược** đi lần lượt các điểm KhoangDuoc của bản đồ đã chọn, bắt đầu từ một điểm ngẫu nhiên (riêng Thái Hồ bắt đầu từ điểm thứ 8). Trong vòng 50 ô, nó tìm bọc gần nhất: khoáng là loại 1–15, dược là loại 101–126, có thêm bộ lọc dược (Quế Tâm, Đương Qui, Hương Phụ, Thương Thuật). Nó chạy tới, xuống ngựa, thọc bọc, chờ thanh thu thập chạy xong rồi nhặt đồ. Bọc đã lấy thì ghi nhớ để không quay lại.
+
+### Lỗi đã sửa
+| # | Tệp | Lỗi | Cách sửa |
+|---|-----|-----|----------|
+| 1 | `mod_ky_nang_song.lua` | Trồng trọt gieo cả 2 NPC cùng lúc. Nếu game chỉ cho một vụ thì NPC 2 nhận câu "đã trồng" và bị đánh dấu là đang trồng, dù không có cây. Sau đó Auto cứ chờ thu một vụ không có. Hành vi này cũng trái với ghi chú "xen kẽ 2 NPC". | Giờ chỉ giữ một vụ như GAutoFree. Thu hoạch xong hoặc mất vụ thì chuyển sang NPC còn lại (nếu đã cài), nên 2 NPC được dùng xen kẽ. |
+| 2 | `mod_ky_nang_song.lua` | Không có giới hạn thời gian thu hoạch. Nếu không tìm thấy dòng "thu hoạch", Auto đứng ở trạng thái `TT_THU_x` mãi mãi. | Thêm hạn 300 giây sau giờ chín như `CheckThuHoach`. Quá hạn thì ghi log, bỏ vụ đó và trồng lại. |
+| 3 | `mod_ky_nang_song.lua` | Khi thu hoạch, Auto bấm dòng hội thoại theo cột icon `r[3]`, còn lúc gieo lại bấm theo số thứ tự dòng `i`. | Thu hoạch giờ cũng bấm theo `i`. Trước và sau khi thu đều gọi `PickAllItem` để nhặt nông sản rơi ra. |
+| 4 | `mod_ky_nang_song.lua` | Dòng nào có chữ "trồng" hoặc "trong" cũng được coi là đã gieo, và việc kiểm tra này đứng trước menu Sớm/Muộn. Vì vậy bấm menu cấp 1 có thể bị tính nhầm là đã gieo. Chỉ số giống cây (`som`/`muon`) cũng có thể trùng với dòng của script khác. | Thứ tự chọn mới: tên cây, rồi chỉ số giống thuộc script 714xxx, rồi menu Sớm (254) / Muộn (255) (không tính là đã gieo), rồi chữ "trồng", rồi theo vị trí như cũ. |
+| 5 | `mod_ky_nang_song.lua` | `FindCropSpec` so gần đúng và lấy kết quả khớp đầu tiên. | Ưu tiên tên trùng hẳn, giống GAutoFree so `DisplayName ==`. |
+| 6 | `mod_ky_nang_song.lua` | Khi NPC chưa có tên, Auto gọi `TalkToNpc()` không tham số. Hàm C++ thiếu tham số có thể làm lỗi vượt qua `pcall`. | Bỏ lời gọi này. Auto nhắc trong game: "chọn Người Rơm rồi bấm Lấy 1/2". |
+| 7 | `mod_ky_nang_song.lua` | Tích cả Trồng trọt và Khoáng + Dược thì Khai khoáng không bao giờ chạy, vì Trồng trọt luôn được ưu tiên. Lúc chờ cây chín (5 hoặc 70 phút), Auto chỉ đứng yên. Ngoài ra, khi chờ, Auto vẫn ép nhân vật về bản đồ trồng trọt. | Như GAutoFree, Trồng trọt giờ chạy song song: lúc chờ cây chín thì đi Khai khoáng/Hái dược (nếu đang bật). Auto chỉ về bản đồ trồng trọt khi có việc gieo hoặc thu. Cột T.Thái hiện dạng `TT_DOI_xxs+KNS_...`. |
+| 8 | `MainForm.cs` (`BuildModuleConfigLua`) | `c.Enabled` của Kỹ năng sống được bật cả khi chỉ tích Trồng trọt. Kết hợp với sửa lỗi 7, Auto sẽ tự đi khai khoáng dù người dùng không bật. | `c.Enabled` giờ chỉ theo ô "Khoáng + Dược". Trồng trọt đã có cờ riêng `c.TrongTrot`. |
+| 9 | `mod_ky_nang_song.lua` | Đổi bản đồ khoáng/dược nhưng vòng tuần tra vẫn giữ số điểm của bản đồ cũ, và luôn bắt đầu từ điểm 1. | Đổi bản đồ thì lập lại vòng tuần tra, bắt đầu từ điểm ngẫu nhiên (Thái Hồ: điểm 8) như GAutoFree. |
+
+Giữ nguyên các phần tự làm: Đứng im ở điểm gần nhất, thời gian dừng 8 giây mỗi điểm, mở hội thoại bằng `SetAutoRunTargetNPCName`, log `NPC Options`, nút Lấy NPC, Reset.
+
+### Phần GAutoFree không làm lại được trên Kiếm Long
+- **Thọc bọc khoáng, dược và nông sản**: GAutoFree đọc danh sách bọc (loại, ID, tọa độ) trong bộ nhớ, rồi gửi lệnh thọc bọc qua `tinydll`. Trong 1.250 hàm Lua của Kiếm Long (`REA/KiemLong/kl3d_lua_apis.txt`) không có hàm nào liệt kê hoặc thu thập bọc. Vì vậy Khai khoáng/Hái dược vẫn chỉ đi tuần các điểm rồi nhặt đồ (`PickAllItem`), không tự đào hoặc hái. Cũng vì thế mà chưa phân biệt được Khai khoáng với Hái dược, chưa có bộ lọc dược, và chưa nhớ được bọc đã lấy. Muốn làm được, Bridge phải đọc danh sách đối tượng trong `CObjectManager` và tìm được hàm thu thập trong game. Việc này chưa có trong bản phân tích REA.
+- **Thu hoạch bằng bọc nông sản**: thay bằng chọn dòng "thu hoạch" trong hội thoại Người Rơm, cộng nhặt đồ. Nếu Kiếm Long chỉ cho thu hoạch bằng cách bấm vào cây, Auto sẽ không thu được, nhưng sau 300 giây quá hạn sẽ tự trồng lại chứ không bị kẹt.
+- **Đánh quái hoặc luyện công trong lúc chờ cây chín**: phần đánh quái nằm ở C# và đang tắt mỗi khi một module chạy. Chưa nối.
