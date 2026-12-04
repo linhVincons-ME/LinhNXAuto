@@ -37,6 +37,9 @@ C.NpcX            = C.NpcX or 149           -- GlobalSettings.TNNPC_X
 C.NpcY            = C.NpcY or 56            -- GlobalSettings.TNNPC_Y
 C.NpcName         = C.NpcName or ""         -- tên NPC (để mở hội thoại bằng TalkToNpc)
 C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng: "Sub" / "Do"
+-- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
+if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
+ModThuongNhan.TN_VER = "TN-13 ban goi tin, khong ngua (05/12)"
 
 local NOTE_ID = 40002000                    -- Ngân phiếu thương nhân
 local GOODS_MIN, GOODS_MAX = 20400001, 20400999 -- Hàng thương nhân (bảng TNItem)
@@ -113,6 +116,16 @@ local function NoteMoney(slot, act)
     local desc = ""
     pcall(function() if act and act.GetDesc then desc = tostring(act:GetDesc() or "") end end)
     if desc == "" and type(GetItemDesc) == "function" then pcall(function() desc = tostring(GetItemDesc(slot) or "") end) end
+    -- Ghi mô tả phiếu 1 lần mỗi phiên để đối chiếu cách game ghi số tiền.
+    if desc ~= "" and not ModThuongNhan._noteDescLogged then
+        ModThuongNhan._noteDescLogged = true
+        GAutoAdapter.Log("Thuong nhan: mo ta ngan phieu = " .. string.sub(desc, 1, 200))
+    end
+    -- Bỏ mã màu "#cFFFFFF", "#{...}" và gộp tiền dạng "94·50" / "94.50" (vàng·bạc) thành 9450.
+    desc = string.gsub(desc, "#{[^}]*}", " ")
+    desc = string.gsub(desc, "#c%x%x%x%x%x%x", " ")
+    desc = string.gsub(desc, "#%a", " ")
+    desc = string.gsub(desc, "(%d+)[%.," .. string.char(183) .. "](%d%d)", "%1%2")
     local nums = {}
     for n in string.gfind(desc, "(%d+)") do
         local v = tonumber(n)
@@ -147,49 +160,47 @@ local function DialogCount()
     return n
 end
 
-local function OpenDialog()
+-- Mở hội thoại NPC thương nhân bằng hàm của chính game (Core.dll: KL3D_FindNpc + KL3D_TalkNpc).
+-- Không gọi TalkToNpc với tham số đoán / thiếu tham số.
+local function OpenDialog(nowMs)
     if DialogCount() > 0 then return true end
-    local talk = U().Fn("TalkToNpc")          -- Kiếm Long: Player:TalkToNpc
-    if not talk then return false end
-    -- Thử lần lượt: theo tên đã cài, theo NPC gần nhất (Player:GetNearestNpc), không tham số
-    if C.NpcName ~= "" and pcall(talk, (KL3DUI.ToGame and KL3DUI.ToGame(C.NpcName)) or C.NpcName) then return true end
-    local near = U().Fn("GetNearestNpc")
-    if near then
-        local ok, id = pcall(near)
-        if ok and id ~= nil and pcall(talk, id) then return true end
+    if not (U().NpcApiReady and U().NpcApiReady()) then
+        if Every("warnCore", nowMs, 20000) then Log("Thương nhân: Core.dll cũ, chưa tự mở được NPC. Tắt game, chạy Build_Auto.bat rồi mở lại.") end
+        return false
     end
-    return pcall(talk)
+    local name = (C.NpcName ~= "" and U().ToGame) and U().ToGame(C.NpcName) or C.NpcName
+    local npc = U().NpcFind(name, C.NpcX, C.NpcY, 4.0)
+    if not npc and name ~= "" then npc = U().NpcFind("", C.NpcX, C.NpcY, 3.0) end
+    if not npc then
+        if Every("warnNpc", nowMs, 15000) then Log(string.format("Thương nhân: không thấy NPC cạnh (%d,%d).", C.NpcX, C.NpcY)) end
+        return false
+    end
+    local open = U().NpcTalk(npc, nowMs, "tn")
+    return open
 end
 
 -- Chọn dòng hội thoại: ưu tiên dòng có script 805012 + đúng lựa chọn, sau đó theo chữ.
+-- Không bao giờ bấm dòng "quá hạn" (lựa chọn 7). Luôn bấm đủ 3 tham số (dòng, script, lựa chọn).
+local OPT_NEVER = 7
 local function ChooseOption(optIndex, keys)
-    local n = DialogCount()
-    local item = U().Fn("GetNPCEventList_Item")   -- Kiếm Long: DataPool:GetNPCEventList_Item
-    if n <= 0 or not item or type(QuestFrameOptionClicked) ~= "function" then return false end
-    local gk = K(keys)
+    local opts = U().NpcOptions()
+    if table.getn(opts) == 0 then return false end
+    local gk, never = K(keys), K(KEY_NEVER)
     local byText = nil
-    for i = 0, n - 1 do
-        local r = { pcall(item, i) }
-        if r[1] then
-            local hasScript, hasOpt, text = false, false, ""
-            -- Kiếm Long trả về: "id", icon, scriptId, option, text (log TN-4)
-            hasScript = (tonumber(r[4]) == SCRIPT_TN)
-            hasOpt = (tonumber(r[5]) == optIndex)
-            for j = 2, table.getn(r) do
-                local v = r[j]
-                if type(v) == "string" and string.len(v) > string.len(text) then text = v end
-            end
-            local lt = GL(text)
-            if hasScript and hasOpt and not U().MatchAny(lt, K(KEY_NEVER)) then return pcall(QuestFrameOptionClicked, i) end
-            if byText == nil and U().MatchAny(lt, gk) and not U().MatchAny(lt, K(KEY_NEVER)) then byText = i end
+    for _, o in ipairs(opts) do
+        local lt = GL(o.text)
+        local bad = U().MatchAny(lt, never) or (o.script == SCRIPT_TN and o.opt == OPT_NEVER)
+        if not bad then
+            if o.script == SCRIPT_TN and o.opt == optIndex then return U().NpcClick(o.i, o.script, o.opt) end
+            if byText == nil and o.kind == "id" and U().MatchAny(lt, gk) then byText = o end
         end
     end
-    if byText ~= nil then return pcall(QuestFrameOptionClicked, byText) end
+    if byText ~= nil then return U().NpcClick(byText.i, byText.script, byText.opt) end
     return false
 end
 
-local function TalkOption(optIndex, keys)
-    if not OpenDialog() then return false end
+local function TalkOption(optIndex, keys, nowMs)
+    if not OpenDialog(nowMs) then return false end
     return ChooseOption(optIndex, keys)
 end
 
@@ -242,7 +253,7 @@ local function ShopItems()
             pcall(function() def = tonumber(act:GetDefineID()) or 0 end)
             local nm = ""
             pcall(function() nm = tostring(act:GetName() or "") end)
-            table.insert(out, { idx = i, act = act, def = def, price = CityPrice(i, act), amount = 1, name = nm })
+            table.insert(out, { idx = i, act = act, def = def, price = CityPrice(i, act), amount = 1, name = nm, city = true })
         end
         return out
     end
@@ -275,6 +286,35 @@ end
 
 -- Bán: chỉ bán hàng mua ở thành kia. Hàng không rõ nơi mua (mua tay) thì bán ở thành bạn.
 -- Ở thành mình chỉ bán khi có lãi so với giá đã mua (GAutoFree: SellingPrice > BuyingPrice).
+-- Bán 1 món: gói tin (Core KL3D_ShopSell, cùng nội dung gói Booth_SellItem của game) hoặc chuột phải.
+local function SellOne(g)
+    local st = ModThuongNhan.State
+    if C.SellPacket and type(KL3D_ShopSell) == "function" and not st.packetOff then
+        local ok, res, why = pcall(KL3D_ShopSell, tostring(g.slot))
+        res = ok and tostring(res or "") or "ERR"
+        if string.sub(res, 1, 2) == "OK" then
+            if not st.packetLogged then
+                st.packetLogged = true
+                Log("Thương nhân: bán bằng gói tin (" .. res .. ")")
+            end
+            return true
+        end
+        if res == "OFF" then
+            st.packetOff = true
+            Log("Thương nhân: Core không dùng được bán gói tin (" .. tostring(why) .. ") - chuyển sang chuột phải.")
+        elseif res == "NO_SHOP" then
+            return false
+        else
+            Log("Thương nhân: bán gói tin lỗi " .. res .. " ô " .. tostring(g.slot))
+            return false
+        end
+    elseif C.SellPacket and type(KL3D_ShopSell) ~= "function" and not st.packetWarned then
+        st.packetWarned = true
+        Log("Thương nhân: Core.dll cũ chưa có KL3D_ShopSell - tắt game, chạy Build_Auto.bat rồi mở lại. Tạm bán bằng chuột phải.")
+    end
+    return U().ActivateBagItem(g.act, g.slot)
+end
+
 local function SellGoods(here, other)
     local sold = 0
     local st = ModThuongNhan.State
@@ -287,7 +327,7 @@ local function SellGoods(here, other)
         if from == here then good = false
         elseif from == nil then good = (here == C.FriendCityMapId)
         else good = (here == C.FriendCityMapId) or paid == nil or now == nil or now > paid end
-        if good and U().ActivateBagItem(g.act, g.slot) then
+        if good and SellOne(g) then
             sold = sold + 1
             if paid and now then
                 Log(string.format("Thương nhân: bán %s, mua %d, bán %d", g.name, paid, now))
@@ -327,8 +367,15 @@ local function BuyGoods(here, other, cash)
     local it = PickBuy(items, here, other, cash)
     if not it then return 0 end
     local n = 0
-    for k = 1, 3 do
-        if U().ClickAction(it.act, C.BuyClick) then n = n + 1 end
+    if it.city then
+        -- Hàm của game City:DoCityShop(ô) - 1 tham số số, ô đếm từ 1 (đọc từ KL3DClient.exe: GuildCity DoCityShop).
+        -- Mỗi lần gửi 1 yêu cầu mua; game tự chặn lệnh tiếp theo cho tới khi server trả lời.
+        local f = U().Fn("DoCityShop")
+        if f and pcall(f, it.idx + 1) then n = 1 end
+    else
+        for k = 1, 3 do
+            if U().ClickAction(it.act, C.BuyClick) then n = n + 1 end
+        end
     end
     ModThuongNhan.State.origin = ModThuongNhan.State.origin or {}
     if n > 0 then ModThuongNhan.State.origin[it.def] = here end
@@ -383,7 +430,7 @@ function ModThuongNhan.Step(nowMs)
             local at, mv = GoNpc(home, nowMs)
             if not at then return "TN_VE_NHAN_PHIEU_" .. tostring(mv) end
             if Every("nhan", nowMs, 3000) then
-                if TalkOption(OPT_NHAN, KEY_NHAN) then Log("Thương nhân: đã chọn nhận ngân phiếu.")
+                if TalkOption(OPT_NHAN, KEY_NHAN, nowMs) then Log("Thương nhân: đã chọn nhận ngân phiếu.")
                 else Log("Thương nhân: chưa chọn được dòng nhận phiếu. Hãy bấm Hồi phục khi đang mở hội thoại NPC để xem Chẩn đoán.") end
             end
             st.mode = "GO"
@@ -411,7 +458,7 @@ function ModThuongNhan.Step(nowMs)
     -- 3. Tại NPC: trả phiếu nếu đủ tiền (ở thành mình)
     local cash, need = NoteMoney(noteSlot, noteAct)
     if scene == home and cash and need and cash >= need then
-        if Every("tra", nowMs, 3000) and TalkOption(OPT_TRA, KEY_TRA) then
+        if Every("tra", nowMs, 3000) and TalkOption(OPT_TRA, KEY_TRA, nowMs) then
             st.doneTurns = st.doneTurns + 1
             st.buyFloor = nil
             Log(string.format("Thương nhân: trả phiếu %d/%d, xong lượt %d", cash, need, st.doneTurns))
@@ -426,7 +473,7 @@ function ModThuongNhan.Step(nowMs)
 
     -- 4. Mở cửa hàng, bán rồi mua
     if not ShopOpen() then
-        if Every("shop", nowMs, 2500) then TalkOption(OPT_SHOP, KEY_SHOP) end
+        if Every("shop", nowMs, 2500) then TalkOption(OPT_SHOP, KEY_SHOP, nowMs) end
         if (st.shopWait or 0) == 0 then st.shopWait = nowMs end
         if nowMs - st.shopWait > 15000 then
             Log("Thương nhân: không mở được cửa hàng NPC, đổi chiều.")
@@ -439,7 +486,7 @@ function ModThuongNhan.Step(nowMs)
     end
     st.shopWait = 0
     local other = (scene == home) and friend or home
-    if Every("trade", nowMs, 600) then
+    if Every("trade", nowMs, 1200) then  -- DoCityShop: chờ server trả lời lệnh mua trước
         st.sellRounds = st.sellRounds or 0
         if st.sellRounds < 4 then
             local sold = SellGoods(scene, other)

@@ -9,6 +9,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
 
 typedef int(__cdecl* fn_lua_dostring)(void* L, const char* str);
 typedef int(__cdecl* fn_lua_gettop)(void* L);
@@ -38,6 +41,663 @@ static fn_lua_gettable   g_luaGetTable   = NULL;
 static fn_lua_isstring   g_luaIsString   = NULL;
 static fn_lua_tostring   g_luaToString   = NULL;
 
+// ============================================================================
+// Bọc (tripper) khoáng / dược / nông sản — đọc thẳng bộ nhớ game, chạy trên luồng game.
+// Hành vi tương đương "thọc bọc" của GAutoFree nhưng tự viết cho KL3DClient.exe:
+//   - Tìm vtable CTripperObject_Resource / CTripperObject_ItemBox qua RTTI trong exe
+//     (không ghi cứng địa chỉ vtable). Kiểm tra ô vtable[22] (Tripper_GetType) đúng
+//     "mov eax,3/2; ret" trước khi dùng ô vtable[25] (Tripper_Active). Sai => tắt tính năng.
+//   - Danh sách đối tượng: CObjectManager (DAT_0066f7c0) + 0x58 = std::map<serverId, CObject*>.
+//   - Mọi truy cập bộ nhớ nằm trong __try/__except.
+// Đăng ký 3 hàm Lua: KL3D_ListTrippers(), KL3D_TripperActive(id), KL3D_ActionState().
+// ============================================================================
+typedef void(__cdecl* fn_lua_pushcclosure)(void* L, int(__cdecl* f)(void*), int n);
+typedef void(__cdecl* fn_lua_settable)(void* L, int idx);
+typedef int(__cdecl* fn_lua_type)(void* L, int idx);
+typedef void(__thiscall* fn_tripper_active)(void* self);
+
+static const DWORD RVA_OBJECT_MANAGER   = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
+static const int   OFF_OM_MYSELF        = 0x3C;       // CObjectManager -> PlayerMySelf
+static const int   OFF_OM_SERVER_MAP    = 0x58;       // std::map<int, CObject*> theo server ID (_Myhead)
+static const int   OFF_OBJ_POS_X        = 0x44;       // fvPosition.x (world)
+static const int   OFF_OBJ_POS_Z        = 0x4C;       // fvPosition.z (world)
+static const int   OFF_TRIPPER_DEF      = 0x100;      // con trỏ bản ghi GrowPoint của bọc tài nguyên
+static const int   OFF_DEF_ABILITY      = 0x0C;       // mã kỹ năng sống trong bản ghi
+static const int   OFF_MYSELF_ACTION    = 0x148;      // 8 = đang dùng kỹ năng sống (thu thập)
+static const int   VT_SLOT_GETTYPE      = 22;
+static const int   VT_SLOT_ACTIVE       = 25;
+// Tọa độ thô +0x44/+0x4C đã trùng tọa độ bản đồ (đo trên game: Người Rơm 148.4,272.5 = (149,272)), KHÔNG chia 1.6.
+
+static fn_lua_pushcclosure g_luaPushCClosure = NULL;
+static fn_lua_settable     g_luaSetTable     = NULL;
+static fn_lua_type         g_luaType         = NULL;
+
+static int    g_trInit      = 0;     // 0 = chưa dò, 1 = dùng được, -1 = tắt
+static void** g_vtResource  = NULL;
+static void** g_vtItemBox   = NULL;
+static char   g_trStatus[128] = "CHUA_DO";
+static char   g_trOut[16384];
+
+static void** FindVtableByRtti(DWORD base, DWORD size, const char* mangled)
+{
+    size_t len = strlen(mangled);
+    const BYTE* img = (const BYTE*)base;
+    DWORD td = 0;
+    for (DWORD i = 8; i + len + 1 < size; i++)
+    {
+        if (img[i] == mangled[0] && memcmp(img + i, mangled, len + 1) == 0) { td = base + i - 8; break; }
+    }
+    if (!td) return NULL;
+    for (DWORD i = 0; i + 16 <= size; i += 4)
+    {
+        // RTTICompleteObjectLocator: signature 0, offset 0, cdOffset, pTypeDescriptor
+        const DWORD* col = (const DWORD*)(img + i);
+        if (col[3] != td || col[0] != 0 || col[1] != 0) continue;
+        DWORD colVa = base + i;
+        for (DWORD j = 0; j + 8 <= size; j += 4)
+        {
+            if (*(const DWORD*)(img + j) == colVa) return (void**)(base + j + 4);
+        }
+    }
+    return NULL;
+}
+
+static int CodeReturnsConst(void* fn, BYTE value)
+{
+    const BYTE* p = (const BYTE*)fn;
+    return p && p[0] == 0xB8 && p[1] == value && p[2] == 0 && p[3] == 0 && p[4] == 0 && p[5] == 0xC3;
+}
+
+static void TripperInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtResource = FindVtableByRtti(base, size, ".?AVCTripperObject_Resource@@");
+    g_vtItemBox  = FindVtableByRtti(base, size, ".?AVCTripperObject_ItemBox@@");
+    if (!g_vtResource) { g_trInit = -1; strcpy_s(g_trStatus, "TAT: khong tim thay vtable CTripperObject_Resource"); return; }
+    if (!CodeReturnsConst(g_vtResource[VT_SLOT_GETTYPE], 3)) { g_trInit = -1; strcpy_s(g_trStatus, "TAT: vtable Resource khong dung ban (GetType)"); return; }
+    if (g_vtItemBox && !CodeReturnsConst(g_vtItemBox[VT_SLOT_GETTYPE], 2)) g_vtItemBox = NULL;
+    // Ô Tripper_Active phải là hàm dựng gói CGUseAbility (có vtable gói trong thân hàm) - an toàn khi game cập nhật.
+    void** vtUse = FindVtableByRtti(base, size, ".?AVCGUseAbility@Packets@@");
+    const BYTE* act = (const BYTE*)g_vtResource[VT_SLOT_ACTIVE];
+    int hasUse = 0;
+    if (vtUse) for (int k = 0; k + 4 <= 0x200 && !hasUse; k++) hasUse = (*(const DWORD*)(act + k) == (DWORD)vtUse);
+    if (!hasUse) { g_trInit = -1; strcpy_s(g_trStatus, "TAT: o Tripper_Active khong phai ham CGUseAbility"); return; }
+    g_trInit = 1;
+    sprintf_s(g_trStatus, "OK vtR=%p vtI=%p", g_vtResource, g_vtItemBox);
+}
+
+static void TripperInit()
+{
+    if (g_trInit != 0) return;
+    __try { TripperInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_trInit = -1; strcpy_s(g_trStatus, "TAT: loi khi do RTTI"); }
+}
+
+static DWORD ObjMgr()
+{
+    return *(DWORD*)((DWORD)GetModuleHandleA(NULL) + RVA_OBJECT_MANAGER);
+}
+
+// Duyệt cây std::map (MSVC): node +0 left, +4 parent, +8 right, +0xD isnil, +0x10 key, +0x14 value.
+// cb trả về 0 để dừng sớm.
+typedef int (*fn_visit)(int key, DWORD obj, void* ctx);
+static void WalkMap(int mapOff, fn_visit cb, void* ctx)
+{
+    DWORD om = ObjMgr();
+    if (!om) return;
+    DWORD head = *(DWORD*)(om + mapOff);
+    if (!head || *(BYTE*)(head + 0xD) == 0) return;      // head phải là nút "nil"
+    DWORD stack[512];
+    int sp = 0, visited = 0;
+    DWORD root = *(DWORD*)(head + 4);
+    if (root && root != head) stack[sp++] = root;
+    while (sp > 0 && visited < 8192)
+    {
+        DWORD n = stack[--sp];
+        if (!n || n == head || *(BYTE*)(n + 0xD) != 0) continue;
+        visited++;
+        if (!cb(*(int*)(n + 0x10), *(DWORD*)(n + 0x14), ctx)) return;
+        DWORD l = *(DWORD*)n, r = *(DWORD*)(n + 8);
+        if (l && l != head && sp < 511) stack[sp++] = l;
+        if (r && r != head && sp < 511) stack[sp++] = r;
+    }
+}
+static void WalkServerMap(fn_visit cb, void* ctx) { WalkMap(OFF_OM_SERVER_MAP, cb, ctx); }
+
+struct ListCtx { char* buf; size_t cap; size_t len; int count; };
+static int VisitList(int key, DWORD obj, void* p)
+{
+    ListCtx* c = (ListCtx*)p;
+    if (!obj) return 1;
+    void** vt = *(void***)obj;
+    char kind;
+    if (vt == g_vtResource) kind = 'R';
+    else if (g_vtItemBox && vt == g_vtItemBox) kind = 'I';
+    else return 1;
+    float x = *(float*)(obj + OFF_OBJ_POS_X);
+    float y = *(float*)(obj + OFF_OBJ_POS_Z);
+    int d[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    int abil = -1;
+    if (kind == 'R')
+    {
+        DWORD def = *(DWORD*)(obj + OFF_TRIPPER_DEF);
+        if (def)
+        {
+            for (int i = 0; i < 8; i++) d[i] = *(int*)(def + i * 4);
+            abil = *(int*)(def + OFF_DEF_ABILITY);
+        }
+    }
+    char line[256];
+    int n = sprintf_s(line, "%d,%c,%.1f,%.1f,%d,%d,%d,%d,%d,%d,%d,%d,%d;",
+                      key, kind, x, y, abil, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
+    if (n <= 0 || c->len + n + 1 >= c->cap) return 0;
+    memcpy(c->buf + c->len, line, n);
+    c->len += n;
+    c->buf[c->len] = '\0';
+    c->count++;
+    return 1;
+}
+
+struct FindCtx { int key; DWORD obj; };
+static int VisitFind(int key, DWORD obj, void* p)
+{
+    FindCtx* c = (FindCtx*)p;
+    if (key == c->key) { c->obj = obj; return 0; }
+    return 1;
+}
+
+static int __cdecl Lua_KL3D_ListTrippers(void* L)
+{
+    TripperInit();
+    g_trOut[0] = '\0';
+    if (g_trInit == 1)
+    {
+        ListCtx c = { g_trOut, sizeof(g_trOut), 0, 0 };
+        __try { WalkServerMap(VisitList, &c); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_trOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_trOut);
+    g_luaPushString(L, g_trStatus);
+    return 2;
+}
+
+// Trả "OK" | "BUSY" | "NOTFOUND" | "BADTYPE" | "OFF" | "ERR"
+static const char* TripperActiveSafe(int sid)
+{
+    FindCtx f = { sid, 0 };
+    WalkServerMap(VisitFind, &f);
+    if (!f.obj) return "NOTFOUND";
+    void** vt = *(void***)f.obj;
+    if (vt != g_vtResource && !(g_vtItemBox && vt == g_vtItemBox)) return "BADTYPE";
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) return "NOTFOUND";
+    if (*(int*)(me + OFF_MYSELF_ACTION) == 8) return "BUSY";
+    ((fn_tripper_active)vt[VT_SLOT_ACTIVE])((void*)f.obj);
+    return "OK";
+}
+
+static int __cdecl Lua_KL3D_TripperActive(void* L)
+{
+    TripperInit();
+    const char* res = "OFF";
+    const char* arg = (g_luaIsString && g_luaIsString(L, 1)) ? g_luaToString(L, 1) : NULL;
+    if (g_trInit == 1 && arg)
+    {
+        int sid = atoi(arg);
+        __try { res = TripperActiveSafe(sid); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+    }
+    g_luaPushString(L, res);
+    return 1;
+}
+
+static int __cdecl Lua_KL3D_ActionState(void* L)
+{
+    char buf[32];
+    int st = -1;
+    __try
+    {
+        DWORD om = ObjMgr();
+        DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+        if (me) st = *(int*)(me + OFF_MYSELF_ACTION);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { st = -1; }
+    sprintf_s(buf, "%d", st);
+    g_luaPushString(L, buf);
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// Người Rơm / NPC: tìm NPC trong danh sách đối tượng và tự mở hội thoại.
+// Dùng đúng hàm của game gửi gói CGCharDefaultEvent(serverId) (1 tham số, ret 4, không dùng ECX) -
+// chính là hàm AI của game gọi khi nhân vật đã đến cạnh NPC.
+// KHÔNG ghi cứng địa chỉ hàm (bản cập nhật 04/12 đã dời hàm từ 0x43E6C0 sang 0x43E4A0): dò theo mẫu byte
+// (bỏ qua các ô địa chỉ), vtable gói lấy qua RTTI, kiểm tra "push 'CGCharDefaultEvent'" + "ret 4".
+// Phải ra đúng 1 hàm; không thấy / nhiều hơn 1 => tắt riêng phần mở hội thoại (vẫn tìm NPC được).
+// ---------------------------------------------------------------------------
+typedef void(__stdcall* fn_send_default_event)(int serverId);
+static const int   OFF_OM_CLIENT_MAP      = 0x60;       // std::map<int, CObject*> theo client ID
+static const int   OFF_OBJ_CHARDATA       = 0x11C;
+static const int   OFF_CHARDATA_INNER     = 0x08;
+static const int   OFF_INNER_NAME         = 0x08;       // std::string tên
+static const float NPC_TALK_DIST          = 3.5f;       // phải đứng sát NPC (game kiểm tra lại phía server)
+// -1 = bỏ qua (địa chỉ thay đổi theo bản build), -2 = 4 byte vtable CGCharDefaultEvent
+static const short SEND_EVT_PAT[55] = {
+    0x55,0x8B,0xEC,0x6A,0xFF,0x68,-1,-1,-1,-1,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x83,0xEC,0x0C,
+    0xA1,-1,-1,-1,-1,0x33,0xC5,0x50,0x8D,0x45,0xF4,0x64,0xA3,0x00,0x00,0x00,0x00,0x8D,0x4D,0xE8,
+    0xE8,-1,-1,-1,-1,0xC7,0x45,0xE8,-2,-2,-2,-2,0x8B,0x45,0x08 };
+static const int SEND_EVT_RET = 0x83;                   // C2 04 00
+
+static int    g_npcInit = 0;
+static void** g_vtNpc   = NULL;
+static fn_send_default_event g_sendDefEvt = NULL;
+static char   g_npcStatus[160] = "CHUA_DO";
+static char   g_npcOut[512];
+
+static DWORD FindCString(DWORD base, DWORD size, const char* str)
+{
+    size_t len = strlen(str) + 1;
+    const BYTE* img = (const BYTE*)base;
+    for (DWORD i = 1; i + len < size; i++)
+        if (img[i] == (BYTE)str[0] && img[i - 1] == 0 && memcmp(img + i, str, len) == 0) return base + i;
+    return 0;
+}
+
+static const BYTE* FindSendDefaultEvent(DWORD base, IMAGE_NT_HEADERS* nt, DWORD size, const char** why)
+{
+    void** vtPkt = FindVtableByRtti(base, size, ".?AVCGCharDefaultEvent@Packets@@");
+    DWORD str = FindCString(base, size, "CGCharDefaultEvent");
+    if (!vtPkt) { *why = "khong thay vtable CGCharDefaultEvent"; return NULL; }
+    if (!str) { *why = "khong thay chuoi CGCharDefaultEvent"; return NULL; }
+    DWORD vt = (DWORD)vtPkt;
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    const BYTE* found = NULL;
+    int count = 0;
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        const BYTE* p = (const BYTE*)(base + sec->VirtualAddress);
+        DWORD n = sec->Misc.VirtualSize;
+        for (DWORD i = 0; i + 0x90 < n; i++)
+        {
+            if (p[i] != 0x55 || p[i + 1] != 0x8B) continue;
+            const BYTE* f = p + i;
+            int ok = 1;
+            for (int k = 0; k < 55 && ok; k++)
+            {
+                short c = SEND_EVT_PAT[k];
+                if (c == -1) continue;
+                if (c == -2) { ok = (f[k] == ((BYTE*)&vt)[k - 48]); continue; }
+                ok = (f[k] == (BYTE)c);
+            }
+            if (!ok) continue;
+            if (f[SEND_EVT_RET] != 0xC2 || f[SEND_EVT_RET + 1] != 0x04 || f[SEND_EVT_RET + 2] != 0x00) continue;
+            int pushStr = 0;
+            for (int k = 55; k + 5 <= SEND_EVT_RET; k++)
+                if (f[k] == 0x68 && *(const DWORD*)(f + k + 1) == str) { pushStr = 1; break; }
+            if (!pushStr) continue;
+            found = f;
+            count++;
+        }
+    }
+    if (count != 1) { *why = count == 0 ? "khong thay ham gui CGCharDefaultEvent" : "thay nhieu ham CGCharDefaultEvent"; return NULL; }
+    return found;
+}
+
+static void NpcInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtNpc = FindVtableByRtti(base, size, ".?AVCObject_PlayerNPC@@");
+    if (!g_vtNpc) { g_npcInit = -1; strcpy_s(g_npcStatus, "TAT: khong tim thay vtable CObject_PlayerNPC"); return; }
+    g_npcInit = 1;   // tìm NPC dùng được; mở hội thoại chỉ khi tìm đúng hàm của game
+    const char* why = "";
+    const BYTE* fn = FindSendDefaultEvent(base, nt, size, &why);
+    if (fn)
+    {
+        g_sendDefEvt = (fn_send_default_event)fn;
+        sprintf_s(g_npcStatus, "OK vtN=%p talk=%p", g_vtNpc, fn);
+    }
+    else
+        sprintf_s(g_npcStatus, "OK vtN=%p; TAT mo hoi thoai: %s", g_vtNpc, why);
+}
+
+static void NpcInit()
+{
+    if (g_npcInit != 0) return;
+    TripperInit();
+    __try { NpcInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_npcInit = -1; strcpy_s(g_npcStatus, "TAT: loi khi do NPC"); }
+}
+
+// Đọc tên đối tượng (std::string MSVC: buf/ptr +0, size +0x10, cap +0x14). Trả độ dài, -1 nếu lỗi.
+static int ReadObjName(DWORD obj, char* out, int cap)
+{
+    out[0] = '\0';
+    DWORD wrap = *(DWORD*)(obj + OFF_OBJ_CHARDATA);
+    if (!wrap) return -1;
+    DWORD inner = *(DWORD*)(wrap + OFF_CHARDATA_INNER);
+    if (!inner) return -1;
+    DWORD str = inner + OFF_INNER_NAME;
+    DWORD len = *(DWORD*)(str + 0x10), scap = *(DWORD*)(str + 0x14);
+    if (len >= (DWORD)cap) return -1;
+    const char* p = scap >= 16 ? *(const char**)str : (const char*)str;
+    memcpy(out, p, len);
+    out[len] = '\0';
+    return (int)len;
+}
+
+struct NpcFindCtx { const char* name; float x, y, radius; int bestKey; DWORD bestObj; float bestD; int wantKey; DWORD wantObj; };
+static int VisitNpc(int key, DWORD obj, void* p)
+{
+    NpcFindCtx* c = (NpcFindCtx*)p;
+    if (!obj || *(void***)obj != g_vtNpc) return 1;
+    if (c->wantObj) { if (obj == c->wantObj) { c->bestKey = key; c->bestObj = obj; return 0; } return 1; }
+    if (c->wantKey >= 0) { if (key == c->wantKey) { c->bestKey = key; c->bestObj = obj; return 0; } return 1; }
+    float dx = *(float*)(obj + OFF_OBJ_POS_X) - c->x, dy = *(float*)(obj + OFF_OBJ_POS_Z) - c->y;
+    float d = (float)sqrt(dx * dx + dy * dy);
+    if (d > c->radius || d >= c->bestD) return 1;
+    if (c->name && c->name[0])
+    {
+        char nm[128];
+        if (ReadObjName(obj, nm, sizeof(nm)) < 0 || strcmp(nm, c->name) != 0) return 1;
+    }
+    c->bestD = d; c->bestKey = key; c->bestObj = obj;
+    return 1;
+}
+
+static void FormatNpc(int key, DWORD obj)
+{
+    char nm[128];
+    if (ReadObjName(obj, nm, sizeof(nm)) < 0) nm[0] = '\0';
+    for (char* q = nm; *q; q++) if (*q == '|') *q = ' ';
+    sprintf_s(g_npcOut, "%d|%.1f|%.1f|%s", key, *(float*)(obj + OFF_OBJ_POS_X), *(float*)(obj + OFF_OBJ_POS_Z), nm);
+}
+
+static const char* ArgStr(void* L, int i)
+{
+    return (g_luaIsString && g_luaIsString(L, i)) ? g_luaToString(L, i) : NULL;
+}
+
+// KL3D_FindNpc(tên, x, y, bán_kính) -> "sid|x|y|tên" ("" nếu không có), trạng thái.
+// Tên rỗng = lấy NPC gần (x, y) nhất trong bán kính.
+static int __cdecl Lua_KL3D_FindNpc(void* L)
+{
+    NpcInit();
+    g_npcOut[0] = '\0';
+    const char* name = ArgStr(L, 1);
+    const char* sx = ArgStr(L, 2); const char* sy = ArgStr(L, 3); const char* sr = ArgStr(L, 4);
+    if (g_npcInit == 1 && sx && sy)
+    {
+        NpcFindCtx c = { name, (float)atof(sx), (float)atof(sy), sr ? (float)atof(sr) : 4.0f, -1, 0, 1e9f, -1, 0 };
+        __try { WalkServerMap(VisitNpc, &c); if (c.bestObj) FormatNpc(c.bestKey, c.bestObj); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_npcOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_npcOut);
+    g_luaPushString(L, g_npcStatus);
+    return 2;
+}
+
+struct ObjByPtrCtx { DWORD obj; int clientKey; };
+static int VisitClientKey(int key, DWORD obj, void* p)
+{
+    ObjByPtrCtx* c = (ObjByPtrCtx*)p;
+    if (key == c->clientKey) { c->obj = obj; return 0; }
+    return 1;
+}
+
+// KL3D_NpcByClientId(GetCurrentSelect()) -> "sid|x|y|tên" của NPC đang chọn ("" nếu không phải NPC).
+static int __cdecl Lua_KL3D_NpcByClientId(void* L)
+{
+    NpcInit();
+    g_npcOut[0] = '\0';
+    const char* sc = ArgStr(L, 1);
+    if (g_npcInit == 1 && sc)
+    {
+        __try
+        {
+            ObjByPtrCtx o = { 0, atoi(sc) };
+            WalkMap(OFF_OM_CLIENT_MAP, VisitClientKey, &o);
+            if (o.obj && *(void***)o.obj == g_vtNpc)
+            {
+                NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, -1, o.obj };
+                WalkServerMap(VisitNpc, &c);
+                if (c.bestObj) FormatNpc(c.bestKey, c.bestObj);
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_npcOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_npcOut);
+    return 1;
+}
+
+// KL3D_MainTargetNpc() -> "sid|x|y|tên" của NPC đang là mục tiêu chính (khung mục tiêu trên màn hình).
+// CObjectManager vtable[21] = "mov eax,[ecx+0xA8]; ret" (GetMainTarget) - kiểm tra đúng byte rồi mới đọc +0xA8.
+static const int OFF_OM_MAIN_TARGET = 0xA8;
+static const BYTE GET_MAIN_TARGET_CODE[7] = { 0x8B, 0x81, 0xA8, 0x00, 0x00, 0x00, 0xC3 };
+static int __cdecl Lua_KL3D_MainTargetNpc(void* L)
+{
+    NpcInit();
+    g_npcOut[0] = '\0';
+    if (g_npcInit == 1)
+    {
+        __try
+        {
+            DWORD om = ObjMgr();
+            const BYTE* getter = om ? (const BYTE*)(*(void***)om)[21] : NULL;
+            if (getter && memcmp(getter, GET_MAIN_TARGET_CODE, sizeof(GET_MAIN_TARGET_CODE)) == 0)
+            {
+                DWORD obj = *(DWORD*)(om + OFF_OM_MAIN_TARGET);
+                if (obj)
+                {
+                    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, -1, obj };
+                    WalkServerMap(VisitNpc, &c);   // chỉ nhận khi đối tượng còn trong danh sách và đúng là NPC
+                    if (c.bestObj) FormatNpc(c.bestKey, c.bestObj);
+                }
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_npcOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_npcOut);
+    return 1;
+}
+
+// KL3D_TalkNpc(sid) -> "OK" | "FAR" | "NOTFOUND" | "BADTYPE" | "OFF" | "ERR"
+static const char* TalkNpcSafe(int sid)
+{
+    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, sid, 0 };
+    WalkServerMap(VisitNpc, &c);
+    if (!c.bestObj) return "NOTFOUND";
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) return "NOTFOUND";
+    float dx = *(float*)(c.bestObj + OFF_OBJ_POS_X) - *(float*)(me + OFF_OBJ_POS_X);
+    float dy = *(float*)(c.bestObj + OFF_OBJ_POS_Z) - *(float*)(me + OFF_OBJ_POS_Z);
+    if (dx * dx + dy * dy > NPC_TALK_DIST * NPC_TALK_DIST) return "FAR";
+    g_sendDefEvt(sid);
+    return "OK";
+}
+
+static int __cdecl Lua_KL3D_TalkNpc(void* L)
+{
+    NpcInit();
+    const char* res = "OFF";
+    const char* arg = ArgStr(L, 1);
+    if (g_npcInit == 1 && g_sendDefEvt && arg)
+    {
+        int sid = atoi(arg);
+        __try { res = TalkNpcSafe(sid); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+    }
+    g_luaPushString(L, res);
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// Thương nhân: bán hàng vào cửa hàng đang mở bằng gói CGShopSell (Sandy chọn 05/12, chấp nhận rủi ro tài khoản).
+// Không ghi byte thô ra socket: dựng đúng đối tượng gói của game (vtable CGShopSell lấy qua RTTI, hàm dựng /
+// hủy của game) rồi gửi qua CNetManager::SendPacket của game, trên luồng game (hàm Lua).
+// Nội dung gói giống hệt hàm Booth_SellItem của game: +8 = ô túi (byte), +0xC = ID NPC cửa hàng (uint),
+// +0x10 = số hiệu cửa hàng (byte). Chỉ bỏ qua các bước game tự chặn phía máy khách (loại tiền / hàng không bán).
+// Mọi địa chỉ đều dò từ thân hàm Booth_SellItem theo mẫu byte (bỏ qua ô địa chỉ); không khớp đúng 1 chỗ,
+// hoặc vtable / chuỗi / hàm Write của gói không đúng => tắt, trả lý do.
+// ---------------------------------------------------------------------------
+typedef void*(__thiscall* fn_this_v)(void* self);
+typedef int(__thiscall* fn_this_i)(void* self);
+typedef int(__thiscall* fn_send_packet)(void* net, void* pkt);
+static const short SELL_PAT[247] = { 0x8B,0x0D,-1,-1,-1,-1,0x57,0x8B,0x01,0xFF,0x90,0x5C,0x01,0x00,0x00,0x85,0xC0,0x75,0x4F,0x8B,0x07,0x8B,0x4D,0xBC,0x8B,0x50,0x34,0x8B,0x70,0x54,0x8B,0x78,0x10,0x8B,0x01,0x8B,0x58,0x30,0xFF,0xD2,0x8B,0x4D,0xBC,0x50,0xFF,0xD6,0x8B,0x4D,0xBC,0x50,0xFF,0xD7,0x8B,0x4D,0xBC,0x50,0xFF,0xD3,0x50,0x68,-1,-1,-1,-1,0xE8,-1,-1,-1,-1,0x8B,0x0D,-1,-1,-1,-1,0x83,0xC4,0x14,0x8B,0x01,0x68,-1,-1,-1,-1,0x68,0x85,0x00,0x00,0x00,0xFF,0x50,0x48,0xE9,-1,-1,-1,-1,0x8D,0x4D,0xA8,0xE8,-1,-1,-1,-1,0xC7,0x45,0xA8,-1,-1,-1,-1,0xC6,0x45,0xB0,0x00,0xC7,0x45,0xB4,0x00,0x00,0x00,0x00,0xC6,0x45,0xB8,0x00,0x8B,0x06,0x8B,0xCE,0xC7,0x45,0xFC,0x02,0x00,0x00,0x00,0xFF,0x90,0x54,0x01,0x00,0x00,0x89,0x45,0xB4,0x8B,0xCF,0x8B,0x07,0xFF,0x50,0x34,0x88,0x45,0xB0,0x8B,0xCE,0x8B,0x06,0xFF,0x90,0x6C,0x01,0x00,0x00,0x8B,0x4D,0xBC,0x8B,0x5D,0xB4,0x88,0x45,0xB8,0x8B,0x07,0x8B,0x50,0x14,0x8B,0x70,0x54,0x8B,0x78,0x34,0xFF,0xD2,0x8B,0x4D,0xBC,0x50,0xFF,0xD6,0x8B,0x4D,0xBC,0x50,0xFF,0xD7,0x50,0x53,0x68,-1,-1,-1,-1,0xE8,-1,-1,-1,-1,0x8B,0x0D,-1,-1,-1,-1,0x8D,0x45,0xA8,0x83,0xC4,0x14,0x50,0xE8,-1,-1,-1,-1,0x8D,0x4D,0xA8,0xC7,0x45,0xA8,-1,-1,-1,-1,0xE8,-1,-1,-1,-1 };
+static const int SELL_POOL_IMM = 0x02, SELL_CTOR_CALL = 0x65, SELL_VT1 = 0x6D, SELL_STR = 0xCD,
+                 SELL_NET_IMM = 0xD8, SELL_SEND_CALL = 0xE3, SELL_VT2 = 0xEE, SELL_DTOR_CALL = 0xF2;
+static const int VF_POOL_INVALID = 0xF4 / 4, VF_POOL_NPC = 0x154 / 4, VF_POOL_SERIAL = 0x16C / 4;
+static const BYTE SELL_WRITE_CODE[] = { 0x6A, 0x01, 0x8D, 0x47, 0x08, 0x50, 0xE8 };   // push 1; lea eax,[edi+8]; push eax; call
+
+static int    g_sellInit = 0;
+static DWORD  g_sellPoolPtr = 0, g_sellNetPtr = 0;
+static void** g_vtSell = NULL;
+static fn_this_v      g_sellCtor = NULL, g_sellDtor = NULL;
+static fn_send_packet g_sellSend = NULL;
+static char   g_sellStatus[160] = "CHUA_DO";
+
+static DWORD RelTarget(const BYTE* callIns) { return (DWORD)(callIns + 5) + *(const int*)(callIns + 1); }
+
+static void SellInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtSell = FindVtableByRtti(base, size, ".?AVCGShopSell@Packets@@");
+    if (!g_vtSell) { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: khong thay vtable CGShopSell"); return; }
+    // Kiểm tra hình dạng gói: GetPacketSize (vt[6]) = 6 byte; Write (vt[3]) ghi byte +8 trước tiên.
+    if (!CodeReturnsConst(g_vtSell[6], 6)) { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: CGShopSell khong con 6 byte"); return; }
+    const BYTE* wr = (const BYTE*)g_vtSell[3];
+    int wrOk = 0;
+    for (int k = 0; k < 24 && !wrOk; k++) wrOk = memcmp(wr + k, SELL_WRITE_CODE, sizeof(SELL_WRITE_CODE)) == 0;
+    if (!wrOk) { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: CGShopSell::Write khac ban da do"); return; }
+    DWORD str = FindCString(base, size, "Booth_SellItem send unique=%u bag=%d table=%d name=%s");
+    if (!str) { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: khong thay chuoi Booth_SellItem"); return; }
+    const BYTE* found = NULL;
+    int count = 0;
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        const BYTE* p = (const BYTE*)(base + sec->VirtualAddress);
+        DWORD n = sec->Misc.VirtualSize;
+        for (DWORD i = 0; i + 256 < n; i++)
+        {
+            if (p[i] != 0x8B || p[i + 1] != 0x0D) continue;
+            const BYTE* f = p + i;
+            int ok = 1;
+            for (int k = 0; k < 247 && ok; k++) { short c = SELL_PAT[k]; if (c >= 0) ok = (f[k] == (BYTE)c); }
+            if (!ok) continue;
+            if (*(const DWORD*)(f + SELL_VT1) != (DWORD)g_vtSell || *(const DWORD*)(f + SELL_VT2) != (DWORD)g_vtSell) continue;
+            if (*(const DWORD*)(f + SELL_STR) != str) continue;
+            found = f;
+            count++;
+        }
+    }
+    if (count != 1) { g_sellInit = -1; strcpy_s(g_sellStatus, count == 0 ? "TAT: khong thay ham Booth_SellItem" : "TAT: thay nhieu ham Booth_SellItem"); return; }
+    g_sellPoolPtr = *(const DWORD*)(found + SELL_POOL_IMM);
+    g_sellNetPtr  = *(const DWORD*)(found + SELL_NET_IMM);
+    g_sellCtor = (fn_this_v)RelTarget(found + SELL_CTOR_CALL);
+    g_sellSend = (fn_send_packet)RelTarget(found + SELL_SEND_CALL);
+    g_sellDtor = (fn_this_v)RelTarget(found + SELL_DTOR_CALL);
+    DWORD lo = base, hi = base + size;
+    if (g_sellPoolPtr < lo || g_sellPoolPtr >= hi || g_sellNetPtr < lo || g_sellNetPtr >= hi ||
+        (DWORD)g_sellCtor < lo || (DWORD)g_sellCtor >= hi || (DWORD)g_sellSend < lo || (DWORD)g_sellSend >= hi ||
+        (DWORD)g_sellDtor < lo || (DWORD)g_sellDtor >= hi)
+    { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: dia chi ngoai exe"); return; }
+    g_sellInit = 1;
+    sprintf_s(g_sellStatus, "OK fn=%p vt=%p", found, g_vtSell);
+}
+
+static void SellInit()
+{
+    if (g_sellInit != 0) return;
+    __try { SellInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_sellInit = -1; strcpy_s(g_sellStatus, "TAT: loi khi do CGShopSell"); }
+}
+
+// Trả "OK|npc|serial" | "NO_SHOP" | "ERR"
+static const char* ShopSellSafe(int bag, char* out, size_t cap)
+{
+    void* pool = *(void**)g_sellPoolPtr;
+    void* net  = *(void**)g_sellNetPtr;
+    if (!pool || !net) return "NO_SHOP";
+    void** vt = *(void***)pool;
+    if (((fn_this_i)vt[VF_POOL_INVALID])(pool) != 0) return "NO_SHOP";
+    UINT npc = (UINT)((fn_this_i)vt[VF_POOL_NPC])(pool);
+    if (npc == 0) return "NO_SHOP";
+    BYTE serial = (BYTE)((fn_this_i)vt[VF_POOL_SERIAL])(pool);
+    DWORD pkt[16];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)g_vtSell;
+    ((BYTE*)pkt)[0x08] = (BYTE)bag;
+    *(UINT*)((BYTE*)pkt + 0x0C) = npc;
+    ((BYTE*)pkt)[0x10] = serial;
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)g_vtSell;
+    g_sellDtor(pkt);
+    sprintf_s(out, cap, "OK|%u|%d", npc, (int)serial);
+    return out;
+}
+
+// KL3D_ShopSell(ô_túi 0..) -> "OK|npc|serial" | "NO_SHOP" | "BADARG" | "OFF" | "ERR", trạng thái dò.
+static int __cdecl Lua_KL3D_ShopSell(void* L)
+{
+    SellInit();
+    static char out[64];
+    const char* res = "OFF";
+    const char* arg = ArgStr(L, 1);
+    if (g_sellInit == 1)
+    {
+        int bag = arg ? atoi(arg) : -1;
+        if (!arg || bag < 0 || bag > 254) res = "BADARG";
+        else
+        {
+            __try { res = ShopSellSafe(bag, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, g_sellStatus);
+    return 2;
+}
+
+static void RegisterOne(void* L, const char* name, int(__cdecl* f)(void*))
+{
+    g_luaPushString(L, name);
+    g_luaGetTable(L, LUA_GLOBALS_50);
+    int t = g_luaType(L, -1);
+    g_luaSetTop(L, -2);
+    if (t == 6) return; // LUA_TFUNCTION (Lua 5.0)
+    g_luaPushString(L, name);
+    g_luaPushCClosure(L, f, 0);
+    g_luaSetTable(L, LUA_GLOBALS_50);
+}
+
+static void RegisterTripperFunctions(void* L)
+{
+    if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
+        !g_luaIsString || !g_luaToString) return;
+    RegisterOne(L, "KL3D_ListTrippers", Lua_KL3D_ListTrippers);
+    RegisterOne(L, "KL3D_TripperActive", Lua_KL3D_TripperActive);
+    RegisterOne(L, "KL3D_ActionState", Lua_KL3D_ActionState);
+    RegisterOne(L, "KL3D_FindNpc", Lua_KL3D_FindNpc);
+    RegisterOne(L, "KL3D_NpcByClientId", Lua_KL3D_NpcByClientId);
+    RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
+    RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
+    RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
+}
+
 static void ExecuteSharedLuaSafe(WPARAM wParam)
 {
     if (!g_pSharedBuf || g_pSharedBuf[0] == '\0') return;
@@ -53,6 +713,9 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
             g_luaGetTable   = (fn_lua_gettable)GetProcAddress(hLua, "lua_gettable");
             g_luaIsString   = (fn_lua_isstring)GetProcAddress(hLua, "lua_isstring");
             g_luaToString   = (fn_lua_tostring)GetProcAddress(hLua, "lua_tostring");
+            g_luaPushCClosure = (fn_lua_pushcclosure)GetProcAddress(hLua, "lua_pushcclosure");
+            g_luaSetTable   = (fn_lua_settable)GetProcAddress(hLua, "lua_settable");
+            g_luaType       = (fn_lua_type)GetProcAddress(hLua, "lua_type");
         }
     }
     if (!g_luaDoString) return;
@@ -72,6 +735,7 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
 
     void* L = *pLuaStateObj;
     int top = g_luaGetTop ? g_luaGetTop(L) : 0;
+    RegisterTripperFunctions(L);
     g_luaDoString(L, g_pSharedBuf);
 
     if (wParam == 1 && g_luaPushString && g_luaGetTable && g_luaIsString && g_luaToString)

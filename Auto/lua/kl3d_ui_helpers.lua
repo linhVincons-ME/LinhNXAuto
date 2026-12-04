@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "TN-9 (01/12 18:55)"
+KL3DUI.Version = "TN-11 / Thu hoach (04/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -376,7 +376,8 @@ end
 KL3DUI.Dist = Dist
 
 local function Notify(msg)
-    if type(ShowSystemInfo) == "function" then pcall(ShowSystemInfo, "[KL3D-Auto] " .. tostring(msg)) end
+    -- Không dùng ShowSystemInfo (mở hộp thông báo che màn hình): đưa vào hàng log của GUI.
+    if GAutoAdapter and GAutoAdapter.Log then GAutoAdapter.Log(msg) end
 end
 KL3DUI.Notify = Notify
 
@@ -1458,7 +1459,9 @@ KL3DUI._pendingLootFilter = nil
 
 function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv)
     mode = tonumber(mode) or 0
-    if KL3DUI.IsDead() or type(PickAllItem) ~= "function" then __KL3D_OUT = "" return end
+    local pp = _G["PlayerPackage"]
+    local canPick = (pp and pp.PickAllItem) or type(_G["PickAllItem"]) == "function"
+    if KL3DUI.IsDead() or not canPick then __KL3D_OUT = "" return end
     if mode ~= 0 and KL3DUI._pendingLootFilter == nil then
         local empty = {}
         local maxSlot = BagMax()
@@ -1468,7 +1471,7 @@ function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv)
         KL3DUI._pendingLootFilter = { mode = mode, empty = empty,
             inc = CsvTokens(includeCsv), exc = CsvTokens(excludeCsv) }
     end
-    pcall(PickAllItem)
+    KL3DUI.PickAll()
     __KL3D_OUT = ""
 end
 
@@ -1684,4 +1687,179 @@ function KL3DUI.ClickAction(act, how)
         btn:SetActionItem(id)
         if how == "Do" then btn:DoAction() else btn:DoSubAction() end
     end)
+end
+
+-- ---------------------------------------------------------------------------
+-- NPC dùng chung (Trồng trọt, Thương nhân): tìm NPC trong danh sách đối tượng của game và mở hội thoại
+-- bằng hàm của chính game, gọi qua Core.dll (KL3D_FindNpc / KL3D_TalkNpc). Chọn dòng bằng
+-- QuestFrameOptionClicked(dòng, script, lựa chọn): hàm của game bắt buộc đủ 3 số.
+-- ---------------------------------------------------------------------------
+local function SplitPipe(s)
+    local out = {}
+    for tok in string.gfind(s or "", "([^|]+)") do table.insert(out, tok) end
+    return out
+end
+
+-- Nói chuyện với NPC bằng hàm của game Player:TalkToNpc(mã NPC phía client) - đúng đường của cú bấm chuột:
+-- game tự chọn NPC làm mục tiêu, tự chạy tới gần rồi gửi lệnh mở hội thoại với mã server đúng.
+-- (KL3D_TalkNpc của Core gửi mã phía client nên server không trả lời - không dùng nữa.)
+local function GameTalkReady()
+    return Player ~= nil and Player.TalkToNpc ~= nil
+end
+
+function KL3DUI.NpcApiReady()
+    return type(KL3D_FindNpc) == "function" and GameTalkReady()
+end
+
+--- NPC tên `name` (VISCII, rỗng = mọi tên) gần (x, y) nhất trong bán kính r. Trả { sid, x, y, name } hoặc nil.
+function KL3DUI.NpcFind(name, x, y, r)
+    if type(KL3D_FindNpc) ~= "function" then return nil end
+    local ok, res = pcall(KL3D_FindNpc, name or "", tostring(x or 0), tostring(y or 0), tostring(r or 4))
+    local f = SplitPipe(ok and res and tostring(res) or "")
+    if table.getn(f) < 3 then return nil end
+    return { sid = tonumber(f[1]) or -1, x = tonumber(f[2]) or x, y = tonumber(f[3]) or y, name = f[4] or "" }
+end
+
+function KL3DUI.NpcDialogCount()
+    local n = 0
+    local f = KL3DUI.Fn("GetNPCEventList_Num")
+    if f then pcall(function() n = tonumber(f()) or 0 end) end
+    return n
+end
+
+--- Mở hội thoại NPC (đứng cạnh NPC). Trả true nếu hội thoại đang mở; false + lý do nếu chưa
+--- ("CORE_CU", "KHONG_THAY_NPC", "CHO", "FAR", "OK" = vừa gửi lệnh, chờ server mở hộp...).
+function KL3DUI.NpcTalk(npc, nowMs, key)
+    if KL3DUI.NpcDialogOpen() then return true end
+    if not GameTalkReady() then return false, "CORE_CU" end
+    if not npc or not npc.sid or npc.sid < 0 then return false, "KHONG_THAY_NPC" end
+    key = "npc_talk_" .. tostring(key or "")
+    if not Ready(key, nowMs, 2500) then return false, "CHO" end
+    Mark(key, nowMs)
+    local ok, r = pcall(function() return Player:TalkToNpc(npc.sid) end)
+    if not ok then return false, "ERR" end
+    return false, r and "OK" or "TU_CHOI"
+end
+
+--- Các dòng trong hội thoại NPC đang mở: { i (0..n-1), kind, script, opt, text }
+function KL3DUI.NpcOptions()
+    local out = {}
+    local n = KL3DUI.NpcDialogCount()
+    local item = KL3DUI.Fn("GetNPCEventList_Item")
+    if n <= 0 or not item then return out end
+    for i = 0, n - 1 do
+        local r = { pcall(item, i) }
+        if r[1] then
+            local text = ""
+            for j = 2, table.getn(r) do
+                if type(r[j]) == "string" and string.len(r[j]) > string.len(text) then text = r[j] end
+            end
+            table.insert(out, { i = i, kind = tostring(r[2] or ""), script = tonumber(r[4]) or 0, opt = tonumber(r[5]) or 0, text = text })
+        end
+    end
+    return out
+end
+
+--- Bấm dòng hội thoại: luôn đủ 3 tham số số (dòng, script, lựa chọn).
+function KL3DUI.NpcClick(i, script, opt)
+    local f = _G["QuestFrameOptionClicked"]
+    if type(f) ~= "function" then return false end
+    local ok = pcall(f, tonumber(i) or 0, tonumber(script) or 0, tonumber(opt) or 0)
+    return ok
+end
+
+--- Đóng hộp hội thoại NPC: chính hàm Quest_Close của game (this:Hide() trên Quest_Env).
+--- (CloseMissionFrame toàn cục không tồn tại; DataPool:CloseMissionFrame không đóng hộp.)
+function KL3DUI.NpcClose()
+    local env = _G["Quest_Env"]
+    if type(env) == "table" and env.this then
+        local ok = pcall(function() env.this:Hide() end)
+        if ok then return true end
+    end
+    local f = _G["CloseMissionFrame"]
+    if type(f) == "function" then pcall(f) return true end
+    return false
+end
+
+--- Khung (Env) của game có đang hiện không: nil nếu không đọc được.
+local function EnvVisible(envName)
+    local env = _G[envName]
+    if type(env) ~= "table" or not env.this then return nil end
+    local ok, v = pcall(function() return env.this:IsVisible() end)
+    if not ok then return nil end
+    return v and true or false
+end
+
+--- Hộp hội thoại NPC đang hiện? (GetNPCEventList_Num vẫn giữ số cũ sau khi hộp đã đóng nên phải xem khung.)
+function KL3DUI.NpcDialogOpen()
+    if KL3DUI.NpcDialogCount() <= 0 then return false end
+    local v = EnvVisible("Quest_Env")
+    if v == nil then return true end
+    return v
+end
+
+--- Bảng "Vật phẩm" (nhặt bọc) đang mở?
+function KL3DUI.LootOpen()
+    return EnvVisible("LootPacket_Env") == true
+end
+
+--- "Nhặt hết" bằng chính hàm của game: PlayerPackage:PickAllItem() (không tham số).
+--- (Hàm toàn cục PickAllItem không tồn tại trong bản game này.)
+function KL3DUI.PickAll()
+    local pp = _G["PlayerPackage"]
+    if pp and pp.PickAllItem then
+        local ok = pcall(function() pp:PickAllItem() end)
+        if ok then return true end
+    end
+    if type(_G["PickAllItem"]) == "function" then return (pcall(_G["PickAllItem"])) end
+    return false
+end
+
+-- ---------------------------------------------------------------------------
+-- Thú cưỡi (04/12). Kiếm Long: kỹ năng "Triệu Hồi Thú Cưỡi" (DefineID 21, cùng mã lệnh 21 GAutoFree dùng
+-- để lên/xuống ngựa). Dùng qua chính nút của cửa sổ Kỹ năng chung: CommonSkill_SkillN:DoAction() - giống
+-- người chơi bấm. Bấm khi đang cưỡi = xuống ngựa (tức thì). Gọi ngựa niệm ~2,5 s (trạng thái 5), bị
+-- lệnh chạy cắt ngang thì hỏng. Đang cưỡi: GetMountID() >= 0 (đứng đất: -1), tốc độ 4 -> 6.8.
+-- ---------------------------------------------------------------------------
+function KL3DUI.IsMounted()
+    local m = -1
+    pcall(function() m = tonumber(GetMountID()) or -1 end)
+    return m >= 0
+end
+
+local function MountActionId()
+    local aid = -1
+    pcall(function()
+        local n = GetActionNum("skill") or 0
+        local k = 0
+        while k < n do
+            local a = EnumAction(k, "skill")
+            if a and a:GetDefineID() == 21 then aid = a:GetID() break end
+            k = k + 1
+        end
+    end)
+    return aid
+end
+
+function KL3DUI.MountButton()
+    local aid = MountActionId()
+    if aid < 0 then return nil, "CHUA_CO_KY_NANG" end
+    local env = _G["CommonSkill_Env"]
+    if type(env) ~= "table" then return nil, "KHONG_CO_KHUNG" end
+    for i = 1, 20 do
+        local w = env["CommonSkill_Skill" .. i]
+        local id = -1
+        if w then pcall(function() id = w:GetActionItem() end) end
+        if id == aid then return w, "OK" end
+    end
+    return nil, "KHONG_THAY_NUT"
+end
+
+--- Bấm kỹ năng thú cưỡi (lên nếu đang đi bộ, xuống nếu đang cưỡi).
+function KL3DUI.ToggleMount()
+    local w, why = KL3DUI.MountButton()
+    if not w then return false, why end
+    local ok = pcall(function() w:DoAction() end)
+    if ok then return true, "OK" end
+    return false, "ERR"
 end

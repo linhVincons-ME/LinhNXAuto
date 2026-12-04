@@ -81,7 +81,10 @@ namespace KL3DAuto.Gui
         private CheckBox _cboxDatLich, _cboxNVAutoPK;
         private CheckBox _cboxKhoangDuoc, _cboxNhatTuyet, _cboxDungIm, _cboxTrongTrot;
         private CheckBox _cboxKhaiKhoang, _cboxHaiDuoc, _cboxTTThuHoach;
-        private ComboBox _cboKhoangDuocMaps, _cboTTMap, _cboTTPlant;
+        private ComboBox _cboKhoangDuocMaps, _cboTTMap, _cboTTPlant, _cboKDLocDuoc;
+        private CheckBox _cboxKDNgua, _cboxTNBanGoiTin;
+        private NumericUpDown _numKDNguaDist;
+        private string _launchArgs = "-fl";
         private RadioButton _rdioTTSom, _rdioTTMuon;
         private TextBox _txtTTNpc1Name, _txtTTNpc2Name;
         private NumericUpDown _numTTNpc1X, _numTTNpc1Y, _numTTNpc2X, _numTTNpc2Y;
@@ -150,6 +153,10 @@ namespace KL3DAuto.Gui
             BuildLogPanel();
             BuildStatusBar();
             BuildControlKeyIndex();
+            BuildLegacyKeyMaps();   // trước khi thêm ô mới vào form (giữ đúng thứ tự ô của .ini cũ)
+            BuildEditingBar();
+            HookSettingEvents();
+            CaptureDefaults();
             RelayoutForm();
             LoadSettings();
 
@@ -229,7 +236,7 @@ namespace KL3DAuto.Gui
                 Size = new Size(408, 126),
                 View = View.Details,
                 FullRowSelect = true,
-                MultiSelect = false,
+                MultiSelect = true,
                 HideSelection = false,
                 GridLines = true,
                 CheckBoxes = true
@@ -252,17 +259,21 @@ namespace KL3DAuto.Gui
                 AppendLog(e.Item.Checked
                     ? "Đã BẬT auto cho nhân vật " + e.Item.Text
                     : "Đã TẠM DỪNG auto cho nhân vật " + e.Item.Text);
+                // Tích ô vuông ở dòng nào thì chọn luôn dòng đó để chỉnh (nếu dòng đó chưa nằm trong vùng chọn).
+                if (!e.Item.Selected)
+                {
+                    foreach (ListViewItem it in _lvChars.Items) if (it != e.Item && it.Selected) it.Selected = false;
+                    e.Item.Selected = true;
+                }
+                e.Item.Focused = true;
             };
             _lvChars.SelectedIndexChanged += (s, e) =>
             {
-                if (_suppressPauseLog || _lvChars.SelectedItems.Count == 0) return;
-                var sel = _lvChars.SelectedItems[0];
-                if (!(sel.Tag is int)) return;
-                int newPid = (int)sel.Tag;
-                if (newPid == _selectedPid) return;
-                SwitchSelectedAccount(newPid);
+                if (_suppressPauseLog || _selSettlePending) return;
+                _selSettlePending = true;
+                BeginInvoke(new Action(SettleSelection));
             };
-            _toolTip.SetToolTip(_lvChars, "Chọn dòng để chỉnh cấu hình riêng cho nhân vật. Tích/bỏ tích ô vuông để BẬT/TẠM DỪNG auto.");
+            _toolTip.SetToolTip(_lvChars, "Chọn dòng để chỉnh cấu hình riêng cho nhân vật (Ctrl+bấm để chọn nhiều dòng, áp chung). Tích/bỏ tích ô vuông để BẬT/TẠM DỪNG auto.");
             Controls.Add(_lvChars);
 
             _btnQuickToggle = new Button { Text = "+", Location = new Point(4, 154), Size = new Size(20, 20), FlatStyle = FlatStyle.Flat };
@@ -297,19 +308,19 @@ namespace KL3DAuto.Gui
             Color pinkBtn = Color.FromArgb(238, 145, 240);
 
             var b11 = new Button { Text = "1:1", Location = new Point(4, 6), Size = new Size(48, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            b11.Click += (s, e) => { _rdio11.Checked = true; AppendLog("Chế độ đánh: 1:1"); };
+            b11.Click += (s, e) => { _rdio11.Checked = true; LogT("Chế độ đánh: 1:1"); };
             _toolTip.SetToolTip(b11, "Đánh mục tiêu 1:1 (tập trung đánh từng quái một đến khi chết).");
 
             var bGom = new Button { Text = "Gom", Location = new Point(4, 34), Size = new Size(48, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            bGom.Click += (s, e) => { _rdioGom.Checked = true; AppendLog("Chế độ đánh: Gom quái"); };
+            bGom.Click += (s, e) => { _rdioGom.Checked = true; LogT("Chế độ đánh: Gom quái"); };
             _toolTip.SetToolTip(bGom, "Gom nhiều quái lại rồi đánh (theo số lượng đặt ở tab Tổng hợp).");
 
             var bKey = new Button { Text = "->Key", Location = new Point(56, 6), Size = new Size(50, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            bKey.Click += (s, e) => { _rdioKey.Checked = true; AppendLog("Chế độ đánh: Theo Key (Đội trưởng)"); };
+            bKey.Click += (s, e) => { _rdioKey.Checked = true; LogT("Chế độ đánh: Theo Key (Đội trưởng)"); };
             _toolTip.SetToolTip(bKey, "Tự động đánh theo mục tiêu của Đội trưởng (Key).");
 
             var bTen = new Button { Text = "->Tên", Location = new Point(56, 34), Size = new Size(50, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            bTen.Click += (s, e) => { _rdioTen.Checked = true; AppendLog("Chế độ đánh: Theo Tên chỉ định"); };
+            bTen.Click += (s, e) => { _rdioTen.Checked = true; LogT("Chế độ đánh: Theo Tên chỉ định"); };
             _toolTip.SetToolTip(bTen, "Chỉ đánh quái hoặc mục tiêu có tên khớp ô ->Tên.");
 
             var bMoiDoi = new Button { Text = "Mời đội", Location = new Point(116, 6), Size = new Size(68, 24), BackColor = pinkBtn, FlatStyle = FlatStyle.Flat };
@@ -318,38 +329,38 @@ namespace KL3DAuto.Gui
                 // Mời mục tiêu đang chọn vào đội (InviteTeam có trong bảng Lua API của KL3DClient)
                 ExecSafeLua("pcall(function() local n = (type(GetCurrentSelectName)=='function') and GetCurrentSelectName() or nil; " +
                             "if n and n ~= '' and type(InviteTeam)=='function' then InviteTeam(n) end end)");
-                AppendLog("Thực hiện: Mời mục tiêu đang chọn vào đội.");
+                LogT("Thực hiện: Mời mục tiêu đang chọn vào đội.");
             };
             _toolTip.SetToolTip(bMoiDoi, "Mời các nhân vật/mục tiêu xung quanh vào tổ đội.");
 
             var bTrieuTap = new Button { Text = "Triệu tập", Location = new Point(116, 34), Size = new Size(68, 24), BackColor = pinkBtn, FlatStyle = FlatStyle.Flat };
-            bTrieuTap.Click += (s, e) => { ExecSafeLua("if Player and type(Player.GetPos)=='function' then local x,y=Player:GetPos(); if ShowSystemInfo then ShowSystemInfo(string.format('[GAutoFree] Trieu tap ve (%.0f, %.0f)', x or 0, y or 0)) end end"); AppendLog("Thực hiện: Triệu tập đồng đội về tọa độ hiện tại."); };
+            bTrieuTap.Click += (s, e) => { ExecSafeLua("if Player and type(Player.GetPos)=='function' then local x,y=Player:GetPos(); if ShowSystemInfo then ShowSystemInfo(string.format('[GAutoFree] Trieu tap ve (%.0f, %.0f)', x or 0, y or 0)) end end"); LogT("Thực hiện: Triệu tập đồng đội về tọa độ hiện tại."); };
             _toolTip.SetToolTip(bTrieuTap, "Gọi các thành viên đang bật Tự theo di chuyển về vị trí của bạn.");
 
-            var chkTuTheo = new CheckBox { Text = "Tự theo", Location = new Point(116, 64), AutoSize = true, Checked = _cboxTheoSau != null && _cboxTheoSau.Checked };
-            chkTuTheo.CheckedChanged += (s, e) => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = chkTuTheo.Checked; };
-            _toolTip.SetToolTip(chkTuTheo, "Bật/tắt nhanh chế độ tự động theo sau Đội trưởng hoặc người chỉ định.");
+            _chkTuTheo = new CheckBox { Text = "Tự theo", Location = new Point(116, 64), AutoSize = true, Checked = _cboxTheoSau != null && _cboxTheoSau.Checked };
+            _chkTuTheo.CheckedChanged += (s, e) => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = _chkTuTheo.Checked; };
+            _toolTip.SetToolTip(_chkTuTheo, "Bật/tắt nhanh chế độ tự động theo sau Đội trưởng hoặc người chỉ định.");
 
             AddQuickToggleRow(_pnlQuickBar, 192, 5, "Nhặt", "Bật nhanh Tự nhặt vật phẩm", "Tắt nhanh Tự nhặt vật phẩm",
-                () => { if (_cboxTuNhatVatPham != null) _cboxTuNhatVatPham.Checked = true; AppendLog("Bật nhanh: Tự nhặt vật phẩm"); },
-                () => { if (_cboxTuNhatVatPham != null) _cboxTuNhatVatPham.Checked = false; AppendLog("Tắt nhanh: Tự nhặt vật phẩm"); });
+                () => { if (_cboxTuNhatVatPham != null) _cboxTuNhatVatPham.Checked = true; LogT("Bật nhanh: Tự nhặt vật phẩm"); },
+                () => { if (_cboxTuNhatVatPham != null) _cboxTuNhatVatPham.Checked = false; LogT("Tắt nhanh: Tự nhặt vật phẩm"); });
 
             AddQuickToggleRow(_pnlQuickBar, 192, 26, "Pet", "Xuất Pet đang chọn", "Thu Pet (Không xuất)",
-                () => { if (_cboXuatPet != null && _cboXuatPet.Items.Count > 1 && _cboXuatPet.SelectedIndex == 0) _cboXuatPet.SelectedIndex = 1; AppendLog("Bật nhanh: Tự xuất Pet"); },
-                () => { if (_cboXuatPet != null) _cboXuatPet.SelectedIndex = 0; AppendLog("Tắt nhanh: Không xuất Pet"); });
+                () => { if (_cboXuatPet != null && _cboXuatPet.Items.Count > 1 && _cboXuatPet.SelectedIndex == 0) _cboXuatPet.SelectedIndex = 1; LogT("Bật nhanh: Tự xuất Pet"); },
+                () => { if (_cboXuatPet != null) _cboXuatPet.SelectedIndex = 0; LogT("Tắt nhanh: Không xuất Pet"); });
 
             AddQuickToggleRow(_pnlQuickBar, 192, 47, "Theo", "Bật theo sau", "Tắt theo sau",
-                () => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = true; chkTuTheo.Checked = true; AppendLog("Bật nhanh: Theo sau"); },
-                () => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = false; chkTuTheo.Checked = false; AppendLog("Tắt nhanh: Theo sau"); });
+                () => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = true; _chkTuTheo.Checked = true; LogT("Bật nhanh: Theo sau"); },
+                () => { if (_cboxTheoSau != null) _cboxTheoSau.Checked = false; _chkTuTheo.Checked = false; LogT("Tắt nhanh: Theo sau"); });
 
             AddQuickToggleRow(_pnlQuickBar, 192, 68, "Skills", "Bật dùng skill đánh quái", "Tắt dùng skill đánh quái",
-                () => { if (_cboxSkillOnOff != null) _cboxSkillOnOff.Checked = true; AppendLog("Bật nhanh: Dùng Skill"); },
-                () => { if (_cboxSkillOnOff != null) _cboxSkillOnOff.Checked = false; AppendLog("Tắt nhanh: Dùng Skill"); });
+                () => { if (_cboxSkillOnOff != null) _cboxSkillOnOff.Checked = true; LogT("Bật nhanh: Dùng Skill"); },
+                () => { if (_cboxSkillOnOff != null) _cboxSkillOnOff.Checked = false; LogT("Tắt nhanh: Dùng Skill"); });
 
             var lblSpeed = new Label { Text = "Tốc độ", Location = new Point(316, 8), AutoSize = true };
             var numSpeed = new NumericUpDown { Location = new Point(364, 5), Width = 38, Minimum = 1, Maximum = 10, Value = 8, BackColor = Color.FromArgb(215, 232, 248) };
             _numSpeed = numSpeed;
-            numSpeed.ValueChanged += (s, e) => { ApplyTimerInterval(); AppendLog("Đặt tốc độ quét: " + numSpeed.Value + " (" + _timer.Interval + "ms)"); };
+            numSpeed.ValueChanged += (s, e) => { ApplyTimerInterval(); LogT("Đặt tốc độ quét: " + numSpeed.Value + " (" + _timer.Interval + "ms)"); };
             _toolTip.SetToolTip(numSpeed, "Điều chỉnh tốc độ phản hồi của Auto (1 = chậm/nhẹ máy, 10 = nhanh nhất). Mặc định 8 = 180ms.");
 
             var lblGroup = new Label { Text = "Nhóm số", Location = new Point(310, 35), AutoSize = true };
@@ -360,7 +371,7 @@ namespace KL3DAuto.Gui
             bMuaGio.Click += (s, e) => MessageBox.Show("Phiên bản GAutoFree - Kiếm Long 3D miễn phí hoàn toàn.", "Thông tin");
             _toolTip.SetToolTip(bMuaGio, "Thông tin bản quyền (Miễn phí cho Kiếm Long 3D).");
 
-            _pnlQuickBar.Controls.AddRange(new Control[] { b11, bGom, bKey, bTen, bMoiDoi, bTrieuTap, chkTuTheo, lblSpeed, numSpeed, lblGroup, numGroup, bMuaGio });
+            _pnlQuickBar.Controls.AddRange(new Control[] { b11, bGom, bKey, bTen, bMoiDoi, bTrieuTap, _chkTuTheo, lblSpeed, numSpeed, lblGroup, numGroup, bMuaGio });
             Controls.Add(_pnlQuickBar);
         }
 
@@ -497,13 +508,13 @@ namespace KL3DAuto.Gui
             _cboxNMCustomList = new CheckBox { Text = "", Location = new Point(332, 42), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMCustomList, "Bật buff theo danh sách phụ.");
             var btnNmCustom = new Button { Text = "DS", Location = new Point(352, 39), Size = new Size(26, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnNmCustom.Click += (s, e) => EditItemListDialog("Danh sách phụ Buff Nga My (cách nhau dấu phẩy)", ref _nmCustomBuffList);
+            btnNmCustom.Click += (s, e) => EditItemListDialog("Danh sách phụ Buff Nga My (cách nhau dấu phẩy)", ref _nmCustomBuffList, "list.nmCustom");
             _toolTip.SetToolTip(btnNmCustom, "Cài đặt danh sách nhân vật ưu tiên buff thêm.");
 
             _cboxNMDanhSach = new CheckBox { Text = "D.sách", Location = new Point(8, 70), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMDanhSach, "Buff cho các nhân vật trong danh sách riêng.");
             var btnNmDs = new Button { Text = "DS", Location = new Point(70, 68), Size = new Size(24, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnNmDs.Click += (s, e) => EditItemListDialog("Danh sách nhân vật Buff Nga My (cách nhau dấu phẩy)", ref _nmBuffList);
+            btnNmDs.Click += (s, e) => EditItemListDialog("Danh sách nhân vật Buff Nga My (cách nhau dấu phẩy)", ref _nmBuffList, "list.nmBuff");
             _toolTip.SetToolTip(btnNmDs, "Mở danh sách nhân vật cần Buff Nga My.");
             _cboxNMQuanDoan = new CheckBox { Text = "Q.đoàn", Location = new Point(100, 70), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMQuanDoan, "Tự động buff cho người cùng bang / quân đoàn.");
@@ -578,13 +589,13 @@ namespace KL3DAuto.Gui
             _rdioNhatHetTru = new RadioButton { Text = "Nhặt hết trừ", Location = new Point(22, 58), AutoSize = true };
             _toolTip.SetToolTip(_rdioNhatHetTru, "Nhặt tất cả vật phẩm ngoại trừ các món trong danh sách loại trừ.");
             var btnDsTru = new Button { Text = "DS", Location = new Point(146, 56), Size = new Size(26, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsTru.Click += (s, e) => EditItemListDialog("Danh sách không nhặt (cách nhau dấu phẩy)", ref _lootExcludeList);
+            btnDsTru.Click += (s, e) => EditItemListDialog("Danh sách không nhặt (cách nhau dấu phẩy)", ref _lootExcludeList, "list.lootExclude");
             _toolTip.SetToolTip(btnDsTru, "Mở danh sách vật phẩm không nhặt.");
 
             _rdioNhatTheoDS = new RadioButton { Text = "Theo danh sách", Location = new Point(22, 82), AutoSize = true };
             _toolTip.SetToolTip(_rdioNhatTheoDS, "Chỉ nhặt những vật phẩm có tên nằm trong danh sách.");
             var btnDsNhat = new Button { Text = "DS", Location = new Point(146, 80), Size = new Size(26, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsNhat.Click += (s, e) => EditItemListDialog("Danh sách chỉ nhặt (cách nhau dấu phẩy)", ref _lootIncludeList);
+            btnDsNhat.Click += (s, e) => EditItemListDialog("Danh sách chỉ nhặt (cách nhau dấu phẩy)", ref _lootIncludeList, "list.lootInclude");
             _toolTip.SetToolTip(btnDsNhat, "Mở danh sách vật phẩm cần nhặt.");
 
             _cboxHuyVatPham = new CheckBox { Text = "Hủy vật phẩm", Location = new Point(8, 110), AutoSize = true };
@@ -593,7 +604,7 @@ namespace KL3DAuto.Gui
             btnHuyNgay.Click += (s, e) => RunDiscardItemsNow();
             _toolTip.SetToolTip(btnHuyNgay, "Bấm nút này auto sẽ lập tức hủy các vật phẩm trong danh sách cài đặt kế bên");
             var btnDsHuy = new Button { Text = "DS", Location = new Point(148, 107), Size = new Size(26, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsHuy.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Hủy (cách nhau dấu phẩy)", ref _discardList);
+            btnDsHuy.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Hủy (cách nhau dấu phẩy)", ref _discardList, "list.discard");
             _toolTip.SetToolTip(btnDsHuy, "Cài đặt danh sách tên vật phẩm tự động hủy.");
 
             _cboxDanhSachBan = new CheckBox { Text = "Danh sách bán", Location = new Point(8, 136), AutoSize = true };
@@ -603,7 +614,7 @@ namespace KL3DAuto.Gui
             btnBanNgay.Click += (s, e) => RunSellItemsNow(true);
             _toolTip.SetToolTip(btnBanNgay, "Bấm nút này để bán ngay các vật phẩm trong danh sách (khi đang mở tiệm tạp hóa).");
             var btnDsBan = new Button { Text = "DS", Location = new Point(148, 133), Size = new Size(26, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsBan.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Bán (cách nhau dấu phẩy)", ref _sellList);
+            btnDsBan.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Bán (cách nhau dấu phẩy)", ref _sellList, "list.sell");
             _toolTip.SetToolTip(btnDsBan, "Cài đặt danh sách tên vật phẩm tự động bán.");
 
             _cboxHuyDoDom = new CheckBox { Text = "Hủy trang bị dỏm", Location = new Point(8, 162), AutoSize = true };
@@ -650,10 +661,10 @@ namespace KL3DAuto.Gui
             var lblLuot = new Label { Text = "lượt", Location = new Point(342, 22), AutoSize = true };
 
             var btnDi = new Button { Text = "ĐI", Location = new Point(8, 56), Size = new Size(46, 28), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
-            btnDi.Click += (s, e) => { _cboxTNFullAuto.Checked = true; PushModuleConfig(true); AppendLog("Thương nhân: BẮT ĐẦU chạy."); };
+            btnDi.Click += (s, e) => { _cboxTNFullAuto.Checked = true; PushModuleConfig(true); LogT("Thương nhân: BẮT ĐẦU chạy."); };
             var btnHuong = new Button { Text = "Hướng nào?", Location = new Point(58, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
             var btnDung = new Button { Text = "Dừng", Location = new Point(144, 56), Size = new Size(56, 28), BackColor = Color.OrangeRed, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; PushModuleConfig(true); AppendLog("Thương nhân: DỪNG."); };
+            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; PushModuleConfig(true); LogT("Thương nhân: DỪNG."); };
             btnHuong.Click += (s, e) =>
             {
                 var acc = ActiveAccount;
@@ -663,8 +674,8 @@ namespace KL3DAuto.Gui
             };
             var btnVe = new Button { Text = "VỀ", Location = new Point(204, 56), Size = new Size(46, 28), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
             var btnXoa = new Button { Text = "Xóa dữ liệu", Location = new Point(254, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
-            btnVe.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.GoHome then ModThuongNhan.GoHome() end"); AppendLog("Thương nhân: quay VỀ thành của mình."); };
-            btnXoa.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.Reset then ModThuongNhan.Reset() end"); AppendLog("Thương nhân: đã xóa dữ liệu lượt chạy."); };
+            btnVe.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.GoHome then ModThuongNhan.GoHome() end"); LogT("Thương nhân: quay VỀ thành của mình."); };
+            btnXoa.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.Reset then ModThuongNhan.Reset() end"); LogT("Thương nhân: đã xóa dữ liệu lượt chạy."); };
 
             _cboxTNRunOnly = new CheckBox { Text = "Chỉ chạy", Location = new Point(8, 94), AutoSize = true };
             _toolTip.SetToolTip(_cboxTNRunOnly, "Chỉ chạy qua lại giữa 2 thành, không nhận phiếu, không mua bán (GAutoFree: cboxTNRunOnly).");
@@ -708,6 +719,10 @@ namespace KL3DAuto.Gui
                 btnDi, btnHuong, btnDung, btnVe, btnXoa, _cboxTNRunOnly, lblNpc, _numTNNpcX, _numTNNpcY,
                 _rdioTNAutoChon, _rdioTNChiDinh, grpMinh, grpBan
             });
+            // 05/12 (Sandy chọn): bán bằng gói tin như GAutoFree. Thêm vào CUỐI nhóm để không lệch thứ tự ô .ini kiểu cũ.
+            _cboxTNBanGoiTin = new CheckBox { Text = "Bán bằng gói tin", Checked = true, Location = new Point(8, 280), AutoSize = true };
+            _toolTip.SetToolTip(_cboxTNBanGoiTin, "Bán hàng thương nhân bằng gói bán của chính game (CGShopSell, như GAutoFree) - bỏ qua bước game tự chặn ở máy khách.\nRỦI RO: server có thể nhận ra, có thể bị khóa tài khoản. Bỏ tích = bán bằng chuột phải như người chơi.\nCần Core.dll mới (tắt game, chạy Build_Auto.bat).");
+            grpTN.Controls.Add(_cboxTNBanGoiTin);
             tab.Controls.Add(grpTN);
             return tab;
         }
@@ -766,9 +781,9 @@ namespace KL3DAuto.Gui
             _cboxKhaiKhoang = new CheckBox { Text = "Khai khoáng", Location = new Point(10, 20), AutoSize = true };
             _cboxHaiDuoc = new CheckBox { Text = "Hái dược", Location = new Point(112, 20), AutoSize = true };
             var btnResetKd = new Button { Text = "Reset điểm", Location = new Point(292, 16), Size = new Size(80, 22), BackColor = Color.FromArgb(255, 224, 178), FlatStyle = FlatStyle.Flat };
-            btnResetKd.Click += (s, e) => { ExecSafeLua("if ModKyNangSong and ModKyNangSong.ResetKhoangDuoc then ModKyNangSong.ResetKhoangDuoc() end"); AppendLog("Kỹ năng sống: đã Reset vòng tuần tra Khoáng/Dược."); };
-            var lblKdMap = new Label { Text = "Bản đồ K.Khoáng/Dược:", Location = new Point(10, 47), AutoSize = true };
-            _cboKhoangDuocMaps = new ComboBox { Location = new Point(150, 44), Width = 222, DropDownStyle = ComboBoxStyle.DropDownList };
+            btnResetKd.Click += (s, e) => { ExecSafeLua("if ModKyNangSong and ModKyNangSong.ResetKhoangDuoc then ModKyNangSong.ResetKhoangDuoc() end"); LogT("Kỹ năng sống: đã Reset vòng tuần tra Khoáng/Dược."); };
+            var lblKdMap = new Label { Text = "Bản đồ:", Location = new Point(10, 47), AutoSize = true };
+            _cboKhoangDuocMaps = new ComboBox { Location = new Point(56, 44), Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
             _cboKhoangDuocMaps.Items.AddRange(new object[]
             {
                 "-1 - Theo Tab Tổng hợp / Hiện tại",
@@ -782,7 +797,18 @@ namespace KL3DAuto.Gui
                 "423 - Hỏa Diệm Sơn", "424 - Cao Xương", "443 - Phụng Hoàng Bình Nguyên", "521 - Đường Gia Bảo"
             });
             _cboKhoangDuocMaps.SelectedIndex = 0;
-            grpKK.Controls.AddRange(new Control[] { _cboxKhaiKhoang, _cboxHaiDuoc, btnResetKd, lblKdMap, _cboKhoangDuocMaps });
+            // Bộ lọc dược như GAutoFree (cboLocDuoc): chỉ hái đúng 1 loại dược theo mã bọc.
+            _cboKDLocDuoc = new ComboBox { Location = new Point(190, 17), Width = 98, DropDownStyle = ComboBoxStyle.DropDownList };
+            _cboKDLocDuoc.Items.AddRange(new object[] { "0 - Mọi dược", "118 - Quế Tâm", "117 - Đương Qui", "119 - Hương Phụ", "112 - Thương Thuật" });
+            _cboKDLocDuoc.SelectedIndex = 0;
+            _toolTip.SetToolTip(_cboKDLocDuoc, "Lọc dược khi Hái dược (GAutoFree). Cần Core.dll mới để thọc bọc.");
+            grpKK.Controls.AddRange(new Control[] { _cboxKhaiKhoang, _cboxHaiDuoc, btnResetKd, lblKdMap, _cboKhoangDuocMaps, _cboKDLocDuoc });
+            // Thú cưỡi (thêm vào CUỐI nhóm để không lệch thứ tự ô của .ini kiểu cũ)
+            _cboxKDNgua = new CheckBox { Text = "Ngựa khi xa >", Checked = true, Location = new Point(232, 46), AutoSize = true };
+            _numKDNguaDist = new NumericUpDown { Location = new Point(330, 44), Width = 42, Minimum = 8, Maximum = 200, Value = 25 };
+            _toolTip.SetToolTip(_cboxKDNgua, "Bọc / điểm tuần tra kế tiếp xa hơn số ô này thì gọi thú cưỡi (kỹ năng Triệu Hồi Thú Cưỡi) rồi mới chạy; gần thì đi bộ. Tới cạnh bọc tự xuống ngựa. (Thương nhân không dùng ngựa.)");
+            _toolTip.SetToolTip(_numKDNguaDist, "Khoảng cách (ô) để gọi ngựa. Gọi ngựa mất ~2,5 giây, ngựa nhanh hơn đi bộ ~1,7 lần nên dưới ~25 ô đi bộ nhanh hơn.");
+            grpKK.Controls.AddRange(new Control[] { _cboxKDNgua, _numKDNguaDist });
 
             var grpTT = new GroupBox { Text = "Trồng trọt (2 NPC Người Rơm)", Location = new Point(6, 82), Size = new Size(382, 162) };
             var lblTtMap = new Label { Text = "Thành:", Location = new Point(8, 22), AutoSize = true };
@@ -792,19 +818,16 @@ namespace KL3DAuto.Gui
 
             var lblTtPlant = new Label { Text = "Cây:", Location = new Point(184, 22), AutoSize = true };
             _cboTTPlant = new ComboBox { Location = new Point(216, 18), Width = 158, DropDownStyle = ComboBoxStyle.DropDownList };
-            _cboTTPlant.Items.AddRange(new object[]
-            {
-                "Lúa mì", "Trữ Ma", "Gạo", "Thảo Miên", "Ngô", "Á Ma", "Đậu phụng", "Mộc Miên",
-                "Khoai lang", "Hoàng Ma", "Cao lương", "Vân Miên", "Mè", "Cẩn Ma", "Đậu xanh",
-                "Nhung Miên", "Đậu nành", "Thanh Ma", "Đậu tằm", "Thái Miên"
-            });
+            // Cấp kỹ năng Trồng trọt cần cho từng cây: bảng TrongTrot (Name, Cap, Som, Muon) trong TLBB.db của GAuto/GAutoFree
+            // (cùng bảng với lua/gauto_specs_data.lua). Ô chỉ hiện "Tên (Cấp N)"; cấu hình vẫn lưu và gửi Lua đúng tên cây.
+            foreach (var cp in TTCrops) _cboTTPlant.Items.Add(new CropItem(cp.Key, cp.Value));
             _cboTTPlant.SelectedIndex = 0;
 
             _rdioTTSom = new RadioButton { Text = "Sớm (~5p)", Checked = true, Location = new Point(10, 48), AutoSize = true };
             _rdioTTMuon = new RadioButton { Text = "Muộn (~70p)", Location = new Point(98, 48), AutoSize = true };
             _cboxTTThuHoach = new CheckBox { Text = "Thu hoạch khi chín", Checked = true, Location = new Point(196, 48), AutoSize = true };
             var btnResetTt = new Button { Text = "Reset", Location = new Point(324, 45), Size = new Size(50, 22), BackColor = Color.FromArgb(255, 224, 178), FlatStyle = FlatStyle.Flat };
-            btnResetTt.Click += (s, e) => { ExecSafeLua("if ModKyNangSong and ModKyNangSong.ResetTrongTrot then ModKyNangSong.ResetTrongTrot() end"); AppendLog("Trồng trọt: đã reset trạng thái 2 NPC."); };
+            btnResetTt.Click += (s, e) => { ExecSafeLua("if ModKyNangSong and ModKyNangSong.ResetTrongTrot then ModKyNangSong.ResetTrongTrot() end"); LogT("Trồng trọt: đã reset trạng thái 2 NPC."); };
 
             var lblNpc1 = new Label { Text = "NPC 1:", Location = new Point(8, 80), AutoSize = true };
             _txtTTNpc1Name = new TextBox { Location = new Point(52, 76), Width = 128, BackColor = Color.FromArgb(215, 232, 248) };
@@ -838,7 +861,10 @@ namespace KL3DAuto.Gui
                 if (_pnlKnsDetail.Visible) _pnlKnsDetail.BringToFront();
                 btnKnsExpand.Text = _pnlKnsDetail.Visible ? "-" : "+";
             };
-            _pnlKnsDetail.Controls.AddRange(new Control[] { grpKK, grpTT, btnCloseKns });
+            var btnDoBoc = new Button { Text = "Dò bọc quanh đây", Location = new Point(6, 248), Size = new Size(120, 24), BackColor = Color.FromArgb(255, 243, 205), FlatStyle = FlatStyle.Flat };
+            _toolTip.SetToolTip(btnDoBoc, "In ra log danh sách bọc khoáng/dược/nông sản quanh nhân vật (đọc từ bộ nhớ game qua Core.dll).");
+            btnDoBoc.Click += (s, e) => DiagTrippers();
+            _pnlKnsDetail.Controls.AddRange(new Control[] { grpKK, grpTT, btnCloseKns, btnDoBoc });
             tab.Controls.Add(_pnlKnsDetail);
 
             return tab;
@@ -911,7 +937,10 @@ namespace KL3DAuto.Gui
             grpDead.Controls.AddRange(new Control[] { _rdioChetTreo, _rdioChetOut, _rdioChetLenBai, _cboxThoatXacSau, _numThoatXacSec });
 
             var lblDir = new Label { Text = "Thư mục Kiếm Long:", Location = new Point(6, 108), AutoSize = true };
-            _txtGameDir = new TextBox { Text = @"D:\AI\KiemLong3DFULL", Location = new Point(6, 126), Width = 388 };
+            _txtGameDir = new TextBox { Text = "", Location = new Point(6, 126), Width = 352 };
+            var btnGameDir = new Button { Text = "...", Location = new Point(362, 124), Size = new Size(32, 24) };
+            btnGameDir.Click += (s, e) => SelectGameFolder();
+            _toolTip.SetToolTip(_txtGameDir, "Thư mục game Kiếm Long (thư mục chứa BinRelease). Gõ tay hoặc bấm ... để chọn. Auto dùng đúng thư mục này để Mở thêm game; chỉ tự điền khi ô đang trống.");
             var btnSync = new Button { Text = "Đồng bộ AutoLua && Cấu hình vào Game", Location = new Point(6, 158), Size = new Size(245, 32), BackColor = Color.FromArgb(225, 240, 255) };
             btnSync.Click += (s, e) => DeployLuaConfig(true);
             var btnToggle = new Button { Text = "Ẩn / Hiện Game", Location = new Point(260, 158), Size = new Size(134, 32) };
@@ -924,7 +953,7 @@ namespace KL3DAuto.Gui
             _cboEncoding.SelectedIndexChanged += (s, e) => ApplyEncoding();
             _toolTip.SetToolTip(_cboEncoding, "Đổi nếu tên nhân vật/vật phẩm hiển thị sai dấu hoặc danh sách nhặt/hủy/bán không khớp tên trong game.");
 
-            tab.Controls.AddRange(new Control[] { p1, grpDead, lblDir, _txtGameDir, btnSync, btnToggle, lblEnc, _cboEncoding });
+            tab.Controls.AddRange(new Control[] { p1, grpDead, lblDir, _txtGameDir, btnSync, btnToggle, lblEnc, _cboEncoding, btnGameDir });
             return tab;
         }
 
@@ -1012,12 +1041,15 @@ namespace KL3DAuto.Gui
             Controls.Add(_statusStrip);
         }
 
+        /// <summary>Gửi lệnh Lua tới (các) nhân vật đang chọn.</summary>
         private void ExecSafeLua(string code)
         {
-            var acc = ActiveAccount;
-            if (acc == null || !acc.Mem.IsCoreInjected()) return;
-            if (!acc.Mem.ExecuteLua(code) && !string.IsNullOrEmpty(acc.Mem.LastLuaError))
-                AppendLog("Lua: " + acc.Mem.LastLuaError);
+            foreach (var acc in GetTargetAccounts())
+            {
+                if (!acc.Mem.IsCoreInjected()) continue;
+                if (!acc.Mem.ExecuteLua(code) && !string.IsNullOrEmpty(acc.Mem.LastLuaError))
+                    AppendLog("[" + acc.CharName + "] Lua: " + acc.Mem.LastLuaError);
+            }
         }
 
         private void ClearAllAccounts()
@@ -1160,97 +1192,261 @@ namespace KL3DAuto.Gui
         }
 
         // ------------------------------------------------------------------
-        // Lưu / nạp cấu hình (hỗ trợ cấu hình chung + hồ sơ riêng theo từng nhân vật)
+        // Cấu hình theo TỪNG tài khoản (mô hình GAutoFree):
+        // - Mỗi ô trên giao diện có khóa cố định theo tên biến ("ui.cboxDanhQuai"), không theo vị trí ô.
+        // - Người dùng đổi ô nào thì chỉ ghi ô đó vào (các) tài khoản đang chọn. Vòng chạy chỉ đọc acc.Settings.
+        // - Nhân vật mới nhận cấu hình mặc định. Đổi dòng thì đưa màn hình về mặc định rồi mới áp hồ sơ.
+        // - Ô dùng chung cho cả Auto (Tốc độ, Bảng mã, Thư mục game, các mục menu) lưu ở khu chung của .ini.
         // ------------------------------------------------------------------
-        private void CollectControls(Control parent, string prefix, List<KeyValuePair<string, Control>> list)
+        private const string IniVersion = "2";
+        private readonly Dictionary<string, string> _defaults = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _legacyKeyMap = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _legacyKeyMapAlt = new Dictionary<string, string>();
+        private readonly HashSet<Control> _globalControls = new HashSet<Control>();
+        private AccountContext _writeOnly = null;
+        private bool _settingsDirty = false;
+        private bool _selSettlePending = false;
+        private Label _lblEditing;
+        private Button _btnCopyCfg;
+        private CheckBox _chkTuTheo;
+        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom" };
+
+        private static bool IsSettingControl(Control c)
+        {
+            return c is CheckBox || c is RadioButton || c is NumericUpDown || c is ComboBox || c is TextBox;
+        }
+
+        /// <summary>Khóa cố định cho từng ô theo tên biến trong MainForm (thêm/bớt ô không làm lệch khóa).</summary>
+        private void BuildControlKeyIndex()
+        {
+            _controlKeys.Clear();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            foreach (var f in typeof(MainForm).GetFields(flags))
+            {
+                object v = f.GetValue(this);
+                string baseName = f.Name.TrimStart('_');
+                var c = v as Control;
+                if (c != null && IsSettingControl(c))
+                {
+                    if (c == _txtLog || c == _chkTuTheo) continue;
+                    _controlKeys[c] = "ui." + baseName;
+                    continue;
+                }
+                var arr = v as CheckBox[];
+                if (arr != null)
+                    for (int i = 0; i < arr.Length; i++)
+                        if (arr[i] != null) _controlKeys[arr[i]] = "ui." + baseName + "." + i;
+            }
+            _globalControls.Clear();
+            foreach (Control g in new Control[] { _numSpeed, _cboEncoding, _txtGameDir })
+                if (g != null) { _globalControls.Add(g); _controlKeys[g] = "g." + _controlKeys[g].Substring(3); }
+        }
+
+        /// <summary>Bảng đổi khóa .ini kiểu cũ (đường dẫn số thứ tự ô) sang khóa mới. Phải gọi trước khi thêm ô mới vào form.</summary>
+        private void BuildLegacyKeyMaps()
+        {
+            _legacyKeyMap.Clear();
+            _legacyKeyMapAlt.Clear();
+            CollectLegacy(this, "", _legacyKeyMap);
+            // Bản cũ đưa khung "K.N.Sống" lên đầu khi bấm [+] nên có .ini lưu theo thứ tự đó.
+            var parent = _pnlKnsDetail != null ? _pnlKnsDetail.Parent : null;
+            if (parent != null)
+            {
+                int oldIdx = parent.Controls.GetChildIndex(_pnlKnsDetail);
+                parent.Controls.SetChildIndex(_pnlKnsDetail, 0);
+                CollectLegacy(this, "", _legacyKeyMapAlt);
+                parent.Controls.SetChildIndex(_pnlKnsDetail, oldIdx);
+            }
+        }
+
+        private void CollectLegacy(Control parent, string prefix, Dictionary<string, string> map)
         {
             int i = 0;
             foreach (Control c in parent.Controls)
             {
                 string key = prefix + "/" + i + c.GetType().Name;
-                if (c is CheckBox || c is RadioButton || c is NumericUpDown || c is ComboBox || (c is TextBox && c != _txtLog))
-                    list.Add(new KeyValuePair<string, Control>(key, c));
-                if (c.HasChildren) CollectControls(c, key, list);
+                string nk;
+                if (IsSettingControl(c) && _controlKeys.TryGetValue(c, out nk)) map[key] = nk;
+                if (c.HasChildren && !(c is NumericUpDown)) CollectLegacy(c, key, map);
                 i++;
             }
         }
 
-        private void ReadUiToDict(Dictionary<string, string> map)
+        private void HookSettingEvents()
         {
-            var list = new List<KeyValuePair<string, Control>>();
-            CollectControls(this, "", list);
-            foreach (var kv in list)
+            foreach (var kv in _controlKeys)
             {
-                Control c = kv.Value;
-                string v;
-                if (c is CheckBox) v = ((CheckBox)c).Checked ? "1" : "0";
-                else if (c is RadioButton) v = ((RadioButton)c).Checked ? "1" : "0";
-                else if (c is NumericUpDown) v = ((NumericUpDown)c).Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                else if (c is ComboBox) v = ((ComboBox)c).DropDownStyle == ComboBoxStyle.DropDownList ? "#" + ((ComboBox)c).Text : ((ComboBox)c).Text;
-                else v = c.Text;
-                map[kv.Key] = v;
+                Control c = kv.Key;
+                if (_globalControls.Contains(c)) { c.TextChanged += (s, e) => { if (!_suppressUiSync) _settingsDirty = true; }; continue; }
+                if (c is CheckBox) ((CheckBox)c).CheckedChanged += OnSettingChanged;
+                else if (c is RadioButton) ((RadioButton)c).CheckedChanged += OnSettingChanged;
+                else if (c is NumericUpDown) ((NumericUpDown)c).ValueChanged += OnSettingChanged;
+                else if (c is ComboBox) { ((ComboBox)c).SelectedIndexChanged += OnSettingChanged; c.TextChanged += OnSettingChanged; }
+                else c.TextChanged += OnSettingChanged;
             }
-            map["list.lootExclude"] = _lootExcludeList;
-            map["list.lootInclude"] = _lootIncludeList;
-            map["list.discard"] = _discardList;
-            map["list.sell"] = _sellList;
-            map["list.nmBuff"] = _nmBuffList;
-            map["list.nmCustom"] = _nmCustomBuffList;
-            map["menu.useF1"] = _mUseF1Skill.Checked ? "1" : "0";
-            map["menu.light"] = _mLightMode.Checked ? "1" : "0";
-            map["menu.confirm"] = _mAutoConfirmScene.Checked ? "1" : "0";
-            map["menu.log"] = _mShowLog.Checked ? "1" : "0";
+            foreach (var mi in new[] { _mUseF1Skill, _mLightMode, _mAutoConfirmScene, _mShowLog })
+                mi.CheckedChanged += (s, e) => { if (!_suppressUiSync) _settingsDirty = true; };
         }
 
-        private void ApplyDictToUi(Dictionary<string, string> map)
+        private string ReadControlValue(Control c)
+        {
+            if (c is CheckBox) return ((CheckBox)c).Checked ? "1" : "0";
+            if (c is RadioButton) return ((RadioButton)c).Checked ? "1" : "0";
+            if (c is NumericUpDown) return ((NumericUpDown)c).Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (c == _cboTTPlant) return "#" + CropName(((ComboBox)c).Text);
+            if (c is ComboBox) return ((ComboBox)c).DropDownStyle == ComboBoxStyle.DropDownList ? "#" + ((ComboBox)c).Text : ((ComboBox)c).Text;
+            return c.Text;
+        }
+
+        private void ApplyControlValue(Control c, string v)
+        {
+            try
+            {
+                if (c is CheckBox) ((CheckBox)c).Checked = v == "1";
+                else if (c is RadioButton) { if (v == "1") ((RadioButton)c).Checked = true; }
+                else if (c is NumericUpDown)
+                {
+                    var n = (NumericUpDown)c;
+                    decimal d;
+                    if (decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d))
+                        n.Value = Math.Max(n.Minimum, Math.Min(n.Maximum, d));
+                }
+                else if (c is ComboBox)
+                {
+                    var cb = (ComboBox)c;
+                    if (v.StartsWith("#"))
+                    {
+                        int idx = cb.Items.IndexOf(v.Substring(1));
+                        if (idx < 0)
+                        {
+                            // Ô Cây hiện "Gạo (Cấp 2)" nhưng lưu "Gạo"; ô pet lưu chuỗi có thể đã đổi.
+                            string want = CropName(v.Substring(1));
+                            for (int i = 0; i < cb.Items.Count; i++)
+                                if (CropName(cb.Items[i].ToString()) == want) { idx = i; break; }
+                        }
+                        if (idx >= 0) cb.SelectedIndex = idx;
+                        else if (cb.Items.Count > 0) cb.SelectedIndex = 0;
+                    }
+                    else cb.Text = v;
+                }
+                else c.Text = v;
+            }
+            catch { }
+        }
+
+        /// <summary>Ghi cấu hình mặc định (giao diện lúc vừa dựng) để làm hồ sơ cho nhân vật mới.</summary>
+        private void CaptureDefaults()
+        {
+            _defaults.Clear();
+            foreach (var kv in _controlKeys)
+                if (!_globalControls.Contains(kv.Key)) _defaults[kv.Value] = ReadControlValue(kv.Key);
+            foreach (string k in ListKeys) _defaults[k] = "";
+        }
+
+        private void ResetToDefaults(AccountContext acc)
+        {
+            acc.Settings.Clear();
+            foreach (var kv in _defaults) acc.Settings[kv.Key] = kv.Value;
+        }
+
+        private string GetListField(string key)
+        {
+            switch (key)
+            {
+                case "list.lootExclude": return _lootExcludeList;
+                case "list.lootInclude": return _lootIncludeList;
+                case "list.discard": return _discardList;
+                case "list.sell": return _sellList;
+                case "list.nmBuff": return _nmBuffList;
+                default: return _nmCustomBuffList;
+            }
+        }
+
+        private void SetListField(string key, string v)
+        {
+            switch (key)
+            {
+                case "list.lootExclude": _lootExcludeList = v; break;
+                case "list.lootInclude": _lootIncludeList = v; break;
+                case "list.discard": _discardList = v; break;
+                case "list.sell": _sellList = v; break;
+                case "list.nmBuff": _nmBuffList = v; break;
+                default: _nmCustomBuffList = v; break;
+            }
+        }
+
+        /// <summary>Các tài khoản nhận thay đổi: các dòng đang chọn (bôi xanh) trong danh sách nhân vật.</summary>
+        private List<AccountContext> GetTargetAccounts()
+        {
+            var list = new List<AccountContext>();
+            if (_writeOnly != null) { list.Add(_writeOnly); return list; }
+            if (_lvChars != null)
+                foreach (ListViewItem it in _lvChars.Items)
+                    if (it.Selected && it.Tag is int)
+                    {
+                        var a = GetAccountByPid((int)it.Tag);
+                        if (a != null && !list.Contains(a)) list.Add(a);
+                    }
+            if (list.Count == 0)
+            {
+                var a = ActiveAccount;
+                if (a != null) list.Add(a);
+            }
+            return list;
+        }
+
+        private string TargetNames()
+        {
+            var names = new List<string>();
+            foreach (var a in GetTargetAccounts()) names.Add(a.CharName);
+            return names.Count == 0 ? "chưa có nhân vật" : string.Join(", ", names.ToArray());
+        }
+
+        /// <summary>Log kèm tên (các) nhân vật đang chọn.</summary>
+        private void LogT(string message)
+        {
+            AppendLog("[" + TargetNames() + "] " + message);
+        }
+
+        private void OnSettingChanged(object sender, EventArgs e)
+        {
+            if (_suppressUiSync) return;
+            var c = sender as Control;
+            string key;
+            if (c == null || !_controlKeys.TryGetValue(c, out key)) return;
+            string v = ReadControlValue(c);
+            foreach (var a in GetTargetAccounts()) a.Settings[key] = v;
+            _settingsDirty = true;
+        }
+
+        private void WriteListToTargets(string key)
+        {
+            string v = GetListField(key);
+            foreach (var a in GetTargetAccounts()) a.Settings[key] = v;
+            _settingsDirty = true;
+        }
+
+        /// <summary>Hiện cấu hình của một tài khoản lên giao diện: về mặc định trước, rồi áp hồ sơ.</summary>
+        private void ApplyAccountToUi(AccountContext acc)
         {
             _suppressUiSync = true;
             try
             {
-                var list = new List<KeyValuePair<string, Control>>();
-                CollectControls(this, "", list);
-                foreach (var kv in list)
+                if (acc != null) UpdatePetComboBoxes(acc.LastPetSignature);
+                var merged = new Dictionary<string, string>(_defaults);
+                if (acc != null) foreach (var kv in acc.Settings) merged[kv.Key] = kv.Value;
+                foreach (var kv in _controlKeys)
+                {
+                    if (_globalControls.Contains(kv.Key)) continue;
+                    string v;
+                    if (merged.TryGetValue(kv.Value, out v)) ApplyControlValue(kv.Key, v);
+                }
+                foreach (string k in ListKeys)
                 {
                     string v;
-                    if (!map.TryGetValue(kv.Key, out v)) continue;
-                    Control c = kv.Value;
-                    try
-                    {
-                        if (c is CheckBox) ((CheckBox)c).Checked = v == "1";
-                        else if (c is RadioButton) { if (v == "1") ((RadioButton)c).Checked = true; }
-                        else if (c is NumericUpDown)
-                        {
-                            var n = (NumericUpDown)c;
-                            decimal d;
-                            if (decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d))
-                                n.Value = Math.Max(n.Minimum, Math.Min(n.Maximum, d));
-                        }
-                        else if (c is ComboBox)
-                        {
-                            var cb = (ComboBox)c;
-                            if (v.StartsWith("#"))
-                            {
-                                int idx = cb.Items.IndexOf(v.Substring(1));
-                                if (idx >= 0) cb.SelectedIndex = idx;
-                            }
-                            else cb.Text = v;
-                        }
-                        else c.Text = v;
-                    }
-                    catch { }
+                    SetListField(k, merged.TryGetValue(k, out v) ? v : "");
                 }
-                string s;
-                if (map.TryGetValue("list.lootExclude", out s)) _lootExcludeList = s;
-                if (map.TryGetValue("list.lootInclude", out s)) _lootIncludeList = s;
-                if (map.TryGetValue("list.discard", out s)) _discardList = s;
-                if (map.TryGetValue("list.sell", out s)) _sellList = s;
-                if (map.TryGetValue("list.nmBuff", out s)) _nmBuffList = s;
-                if (map.TryGetValue("list.nmCustom", out s)) _nmCustomBuffList = s;
-                if (map.TryGetValue("menu.useF1", out s)) _mUseF1Skill.Checked = s == "1";
-                if (map.TryGetValue("menu.light", out s)) _mLightMode.Checked = s == "1";
-                if (map.TryGetValue("menu.confirm", out s)) _mAutoConfirmScene.Checked = s == "1";
-                if (map.TryGetValue("menu.log", out s)) _mShowLog.Checked = s == "1";
-                ApplyEncoding();
+                if (_chkTuTheo != null) _chkTuTheo.Checked = _cboxTheoSau.Checked;
             }
             finally
             {
@@ -1260,43 +1456,164 @@ namespace KL3DAuto.Gui
 
         private void SwitchSelectedAccount(int newPid)
         {
-            var prev = ActiveAccount;
-            if (prev != null && prev.Pid != newPid)
-            {
-                ReadUiToDict(prev.Settings);
-                if (!string.IsNullOrEmpty(prev.CharName) && !prev.CharName.StartsWith("("))
-                    _savedCharProfiles[prev.CharName] = new Dictionary<string, string>(prev.Settings);
-            }
             _selectedPid = newPid;
             var next = ActiveAccount;
             if (next != null)
             {
-                if (next.Settings.Count > 0) ApplyDictToUi(next.Settings);
-                UpdatePetComboBoxes(next.LastPetSignature);
-                AppendLog("Đang xem cấu hình nhân vật: " + next.CharName + " (PID=" + next.Pid + ")");
+                ApplyAccountToUi(next);
+                AppendLog("Đang chỉnh cấu hình nhân vật: " + next.CharName + " (PID=" + next.Pid + ")");
             }
+            UpdateEditingLabel();
+        }
+
+        private ListViewItem FindRow(int pid)
+        {
+            foreach (ListViewItem it in _lvChars.Items)
+                if (it.Tag is int && (int)it.Tag == pid) return it;
+            return null;
+        }
+
+        /// <summary>Chạy sau khi ListView đổi xong vùng chọn (gom nhiều sự kiện SelectedIndexChanged làm một).</summary>
+        private List<ListViewItem> SelectedRows()
+        {
+            var rows = new List<ListViewItem>();
+            foreach (ListViewItem it in _lvChars.Items) if (it.Selected) rows.Add(it);
+            return rows;
+        }
+
+        private void SettleSelection()
+        {
+            _selSettlePending = false;
+            var rows = SelectedRows();
+            if (rows.Count == 0)
+            {
+                // Luôn giữ ít nhất 1 dòng được chọn để biết đang chỉnh ai.
+                var row = FindRow(_selectedPid);
+                if (row == null && _lvChars.Items.Count > 0) row = _lvChars.Items[0];
+                if (row != null)
+                {
+                    _suppressPauseLog = true;
+                    row.Selected = true;
+                    _suppressPauseLog = false;
+                    if (row.Tag is int && (int)row.Tag != _selectedPid) SwitchSelectedAccount((int)row.Tag);
+                }
+                UpdateEditingLabel();
+                return;
+            }
+            int primary = 0;
+            var f = _lvChars.FocusedItem;
+            if (f != null && f.Selected && f.Tag is int) primary = (int)f.Tag;
+            else
+            {
+                var cur = FindRow(_selectedPid);
+                if (cur != null && cur.Selected) primary = _selectedPid;
+                else if (rows[0].Tag is int) primary = (int)rows[0].Tag;
+            }
+            if (primary != 0 && primary != _selectedPid) SwitchSelectedAccount(primary);
+            else UpdateEditingLabel();
+        }
+
+        private void UpdateEditingLabel()
+        {
+            if (_lblEditing == null) return;
+            var t = GetTargetAccounts();
+            string txt;
+            Color col;
+            if (t.Count == 0) { txt = "Chưa có nhân vật (thay đổi chưa lưu vào ai)"; col = Color.DimGray; }
+            else if (t.Count == 1) { txt = "Đang chỉnh: " + t[0].CharName; col = Color.DarkGreen; }
+            else
+            {
+                var names = new List<string>();
+                foreach (var a in t) names.Add(a.CharName);
+                txt = "Đang chỉnh " + t.Count + " NV: " + string.Join(", ", names.ToArray());
+                col = Color.OrangeRed;
+            }
+            if (_lblEditing.Text != txt) _lblEditing.Text = txt;
+            if (_lblEditing.ForeColor != col) _lblEditing.ForeColor = col;
+            _toolTip.SetToolTip(_lblEditing, t.Count > 1
+                ? "Đang chọn nhiều dòng: mọi thay đổi và nút bấm áp cho TẤT CẢ: " + txt.Substring(txt.IndexOf(':') + 2) + ". Giao diện đang hiện cấu hình của " + (ActiveAccount != null ? ActiveAccount.CharName : "") + "."
+                : "Thay đổi trên giao diện chỉ ghi vào nhân vật này. Giữ Ctrl để chọn nhiều dòng.");
+        }
+
+        private void BuildEditingBar()
+        {
+            _lblEditing = new Label { Location = new Point(28, 157), Size = new Size(262, 16), AutoEllipsis = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold), ForeColor = Color.DimGray, Text = "Chưa có nhân vật" };
+            _btnCopyCfg = new Button { Text = "Chép cấu hình từ…", Location = new Point(292, 154), Size = new Size(98, 20), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f), BackColor = Color.FromArgb(225, 240, 255) };
+            _toolTip.SetToolTip(_btnCopyCfg, "Chép toàn bộ cấu hình của một nhân vật khác vào (các) nhân vật đang chọn.");
+            _btnCopyCfg.Click += (s, e) => ShowCopyMenu();
+            Controls.Add(_lblEditing);
+            Controls.Add(_btnCopyCfg);
+        }
+
+        private void ShowCopyMenu()
+        {
+            var targets = GetTargetAccounts();
+            if (targets.Count == 0) { AppendLog("Chưa có nhân vật nào để chép cấu hình vào."); return; }
+            var menu = new ContextMenuStrip();
+            var seen = new HashSet<string>();
+            foreach (var a in _accounts)
+            {
+                if (targets.Contains(a) || a.CharName.StartsWith("(")) continue;
+                seen.Add(a.CharName);
+                var src = a;
+                menu.Items.Add(a.CharName + " (đang mở)", null, (s, e) => CopyConfigFrom(src.CharName, new Dictionary<string, string>(src.Settings)));
+            }
+            foreach (var kv in _savedCharProfiles)
+            {
+                if (seen.Contains(kv.Key)) continue;
+                bool isTarget = false;
+                foreach (var t in targets) if (t.CharName == kv.Key) isTarget = true;
+                if (isTarget) continue;
+                var name = kv.Key;
+                var prof = kv.Value;
+                menu.Items.Add(name + " (đã lưu)", null, (s, e) => CopyConfigFrom(name, new Dictionary<string, string>(prof)));
+            }
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Đặt lại MẶC ĐỊNH", null, (s, e) => CopyConfigFrom("mặc định", new Dictionary<string, string>(_defaults)));
+            menu.Show(_btnCopyCfg, new Point(0, _btnCopyCfg.Height));
+        }
+
+        private void CopyConfigFrom(string srcName, Dictionary<string, string> src)
+        {
+            var targets = GetTargetAccounts();
+            var names = new List<string>();
+            foreach (var t in targets) names.Add(t.CharName);
+            string who = string.Join(", ", names.ToArray());
+            if (MessageBox.Show("Ghi đè TOÀN BỘ cấu hình của: " + who + "\nbằng cấu hình của: " + srcName + "?", "Chép cấu hình",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            foreach (var t in targets)
+            {
+                ResetToDefaults(t);
+                foreach (var kv in src) if (!kv.Key.StartsWith("g.") && !kv.Key.StartsWith("menu.")) t.Settings[kv.Key] = kv.Value;
+            }
+            ApplyAccountToUi(ActiveAccount);
+            _settingsDirty = true;
+            AppendLog("Đã chép cấu hình " + srcName + " => " + who);
+        }
+
+        private void RememberProfile(AccountContext acc)
+        {
+            if (acc == null || string.IsNullOrEmpty(acc.CharName) || acc.CharName.StartsWith("(") || !acc.HasLoadedSavedProfile) return;
+            _savedCharProfiles[acc.CharName] = new Dictionary<string, string>(acc.Settings);
         }
 
         private void SaveSettings()
         {
-            var cur = ActiveAccount;
-            if (cur != null)
+            foreach (var acc in _accounts) RememberProfile(acc);
+
+            if (File.Exists(_settingsPath) && !File.Exists(_settingsPath + ".bak"))
             {
-                ReadUiToDict(cur.Settings);
-                if (!string.IsNullOrEmpty(cur.CharName) && !cur.CharName.StartsWith("("))
-                    _savedCharProfiles[cur.CharName] = new Dictionary<string, string>(cur.Settings);
-            }
-            foreach (var acc in _accounts)
-            {
-                if (acc.Settings.Count > 0 && !string.IsNullOrEmpty(acc.CharName) && !acc.CharName.StartsWith("("))
-                    _savedCharProfiles[acc.CharName] = new Dictionary<string, string>(acc.Settings);
+                try { File.Copy(_settingsPath, _settingsPath + ".bak"); } catch { }
             }
 
-            var globalMap = new Dictionary<string, string>();
-            ReadUiToDict(globalMap);
             var sb = new StringBuilder();
-            foreach (var kv in globalMap)
-                sb.Append(kv.Key).Append('=').Append(Escape(kv.Value)).Append("\r\n");
+            sb.Append("ini.version=").Append(IniVersion).Append("\r\n");
+            foreach (var g in _globalControls)
+                sb.Append(_controlKeys[g]).Append('=').Append(Escape(ReadControlValue(g))).Append("\r\n");
+            sb.Append("menu.useF1=").Append(_mUseF1Skill.Checked ? "1" : "0").Append("\r\n");
+            sb.Append("menu.light=").Append(_mLightMode.Checked ? "1" : "0").Append("\r\n");
+            sb.Append("menu.confirm=").Append(_mAutoConfirmScene.Checked ? "1" : "0").Append("\r\n");
+            sb.Append("menu.log=").Append(_mShowLog.Checked ? "1" : "0").Append("\r\n");
 
             foreach (var prof in _savedCharProfiles)
             {
@@ -1304,11 +1621,36 @@ namespace KL3DAuto.Gui
                 foreach (var kv in prof.Value)
                     sb.Append(kv.Key).Append('=').Append(Escape(kv.Value)).Append("\r\n");
             }
-            File.WriteAllText(_settingsPath, sb.ToString(), Encoding.UTF8);
+            string tmp = _settingsPath + ".tmp";
+            File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
+            if (File.Exists(_settingsPath)) File.Delete(_settingsPath);
+            File.Move(tmp, _settingsPath);
+            _settingsDirty = false;
         }
 
         private static string Escape(string v) { return (v ?? "").Replace("\\", "\\\\").Replace("\r", "").Replace("\n", "\\n"); }
         private static string Unescape(string v) { return (v ?? "").Replace("\\n", "\n").Replace("\\\\", "\\"); }
+
+        /// <summary>Đổi một bộ khóa kiểu cũ (đường dẫn số) sang khóa mới. Chỉ giữ ô riêng của nhân vật (bỏ ô chung, menu).</summary>
+        private Dictionary<string, string> MigrateLegacy(Dictionary<string, string> raw, bool keepGlobal)
+        {
+            var res = new Dictionary<string, string>();
+            // Thứ tự bố cục phụ trước, bố cục chuẩn sau (ghi đè) để ưu tiên bố cục chuẩn.
+            foreach (var map in new[] { _legacyKeyMapAlt, _legacyKeyMap })
+                foreach (var kv in raw)
+                {
+                    string nk;
+                    if (!map.TryGetValue(kv.Key, out nk)) continue;
+                    bool isGlobal = nk.StartsWith("g.");
+                    if (isGlobal == keepGlobal) res[nk] = kv.Value;
+                }
+            foreach (var kv in raw)
+            {
+                if (!keepGlobal && kv.Key.StartsWith("list.")) res[kv.Key] = kv.Value;
+                if (keepGlobal && kv.Key.StartsWith("menu.")) res[kv.Key] = kv.Value;
+            }
+            return res;
+        }
 
         private void LoadSettings()
         {
@@ -1316,6 +1658,7 @@ namespace KL3DAuto.Gui
             {
                 if (!File.Exists(_settingsPath)) return;
                 var globalMap = new Dictionary<string, string>();
+                var rawProfiles = new Dictionary<string, Dictionary<string, string>>();
                 Dictionary<string, string> targetMap = globalMap;
                 foreach (string line in File.ReadAllLines(_settingsPath, Encoding.UTF8))
                 {
@@ -1323,14 +1666,55 @@ namespace KL3DAuto.Gui
                     {
                         string cname = Unescape(line.Substring(6, line.Length - 7));
                         targetMap = new Dictionary<string, string>();
-                        _savedCharProfiles[cname] = targetMap;
+                        rawProfiles[cname] = targetMap;
                         continue;
                     }
                     int eq = line.IndexOf('=');
                     if (eq > 0) targetMap[line.Substring(0, eq)] = Unescape(line.Substring(eq + 1));
                 }
-                ApplyDictToUi(globalMap);
-                AppendLog("Đã nạp cấu hình: " + _settingsPath);
+
+                string ver;
+                bool legacy = !globalMap.TryGetValue("ini.version", out ver) || ver != IniVersion;
+                if (legacy)
+                {
+                    try { File.Copy(_settingsPath, _settingsPath + ".bak", true); } catch { }
+                    globalMap = MigrateLegacy(globalMap, true);
+                    foreach (var p in rawProfiles)
+                    {
+                        var prof = new Dictionary<string, string>(_defaults);
+                        foreach (var kv in MigrateLegacy(p.Value, false)) prof[kv.Key] = kv.Value;
+                        _savedCharProfiles[p.Key] = prof;
+                    }
+                    _settingsDirty = true;
+                    AppendLog("Đã chuyển KL3DAuto.ini sang kiểu mới (lưu theo tên ô, riêng từng nhân vật). Bản cũ: KL3DAuto.ini.bak");
+                }
+                else
+                {
+                    foreach (var p in rawProfiles)
+                    {
+                        var prof = new Dictionary<string, string>(_defaults);
+                        foreach (var kv in p.Value) prof[kv.Key] = kv.Value;
+                        _savedCharProfiles[p.Key] = prof;
+                    }
+                }
+
+                _suppressUiSync = true;
+                try
+                {
+                    foreach (var g in _globalControls)
+                    {
+                        string v;
+                        if (globalMap.TryGetValue(_controlKeys[g], out v)) ApplyControlValue(g, v);
+                    }
+                    string s;
+                    if (globalMap.TryGetValue("menu.useF1", out s)) _mUseF1Skill.Checked = s == "1";
+                    if (globalMap.TryGetValue("menu.light", out s)) _mLightMode.Checked = s == "1";
+                    if (globalMap.TryGetValue("menu.confirm", out s)) _mAutoConfirmScene.Checked = s == "1";
+                    if (globalMap.TryGetValue("menu.log", out s)) _mShowLog.Checked = s == "1";
+                    ApplyEncoding();
+                }
+                finally { _suppressUiSync = false; }
+                AppendLog("Đã nạp cấu hình: " + _settingsPath + " (" + _savedCharProfiles.Count + " hồ sơ nhân vật)");
             }
             catch (Exception ex)
             {
@@ -1340,34 +1724,73 @@ namespace KL3DAuto.Gui
 
         private void UpdatePetComboBoxes(string petListStr)
         {
-            string prevXuat = _cboXuatPet.SelectedItem != null ? _cboXuatPet.SelectedItem.ToString() : "Không xuất";
-            string prevCS = _cboPetCS.SelectedItem != null ? _cboPetCS.SelectedItem.ToString() : "Không có";
-            string prevHT = _cboPetHT.SelectedItem != null ? _cboPetHT.SelectedItem.ToString() : "Không có";
-
-            _cboXuatPet.Items.Clear();
-            _cboXuatPet.Items.Add("Không xuất");
-            _cboPetCS.Items.Clear();
-            _cboPetCS.Items.Add("Không có");
-            _cboPetHT.Items.Clear();
-            _cboPetHT.Items.Add("Không có");
-
-            if (!string.IsNullOrEmpty(petListStr))
+            bool old = _suppressUiSync;
+            _suppressUiSync = true;
+            try
             {
-                foreach (string entry in petListStr.Split(';'))
+                var acc = ActiveAccount;
+                string prevXuat = PetPref(acc, _cboXuatPet, "Không xuất");
+                string prevCS = PetPref(acc, _cboPetCS, "Không có");
+                string prevHT = PetPref(acc, _cboPetHT, "Không có");
+
+                _cboXuatPet.Items.Clear();
+                _cboXuatPet.Items.Add("Không xuất");
+                _cboPetCS.Items.Clear();
+                _cboPetCS.Items.Add("Không có");
+                _cboPetHT.Items.Clear();
+                _cboPetHT.Items.Add("Không có");
+
+                if (!string.IsNullOrEmpty(petListStr))
+                {
+                    foreach (string entry in petListStr.Split(';'))
+                    {
+                        if (string.IsNullOrEmpty(entry)) continue;
+                        _cboXuatPet.Items.Add(entry);
+                        _cboPetCS.Items.Add(entry);
+                        _cboPetHT.Items.Add(entry);
+                    }
+                }
+
+                int idxXuat = _cboXuatPet.Items.IndexOf(prevXuat);
+                _cboXuatPet.SelectedIndex = idxXuat >= 0 ? idxXuat : 0;
+                int idxCs = _cboPetCS.Items.IndexOf(prevCS);
+                _cboPetCS.SelectedIndex = idxCs >= 0 ? idxCs : 0;
+                int idxHt = _cboPetHT.Items.IndexOf(prevHT);
+                _cboPetHT.SelectedIndex = idxHt >= 0 ? idxHt : 0;
+            }
+            finally { _suppressUiSync = old; }
+        }
+
+        /// <summary>Pet đã chọn của nhân vật (theo hồ sơ của nhân vật, không theo màn hình).</summary>
+        private string PetPref(AccountContext acc, ComboBox cbo, string none)
+        {
+            if (acc != null)
+            {
+                string s = GetS(acc.Settings, cbo, "");
+                if (!string.IsNullOrEmpty(s)) return s;
+            }
+            return cbo.SelectedItem != null ? cbo.SelectedItem.ToString() : none;
+        }
+
+        /// <summary>Chỉ số pet trong hồ sơ: "2:Tên" -> 2; không chọn -> -1.</summary>
+        private int GetPetIdx(Dictionary<string, string> map, ComboBox cbo, AccountContext acc)
+        {
+            string s = GetS(map, cbo, "");
+            if (string.IsNullOrEmpty(s) || s.StartsWith("Không")) return -1;
+            int colon = s.IndexOf(':');
+            int idx;
+            if (colon > 0 && int.TryParse(s.Substring(0, colon), out idx)) return idx;
+            if (acc != null && !string.IsNullOrEmpty(acc.LastPetSignature))
+            {
+                int i = 0;
+                foreach (string entry in acc.LastPetSignature.Split(';'))
                 {
                     if (string.IsNullOrEmpty(entry)) continue;
-                    _cboXuatPet.Items.Add(entry);
-                    _cboPetCS.Items.Add(entry);
-                    _cboPetHT.Items.Add(entry);
+                    if (entry == s) return i;
+                    i++;
                 }
             }
-
-            int idxXuat = _cboXuatPet.Items.IndexOf(prevXuat);
-            _cboXuatPet.SelectedIndex = idxXuat >= 0 ? idxXuat : 0;
-            int idxCs = _cboPetCS.Items.IndexOf(prevCS);
-            _cboPetCS.SelectedIndex = idxCs >= 0 ? idxCs : 0;
-            int idxHt = _cboPetHT.Items.IndexOf(prevHT);
-            _cboPetHT.SelectedIndex = idxHt >= 0 ? idxHt : 0;
+            return -1;
         }
 
         private int GetSelectedPetIndex(ComboBox cbo)
@@ -1410,6 +1833,9 @@ namespace KL3DAuto.Gui
                 return;
             }
             PollGameStatus(acc);
+            _writeOnly = acc;
+            try
+            {
             if (acc.LastSceneId >= 0)
             {
                 string mapLabel = string.IsNullOrEmpty(acc.LastSceneName)
@@ -1421,9 +1847,10 @@ namespace KL3DAuto.Gui
             }
             _numTrainX.Value = Math.Max(_numTrainX.Minimum, Math.Min(_numTrainX.Maximum, acc.LastPosX));
             _numTrainY.Value = Math.Max(_numTrainY.Minimum, Math.Min(_numTrainY.Maximum, acc.LastPosY));
-            string msg = string.Format("Lấy tọa độ: {0} ({1}, {2})", _cboMap.Text, _numTrainX.Value, _numTrainY.Value);
+            }
+            finally { _writeOnly = null; }
+            string msg = string.Format("[{0}] Lấy tọa độ: {1} ({2}, {3})", acc.CharName, _cboMap.Text, _numTrainX.Value, _numTrainY.Value);
             AppendLog(msg);
-            ExecSafeLua(string.Format("if ShowSystemInfo then ShowSystemInfo({0}) end", LuaStr("[GAutoFree] " + msg)));
         }
 
         private void FetchTrongTrotNpc(int slot)
@@ -1442,9 +1869,17 @@ namespace KL3DAuto.Gui
             }
             string[] p = raw.Split('|');
             if (p.Length < 3) return;
+            if (p[0] == "ERR")
+            {
+                AppendLog(string.Format("[{0}] Lấy NPC {1}: không tìm thấy Người Rơm đang chọn / đang mở hội thoại (trong vòng 12 ô). Hãy đứng cạnh Người Rơm, bấm chọn nó rồi bấm Lấy {1}.", acc.CharName, slot));
+                return;
+            }
             int x = 0, y = 0;
             int.TryParse(p[1], out x);
             int.TryParse(p[2], out y);
+            _writeOnly = acc;   // tọa độ NPC chỉ ghi vào nhân vật vừa đọc, kể cả khi đang chọn nhiều dòng
+            try
+            {
             if (slot == 1)
             {
                 _txtTTNpc1Name.Text = p[0];
@@ -1457,31 +1892,53 @@ namespace KL3DAuto.Gui
                 _numTTNpc2X.Value = Math.Max(_numTTNpc2X.Minimum, Math.Min(_numTTNpc2X.Maximum, x));
                 _numTTNpc2Y.Value = Math.Max(_numTTNpc2Y.Minimum, Math.Min(_numTTNpc2Y.Maximum, y));
             }
-            AppendLog(string.Format("Trồng trọt NPC {0}: {1} ({2}, {3})", slot, string.IsNullOrEmpty(p[0]) ? "(gần nhất)" : p[0], x, y));
+            }
+            finally { _writeOnly = null; }
+            string src = p.Length >= 5 ? p[4] : "";
+            AppendLog(string.Format("[{0}] Trồng trọt NPC {1}: {2} ({3}, {4}){5}", acc.CharName, slot, string.IsNullOrEmpty(p[0]) ? "(gần nhất)" : p[0], x, y,
+                src == "core_cu" ? " - Core.dll cũ: tọa độ là vị trí nhân vật, nên tắt game và mở lại để dùng Core mới"
+                : (string.IsNullOrEmpty(src) ? "" : " - nguồn: " + src)));
         }
 
-        private void MoveToTrainSpot()
+        private void DiagTrippers()
         {
             var acc = ActiveAccount;
-            if (acc == null || !acc.Mem.IsCoreInjected())
+            if (acc == null || !EnsureAutoLuaLoaded(acc))
             {
-                AppendLog("Chưa gắn kết vào game để lên bãi.");
+                AppendLog("Chưa gắn kết vào game để dò bọc.");
                 return;
             }
-            int targetMap = ParseSelectedMapId();
-            int tx = (int)_numTrainX.Value;
-            int ty = (int)_numTrainY.Value;
-
-            if (targetMap < 0 || targetMap == acc.LastSceneId)
-            {
-                ExecSafeLua(string.Format("if type(AutoRunToTarget)=='function' then pcall(AutoRunToTarget, {0}, {1}, (type(GetSceneID)=='function' and GetSceneID()) or 0) end", tx, ty));
-                AppendLog(string.Format("Đang chạy lên bãi ({0}, {1}) trong bản đồ hiện tại.", tx, ty));
-            }
+            string raw = acc.Mem.QueryLua("if ModKyNangSong and ModKyNangSong.DiagTrippers then pcall(ModKyNangSong.DiagTrippers) end");
+            if (string.IsNullOrEmpty(raw))
+                AppendLog("Dò bọc: không có kết quả (Lua chưa nạp bản mới?).");
+            else if (raw.Contains("Core=NOAPI"))
+                AppendLog("Dò bọc: Core.dll trong game là bản cũ. Tắt game, chạy Build_Auto.bat rồi mở lại game. (" + raw + ")");
             else
+                AppendLog("Dò bọc: " + raw);
+        }
+
+        /// <summary>Lên bãi: mỗi nhân vật đang chọn chạy tới bãi trong cấu hình RIÊNG của nó.</summary>
+        private void MoveToTrainSpot()
+        {
+            var targets = GetTargetAccounts();
+            if (targets.Count == 0) { AppendLog("Chưa gắn kết vào game để lên bãi."); return; }
+            foreach (var acc in targets)
             {
-                EnsureAutoLuaLoaded(acc);
-                ExecSafeLua(string.Format("if GAutoAdapter and GAutoAdapter.MoveTo then pcall(GAutoAdapter.MoveTo, {0}, {1}, {2}, {3}) elseif type(AutoRunToTarget)=='function' then pcall(AutoRunToTarget, {0}, {1}, {2}) end", tx, ty, targetMap, NowMs()));
-                AppendLog(string.Format("Đang di chuyển tới Map {0} ({1}, {2}).", targetMap, tx, ty));
+                if (!acc.Mem.IsCoreInjected()) { AppendLog("[" + acc.CharName + "] Chưa gắn kết vào game để lên bãi."); continue; }
+                var cfg = ReadConfigFromDict(acc.Settings, acc);
+                int targetMap = cfg.TrainMap;
+                int tx = cfg.TrainX, ty = cfg.TrainY;
+                if (targetMap < 0 || targetMap == acc.LastSceneId)
+                {
+                    acc.Mem.ExecuteLua(string.Format("if type(AutoRunToTarget)=='function' then pcall(AutoRunToTarget, {0}, {1}, (type(GetSceneID)=='function' and GetSceneID()) or 0) end", tx, ty));
+                    AppendLog(string.Format("[{0}] Đang chạy lên bãi ({1}, {2}) trong bản đồ hiện tại.", acc.CharName, tx, ty));
+                }
+                else
+                {
+                    EnsureAutoLuaLoaded(acc);
+                    acc.Mem.ExecuteLua(string.Format("if GAutoAdapter and GAutoAdapter.MoveTo then pcall(GAutoAdapter.MoveTo, {0}, {1}, {2}, {3}) elseif type(AutoRunToTarget)=='function' then pcall(AutoRunToTarget, {0}, {1}, {2}) end", tx, ty, targetMap, NowMs()));
+                    AppendLog(string.Format("[{0}] Đang di chuyển tới Map {1} ({2}, {3}).", acc.CharName, targetMap, tx, ty));
+                }
             }
         }
 
@@ -1511,7 +1968,7 @@ namespace KL3DAuto.Gui
             AppendLog("Chẩn đoán: " + bag);
         }
 
-        private void EditItemListDialog(string title, ref string currentCsv)
+        private void EditItemListDialog(string title, ref string currentCsv, string listKey)
         {
             using (var dlg = new Form { Text = title, Size = new Size(340, 170), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false })
             {
@@ -1523,7 +1980,8 @@ namespace KL3DAuto.Gui
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     currentCsv = txt.Text.Trim();
-                    AppendLog("Đã cập nhật " + title);
+                    WriteListToTargets(listKey);
+                    LogT("Đã cập nhật " + title);
                 }
             }
         }
@@ -1633,7 +2091,9 @@ namespace KL3DAuto.Gui
             public bool TNFullAuto, TNFixKetThanh, TNTuNhanPhieu, TNRunOnly, TNChiDinh, TNMinhGiaCao, TNFriendGiaCao;
             public int HomeCity, FriendCity, TNLuot, TNMinhItem, TNFriendItem, TNMinhGia, TNFriendGia, TNNpcX, TNNpcY;
             public bool KhoangDuoc, KhaiKhoang, HaiDuoc, DungIm, TrongTrot, AcTac, AcBa;
-            public int KDMapId, TTMapId, TTNpc1X, TTNpc1Y, TTNpc2X, TTNpc2Y;
+            public int KDMapId, KDHerbType, TTMapId, TTNpc1X, TTNpc1Y, TTNpc2X, TTNpc2Y;
+            public bool KDNgua = true, TNBanGoiTin = true;
+            public int KDNguaDist = 25;
             public string TTPlantName = "Lúa mì", TTNpc1Name = "", TTNpc2Name = "";
             public bool TTEarly, TTHarvest;
             public bool AutoChat, ThoatXacSau;
@@ -1719,8 +2179,12 @@ namespace KL3DAuto.Gui
                 AcTac = _cboxAcTac.Checked,
                 AcBa = _cboxAcBa.Checked,
                 KDMapId = ParseMapComboId(_cboKhoangDuocMaps.Text, -1),
+                KDHerbType = ParseMapComboId(_cboKDLocDuoc.Text, 0),
+                KDNgua = _cboxKDNgua.Checked,
+                TNBanGoiTin = _cboxTNBanGoiTin.Checked,
+                KDNguaDist = (int)_numKDNguaDist.Value,
                 TTMapId = ParseMapComboId(_cboTTMap.Text, -1),
-                TTPlantName = _cboTTPlant.Text.Trim(),
+                TTPlantName = CropName(_cboTTPlant.Text),
                 TTEarly = _rdioTTSom.Checked,
                 TTHarvest = _cboxTTThuHoach.Checked,
                 TTNpc1Name = _txtTTNpc1Name.Text.Trim(),
@@ -1742,14 +2206,6 @@ namespace KL3DAuto.Gui
             return cfg;
         }
 
-        private void BuildControlKeyIndex()
-        {
-            _controlKeys.Clear();
-            var list = new List<KeyValuePair<string, Control>>();
-            CollectControls(this, "", list);
-            foreach (var kv in list) _controlKeys[kv.Value] = kv.Key;
-        }
-
         private bool GetB(Dictionary<string, string> map, Control c, bool defVal = false)
         {
             string k, v;
@@ -1764,6 +2220,37 @@ namespace KL3DAuto.Gui
                 decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d))
                 return (int)d;
             return defVal;
+        }
+
+        // Cây trồng và cấp kỹ năng Trồng trọt cần có (bảng TrongTrot của GAuto/GAutoFree), xếp theo cấp như GAutoFree.
+        private static readonly KeyValuePair<string, int>[] TTCrops =
+        {
+            new KeyValuePair<string, int>("Lúa mì", 1), new KeyValuePair<string, int>("Trữ Ma", 1),
+            new KeyValuePair<string, int>("Gạo", 2), new KeyValuePair<string, int>("Thảo Miên", 2),
+            new KeyValuePair<string, int>("Ngô", 3), new KeyValuePair<string, int>("Á Ma", 3),
+            new KeyValuePair<string, int>("Đậu phụng", 4), new KeyValuePair<string, int>("Mộc Miên", 4),
+            new KeyValuePair<string, int>("Khoai lang", 5), new KeyValuePair<string, int>("Hoàng Ma", 5),
+            new KeyValuePair<string, int>("Cao lương", 6), new KeyValuePair<string, int>("Vân Miên", 6),
+            new KeyValuePair<string, int>("Mè", 7), new KeyValuePair<string, int>("Cẩn Ma", 7),
+            new KeyValuePair<string, int>("Đậu xanh", 8), new KeyValuePair<string, int>("Nhung Miên", 8),
+            new KeyValuePair<string, int>("Đậu nành", 9), new KeyValuePair<string, int>("Thanh Ma", 9),
+            new KeyValuePair<string, int>("Đậu tằm", 10), new KeyValuePair<string, int>("Thái Miên", 10),
+        };
+
+        private sealed class CropItem
+        {
+            public readonly string Name;
+            public readonly int Cap;
+            public CropItem(string name, int cap) { Name = name; Cap = cap; }
+            public override string ToString() { return Name + " (Cấp " + Cap + ")"; }
+        }
+
+        // "Gạo (Cấp 2)" -> "Gạo"; tên cũ không có phần cấp thì giữ nguyên.
+        private static string CropName(string s)
+        {
+            s = (s ?? "").Trim();
+            int i = s.LastIndexOf(" (Cấp ", StringComparison.Ordinal);
+            return i > 0 && s.EndsWith(")") ? s.Substring(0, i).Trim() : s;
         }
 
         private string GetS(Dictionary<string, string> map, Control c, string defVal = "")
@@ -1802,9 +2289,9 @@ namespace KL3DAuto.Gui
                 CongSinh = GetB(map, _cboxCongSinh),
                 HuyetTe = GetB(map, _cboxHuyetTe),
                 TuAOE = GetB(map, _cboxTuAOE),
-                PetCS = -1,
-                PetHT = -1,
-                XuatPet = -1,
+                PetCS = GetPetIdx(map, _cboPetCS, acc),
+                PetHT = GetPetIdx(map, _cboPetHT, acc),
+                XuatPet = GetPetIdx(map, _cboXuatPet, acc),
                 NMBuff = GetB(map, _cboxNMBuff),
                 NMChonMucTieu = GetB(map, _cboxNMChonMucTieu),
                 NMPhamVi = GetI(map, _numNMPhamVi, 25),
@@ -1859,8 +2346,12 @@ namespace KL3DAuto.Gui
                 AcTac = GetB(map, _cboxAcTac),
                 AcBa = GetB(map, _cboxAcBa),
                 KDMapId = ParseMapComboId(kdMapTxt, -1),
+                KDHerbType = ParseMapComboId(GetS(map, _cboKDLocDuoc), 0),
+                KDNgua = GetB(map, _cboxKDNgua, true),
+                TNBanGoiTin = GetB(map, _cboxTNBanGoiTin, true),
+                KDNguaDist = GetI(map, _numKDNguaDist, 25),
                 TTMapId = ParseMapComboId(GetS(map, _cboTTMap), -1),
-                TTPlantName = GetS(map, _cboTTPlant, "Lúa mì").Trim(),
+                TTPlantName = CropName(GetS(map, _cboTTPlant, "Lúa mì")),
                 TTEarly = GetB(map, _rdioTTSom, true),
                 TTHarvest = GetB(map, _cboxTTThuHoach, true),
                 TTNpc1Name = GetS(map, _txtTTNpc1Name).Trim(),
@@ -1884,13 +2375,8 @@ namespace KL3DAuto.Gui
 
         private AccountRuntimeConfig ReadConfigForAccount(AccountContext acc)
         {
-            if (acc == ActiveAccount || acc.Settings.Count == 0)
-            {
-                var uiCfg = ReadConfigFromUi(acc);
-                if (acc == ActiveAccount && !_suppressUiSync)
-                    ReadUiToDict(acc.Settings);
-                return uiCfg;
-            }
+            // Chỉ đọc hồ sơ của chính nhân vật đó, không bao giờ đọc màn hình (màn hình có thể đang hiện nhân vật khác).
+            if (acc.Settings.Count == 0) ResetToDefaults(acc);
             return ReadConfigFromDict(acc.Settings, acc);
         }
 
@@ -1915,6 +2401,8 @@ namespace KL3DAuto.Gui
                 {
                     int gonePid = _accounts[i].Pid;
                     string goneName = _accounts[i].CharName;
+                    RememberProfile(_accounts[i]);
+                    _settingsDirty = true;
                     _accounts[i].Dispose();
                     _accounts.RemoveAt(i);
                     for (int r = _lvChars.Items.Count - 1; r >= 0; r--)
@@ -1925,6 +2413,14 @@ namespace KL3DAuto.Gui
                     AppendLog("Đã ngắt kết nối: " + goneName + " (PID=" + gonePid + ")");
                 }
             }
+            if (_selectedPid != 0 && GetAccountByPid(_selectedPid) == null)
+            {
+                // Nhân vật đang chỉnh đã thoát: chuyển sang nhân vật đầu tiên còn lại.
+                int np = _accounts.Count > 0 ? _accounts[0].Pid : 0;
+                var row = np != 0 ? FindRow(np) : null;
+                if (row != null) { _suppressPauseLog = true; row.Selected = true; row.Focused = true; _suppressPauseLog = false; }
+                if (np != 0) SwitchSelectedAccount(np); else { _selectedPid = 0; UpdateEditingLabel(); }
+            }
 
             // Gắn kết các cửa sổ game mới mở
             foreach (int pid in pids)
@@ -1934,6 +2430,7 @@ namespace KL3DAuto.Gui
                 if (acc.Mem.TryAutoAttach(pid))
                 {
                     acc.Mem.LuaEncoding = SelectedEncoding();
+                    ResetToDefaults(acc);   // nhân vật mới: cấu hình mặc định, không chép từ màn hình
                     _accounts.Add(acc);
                     if (_selectedPid == 0) _selectedPid = pid;
                 }
@@ -1976,14 +2473,18 @@ namespace KL3DAuto.Gui
                     Dictionary<string, string> prof;
                     if (_savedCharProfiles.TryGetValue(acc.CharName, out prof))
                     {
+                        ResetToDefaults(acc);
                         foreach (var kv in prof) acc.Settings[kv.Key] = kv.Value;
-                        if (acc == ActiveAccount) ApplyDictToUi(acc.Settings);
                         AppendLog("Đã nạp hồ sơ riêng cho nhân vật: " + acc.CharName);
                     }
                     else
                     {
-                        ReadUiToDict(acc.Settings);
+                        // Giữ mặc định (cùng các thay đổi bạn đã chỉnh cho dòng này trước khi đọc được tên).
+                        AppendLog("Nhân vật mới " + acc.CharName + ": dùng cấu hình MẶC ĐỊNH (bấm \"Chép cấu hình từ…\" nếu muốn chép từ nhân vật khác).");
                     }
+                    RememberProfile(acc);
+                    _settingsDirty = true;
+                    if (acc == ActiveAccount) ApplyAccountToUi(acc);
                 }
 
                 var cfg = ReadConfigForAccount(acc);
@@ -1991,6 +2492,12 @@ namespace KL3DAuto.Gui
             }
 
             _lvChars.Columns[0].Text = string.Format("Tên nhân vật ({0})", onlineCount > 0 ? onlineCount : _accounts.Count);
+            if (_tickCount % 5 == 0) UpdateEditingLabel();
+            // Tự lưu .ini khi có thay đổi (khoảng 30 giây một lần), khỏi mất cấu hình nếu Auto bị tắt ngang.
+            if (_settingsDirty && _tickCount % 160 == 0)
+            {
+                try { SaveSettings(); } catch (Exception ex) { AppendLog("Không lưu được cấu hình: " + ex.Message); }
+            }
         }
 
         private void TickAccount(AccountContext acc, KL3DPlayerSnapshot snap, AccountRuntimeConfig cfg, int now)
@@ -2192,12 +2699,17 @@ namespace KL3DAuto.Gui
             }
             else if (cfg.AnyModuleOn)
             {
-                if (_tickCount % 5 == 0 && acc.LuaBootstrapped)
+                // 04/12: mỗi 3 nhịp (~0,5 s) thay vì 5 (~0,9 s) để module phản ứng nhanh khi tới điểm / thu xong bọc.
+                if (_tickCount % 3 == 0 && acc.LuaBootstrapped)
                 {
                     string st = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.Step then pcall(KL3DAuto.Step, {0}) end", now));
                     if (!string.IsNullOrEmpty(st)) acc.ModuleStatus = st;
                     string ev = acc.Mem.QueryLua("if ModKyNangSong and ModKyNangSong._evLog and ModKyNangSong._evLog ~= '' then __KL3D_OUT = ModKyNangSong._evLog; ModKyNangSong._evLog = nil end");
                     if (!string.IsNullOrEmpty(ev)) AppendLog("[" + acc.CharName + "] NPC Options: " + ev);
+                    string gl = acc.Mem.QueryLua("if GAutoAdapter and GAutoAdapter.PopLog then GAutoAdapter.PopLog() end");
+                    if (!string.IsNullOrEmpty(gl))
+                        foreach (string line in gl.Split('\n'))
+                            if (line.Length > 0) AppendLog("[" + acc.CharName + "] " + line);
                 }
                 acc.FightWasOn = true;
             }
@@ -2277,10 +2789,10 @@ namespace KL3DAuto.Gui
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "if ModThuongNhan then local c = ModThuongNhan.Config; c.Enabled = {0}; c.HomeCityMapId = {1}; c.FriendCityMapId = {2}; " +
                 "c.Turns = {3}; c.FixKetThanh = {4}; c.TuNhanPhieu = {5}; " +
-                "c.RunOnly = {12}; c.BuyMode = {13}; c.HomeItem = {14}; c.FriendItem = {15}; c.HomeMinPrice = {16}; c.FriendMinPrice = {17}; c.NpcX = {18}; c.NpcY = {19} end; " +
+                "c.RunOnly = {12}; c.BuyMode = {13}; c.HomeItem = {14}; c.FriendItem = {15}; c.HomeMinPrice = {16}; c.FriendMinPrice = {17}; c.NpcX = {18}; c.NpcY = {19}; c.SellPacket = {36} end; " +
                 "if ModKyNangSong then local c = ModKyNangSong.Config; c.Enabled = {6}; c.KhaiKhoang = {20}; c.HaiDuoc = {21}; c.TrongTrot = {22}; c.Mode = \"{7}\"; c.MapId = {8}; c.DungIm = {9}; " +
                 "c.TTMapId = {23}; c.TTPlantName = {24}; c.TTEarly = {25}; c.TTHarvest = {26}; " +
-                "c.TTNpc1Name = {27}; c.TTNpc1X = {28}; c.TTNpc1Y = {29}; c.TTNpc2Name = {30}; c.TTNpc2X = {31}; c.TTNpc2Y = {32} end; " +
+                "c.TTNpc1Name = {27}; c.TTNpc1X = {28}; c.TTNpc1Y = {29}; c.TTNpc2Name = {30}; c.TTNpc2X = {31}; c.TTNpc2Y = {32}; c.HerbType = {33}; c.UseMount = {34}; c.MountDist = {35} end; " +
                 "if ModAcTacAcBa then local c = ModAcTacAcBa.Config; c.EnabledAcTac = {10}; c.EnabledAcBa = {11} end",
                 B(cfg.TNFullAuto), cfg.HomeCity, cfg.FriendCity,
                 cfg.TNLuot, B(cfg.TNFixKetThanh), B(cfg.TNTuNhanPhieu),
@@ -2292,7 +2804,8 @@ namespace KL3DAuto.Gui
                 B(cfg.KhaiKhoang), B(cfg.HaiDuoc), B(cfg.TrongTrot),
                 cfg.TTMapId, LuaStr(cfg.TTPlantName), B(cfg.TTEarly), B(cfg.TTHarvest),
                 LuaStr(cfg.TTNpc1Name), cfg.TTNpc1X, cfg.TTNpc1Y,
-                LuaStr(cfg.TTNpc2Name), cfg.TTNpc2X, cfg.TTNpc2Y);
+                LuaStr(cfg.TTNpc2Name), cfg.TTNpc2X, cfg.TTNpc2Y, cfg.KDHerbType,
+                B(cfg.KDNgua), cfg.KDNguaDist, B(cfg.TNBanGoiTin));
         }
 
         private const int VeThanhMapId = 0;
@@ -2307,9 +2820,8 @@ namespace KL3DAuto.Gui
 
         private void PushModuleConfig(bool force)
         {
-            var acc = ActiveAccount;
-            if (acc == null) return;
-            PushModuleConfig(acc, ReadConfigFromUi(acc), force);
+            foreach (var acc in GetTargetAccounts())
+                PushModuleConfig(acc, ReadConfigFromDict(acc.Settings, acc), force);
         }
 
         private void PushModuleConfig(AccountContext acc, AccountRuntimeConfig cfg, bool force)
@@ -2348,7 +2860,7 @@ namespace KL3DAuto.Gui
                 CopyDirectory(srcLua, targetDir);
 
                 var acc = ActiveAccount;
-                var cfgObj = ReadConfigFromUi(acc ?? new AccountContext(0));
+                var cfgObj = acc != null ? ReadConfigFromDict(acc.Settings, acc) : ReadConfigFromDict(new Dictionary<string, string>(_defaults), new AccountContext(0));
                 string cfg = "-- Tự động sinh bởi GAutoFree - Kiem Long 3D\r\n" + BuildModuleConfigLua(cfgObj).Replace("; ", "\r\n") + "\r\n";
                 File.WriteAllText(Path.Combine(targetDir, "auto_config.lua"), cfg, Encoding.UTF8);
                 if (showPopup)
@@ -2361,10 +2873,86 @@ namespace KL3DAuto.Gui
             }
         }
 
+        // 05/12 (Sandy): thư mục game do người dùng chọn (ô ở tab Tiện ích, nút ..., menu "Chọn lại đường dẫn").
+        // - Ô có thư mục chứa KL3DClient.exe -> mở đúng exe đó, KHÔNG tự đổi ô.
+        // - Ô trống -> lấy thư mục của game đang chạy điền vào (chỉ khi trống).
+        // - Ô sai (không có exe) -> báo, gợi ý thư mục game đang chạy; không tự ghi đè.
+        // Tham số dòng lệnh (vd "-fl") lấy theo game đang chạy cùng exe; không có thì dùng lần trước / "-fl".
+        // WorkingDirectory = thư mục exe (game đọc dữ liệu theo đường dẫn tương đối).
         private void LaunchGame()
         {
-            string exe = Path.Combine(_txtGameDir.Text.Trim(), @"BinRelease\KL3DClient.exe");
-            if (File.Exists(exe)) Process.Start(exe);
+            string runExe = null, runArgs = null;
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher(
+                    "SELECT ExecutablePath, CommandLine FROM Win32_Process WHERE Name='KL3DClient.exe'"))
+                {
+                    foreach (System.Management.ManagementObject mo in q.Get())
+                    {
+                        string p = mo["ExecutablePath"] as string;
+                        if (string.IsNullOrEmpty(p) || !File.Exists(p)) continue;
+                        runExe = p;
+                        runArgs = SplitArgs(mo["CommandLine"] as string);
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex) { AppendLog("Mở game: không đọc được game đang chạy (" + ex.Message + ")."); }
+
+            string dir = _txtGameDir.Text.Trim();
+            if (dir.Length == 0 && runExe != null)
+            {
+                dir = GameRootOf(runExe);
+                _txtGameDir.Text = dir;
+                AppendLog("Mở game: ô thư mục trống, đã điền theo game đang chạy: " + dir);
+            }
+            string exe = null;
+            if (dir.Length > 0)
+                foreach (string c in new[] { Path.Combine(dir, @"BinRelease\KL3DClient.exe"), Path.Combine(dir, "KL3DClient.exe") })
+                    if (File.Exists(c)) { exe = c; break; }
+
+            if (exe == null)
+            {
+                string hint = runExe != null ? "\nGame đang chạy nằm ở: " + GameRootOf(runExe) : "";
+                AppendLog("Mở game: KHÔNG thấy KL3DClient.exe trong \"" + dir + "\"." + (runExe != null ? " Game đang chạy ở " + GameRootOf(runExe) : ""));
+                MessageBox.Show("Không thấy KL3DClient.exe trong thư mục:\n" + (dir.Length > 0 ? dir : "(trống)") + hint +
+                    "\n\nVào tab Tiện ích, bấm nút ... cạnh ô Thư mục Kiếm Long để chọn đúng thư mục game.", "Mở thêm game");
+                return;
+            }
+            if (runExe != null && runArgs != null && string.Equals(Path.GetFullPath(runExe), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase))
+                _launchArgs = runArgs;
+            try
+            {
+                var psi = new ProcessStartInfo(exe, _launchArgs ?? "")
+                {
+                    WorkingDirectory = Path.GetDirectoryName(exe),
+                    UseShellExecute = false
+                };
+                Process.Start(psi);
+                AppendLog("Mở game: " + exe + " " + _launchArgs);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("Mở game lỗi: " + ex.Message);
+            }
+        }
+
+        private static string GameRootOf(string exe)
+        {
+            string binDir = Path.GetDirectoryName(exe);
+            return string.Equals(Path.GetFileName(binDir), "BinRelease", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(binDir) : binDir;
+        }
+
+        // Tách phần tham số khỏi CommandLine ("\"C:\...\KL3DClient.exe\" -fl" -> "-fl").
+        private static string SplitArgs(string cmd)
+        {
+            if (string.IsNullOrEmpty(cmd)) return null;
+            cmd = cmd.Trim();
+            int i;
+            if (cmd.StartsWith("\"")) { i = cmd.IndexOf('"', 1); if (i < 0) return ""; i++; }
+            else { i = cmd.IndexOf(' '); if (i < 0) return ""; }
+            return cmd.Substring(i).Trim();
         }
 
         private void SelectGameFolder()

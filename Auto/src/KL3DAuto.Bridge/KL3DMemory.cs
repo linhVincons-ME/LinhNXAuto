@@ -261,8 +261,7 @@ namespace KL3DAuto.Bridge
             }
             // Ghi lỗi biên dịch/chạy vào __KL3D_LOADERR để GUI đọc lại và ghi log (trước đây chỉ hiện trong game).
             string fin = "__KL3D_LOADERR = nil; local f, e = loadstring(table.concat(__KL3D_SRC)); __KL3D_SRC = nil; " +
-                         "if f then local ok, e2 = pcall(f); if not ok then __KL3D_LOADERR = tostring(e2) end else __KL3D_LOADERR = tostring(e) end; " +
-                         "if __KL3D_LOADERR and ShowSystemInfo then pcall(ShowSystemInfo, '[KL3D-Auto] Loi nap Lua: ' .. __KL3D_LOADERR) end";
+                         "if f then local ok, e2 = pcall(f); if not ok then __KL3D_LOADERR = tostring(e2) end else __KL3D_LOADERR = tostring(e) end; ";
             return SendLuaBytes(Encoding.ASCII.GetBytes(fin), false) != null;
         }
 

@@ -141,3 +141,439 @@ Giữ nguyên các phần tự làm: Đứng im ở điểm gần nhất, thời
 - **Thọc bọc khoáng, dược và nông sản**: GAutoFree đọc danh sách bọc (loại, ID, tọa độ) trong bộ nhớ, rồi gửi lệnh thọc bọc qua `tinydll`. Trong 1.250 hàm Lua của Kiếm Long (`REA/KiemLong/kl3d_lua_apis.txt`) không có hàm nào liệt kê hoặc thu thập bọc. Vì vậy Khai khoáng/Hái dược vẫn chỉ đi tuần các điểm rồi nhặt đồ (`PickAllItem`), không tự đào hoặc hái. Cũng vì thế mà chưa phân biệt được Khai khoáng với Hái dược, chưa có bộ lọc dược, và chưa nhớ được bọc đã lấy. Muốn làm được, Bridge phải đọc danh sách đối tượng trong `CObjectManager` và tìm được hàm thu thập trong game. Việc này chưa có trong bản phân tích REA.
 - **Thu hoạch bằng bọc nông sản**: thay bằng chọn dòng "thu hoạch" trong hội thoại Người Rơm, cộng nhặt đồ. Nếu Kiếm Long chỉ cho thu hoạch bằng cách bấm vào cây, Auto sẽ không thu được, nhưng sau 300 giây quá hạn sẽ tự trồng lại chứ không bị kẹt.
 - **Đánh quái hoặc luyện công trong lúc chờ cây chín**: phần đánh quái nằm ở C# và đang tắt mỗi khi một module chạy. Chưa nối.
+
+## 9. Thọc bọc khoáng, dược và nông sản bằng bộ nhớ game (02/12)
+
+### Cách GAutoFree làm
+`tinydll.dll` được tiêm vào client TLBB. Nó đọc các bọc (ID, x, y, loại, chủ) và đẩy sang Auto qua bộ nhớ chia sẻ. Khi cần thu, Auto gửi `PostMessage(WM_THOCBOC, bocID)` và tinydll gọi hàm thu thập của game. Các địa chỉ này viết cho TLBB nên không dùng được cho Kiếm Long. Phần làm lại theo GAutoFree là cách chọn bọc:
+- Khoáng là loại 1–15, dược là loại 101–126.
+- Bộ lọc dược: Quế Tâm 118, Đương Qui 117, Hương Phụ 119, Thương Thuật 112.
+- Chỉ xét bọc trong vòng 50 ô.
+- Trạng thái 8 nghĩa là đang thu. Thu xong thì nhặt đồ và ghi nhớ bọc đã lấy.
+- Khi thu hoạch, thọc tối đa 4 bọc trong vòng 3 ô quanh Người Rơm.
+
+### Đã tìm trong KL3DClient.exe (bản 1.0.0.3)
+- `CTripperObject_Resource` là bọc tài nguyên. Ô vtable[22] trả về 3, ô vtable[25] `Tripper_Active` là hàm thu thập của game: nó tự kiểm tra kỹ năng sống, tự bỏ qua khi nhân vật đang thu (trạng thái +0x148 = 8), rồi gửi gói `CGUseAbility`. `CTripperObject_ItemBox` (vtable[22] trả về 2) là rương đồ.
+- Danh sách đối tượng nằm ở `CObjectManager` (0x66F7C0) + 0x58, là cây std::map theo server ID (nút: +0xD isnil, +0x10 khóa, +0x14 đối tượng). Đã duyệt thử bằng cách chỉ đọc trên game đang chạy.
+- Tọa độ của đối tượng ở +0x44 / +0x4C, đã là tọa độ bản đồ (xem mục 10: bản đầu chia 1,6 là sai). Con trỏ bản ghi GrowPoint ở +0x100, trong bản ghi: +0xC là mã kỹ năng sống (7 = khai khoáng, 8 = hái dược theo `Tripper_GetCursor`).
+
+### Đã làm
+- `src/KL3DAuto.Core/dllmain.cpp`: đăng ký 3 hàm Lua, chạy trên luồng game.
+  - `KL3D_ListTrippers()` trả về danh sách bọc theo dạng `id,loại(R/I),x,y,kỹ năng,d1..d8;` cùng một chuỗi trạng thái.
+  - `KL3D_TripperActive(id)` trả về `OK`, `BUSY`, `NOTFOUND`, `BADTYPE`, `OFF` hoặc `ERR`.
+  - `KL3D_ActionState()`.
+  - Vtable được dò qua RTTI. Ô GetType được kiểm tra đúng `mov eax,3; ret` trước khi dùng. Nếu sai, tính năng tự tắt (`TAT: ...`). Mọi thao tác đọc bộ nhớ hoặc gọi hàm đều nằm trong `__try/__except`.
+- `lua/modules/mod_ky_nang_song.lua`:
+  - Khai khoáng / Hái dược: có bọc hợp lệ trong vòng 50 ô thì chạy tới (≤ 3 ô), gọi thu, chờ trạng thái 8 kết thúc (tối đa 12 giây, thử lại tối đa 3 lần), rồi `PickAllItem` và nhớ bọc đó trong 10 phút. Không có bọc thì đi tuần các điểm như cũ (giữ Đứng im và thời gian dừng 8 giây).
+  - Ô "Khai khoáng" và "Hái dược" giờ tách riêng. Chỉ tích "Khoáng + Dược" thì thu cả hai loại.
+  - Phân loại bọc: ưu tiên theo mã kỹ năng (7/8). Bộ lọc dược so theo mã loại ở ô `d[C.TypeField]` (mặc định d1).
+  - Trồng trọt: khi cây chín, thọc tối đa 4 bọc trong vòng 3 ô quanh Người Rơm. Không thấy bọc nào thì quay về cách chọn dòng "thu hoạch".
+- `MainForm.cs`: thêm ô chọn "Lọc dược" (`c.HerbType`) và nút "Dò bọc quanh đây" (in danh sách bọc kèm mọi ô d1..d8 ra log).
+
+### Cần làm / cần thử
+- **Core.dll mới chỉ build được khi tắt hết game.** Tắt game, chạy `Build_Auto.bat`, mở lại game. Khi Core là bản cũ, nút Dò bọc báo `Core=NOAPI` và Auto vẫn đi tuần như trước.
+- Đứng gần vài điểm khoáng và dược, bấm "Dò bọc", gửi lại log để xác nhận:
+  - mã kỹ năng có đúng là 7/8 không;
+  - ô d nào chứa mã loại (1–15 / 101–126) để chỉnh `C.TypeField` cho bộ lọc dược.
+- Kiểm tra lúc đang cưỡi ngựa có thu được không. GAutoFree xuống ngựa trước khi thu, còn Kiếm Long chưa có hàm xuống ngựa trong Lua.
+- Thu hoạch: kiểm tra bọc nông sản có phải `CTripperObject_Resource` không (bấm "Dò bọc" cạnh ruộng đã chín).
+
+## 10. Trồng trọt tự mở Người Rơm, tự đóng hộp, sửa thu hoạch (04/12)
+
+### Lỗi tìm thấy
+- **Phải bấm tay vào Người Rơm.** Bản trước chỉ gọi `SetAutoRunTargetNPCName(tên)`, hàm này không mở hội thoại. Nút "Lấy 1/2" lại lấy tọa độ nhân vật, và khi chưa chọn NPC thì lấy luôn tên nhân vật. Trong `LoiDuLieu.txt`, tài khoản ZzTiểuLinhzZ lưu NPC = "ZzTiểuLinhzZ (64,39)".
+- **Hộp thông báo trên tài khoản thứ 2.** "Lấy 1/2" và cấu hình luôn áp vào nhân vật đang **chọn** trong danh sách, chứ không phải nhân vật đang chạy. Lúc 15:02 nhân vật đang chọn là ZzTiểuLinhzZ, và khi được bật nó chạy Trồng trọt với NPC sai. Tài khoản đang tạm dừng (bỏ tích) không chạy module nào.
+- **Không thu hoạch.**
+  - Core chia tọa độ bọc cho 1,6. Đo trên game, tọa độ thô +0x44/+0x4C đã đúng là tọa độ bản đồ: Người Rơm ở 148.4, 272.5 = (149, 272). Vì vậy không bọc nào nằm trong 3 ô quanh Người Rơm.
+  - Đo bộ nhớ ruộng đang chạy: cây **chín** có mã kỹ năng 10 (script 711002), cây **đang lớn** có mã -1 (711001). Mỗi Người Rơm có 4 cây, cách NPC khoảng 1,7–1,9 ô.
+- Còn sót mã gỡ lỗi: ghi `bin\kl3d_dump_QE_*.luac` (đường dẫn cứng), `DoConfirm()` mỗi 2,5 giây tại điểm khoáng, và gọi `QuestFrameOptionClicked(idx)` thiếu tham số (hàm của game bắt buộc 3 số).
+
+### Đã sửa
+- `src/KL3DAuto.Core/dllmain.cpp`:
+  - Bỏ phép chia 1,6.
+  - Thêm 3 hàm Lua chạy trên luồng game:
+    - `KL3D_FindNpc(tên, x, y, bán_kính)` tìm `CObject_PlayerNPC` (vtable dò qua RTTI) theo tên và gần tọa độ nhất.
+    - `KL3D_NpcByClientId(GetCurrentSelect())` trả về tên và tọa độ thật của NPC đang chọn.
+    - `KL3D_TalkNpc(serverId)` gọi đúng hàm của game `FUN_0043e6c0`. Đây là hàm game tự dựng và gửi `CGCharDefaultEvent`, giống lúc người chơi bấm NPC. Hàm có 1 tham số, `ret 4`, không dùng ECX.
+  - Trước khi dùng, Core so 55 byte đầu hàm, `ret 4` và chuỗi "CGCharDefaultEvent". Nếu sai thì tự tắt (`TAT: ...`).
+  - Chỉ gọi khi nhân vật đứng trong vòng 3,5 ô của NPC. Mọi thao tác nằm trong `__try`.
+- `lua/modules/mod_ky_nang_song.lua`:
+  - Tự chạy tới tọa độ thật của Người Rơm rồi tự mở hội thoại, không cần bấm tay.
+  - Nếu không thấy Người Rơm cạnh tọa độ đã lưu thì không làm gì và ghi log nhắc "Lấy" lại. Vì vậy nhân vật khác ruộng sẽ không mở hộp.
+  - Gieo xong hoặc thu xong thì tự đóng hộp (`CloseMissionFrame`) trong 20 giây. Hội thoại không có dòng phù hợp cũng được đóng.
+  - Đọc thẳng cây quanh Người Rơm (≤ 3 ô) mỗi 2 giây khi đứng gần ruộng (≤ 30 ô):
+    - có cây chín thì thu ngay, không cần chờ đồng hồ;
+    - cây đang lớn thì không trồng đè;
+    - không còn cây thì trồng lại.
+  - Thu hoạch thọc tối đa 4 bọc chín bằng hàm thu thập của game, rồi `PickAllItem`. Không thọc được mới thử dòng "thu hoạch" trong hội thoại.
+  - Đã bỏ: dump `Quest_Env`, `DoConfirm` định kỳ, `QuestFrameOptionClicked` 1 tham số, `SetAutoRunTargetNPCName`.
+- `MainForm.cs`: "Lấy 1/2" chỉ nhận khi đang chọn một NPC, lưu tên và tọa độ thật của NPC, và ghi tên nhân vật vào log.
+
+### Cần thử
+1. Mở game. Chọn đúng nhân vật trong danh sách Auto, bấm chọn Người Rơm trong game, rồi bấm "Lấy 1" (và "Lấy 2" nếu dùng 2 ruộng). Log phải hiện `[tên nhân vật] Trồng trọt NPC 1: Đạo Thảo Nhân (149, 272)`.
+2. Chỉ tích nhân vật cần trồng và bật Trồng trọt. Auto phải tự chạy tới, tự mở hội thoại, chọn Sớm/Muộn và giống cây, rồi tự đóng hộp "bắt đầu trồng trọt".
+3. Khi cây chín (khoảng 5 phút với Sớm), Auto phải tự thọc 4 cây rồi trồng lại. Nếu không thu được, gửi lại log: trạng thái `TT_THU_..._BOC_...` cho biết lý do. Ví dụ nhân vật chưa có kỹ năng mã 10 thì game báo "Yeu cau ky nang song".
+4. Nếu log báo `TT_..._MO_CORE_CU`, nghĩa là game vẫn dùng Core.dll cũ. Tắt game rồi mở lại.
+
+## 11. Thương nhân: mở NPC và mua hàng bằng hàm của game (04/12)
+
+### Lỗi tìm thấy
+- `OpenDialog` gọi `TalkToNpc` với tham số đoán (tên, `GetNearestNpc()`), thậm chí không có tham số.
+- `QuestFrameOptionClicked(i)` chỉ truyền 1 tham số. Trong KL3DClient.exe, hàm này (0x4B5210) kiểm tra đủ 3 số và báo lỗi C++ nếu thiếu.
+- Mua hàng bằng cách bấm nút giao diện 3 lần liên tiếp.
+
+### Đọc từ KL3DClient.exe
+- `City:DoCityShop(ô)` (0x50ADD0) nhận đúng 1 tham số số, ô đếm từ 1 (tối đa 40). Hàm chỉ gửi khi:
+  - cửa hàng đã mở (+0xBFCC ≠ 0),
+  - ô có hàng (+0xBCA8 + 0x14·ô > 0) và còn số lượng (+0xBCB8 ≠ 0),
+  - không có lệnh mua đang chờ (+0xBFC8 ≠ 0xFF).
+  Mỗi lần gửi là 1 yêu cầu mua. Số lượng do game tự đặt (1, hoặc 3 khi `bid` = 3).
+- `City:GetCityShopInfo` hỗ trợ các khóa "bid", "total", "price", "tprice", "contribute".
+- Bảng `City` không có hàm bán. Bán hàng vẫn dùng đường dùng vật phẩm trong túi của game (`ActivateBagItem`) khi cửa hàng đang mở, như cũ.
+
+### Đã sửa
+- `lua/kl3d_ui_helpers.lua` có thêm API NPC dùng chung (Trồng trọt và Thương nhân cùng dùng):
+  - `KL3DUI.NpcFind(tên, x, y, r)` và `KL3DUI.NpcTalk(npc, nowMs, khóa)` gọi Core.dll (mục 10).
+  - `KL3DUI.NpcOptions()` liệt kê các dòng hội thoại.
+  - `KL3DUI.NpcClick(dòng, script, lựa chọn)` luôn truyền đủ 3 số.
+  - `KL3DUI.NpcClose()`.
+- `lua/modules/mod_thuong_nhan.lua`:
+  - Tự tìm NPC cạnh (NpcX, NpcY) và mở hội thoại bằng hàm của game.
+  - Chọn dòng theo script 805012 và lựa chọn: 2 nhận phiếu, 5 mở cửa hàng, 3 trả phiếu. **Không bao giờ** bấm lựa chọn 7 hoặc dòng có chữ "quá hạn".
+  - Mua hàng thành thị bằng `City:DoCityShop(ô)`, mỗi 1,2 giây 1 lệnh để chờ server trả lời.
+- `lua/modules/mod_ky_nang_song.lua`: Trồng trọt dùng chung API trên. Bỏ hàm dự phòng `QuestOption_Clicked` (tham số đoán).
+- Hồi phục: giữ nguyên.
+
+### Cần thử
+- Bật Thương nhân ở thành mình, đứng xa NPC. Auto phải tự chạy tới NPC, tự mở hội thoại, nhận phiếu (lựa chọn 2), rồi mở cửa hàng (lựa chọn 5).
+- Trong cửa hàng, Auto phải mua được hàng. Mỗi 1,2 giây có 1 lệnh mua.
+- Khi đủ tiền, Auto phải trả phiếu (lựa chọn 3).
+- Gửi log nếu hàng trong túi không bán được.
+
+## 12. Sửa nút "Lấy 1/2" báo "chưa chọn Người Rơm" (04/12 07:51)
+
+### Lỗi
+Ảnh chụp của Sandy: khung mục tiêu đang là "Đạo Thảo Nhân" và hội thoại của NPC đang mở, nhưng "Lấy 1" vẫn báo chưa chọn. Đọc bộ nhớ game (PID 3048) cho thấy:
+- `GetCurrentSelect()` (biến 0x68323C) bằng **0** dù đang chọn NPC. Đây không phải mục tiêu trên khung.
+- Mục tiêu chính thật nằm ở `CObjectManager + 0xA8`. Ô vtable[21] của CObjectManager là `mov eax,[ecx+0xA8]; ret` (GetMainTarget). Con trỏ ở đó trỏ đúng Người Rơm (sid 136) cách nhân vật 0,5 ô.
+
+### Đã sửa
+- **Core.dll** có thêm `KL3D_MainTargetNpc()`. Hàm kiểm tra đúng byte của GetMainTarget rồi mới đọc +0xA8. Đối tượng phải còn trong danh sách và đúng là NPC thì mới trả về tên và tọa độ.
+- **`ModKyNangSong.GetTargetNpcInfo`** dò lần lượt:
+  1. mục tiêu chính;
+  2. `GetCurrentSelect`;
+  3. tên NPC của hội thoại đang mở hoặc tên mục tiêu, rồi tìm NPC trùng tên gần nhân vật nhất (≤ 12 ô);
+  4. NPC gần nhất trong 3 ô.
+
+  Kết quả luôn lưu tọa độ của chính NPC, và log ghi rõ nguồn dò được.
+- Bước 3 và 4 chạy được ngay với Core.dll đang nằm trong game. Lua tự nạp lại khi file thay đổi, nên không cần tắt game. Bước 1 cần Core.dll mới, tức phải tắt game rồi chạy Build_Auto.bat.
+- **MainForm.cs:** log ghi nguồn dò được. Nếu Core cũ thì nhắc tắt game và mở lại.
+
+## 13. Game cập nhật làm Core tự tắt; hộp "Đóng" trống (04/12 08:00)
+
+### Đo trực tiếp trên game đang chạy (PID 3048)
+- `KL3DClient.exe` được bộ cập nhật ghi đè lúc **01:19 ngày 04/12**: cùng kích thước, nhưng sha256 mới là `7710bd5d…`, khác bản `e2697223…` đã phân tích.
+  - Hàm gửi `CGCharDefaultEvent` dời từ 0x43E6C0 sang **0x43E4A0**.
+  - Lớp đối tượng, vtable, các địa chỉ dữ liệu và ô `Tripper_Active` không đổi.
+- Core.dll thấy byte không khớp nên tự tắt phần NPC (`TAT: ham CGCharDefaultEvent khong dung ban game`) và không gọi bừa, đúng như thiết kế. Hệ quả: `KL3D_FindNpc` trả rỗng, và bản Lua trước chỉ thử bộ nhớ nên "Lấy" báo không tìm thấy.
+- Gọi thử trên game: `Target:GetDialogNpcName()` trả về "Đạo Thảo Nhân". `GetCurrentSelect()` trả về 0.
+- **Hộp "Đóng" trống:**
+  - `ShowSystemInfo` của Kiếm Long mở hộp thông báo (sự kiện giao diện 0x110), không phải dòng chữ hệ thống.
+  - Mỗi lần nạp lại Lua, `kl3d_auto_main.lua` gọi `GAutoAdapter.Log("KL3DAuto Ready")`, và hàm này gọi `ShowSystemInfo`.
+
+### Đã sửa
+- **Core.dll:**
+  - Không còn ghi cứng địa chỉ hàm. Core dò hàm gửi `CGCharDefaultEvent` theo mẫu byte, bỏ qua các ô địa chỉ.
+  - Vtable gói lấy qua RTTI. Hàm phải có `push "CGCharDefaultEvent"` và `ret 4`, và phải ra đúng 1 hàm. Đã thử mẫu trên exe mới: ra đúng 0x43E4A0.
+  - Nếu không tìm thấy, chỉ tắt phần mở hội thoại. Phần tìm NPC vẫn chạy.
+  - Thêm kiểm tra ô `Tripper_Active` phải dựng gói `CGUseAbility` trước khi dùng.
+- **Lua "Lấy":** khi Core không đọc được NPC, Auto lấy tên từ hội thoại đang mở. Tọa độ tạm là vị trí nhân vật đang đứng sát Người Rơm (nguồn `core_cu`). Đã chạy thử trên game: `Đạo Thảo Nhân|160|55|1|core_cu`.
+- **Bỏ mọi hộp thông báo do Auto tạo ra:**
+  - `GAutoAdapter.Log` và `KL3DUI.Notify` không gọi `ShowSystemInfo` nữa. Dòng log được xếp hàng, và GUI đọc qua `GAutoAdapter.PopLog()`.
+  - Bridge không bật hộp thông báo khi nạp Lua lỗi.
+  - Nút "Lấy tọa độ" chỉ ghi log.
+
+## 14. Thu hoạch: chạm cây → "Nhặt hết" → trồng lại, dừng khi hết lệnh (04/12 08:45)
+
+### Lỗi tìm thấy (đo trên game, PID 3996, Tô Châu 163,54)
+- Auto gọi `PickAllItem()` toàn cục để nhặt, nhưng bản game này **không có** hàm đó (nil). Vì vậy Auto chạm cây xong, thanh "Gặt" chạy, bảng "Vật phẩm" (Đại Mễ) hiện ra rồi nằm đó, không nhặt.
+  - Hàm thật của nút "Nhặt hết" là `PlayerPackage:PickAllItem()` (không tham số). Đã gọi thử trên game: bảng "Vật phẩm" đóng, Đại Mễ trong túi tăng từ 34 lên 37.
+  - Lỗi này cũng làm hỏng nhặt đồ khi đánh quái (`KL3DUI.AutoLoot`), đã sửa luôn.
+- Auto đóng hộp bằng `CloseMissionFrame()` toàn cục, cũng **không có** trong game. `DataPool:CloseMissionFrame` có, nhưng gọi thử không đóng hộp. Cách đóng đúng là hàm `Quest_Close` của game: `Quest_Env.this:Hide()`. Đã thử trên game: hộp "Các hạ bắt đầu trồng trọt" đóng.
+- `GetNPCEventList_Num` vẫn trả số dòng cũ sau khi hộp đã đóng, nên Auto tưởng hộp còn mở. Giờ Auto xem khung có đang hiện không: `Quest_Env.this:IsVisible()`.
+- Khi Người Rơm đang có cây, hộp chỉ có "Các hạ bắt đầu trồng trọt". Bản cũ coi đó là "vừa gieo" nên đếm sai số lần gieo (lên tới 9 dù chỉ có 1 vụ). Giờ Auto coi đó là "đang có cây, chờ chín", không đếm.
+- Dòng dự phòng "thu hoạch trong hội thoại" khớp nhầm chữ "Trồng loại … thu hoạch sớm" (dòng gieo). Đã bỏ: thu hoạch trong game là chạm vào cây, không qua hội thoại (Sandy thử 30/11).
+
+### Đo trên game: cây ở ruộng Tô Châu
+- Mỗi lần gieo có **4 cây** (vật thể tài nguyên) quanh Người Rơm, cách 1,2–2,4 ô.
+  - Đang lớn: mã kỹ năng -1, script 711001.
+  - Chín: game thay bằng 4 vật thể mới, mã kỹ năng 10, script 711002.
+- Cây đang lớn **không hiện ngay** sau khi gieo (08:25–08:28 chưa có, 08:32 đã có). Gieo 08:27:45, chín 08:35:20, tức khoảng **7,5 phút** (GAutoFree tính 305 giây cho vụ Sớm).
+- Chạm cây chín → thanh "Gặt" (~6,5 s, trạng thái nhân vật 8) → bảng "Vật phẩm". Cây **chỉ biến mất sau khi nhặt hết**; chưa nhặt thì cây vẫn còn.
+- Thời gian cây chín tự mất khi không thu: **chưa đo được** (lần này Auto thu ngay). Auto dùng mốc của GAutoFree (300 giây sau giờ chín), nhưng ưu tiên đọc bộ nhớ: thấy cây chín là thu ngay; cây đã thấy mà tự biến mất thì trồng bù.
+
+### Luật mới và nguồn
+| Luật | Nguồn |
+|---|---|
+| Kiểm ruộng mỗi 2–3 giây, giữ 1 vụ một lúc, xen kẽ NPC 1 / NPC 2 | GAutoFree `TrongTrot` (mỗi 3 s), `TrongTrotAction` |
+| Chạy tới Người Rơm, chạm tối đa 4 cây chín trong vòng 3 ô | GAutoFree `ThuHoachAction` (≤ 1,5 ô tới NPC, bọc ≤ 3 ô, tối đa 4) |
+| Mỗi cây: chạm → chờ thanh thu thập xong → "Nhặt hết" → chờ ~1 s | GAutoFree `ThuHoachAction` (Sleep 6500 → PickAllItems → Sleep 1000). Ở đây không chờ cứng 6,5 s mà đọc trạng thái nhân vật 8 trong bộ nhớ |
+| Nhặt lại mỗi ~0,9 s tới khi bảng "Vật phẩm" đóng; 5 s vẫn mở thì báo "túi đầy?" | Đo trên game (bảng đóng sau khi nhặt < 1 s) |
+| Chín sau 305 s (Sớm) / 4 205 s (Muộn); quá 300 s sau giờ chín thì coi như mất vụ | GAutoFree `CheckThuHoach` (chỉ dùng làm mốc quay lại ruộng) |
+| Thấy cây chín trong bộ nhớ là thu ngay, không chờ đồng hồ | Đo trên game (mã kỹ năng 10 / script 711002) |
+| Cây đã thấy mà tự biến mất, hoặc quá giờ chín 2 phút vẫn không có cây → trồng bù ngay | Yêu cầu Sandy 04/12; đo trên game (cây hiện trễ vài phút) |
+| Gieo: menu 254 Sớm / 255 Muộn, rồi chọn giống theo tên hoặc SomIndex/MuonIndex | GAutoFree `TrongTrotAction`; bảng giống trong `TLBB.db` / `TrongTrot.json` |
+| Sau khi gieo, đọc câu trả lời của game rồi đóng hộp | Đo trên game (hộp "Các hạ bắt đầu trồng trọt") |
+| Mỗi lần gieo tốn ~5 hoạt lực; hoạt lực < 5 thì dừng | Ghi chép KLAuto `T6.F3` (đo 28/11). Nhân vật hiện có 390/390 |
+| Dừng Trồng trọt khi game báo câu có "hết / không đủ / không thể / giới hạn / tối đa / ngày mai…", hoặc 3 lần gieo liên tiếp không ra cây | Yêu cầu Sandy 04/12. Câu "hết lệnh" thật của game **chưa thấy**, nên Auto ghi nguyên câu game trả lời vào log |
+| Người Rơm không mở hội thoại sau 8 lần nói chuyện → chờ 30 s (sang NPC còn lại nếu có); 3 vòng liền như vậy → dừng | Đo trên game (xem dưới) |
+| Cây chín chạm không được 2 vòng → bỏ ô đó (có thể là cây của người khác) | Đo trên game: ruộng Tô Châu dùng chung, bộ nhớ không ghi chủ cây |
+| Nhặt lỗi (bảng "Vật phẩm" không mở hoặc không đóng, cây còn trên ruộng) → chờ cây tự mất, mất là trồng lại ngay và ghi log thời gian cây tồn tại; quá 6 phút cây vẫn còn → chạm + nhặt lại; đứng xa ruộng thì 6 phút quay lại một lần | Yêu cầu Sandy 04/12 08:21 ("lỗi không tự nhặt hết thì sau bao lâu cây biến mất thì tự trồng lại"); đo trên game: cây chỉ mất khi đã nhặt hoặc tự hết hạn |
+| Xuống ngựa trước khi gieo / thu | GAutoFree (`CallXuongNgua`). **Chưa làm**: chưa tìm được hàm xuống ngựa an toàn |
+
+- GAuto bản Full (`GAuto_Auto_Full\GAuto.exe`) bị mã hoá cả tên hàm lẫn chuỗi nên không đọc được thuật toán. GAutoFree là bản đọc được của cùng bộ công cụ.
+- Tài liệu khác đã đọc: `E:\TLBB\KLAuto\docs\specs\T6.H-harvest.md`, `T6.F3-farm-plots.md`, `T6-life-farming-mining.md` (thu hoạch là chạm cây, 4 cây, nhặt bằng bảng "Vật phẩm", hoạt lực) và `E:\TLBB\iAuto.x64\BaoCao_PhanTich_iAuto.md` (không có phần trồng trọt).
+
+### Còn mở: sau khi thu, Người Rơm không trả lời
+- 08:38 Auto thu xong 4 cây, rồi gửi lệnh nói chuyện (hàm `CGCharDefaultEvent` của game) với **cả 2** Người Rơm (sid 116 và 115). Game gửi đi bình thường, nhưng server **không mở hội thoại**. Đã thử cả sau 2 phút không gửi gì: vẫn không mở.
+- Cùng lúc đó, người chơi khác (KhocVoLe) vẫn gieo được ở Người Rơm 116. Vậy server chỉ không trả lời nhân vật này. Có thể đây chính là "hết lệnh", nhưng game không hiện câu nào trong hộp hội thoại.
+- Auto xử lý: không mở được 8 lần thì chờ 30 giây; 3 vòng liền thì **dừng Trồng trọt** và ghi log "Nguoi Rom khong tra loi 3 vong lien (het lenh?)". Bấm Reset Trồng trọt để chạy lại.
+- Cần Sandy: tự bấm chuột vào Người Rơm xem game báo gì (hộp hội thoại hoặc tab **Hệ thống** ở khung chat). Có câu đó thì Auto nhận đúng câu đó, dừng ngay, không phải chờ 3 phút.
+- Ruộng Tô Châu dùng chung: bộ nhớ của cây không có trường chủ sở hữu (đã so mọi ô 4 byte của cây với nhân vật mình và 2 người chơi khác). Auto chỉ theo dõi ô mình vừa gieo. Nếu cây chín ở đó chạm không được thì bỏ.
+
+### File đã sửa
+- `lua/kl3d_ui_helpers.lua` (bản `TN-11`):
+  - `KL3DUI.PickAll()` gọi `PlayerPackage:PickAllItem()`.
+  - `KL3DUI.LootOpen()` đọc bảng "Vật phẩm" (`LootPacket_Env`).
+  - `KL3DUI.NpcClose()` gọi `Quest_Env.this:Hide()`.
+  - `KL3DUI.NpcDialogOpen()` đọc khung hội thoại có đang hiện không.
+  - `AutoLoot` (nhặt đồ khi đánh quái) dùng `KL3DUI.PickAll()`.
+- `lua/modules/mod_ky_nang_song.lua`:
+  - `StepGather` có thêm bước nhặt sau thanh thu thập. Khai khoáng và Hái dược cũng được nhặt đúng.
+  - Viết lại `StepTrongTrot` theo bảng luật trên.
+  - Log mới: "chin n cay (sau x giay)", "thu hoach NPC i xong: n cay, nhat m boc", "khong con cay … => trong bu ngay", "DUNG - …".
+  - Nút Reset Trồng trọt xoá cả trạng thái "đã dừng".
+
+## 15. Auto tự mở Người Rơm đúng cách, tự chọn Người Rơm gần nhất (04/12 09:15)
+
+### Lỗi tìm thấy
+- Sandy bấm tay vào Người Rơm thì hội thoại mở, còn Auto gọi thì không. Nguyên nhân: Auto gửi nhầm loại mã NPC.
+- Game có 2 bảng đối tượng:
+  - `+0x58` theo **mã phía client** (ví dụ 115, 116; cũng là mã `Player:GetNearestNpc()` trả về);
+  - `+0x60` theo **mã server** (ví dụ 82, 83).
+
+  Mục 10 ghi ngược hai bảng này.
+- Khi người chơi bấm NPC, game tự chọn NPC làm mục tiêu, chạy tới gần, rồi gửi `CGCharDefaultEvent` với **mã server** (đọc mã ở 0x43ED36 / 0x411A50). Core gửi mã phía client nên server không hiểu và không trả lời.
+- Các lần "gieo được" trước đây thật ra là hộp do Sandy tự bấm mở, Auto chỉ bấm dòng bên trong.
+- `Player:TalkToNpc(mã client)` (0x4F3040 → 0x40E970) là đúng đường cú bấm chuột:
+  - chọn mục tiêu (`CGameInterface` ô 14);
+  - bật bộ tự chạy tới NPC;
+  - gửi lệnh mở hội thoại với mã server.
+
+  Đã thử trên game với Người Rơm 116: hộp mở ngay, có 2 dòng 714093/254 và 255. Đóng rồi gọi lại vẫn mở.
+- Không dùng `SetMainTargetFromList(mã, ...)`. Hàm này nhận mã server, và nếu sai thì game báo "Không thể khóa mục tiêu này".
+- `AutoRunToTarget` / `SetAutoRunTargetNPCName` chỉ chạy tới nơi, không mở hội thoại.
+
+### Đã sửa (chỉ Lua)
+- `KL3DUI.NpcTalk` gọi `Player:TalkToNpc(mã client)` thay cho `KL3D_TalkNpc`. Trồng trọt và Thương nhân đều dùng hàm này.
+- Không cần bấm "Lấy 1 / Lấy 2" nữa:
+  - Chưa cài NPC thì Auto tự tìm Người Rơm gần nhân vật nhất (trong 40 ô, đọc bộ nhớ), tự chạy tới, mở hội thoại, gieo.
+  - Thu xong thì gieo lại đúng ô đó.
+  - Ô tự chọn mà đang có cây của người khác (hộp chỉ có "Các hạ bắt đầu trồng trọt") thì Auto đánh dấu bận 5 phút và chọn ô khác.
+- Nhặt lỗi (yêu cầu Sandy 08:42): xem bảng ở mục 14 (chờ cây tự mất rồi trồng lại, ghi thời gian cây tồn tại).
+- `KL3D_TalkNpc` trong Core.dll để nguyên nhưng không còn dùng. Lần build sau nên sửa cho gửi mã server, hoặc bỏ.
+- Ruộng dùng chung (thấy trên game 04/12: người chơi khác gieo liên tục ở cùng Người Rơm): trước đây cứ thấy cây "đang lớn" là Auto chờ thêm 30 giây, nên chờ mãi theo cây của người khác. Nay nếu đã quá (thời gian lớn + 5 phút thu + 2 phút) kể từ lúc gieo mà chỉ còn cây đang lớn thì coi như cây của mình đã mất và gieo lại.
+
+## 16. Trồng bù khi Người Rơm còn "giữ ô", và hiện cấp cây (04/12)
+
+### Thấy trên game
+- Ảnh Sandy 08:24: cây đã tự mất, nhưng nói chuyện với Người Rơm vẫn chỉ ra "Các hạ bắt đầu trồng trọt" (không có dòng gieo). Ô vẫn bị giữ một lúc sau khi cây mất. Nếu Auto đứng chờ ở đó thì mất lượt trồng.
+- Ruộng Tô Châu dùng chung. Cây của người khác (đang lớn / đã chín) nằm sát cùng Người Rơm, và bộ nhớ game không ghi ai là chủ cây.
+- Đã chạy trọn 1 vụ (09:15–09:20): chín 4 cây sau 301 giây, chạm 4 cây, nhặt 4 bọc, gieo lại ngay (lần 16). Hộp hội thoại do Auto tự mở.
+
+### Tham khảo thuật toán các tool khác
+| Tool | Cách làm | Dùng lại ở đây |
+|---|---|---|
+| GAutoFree `TrongTrot` / `TrongTrotAction` / `CheckThuHoach` / `ThuHoachAction` | Kiểm mỗi 3 giây. Giữ 1 vụ. **Xen kẽ NPC 1 ↔ NPC 2**: thu xong NPC 1 thì gieo NPC 2 và ngược lại. Quá giờ chín + 300 giây thì bỏ vụ. Thu: tới ≤ 1,5 ô, chạm ≤ 4 bọc trong 3 ô, chờ 6,5 s, Nhặt hết, chờ 1 s. Không có xử lý "ô bận" hay "hết lệnh" | Xen kẽ NPC sau mỗi vụ; ô bận thì sang NPC khác |
+| iAuto (`Lauto\LAuto\src\iAuto\Class106.method_104`) | Mỗi 2 giây: có vật thể tài nguyên trong 4,5 ô thì chạm. Không thì nói chuyện với **Người Rơm gần nhất** và chọn cây. Không giữ NPC cố định | Tự tìm Người Rơm trống gần nhất (mục 15) |
+| KLAuto `T6.F4` | Ô không mở được dòng gieo trong 8 giây thì coi là bận, bỏ qua 5 phút, thử ô khác. Không tăng bộ đếm lỗi | Bận thì bỏ qua 5 phút, không tính là lỗi |
+| GAuto Full | Mã bị làm rối, không đọc được. Bảng `TrongTrot(Name, Cap, Som, Muon)` trong `TLBB.db` | Cấp cây cho ô "Cây" |
+
+### Đã sửa
+- `mod_ky_nang_song.lua`:
+  - Người Rơm trả lời "Các hạ bắt đầu trồng trọt" (bận) khi Auto muốn gieo: đánh dấu bận 5 phút và đóng hộp. Sau đó:
+    - nếu NPC 2 được cài, sang NPC 2;
+    - nếu không, tự chọn Người Rơm trống gần nhất làm NPC 2 tạm và gieo bù ngay. Nhật ký: "NPC 1 dang ban (chua tra o), gieo bu o Nguoi Rom trong gan nhat (x, y)".
+  - Không còn đứng chờ ở ô bận.
+  - Xong một vụ (thu xong / cây mất / quá giờ) thì lượt sau gieo ở NPC còn lại nếu NPC đó trống, như GAutoFree.
+  - Reset Trồng trọt xoá NPC tạm và danh sách ô bận.
+- `MainForm.cs`: ô "Cây" hiện "Tên (Cấp N)". Cấp lấy từ bảng `TrongTrot` của GAuto/GAutoFree (`TLBB.db`, giống `lua/gauto_specs_data.lua`).
+  - Cấu hình vẫn lưu tên cây (`#Gạo`), nên `KL3DAuto.ini` cũ vẫn nạp đúng. Lua nhận tên cây như trước.
+  - Đối chiếu trên game: hội thoại gieo của nhân vật hiện ra Tiểu Mạch (Lúa mì, cấp 1), Đại Mễ (Gạo, cấp 2), Trữ Ma (cấp 1), khớp bảng.
+  - Các cấp khác chưa kiểm trên game. Chưa đọc được cấp kỹ năng Trồng trọt của nhân vật bằng Lua: `Player:GetAbilityInfo` không trả kết quả.
+- Phải tắt Auto rồi mở lại mới thấy ô "Cây" mới. File GUI cũ đang chạy đã được đổi tên thành `bin\KL3DAuto.Gui.old.exe`, xoá được sau khi tắt.
+
+## 17. Đào khoáng / hái dược: hoàn thiện theo hướng đã duyệt (04/12, Sandy duyệt 13:43)
+
+Phân tích và lý do chọn hướng: `PHAN_TICH_DAO_KHOANG.md`. Chỉ sửa Lua (`lua/modules/mod_ky_nang_song.lua`), không build lại Core.
+
+| Việc | Cách làm | Nguồn |
+|---|---|---|
+| Chỉ tài khoản đã học mới đào | Đọc `EnumAction(i, "life")`: `GetDefineID()` 7 là Khai khoáng, 8 là Hái dược (đo trên game: ZzHàNhizZ có 7). Chưa học thì bỏ loại đó và ghi log 5 phút một lần. | Sandy 13:43 |
+| Xuống ngựa trước khi chạm | Gỡ buff có tên biểu tượng chứa "ride" / "thaiicons" / "horse" / "mount" bằng `Player:DispelBuffByIndex`. Gỡ xong chờ một nhịp rồi mới chạm. | GAutoFree `CallXuongNgua`, cách làm Lua của iAuto (`method_366`) |
+| Túi đầy | `KL3DUI.BagUsage()` đầy, hoặc Nhặt hết lỗi 2 lần liền ⇒ dừng đào, ghi "TUI DAY", T.Thái hiện `KNS_TUI_DAY`. Dọn túi thì tự đào tiếp. | Sandy 13:43 |
+| Tinh lực / hoạt lực | Mỗi lần thu, đo ENERGY / VIGOR trước và sau để biết mỗi lần tốn bao nhiêu. Còn ít hơn mức đó thì chờ (log mỗi phút, T.Thái `KNS_CHO_TINH_LUC`), hồi đủ thì đào tiếp. | Sandy 13:43 |
+| Bọc chạm không được (quá cấp, người khác đang thu, đang cưỡi ngựa) | Chạm 3 lần không lên thanh thu ⇒ bỏ bọc 10 phút. Thêm: ưu tiên bọc **chưa thử** (bọc đã thử bị cộng 30 ô khi so khoảng cách). 4 bọc liền không thu được ⇒ ghi log kèm mã kỹ năng / loại của bọc. | GAutoFree `PickedBocList` + `KDCD`; iAuto `list_32`, `List_9` |
+| Nhiều tài khoản cùng bãi | Mỗi tài khoản ghi bọc đang nhắm vào `%TEMP%\KL3DAuto_BocDangLay.txt` (hạn 25 giây). Tài khoản khác bỏ qua bọc đó. | Sandy 13:43 |
+| Tự học điểm mỏ | Thấy bọc khoáng/dược hợp lệ thì ghi điểm (gộp điểm cách nhau < 10 ô, tối đa 40 điểm mỗi map) vào `%TEMP%\KL3DAuto_DiemKhoang.txt`. Đi tuần = điểm GAuto + điểm đã học. Map chưa có điểm nào thì đứng quét bọc tại chỗ. | Đề xuất trong phân tích |
+
+Giữ nguyên: chọn bọc gần nhất trong 50 ô, khoáng loại 1–15 / dược 101–126 (hoặc mã kỹ năng 7/8), lọc dược, chạm bằng `Tripper_Active` của game, chờ trạng thái 8, Nhặt hết tới khi bảng "Vật phẩm" đóng, đi tuần bắt đầu ngẫu nhiên.
+
+### Lỗi gặp khi làm (ghi lại để tránh)
+- Lua của Kiếm Long **không nhận biến tên `L` đứng trước `[`**: `L[1] = 2` báo lỗi cú pháp, đổi tên khác (`LP`) thì chạy. Có lẽ game sửa bộ đọc mã cho chữ `L[...]`.
+- Đường gửi Lua của Auto biến chuỗi có hai dấu gạch chéo ngược thành một. Chuỗi chỉ gồm gạch chéo ngược sẽ hỏng cả tệp. Trong mã dùng `string.char(92)` thay cho chuỗi gạch chéo ngược.
+- Hai lỗi trên làm bản đầu không nạp được (Auto giữ bản cũ). Đã sửa. Mình đã kiểm biên dịch bằng `loadstring` ngay trong game và nạp thử: `KD-1 dao khoang (04/12)`.
+
+### Cần thử ở bãi mỏ
+1. Đứng cạnh vài mỏ / cây dược, bấm "Dò bọc quanh đây", gửi log: xem mã kỹ năng (7/8?) và ô d nào là loại.
+2. Tích "Khoáng + Dược" (hoặc chỉ "Khai khoáng"), để Auto chạm 1 mỏ: xem log, T.Thái, đồ vào túi.
+3. Đang cưỡi ngựa thì để Auto đào: xem có dòng "xuong ngua" không.
+4. Đào vài lần: log sẽ cho biết mỗi lần tốn bao nhiêu tinh lực khi hết.
+
+## 18. Tách cấu hình từng tài khoản (04/12, Sandy duyệt 14:11)
+
+Lỗi: đăng nhập 2 tài khoản, chỉnh ở tài khoản 2 (ví dụ đặt tọa độ NPC Trồng trọt) thì tài khoản 1 cũng đổi. Nguyên nhân và cách các Auto khác làm: xem `PHAN_TICH_TACH_TAI_KHOAN.md`. Chỉ sửa GUI (`src/KL3DAuto.Gui/MainForm.cs`), không đụng Lua.
+
+| Việc | Cách làm | Theo |
+|---|---|---|
+| Đổi ô nào ghi ô đó | Mỗi ô (tích, số, chọn, chữ) có sự kiện riêng: người dùng đổi thì chỉ ghi ô đó vào **(các) dòng đang chọn**. Bỏ việc chép cả màn hình vào tài khoản mỗi nhịp. | GAutoFree `CurrentAuto.Settings` |
+| Vòng chạy | Mỗi tài khoản chỉ đọc hồ sơ của chính nó (`acc.Settings`), không đọc màn hình. Pet (Xuất / Cộng sinh / Huyết tế) cũng đọc theo hồ sơ, nên tài khoản không đang xem vẫn xuất pet đúng. | |
+| Nhân vật mới | Nhận cấu hình **mặc định**, không chép từ màn hình. Nút **"Chép cấu hình từ…"** (cạnh nhãn "Đang chỉnh") cho chép từ nhân vật đang mở, hồ sơ đã lưu, hoặc đặt lại mặc định; có hỏi xác nhận. | Sandy câu 1 |
+| Đổi dòng | Màn hình về mặc định trước, rồi mới hiện hồ sơ của nhân vật đó. Ô thiếu trong hồ sơ hiện mặc định, không giữ giá trị của nhân vật trước. | |
+| Rõ đang chỉnh ai | Nhãn **"Đang chỉnh: <tên>"** dưới danh sách nhân vật. Luôn có ít nhất 1 dòng được chọn. Nhân vật đang chỉnh thoát game thì tự chuyển sang dòng đầu. | |
+| Tích ô vuông | Tích/bỏ tích ở dòng nào thì **chọn luôn dòng đó** để chỉnh (nếu dòng đó chưa nằm trong vùng chọn). | Sandy câu 2 |
+| Chọn nhiều dòng | Giữ **Ctrl** bấm nhiều dòng: nhãn chuyển màu cam "Đang chỉnh N NV: A, B". Mọi ô đổi và các nút (1:1, Gom, Key, Tên, Mời đội, Triệu tập, bật/tắt nhanh Nhặt/Pet/Theo/Skills, Reset Trồng trọt, Reset điểm, ĐI/Dừng/VỀ/Xóa Thương nhân, Lên bãi) áp cho tất cả dòng chọn. Log ghi tên các nhân vật bị áp. Màn hình hiện hồ sơ của dòng bấm cuối. | Sandy câu 3, GAutoFree |
+| Lấy tọa độ / Lấy NPC 1/2 | Đọc từ game của dòng đang chỉnh và **chỉ ghi vào chính nhân vật đó**, kể cả khi đang chọn nhiều dòng. | Ca Sandy báo |
+| Lên bãi | Mỗi nhân vật chạy tới bãi trong hồ sơ riêng của nó. | |
+| Mục menu | Sử dụng skill F1, Làm nhẹ, Tự đồng ý chuyển cảnh, Hiện log: **dùng chung** cả Auto. Tốc độ, Bảng mã, Thư mục game cũng dùng chung. | Sandy câu 4 |
+| Lưu `.ini` | Khóa theo **tên ô** (`ui.cboxTrongTrot`, `ui.numTTNpc1X`…), mỗi nhân vật một khu `[Char:<tên>]`, khu chung chỉ giữ ô dùng chung (`ini.version=2`). Tự lưu khoảng 30 giây một lần khi có thay đổi, và khi nhân vật thoát game. | |
+| Chuyển `.ini` cũ | Lần đầu mở bản mới: sao lưu `KL3DAuto.ini.bak`, đổi khóa kiểu cũ (đường dẫn số) sang tên ô cho từng hồ sơ nhân vật (cả kiểu bố cục khi khung K.N.Sống đang mở). Khu chung cũ (cấu hình của tài khoản xem cuối) bỏ, chỉ giữ ô dùng chung. | |
+
+Đã thử bằng chương trình thử riêng (dựng form thật, nạp `.ini` cũ của Sandy, giả 2 tài khoản A, B):
+- `.ini` cũ chuyển đúng: 2 hồ sơ, giữ map 279, tọa độ bãi 264/405, HP 20, MP 5, thành Thương nhân 295/279…
+- Chọn B: nhãn "Đang chỉnh: AccMoi", màn hình về mặc định của B. Đặt NPC 1 = 321 và tích Trồng trọt ở B: chỉ B đổi, A giữ 0.
+- Tích ô vuông của A: chọn luôn A, màn hình hiện A.
+- Chọn cả A và B, tích Khai khoáng: cả hai đổi.
+- Cấu hình chạy: A NPC1X = 0, B = 321.
+
+Lưu ý:
+- Hai hồ sơ cũ (ZzHàNhizZ, ZzTiểuLinhzZ) **giống hệt nhau** vì đã bị lây từ trước (lỗi R1). Sau khi mở bản mới, xem lại từng nhân vật một lần.
+- Ô Nhóm số và ô "Tự theo" trong bảng [+] không lưu riêng: "Tự theo" chỉ là lối tắt của ô Theo sau.
+- Phải tắt Auto rồi mở lại. Auto đang chạy là `bin\KL3DAuto.Gui.old.exe` (bản cũ); `bin\KL3DAuto.Gui.exe` là bản mới.
+
+## 19. Đào khoáng đi ngựa, bỏ khựa khi tới điểm, Thương nhân, Mở thêm game (05/12)
+
+### 19.1 Lên ngựa khi điểm kế tiếp ở xa
+- Thú cưỡi là kỹ năng "Triệu Hồi Thú Cưỡi" (DefineID 21; GAutoFree cũng dùng action 21). Auto bấm nút của kỹ năng này trên thanh kỹ năng chung (`CommonSkill_Env`, gọi `DoAction()` của chính game), không gửi gói tin.
+  - Đã thử trên ZzHàNhizZ: lên ngựa mất ~2,5 s, tốc chạy 4 -> 6,8. Xuống ngựa tức thì.
+  - Nếu ra lệnh chạy trong lúc đang gọi ngựa thì game huỷ việc gọi ngựa, nên Auto đứng chờ gọi xong rồi mới chạy.
+- Hàm mới:
+  - `KL3DUI.IsMounted / MountButton / ToggleMount` trong `kl3d_ui_helpers.lua`.
+  - `GAutoAdapter.Ride(want)` trong `gauto_adapter.lua`. Gọi hỏng 2 lần thì nghỉ 2 phút rồi đi bộ.
+- Đào khoáng / hái dược (`KD-2`):
+  - Bọc hoặc điểm tuần tra **xa hơn N ô** thì lên ngựa rồi chạy; gần hơn thì đi bộ.
+  - Tới cạnh bọc thì tự xuống ngựa rồi bọc.
+- Thương nhân (`TN-12`): đoạn đường khác bản đồ hoặc xa hơn N ô cũng lên ngựa. Đang cầm phiếu mà game không cho gọi ngựa thì đi bộ đến hết chuyến.
+- GUI, tab Kỹ năng sống, nhóm Khai khoáng:
+  - Có thêm ô **"Ngựa khi xa > [25]"**, lưu riêng cho từng nhân vật.
+  - Bỏ tích thì luôn đi bộ.
+
+### 19.2 Vì sao tới điểm thì khựa lại lâu (đã sửa)
+Đối chiếu với GAutoFree (`DiTimBauVat`) và iAuto:
+
+| Nguyên nhân | Trước | Sau (giống GAutoFree) |
+|---|---|---|
+| Đứng chờ ở mỗi điểm tuần tra | `DwellMs` = 8000 (8 s) | 1,5 s |
+| Ngưỡng "đã tới" | 2 ô. Game hay dừng cách 2–3 ô, nên Auto chờ hết 4,5 s mới coi là kẹt | 5 ô với điểm tuần tra |
+| Tới bọc | Phải đứng sát (≤3 ô) mới bọc | Trong 6 ô là bọc luôn, game tự đi nốt. Bọc lại lần 2 thì vào 2,5 ô |
+| Nhịp bọc | 1,5 s/lần | 0,6 s/lần |
+| Nhịp module của GUI | 5 tick (~0,9 s) | 3 tick (~0,5 s) |
+
+Trồng trọt vẫn giữ cách cũ (đứng sát ô mới làm).
+
+### 19.3 Thương nhân
+- **Đi bản đồ Bang (279/295) qua NPC cổng:**
+  - Lỗi cũ: Auto bấm lựa chọn khi hộp thoại chưa mở, và truyền thiếu tham số, nên không bao giờ qua cổng.
+  - Cách mới: mở hội thoại NPC, chờ 0,8 s, bấm đúng dòng (đủ 3 tham số của game), rồi xác nhận.
+- **Đọc tiền ngân phiếu:**
+  - Bỏ mã màu `#{..}`, `#c......` và `#a`.
+  - Gộp số có dấu chấm hoặc phẩy ngăn cách nghìn.
+  - Ghi một dòng log "Thuong nhan: mo ta ngan phieu = ..." để soát nếu đọc sai.
+- **Mua và bán:**
+  - Mua vẫn dùng `City:DoCityShop(slot)` của game.
+  - Không tìm thấy hàm Lua nào để bán. Đã dò `City`, `CityShop_Env` và `PlayerPackage`.
+    - GAutoFree bán bằng gói tin tự tạo. Cách đó trái quy tắc, nên không làm.
+    - Bán vẫn qua đường chuột phải vật phẩm trong túi (khi cửa hàng đang mở). Cách này **chưa xác minh được**, cần Sandy chạy thử một chuyến.
+- Lựa chọn NPC vẫn như cũ: 2 nhận phiếu, 5 mở cửa hàng, 3 trả phiếu. Không dùng 7.
+
+### 19.4 "Mở thêm game" sau khi game cập nhật
+- **Nguyên nhân:**
+  - Ô thư mục vẫn là `D:\AI\KiemLong3DFULL` (đường dẫn cũ). Game mới nằm ở `C:\Users\linhSandy\Downloads\KiemLong3DFULL`.
+  - Auto chạy exe không kèm tham số `-fl` và không đặt thư mục làm việc.
+  - Không thấy file thì Auto im lặng, không báo gì.
+- **Sửa:**
+  - Có game đang chạy: Auto đọc đúng đường dẫn exe và tham số của nó qua WMI, tự sửa ô thư mục, rồi mở thêm cửa sổ y hệt (cùng `-fl`, WorkingDirectory = `BinRelease`).
+  - Không có game nào chạy: tìm `KL3DClient.exe` trong `<thư mục>\BinRelease\` hoặc ngay trong thư mục.
+  - Không thấy thì hiện thông báo.
+- `Build_Auto.bat` thêm `/r:System.Management.dll`.
+
+### Cần thử
+1. Tắt Auto, mở lại `bin\KL3DAuto.Gui.exe`. Bản tách tài khoản trước đã đổi tên thành `KL3DAuto.Gui.tach.exe`. Không cần tắt game: Core không đổi, Lua đã nạp sẵn (`KD-2`, `TN-12`).
+2. Khai khoáng:
+   - Bọc xa thì nhân vật lên ngựa, bọc gần thì đi bộ.
+   - Tới điểm tuần tra không còn đứng ~8 s.
+3. Thương nhân: chạy một chuyến. Xem log dòng mô tả ngân phiếu, xem có bán được không, và xem có qua cổng Bang không.
+4. Tiện ích, Mở thêm game: một cửa sổ mới mở được, và ô thư mục tự đổi sang thư mục game hiện tại.
+
+## 20. Thương nhân bán bằng gói tin, bỏ ngựa; tự chọn thư mục game (05/12, Sandy chọn 01:11)
+
+### 20.1 Bán bằng gói tin (Sandy chấp nhận rủi ro tài khoản)
+- Hàm bán của game là `Booth_SellItem` (KL3DClient 0x4ABC30, bản 05/12). Hàm này dựng gói `CGShopSell` (mã 0x230, 6 byte) với 3 trường: ô túi (byte), ID NPC cửa hàng (uint), số hiệu cửa hàng (byte).
+  - Trước khi gửi, game tự chặn nhiều trường hợp ở máy khách: "shop currency can not sell" (loại tiền 3/5/6/7), "rule sale failed", "shop cannot buy". Hàng thương nhân bị chặn ở đây, nên chuột phải không bán được.
+  - GAutoFree bán bằng gói tự tạo (`WM_TNSELLITEM`).
+- Core mới: hàm Lua `KL3D_ShopSell(ô_túi)`.
+  - Gói được dựng **bằng chính đối tượng gói của game**: vtable `CGShopSell` lấy qua RTTI, hàm dựng và hàm hủy của game, cùng nội dung gói như `Booth_SellItem`.
+  - Gói được gửi qua `CNetManager::SendPacket` của game, trên luồng game. Không ghi byte thô ra socket.
+  - Mọi địa chỉ đều dò từ thân `Booth_SellItem` theo mẫu 247 byte (bỏ qua ô địa chỉ). Khi dò, Core kiểm tra:
+    - khớp đúng 1 chỗ;
+    - vtable khớp;
+    - chuỗi log "Booth_SellItem send" khớp;
+    - `GetPacketSize` = 6;
+    - hàm `Write` đúng thứ tự trường.
+  - Sai bất kỳ điểm nào thì Core trả `OFF` kèm lý do, và Thương nhân tự chuyển sang bán bằng chuột phải (có log).
+  - Đã kiểm tra mẫu trên exe hiện tại: khớp 1 chỗ (0x4ABE3D). Các địa chỉ dò ra (data pool 0x682050, NetManager 0x696B20, SendPacket 0x553500) trùng với mã game.
+  - Chỉ gửi khi cửa hàng đang mở (data pool báo có NPC cửa hàng). Không có thì trả `NO_SHOP`.
+- `mod_thuong_nhan.lua` lên `TN-13`: `SellOne()` gọi `KL3D_ShopSell`. Khi `OFF`, hoặc khi Core cũ chưa có hàm, thì bán bằng chuột phải như cũ.
+- GUI, nhóm "Chạy Thương Nhân": có thêm ô **"Bán bằng gói tin"**.
+  - Mặc định bật, lưu riêng từng nhân vật. Tooltip có ghi rủi ro.
+  - Bỏ tích thì bán bằng chuột phải.
+
+### 20.2 Thương nhân không lên ngựa
+- Bỏ toàn bộ phần gọi ngựa trong `mod_thuong_nhan.lua` (bỏ `RideLong` và `noRide`). GUI không gửi `UseMount`/`MountDist` cho Thương nhân nữa.
+- Khai khoáng vẫn giữ quy tắc ngựa ở mục 19.
+
+### 20.3 Thư mục game do người dùng chọn
+- Ô "Thư mục Kiếm Long" ở tab Tiện ích có thêm nút **...** để chọn thư mục. Có thể gõ tay; menu "Chọn lại đường dẫn" vẫn dùng được. Giá trị mặc định không còn là `D:\AI\...`.
+- Mở thêm game:
+  - Dùng **đúng thư mục trong ô**, tìm `BinRelease\KL3DClient.exe` hoặc `KL3DClient.exe`.
+  - Ô trống thì điền theo game đang chạy.
+  - Ô sai thì báo và gợi ý thư mục game đang chạy. **Không tự ghi đè.**
+- Tham số `-fl` lấy theo game đang chạy (nếu cùng exe), không thì dùng `-fl`. WorkingDirectory = thư mục exe.
+
+### Cần thử
+1. **Tắt cả 2 game**, rồi tắt và mở lại Auto. `bin\KL3DAuto.Core.dll` đã là bản mới; bản cũ đổi tên thành `KL3DAuto.Core.prev.dll`, xóa được khi game đã tắt. Mở game lại, chờ Auto gắn vào.
+2. Thương nhân:
+   - Nhân vật chạy bộ suốt chuyến.
+   - Ở cửa hàng, log có dòng "Thương nhân: bán bằng gói tin (OK|...)" và hàng biến khỏi túi, tiền phiếu tăng.
+   - Nếu log báo "Core không dùng được bán gói tin (...)" thì gửi lại dòng đó.
+3. Tab Tiện ích: chọn thư mục bằng nút ..., rồi bấm Mở thêm game. Ô thư mục không bị tự đổi.

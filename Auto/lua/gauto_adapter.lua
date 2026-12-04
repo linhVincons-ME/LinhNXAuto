@@ -156,8 +156,9 @@ local function IssueRun(x, y, scene, nowMs, force)
 end
 
 --- Di chuyển tới (targetX, targetY) trên bản đồ targetSceneId. Gọi lặp lại mỗi chu kỳ.
+--- tol: khoảng cách coi là đã tới (mặc định MoveTolerance = 2). Tuần tra / chạm bọc dùng 5-6 như GAutoFree.
 --- Trả về: ok, trạng thái ("ARRIVED" | "MOVING" | "GATE" | "STUCK" | "NO_PATH" | "NO_AUTORUN_API" | "NOT_IN_GAME")
-function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs)
+function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     nowMs = tonumber(nowMs) or 0
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
@@ -169,7 +170,7 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs)
     local destKey = destScene .. ":" .. math.floor(nx) .. ":" .. math.floor(ny)
 
     if p.SceneID == destScene then
-        if GAutoAdapter.Distance(p.X, p.Y, nx, ny) <= GAutoAdapter.Config.MoveTolerance then
+        if GAutoAdapter.Distance(p.X, p.Y, nx, ny) <= (tonumber(tol) or GAutoAdapter.Config.MoveTolerance) then
             GAutoAdapter._mv.destKey = ""
             return true, "ARRIVED"
         end
@@ -190,10 +191,8 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs)
     local gx, gy = GAutoAdapter.NormalizeCoords(hop.gateposx, hop.gateposy)
     local stuck = TrackStuck(p, "gate:" .. destKey, nowMs)
     if GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= GAutoAdapter.Config.GateTolerance then
-        if hop.gatetype == "npc" and hop.npcmenuindex1 ~= nil then
-            -- Cổng NPC: chọn dòng thoại npcmenuindex1 (hội thoại NPC phải đang mở)
-            if type(QuestFrameOptionClicked) == "function" then pcall(QuestFrameOptionClicked, hop.npcmenuindex1) end
-            if type(DoConfirm) == "function" then pcall(DoConfirm) end
+        if hop.gatetype == "npc" then
+            return true, GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
         end
         return true, "GATE"
     end
@@ -201,11 +200,110 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs)
     return true, stuck and "STUCK" or "MOVING"
 end
 
-function GAutoAdapter.Log(msg)
-    local text = "[KL3D-Auto] " .. tostring(msg)
-    if type(ShowSystemInfo) == "function" then
-        pcall(ShowSystemInfo, text)
+-- Cổng NPC (vào thành bang...): mở hội thoại NPC đứng ở cổng bằng hàm của game, rồi bấm dòng thứ
+-- npcmenuindex1 (đếm từ 0, theo dữ liệu GAuto) bằng QuestFrameOptionClicked đủ 3 tham số; hộp xác nhận
+-- thì DoConfirm. Bản cũ gọi QuestFrameOptionClicked 1 tham số (game báo lỗi) và không mở hội thoại.
+GAutoAdapter._gate = GAutoAdapter._gate or { at = 0, step = 0, key = "" }
+function GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+    local g = GAutoAdapter._gate
+    local key = tostring(hop.mapid) .. ">" .. tostring(hop.tomapid)
+    if g.key ~= key or nowMs < g.at or (nowMs - g.at) > 20000 then g.key, g.step, g.at = key, 0, nowMs end
+    local ui = KL3DUI
+    if not (ui and ui.NpcFind and ui.NpcTalk and ui.NpcOptions and ui.NpcClick) then return "GATE_KHONG_CO_API" end
+    if not ui.NpcDialogOpen() then
+        local npc = ui.NpcFind("", gx, gy, 8)
+        if not npc then return "GATE_KHONG_THAY_NPC" end
+        ui.NpcTalk(npc, nowMs, "gate")
+        return "GATE_MO_HOI_THOAI"
     end
+    if (nowMs - g.at) < 800 then return "GATE_CHO" end
+    local opts = ui.NpcOptions()
+    local want = (tonumber(hop.npcmenuindex1) or 0) + 1
+    local o = opts[want]
+    if not o then
+        GAutoAdapter.Log(string.format("Cong NPC %s -> %s: hoi thoai chi co %d dong, khong co dong %d.", tostring(hop.mapid), tostring(hop.tomapid), table.getn(opts), want))
+        if ui.NpcClose then ui.NpcClose() end
+        return "GATE_SAI_DONG"
+    end
+    if g.step == 0 then
+        g.step, g.at = 1, nowMs
+        ui.NpcClick(o.i, o.script, o.opt)
+        GAutoAdapter.Log(string.format("Cong NPC -> map %s: bam dong %d.", tostring(hop.tomapid), want))
+        return "GATE_BAM"
+    end
+    if type(DoConfirm) == "function" then pcall(DoConfirm) end
+    g.step = 0
+    return "GATE"
+end
+
+-- ---------------------------------------------------------------------------
+-- Lên / xuống thú cưỡi (dùng chung Khoáng-Dược, Thương nhân). want = true lên, false xuống.
+-- Trả "READY" (đã đúng trạng thái, hoặc không lên được => cứ đi bộ) hoặc "CASTING" (đang gọi ngựa:
+-- KHÔNG ra lệnh chạy, lệnh chạy cắt ngang lúc niệm làm hỏng). Lên ngựa hỏng 2 lần liền (chưa có thú
+-- cưỡi, chỗ cấm cưỡi...) thì đi bộ 2 phút rồi mới thử lại.
+-- ---------------------------------------------------------------------------
+GAutoAdapter._ride = GAutoAdapter._ride or { castUntil = 0, castAt = 0, castWant = false, fails = 0, failUntil = 0, lastWhy = "" }
+function GAutoAdapter.Ride(want, nowMs)
+    local R = GAutoAdapter._ride
+    local ui = KL3DUI
+    if not (ui and ui.IsMounted and ui.ToggleMount) then return "READY" end
+    local m = ui.IsMounted()
+    if R.castUntil ~= 0 then
+        if nowMs < R.castAt then R.castUntil = 0 end
+        if m == R.castWant then
+            R.castUntil = 0
+            R.fails = 0
+            GAutoAdapter._mv.lastCmd = nil   -- lệnh chạy cũ đã bị hủy khi niệm: gửi lại ngay
+            return "READY"
+        end
+        if R.castUntil ~= 0 and nowMs < R.castUntil then return "CASTING" end
+        R.castUntil = 0
+        if R.castWant then
+            R.fails = R.fails + 1
+            if R.fails >= 2 then
+                R.fails = 0
+                R.failUntil = nowMs + 120000
+                GAutoAdapter.Log("Ngua: goi thu cuoi khong duoc 2 lan (bi ngat / cho nay cam cuoi / chua co thu cuoi) - di bo 2 phut.")
+            end
+        end
+        return "READY"
+    end
+    if m == want then return "READY" end
+    if want then
+        if R.failUntil ~= 0 and nowMs >= R.failUntil - 120000 and nowMs < R.failUntil then return "READY" end
+        local act = -1
+        if type(KL3D_ActionState) == "function" then pcall(function() act = tonumber(KL3D_ActionState()) or -1 end) end
+        if act == 8 or act == 5 then return "READY" end
+    end
+    local ok, why = ui.ToggleMount()
+    if not ok then
+        if why ~= R.lastWhy then
+            R.lastWhy = why
+            GAutoAdapter.Log("Ngua: khong bam duoc ky nang thu cuoi (" .. tostring(why) .. ") - di bo.")
+        end
+        if want then R.failUntil = nowMs + 120000 end
+        return "READY"
+    end
+    R.castWant, R.castAt = want, nowMs
+    GAutoAdapter._mv.lastCmd = nil
+    R.castUntil = nowMs + (want and 4000 or 1500)
+    return "CASTING"
+end
+
+-- Ghi log: KHÔNG gọi ShowSystemInfo (trong Kiếm Long hàm này mở hộp thông báo có nút "Đóng" che hội thoại NPC).
+-- Dòng log được xếp hàng, GUI đọc bằng GAutoAdapter.PopLog() và in ra khung log của Auto.
+GAutoAdapter.LogQ = GAutoAdapter.LogQ or {}
+function GAutoAdapter.Log(msg)
+    local q = GAutoAdapter.LogQ
+    table.insert(q, tostring(msg))
+    while table.getn(q) > 30 do table.remove(q, 1) end
+end
+function GAutoAdapter.PopLog()
+    local q = GAutoAdapter.LogQ
+    if table.getn(q) == 0 then return nil end
+    __KL3D_OUT = table.concat(q, "\n")
+    GAutoAdapter.LogQ = {}
+    return __KL3D_OUT
 end
 
 -- ---------------------------------------------------------------------------
@@ -218,7 +316,7 @@ function GAutoAdapter.Patrol.New(name)
     return { name = name, idx = 1, arrivedAt = nil, status = "IDLE", lap = 0 }
 end
 
-function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave)
+function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave, tol)
     local n = table.getn(points or {})
     if n == 0 then st.status = "NO_POINTS" return st.status end
     if st.idx > n then st.idx = 1 st.lap = st.lap + 1 end
@@ -234,7 +332,7 @@ function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave)
         st.status = "AT_POINT"
         return st.status
     end
-    local ok, state = GAutoAdapter.MoveTo(pt.x, pt.y, pt.map, nowMs)
+    local ok, state = GAutoAdapter.MoveTo(pt.x, pt.y, pt.map, nowMs, tol)
     if ok and state == "ARRIVED" then
         st.arrivedAt = nowMs
         st.status = "AT_POINT"
