@@ -5,6 +5,8 @@ Dự án này chuyển thể các thông số (Specs) và logic ưu tiên của 
 2. **Tự động nhận diện (Auto-Attach)** qua Window Class `WuXiaShiJie WndClass` và bộ RVA đã kiểm chứng bằng REA Ghidra.
 3. **Chuẩn hóa tọa độ & chống kẹt** (`GAutoAdapter.NormalizeCoords` & `GAutoAdapter.MoveTo`) kết hợp chu kỳ lặp **180ms** (150–200ms) tránh quá tải/ngắt kết nối.
 
+
+> **Nguyên tắc dự án (Sandy):** mọi code ưu tiên **tiêm vào DLL**, tức là Core.dll gọi hàm của chính game trên luồng game; địa chỉ hàm dò bằng RTTI hoặc mẫu byte, có kiểm tra, sai thì tự tắt. Chỉ khi game không có hàm phù hợp mới dùng Lua/UI. Chi tiết ở `CLAUDE.md`.
 ---
 
 ## 1. Cấu trúc thư mục

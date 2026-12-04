@@ -2,6 +2,11 @@
 
 Bản gốc trước khi sửa được giữ ở `_backup_truoc_khi_sua/`.
 
+**Nguyên tắc dự án (Sandy, 05/12 01:23):**
+- Mọi chức năng ưu tiên chạy qua **Core.dll**: gọi hàm của chính game trên luồng game.
+- Địa chỉ hàm dò bằng RTTI hoặc mẫu byte, phải kiểm tra trước khi dùng. Không khớp thì tự tắt và ghi log lý do.
+- Chỉ khi game không có hàm phù hợp mới dùng Lua/UI, và phải ghi rõ chỗ nào làm như vậy.
+
 Nguyên tắc port:
 - Chức năng có ở cả GAuto lẫn GAutoFree thì làm theo GAutoFree.
 - Chức năng chỉ GAuto có thì lấy từ GAuto.
@@ -577,3 +582,75 @@ Trồng trọt vẫn giữ cách cũ (đứng sát ô mới làm).
    - Ở cửa hàng, log có dòng "Thương nhân: bán bằng gói tin (OK|...)" và hàng biến khỏi túi, tiền phiếu tăng.
    - Nếu log báo "Core không dùng được bán gói tin (...)" thì gửi lại dòng đó.
 3. Tab Tiện ích: chọn thư mục bằng nút ..., rồi bấm Mở thêm game. Ô thư mục không bị tự đổi.
+
+## 21. Q Bang hội 8 chữ (DEMO theo iAuto) + phím ẩn/hiện game (05/12, Sandy trả lời 13 câu lúc 02:15)
+
+Phân tích chi tiết: `PHAN_TICH_Q_BANG_HOI.md`. Mục nào Sandy trả lời "tham khảo iAuto" đều là **demo**: GUI ghi "(demo)", sau này chỉnh lại khi dò được dữ liệu Kiếm Long.
+
+### 21.1 Module `lua/modules/mod_q_bang.lua` (QB-1)
+- Làm cả 8 chữ, thứ tự tự do: chữ đang giữ Q làm trước, rồi lần lượt các chữ đã tích còn lượt.
+  - Nha: Xây Dựng, Nghiên Cứu
+  - Trường: Khuếch Trương
+  - Thương: Thương Nghiệp
+  - Công: Công Trình
+  - Thư: Kỹ Thuật
+  - Lật: Phát Triển
+  - Binh: Quốc Phòng (theo mã 600031/32/33/34/44)
+- Đọc sổ nhiệm vụ: `DataPool:GetPlayerMission_Memo/Display/Variable`, khớp chữ theo tên hoặc `MS_CL_xx`. Đã thử trên ZzHàNhizZ: nhận ra Q Xây Dựng 600038, đích 120,71 scene 33.
+- Vào thành bang (demo):
+  - Qua NPC bang ở Lạc Dương, Tô Châu và Đại Lý (toạ độ iAuto, thử toạ độ chính rồi toạ độ phụ).
+  - Bấm dòng "Vào thành" / `BHCS_090219_07`.
+  - Scene thành bang tự ghi nhớ sau khi vào. Ô "Scene thành bang" cho điền tay.
+- Nhận / trả ở NPC từng chữ (demo): theo chu trình iAuto.
+  - Bấm dòng chữ, rồi dòng loại 1.
+  - `QuestFrameMissionContinue` / `QuestFrameMissionComplete`.
+  - Nhận lại Q, rồi `QuestFrameAcceptClicked`.
+  - Quốc Phòng làm theo nhánh riêng: dòng loại 2/3.
+- Q đang làm: tách dạng theo chữ đầu câu, như iAuto.
+  - Lấy / Đem / Đến / Mật thư…: nói chuyện với NPC `#R..#W` tại `INFOAIM`.
+  - Từ… / Tiêu diệt tất cả: đánh tại điểm.
+  - Có `INFOAIM` mà không có NPC: đánh quanh điểm.
+  - Thương hội: Thông báo / Sổ Sách / Mộc Dịch.
+  - Quốc Phòng 600031: dùng Tuần La Lệnh, đọc `[x,y]`.
+  - Hộ tống: demo.
+- Đánh quái dùng auto-train của game (`KL3DUI.FightStep`, bán kính 15 quanh điểm), theo cấu hình đánh hiện tại của nhân vật.
+- Tự dừng và **tự bỏ tích Q bang** khi:
+  - chết;
+  - hết lượt (mỗi chữ thử nhận 2 lần không được thì coi là hết);
+  - 15 phút cùng một Q;
+  - gặp việc chưa làm được.
+- **Chưa làm (TODO, Sandy 05/12):** mua đồ ở **Hà Sinh Tài** (Lạc Dương 95,152). Gặp Q loại này thì dừng, báo tên món (`QB_DUNG_CAN_MUA_HA_SINH_TAI(...)`). Trong code có `C.MuaHaSinhTai = false`.
+- Demo, làm tay:
+  - "Tìm…" / "Đáp đúng": mở Thương hội (65,40 scene 224, dòng 181000/4) rồi dừng, chưa tự mua.
+  - "Chỉ điểm đệ tử": dừng.
+- Hủy Q Binh 600032 (iAuto Boolean_81): tuỳ chọn, mặc định tắt.
+- Đường Core / Lua theo nguyên tắc dự án:
+  - Tìm NPC dùng Core `KL3D_FindNpc`.
+  - Phần mở hội thoại, bấm dòng, nhận/trả, đọc sổ nhiệm vụ còn là **Lua của game**, vì hiện chưa có hàm C++ dò được tương ứng. `KL3D_TalkNpc` gửi mã client nhưng server không trả lời.
+  - Khi đúng được cách làm trên Kiếm Long, sẽ dò gói `CGEventRequest` / `CGMission*` cho Core giống `KL3D_ShopSell`.
+- `kl3d_auto_main.lua`: thứ tự ưu tiên module mới là **Q bang hội** > Thương nhân > Kỹ năng sống > Ác Tặc/Ác Bá. Chết khi Q bang đang bật thì trả `QB_DUNG_CHET`.
+
+### 21.2 GUI
+- Tab Nhiệm vụ có dòng cuối **"Q Bang hội (demo)"** và nút **+** để mở bảng cài đặt:
+  - 8 ô chữ, mặc định tích cả 8.
+  - "Hủy Q Binh 600032 (demo)".
+  - "Scene thành bang (-1 = tự học)".
+  - Nút "Xem Q bang" in ra log Q đang giữ, không thao tác gì.
+  - Nút "Reset".
+- Cài riêng từng nhân vật. Ô mới thêm ở cuối tab nên `.ini` cũ không bị lệch.
+- Module báo `QB_DUNG_*` hoặc nhân vật chết thì GUI bỏ tích Q bang của đúng nhân vật đó và ghi log.
+
+### 21.3 Ẩn / hiện game
+- **Ctrl+PageDown** (giống iAuto): ẩn/hiện game của các dòng đang chọn. Không chọn dòng nào thì áp cho mọi game.
+  - Còn game nào đang hiện thì ẩn hết. Tất cả đã ẩn thì hiện lại.
+  - Phím tắt toàn cục, dùng được cả khi Auto không ở trên cùng.
+- **Nháy đúp một dòng nhân vật**: ẩn/hiện game của nhân vật đó. Nháy đúp không còn đảo ô tích bật/tạm dừng auto.
+- Cột "Ẩn" cập nhật theo trạng thái.
+
+### Cần thử
+1. Tắt Auto cũ, mở lại `bin\KL3DAuto.Gui.exe`. Bản cũ đã đổi tên thành `KL3DAuto.Gui.prev2.exe`. Core không đổi ở lần này. Nếu chưa khởi động lại game sau mục 20 thì vẫn phải khởi động lại game để dùng Core bán gói tin.
+2. Nháy đúp dòng nhân vật: game ẩn/hiện, ô tích không đổi. Ctrl+PageDown: ẩn/hiện các game đang chọn.
+3. Q bang trên ZzHàNhizZ:
+   1. Tab Nhiệm vụ, bấm **+** ở dòng Q Bang hội, bấm "Xem Q bang". Log phải hiện `XayDung:id=600038:aim=120,71,33`.
+   2. Tích "Q Bang hội (demo)" và theo dõi log và cột T.Thái.
+   3. Nếu kẹt ở bước vào thành hoặc ở NPC chữ, gửi lại dòng log và T.Thái để chỉnh toạ độ hoặc lời thoại.
