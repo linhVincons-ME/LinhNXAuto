@@ -725,3 +725,169 @@ Phân tích chi tiết: `PHAN_TICH_Q_BANG_HOI.md`. Mục nào Sandy trả lời 
   - chạy `/thu` trên kho thật;
   - chạy cập nhật thật trên một bản clone lùi 1 commit, có sửa `.lua` chưa commit, `.ini` có sửa riêng, và Core bị giữ khoá.
   - Kết quả: pull fast-forward OK, stash rồi pop OK, `.ini` giữ nguyên, Core đổi tên OK, build OK.
+
+## 26. Đọc log Q bang (LoiDuLieu.txt 05/12 10:16) + sửa log Q bang bị lỗi chữ và quá ít (05/12, Sandy)
+(Số 25 dành cho mục "hồ sơ riêng theo nhân vật" đang làm ở máy khác, chưa commit.)
+
+### Log cho thấy gì (ZzHàNhizZ, PID 8876)
+- 10:16:14 "Xem Q bang": `scene=0 city=false missions=9 XayDung:id=600038:aim=120,71,33`.
+  - Đang ở Lạc Dương (scene 0), sổ có 9 Q, chỉ 1 Q khớp chữ: **Xây Dựng** id 600038, chưa xong, mục tiêu (120,71) scene 33.
+- 10:16:07 và 10:16:17 bấm "Xoá trạng thái" 2 lần. Dòng do Lua ghi ra lúc 10:16:24 bị lỗi chữ: `ẢỔÃặ xoÃắ tráỨắng thÃắi`.
+- Sau 10:16:24 **không còn dòng Q bang nào** tới lúc log dừng (10:19). Không có lỗi Lua, không có `QB_DUNG_*`.
+  Module chỉ báo trạng thái ra cột T.Thái, không ghi log, nên log không cho biết Q bang đã đi tới bước nào.
+- `bin\KL3DAuto.ini` mục `[Char:ZzHàNhizZ]`: `cboxQBang=0` (Q bang đang TẮT khi lưu), chữ 0 (Xây Dựng) có tích.
+  Không có dòng "Q bang hội: DỪNG" nên Q bang không bị Auto tự bỏ tích → Q bang gần như chưa chạy thật (tắt tay hoặc chưa tích).
+
+### Nguyên nhân
+1. Lỗi chữ: GUI đọc hàng log Lua (`GAutoAdapter.PopLog`) theo VISCII (`KL3DMemory.LuaEncoding`), còn chữ có dấu
+   trong `mod_q_bang.lua` là UTF-8 → `mod_q_bang.lua:28` ghi thẳng UTF-8 nên mọi log Q bang có dấu đều hỏng
+   (các module khác ghi không dấu nên không bị).
+2. Thiếu log: `ModQBang.Step` không ghi log khi đổi bước, nên không chẩn đoán được từ LoiDuLieu.txt.
+
+### Sửa (`lua/modules/mod_q_bang.lua`, chỉ Lua, không cần build; Auto tự nạp lại khi file Lua đổi)
+- `Log(msg, raw)`: phần chữ viết trong file đổi sang mã game bằng `KL3DUI.ToGame`; phần lấy từ game (memo, tên NPC, lý do dừng) ghi thẳng.
+- `ModQBang.Step` bọc `StepInner`: ghi `Q bang: <trạng thái>` mỗi khi trạng thái đổi (bỏ `QB_THAO_TAC`, tối đa 1 dòng / 3 s, `QB_DUNG_*` luôn ghi).
+- Khi gặp Q mới (memo đổi) ghi: `Q bang: Q <tên chữ> (id …): <nội dung Q>`.
+- Chưa kiểm tra biên dịch trong game (máy này không có Lua 5.0); Auto sẽ báo lỗi nạp nếu sai.
+
+### Sandy cần thử
+1. Auto đang mở thì để nguyên (tự nạp lại Lua); nếu không thấy dòng "Phát hiện file Lua thay đổi" thì tắt/mở lại Auto.
+2. Tab Nhiệm vụ → + Q Bang hội: tích chữ **Xây Dựng** (Q đang giữ là Xây Dựng), tích "Q Bang hội (demo)".
+3. Chạy 2–3 phút rồi gửi lại `bin\LoiDuLieu.txt`: giờ sẽ có dòng `Q bang: Q Xây Dựng (id 600038): …` và các bước `Q bang: QB_XayDung_…`.
+
+## 27. Q Bang hội QB-2: danh sách chữ có thứ tự + từng Q làm theo iAuto (05/12, Sandy 10:28 "chọn list giống iAuto, chức năng từng Q y chang")
+Phân tích nguồn: `REA/iAuto/QBang_iAuto.md` (iAuto `Class106.method_7..14`). Chỉ viết lại hành vi, không chép code.
+
+### GUI (tab Nhiệm vụ → dòng "Q Bang hội (theo iAuto)" → nút +)
+- 8 chữ xếp thành **danh sách dọc** (giống menu "Q Bang" của iAuto), mỗi dòng có ô tick và nút **▲ ▼** đổi thứ tự.
+  Thứ tự lưu riêng từng nhân vật trong ô ẩn `ui.txtQBOrder` (mặc định theo menu iAuto: Xây Dựng, Nghiên Cứu, Khuếch Trương, Thương Nghiệp, Công Trình, Kỹ Thuật, Phát Triển, Quốc Phòng).
+- Ô mới (thêm ở cuối khung, theo quy tắc 5):
+  - **"Hủy Q Bang Nguyên Liệu (Tìm / Đáp đúng)"** = ô cùng tên của iAuto.
+  - **"Tự mua đồ Q (Thương hội, Hà Sinh Tài) như iAuto"** (mặc định tích, tốn tiền; bỏ tích thì gặp Q mua đồ sẽ dừng).
+  - Ô cũ đổi chữ thành "Hủy Q Binh Môn Phái (600032)".
+- Khung cài đặt có thanh cuộn.
+
+### Lua `lua/modules/mod_q_bang.lua` (QB-2, viết lại)
+- Chạy chữ đầu tiên trong danh sách còn lượt; nhận hụt 2 lần thì coi hết lượt, sang chữ dưới (iAuto không tự chuyển).
+- Khung chung như iAuto: Done/None → về NPC chữ (trong thành bang) → tên Q (ưu tiên dòng loại 1/3/4) → loại 1 → Continue(1; Công Trình 0) → Complete(0) → nói lại → tên Q → loại 1 (Thương Nghiệp 2 lần) → Accept.
+- Từng chữ làm đúng nhánh của iAuto (bảng ở `REA/iAuto/QBang_iAuto.md` mục 3.3), gồm cả phần trước đây còn thiếu:
+  - Xây Dựng "Tìm" về NPC Nha (không đi Thương hội); dạng INFOAIM: có NPC trong 3 ô quanh điểm thì nói, không thì đánh.
+  - Công Trình "diệt … tất cả" / Kỹ Thuật "Tiêu diệt tất cả", "Thư Các" → về NPC chữ bấm hết (không đánh).
+  - Nghiên Cứu: Q kết thúc ",501", "đầu mối/manh mối" → dùng vật phẩm `TaskTools7_15`; "Tìm" có toạ độ → `TaskTools7_11`. Xây Dựng / Thương Nghiệp dùng `TaskTools7_10` (nhận theo tên icon `GetIconName`).
+  - Tìm / Đáp đúng: hủy Q (nếu tích ô hủy) hoặc lật 11 trang Thương hội (65,40 scene 224, dòng 181000/4), mua món có tên trong Q.
+  - Hà Sinh Tài (95,152 Lạc Dương): mua món `#Y..#` trong shop NPC (`EnumAction(i,"boothitem")` + `ClickAction`).
+  - Thương Nghiệp: "Thông báo", "Sổ Sách" xong khi túi có "Sổ Sách"; "Mục Dịch" → Mộc Dịch bấm hết.
+  - Quốc Phòng: Done bấm loại 2 rồi 3 (Continue 1, Complete 1); None bấm mọi dòng loại 1 rồi 3, **không** Accept; 600031 đọc toạ độ `[a,b,c]` lấy b,c (hoặc `[x,y]`) trong thành bang, tới đó dùng Tuần La Lệnh lần nữa rồi đánh; 600032 loại 10/2, 600033 loại 2, 600034 loại 10, 600044 đánh.
+  - Q thất bại (biến 0 = 2) bị hủy khi tích 1 trong 2 ô hủy (như iAuto).
+  - Phó bản riêng của Q (scene TLBB 124–155 theo iAuto) chỉ áp dụng khi đúng chữ đang làm: đánh / đi điểm / nói NPC.
+- Log: mỗi bước ghi `Q bang: QB_<chữ>_<bước>`; "Xem Q bang" in thêm `thu_tu=...`.
+- `lua/kl3d_ui_helpers.lua` `KL3DUI.NpcOptions`: thêm trường `t` = loại dòng dạng số (cột 3 của `GetNPCEventList_Item`, VD `id|6|714021|254` → 6).
+  Trước đây Q bang so loại dòng với `kind` (là chữ "id"/"text") nên **mọi lệnh bấm theo loại đều không chạy**.
+
+### Build / kiểm tra
+- GUI build bằng đúng lệnh csc của `Build_Auto.bat` (Auto đang mở nên build ra thư mục tạm rồi chép vào): OK, 0 lỗi.
+  Bản cũ đổi tên `bin\KL3DAuto.Gui.prev.exe`. Core/Bridge không đổi.
+- Lua: chưa chạy được trong game (máy này không có Lua 5.0); đã soát cân khối `function/if/for/end`, ngoặc, không dùng `#`/`%`.
+- **Chưa thử trong game.** Phần cần dò trên Kiếm Long: loại dòng (cột 3) có khớp số 1/2/3/10 của iAuto không; toạ độ NPC chữ; scene phó bản; tên icon `TaskTools7_*`; cách mua ở Thương hội (scene 224).
+
+### Sandy cần làm
+1. Tắt Auto, mở lại `bin\KL3DAuto.Gui.exe`.
+2. Tab Nhiệm vụ → + ở dòng "Q Bang hội (theo iAuto)": tick chữ, dùng ▲▼ xếp thứ tự, chọn 2 ô hủy / tự mua.
+3. Tích "Q Bang hội (theo iAuto)", chạy vài phút, gửi lại `bin\LoiDuLieu.txt` (có dòng `Q bang: ...` cho từng bước).
+
+## 28. Q bang dừng QB_DUNG_QUA_15_PHUT_CUNG_1_Q + Q đánh quái dùng module đánh quái + tự nhặt mở bọc (05/12, Sandy 11:01)
+### Chẩn đoán
+- Q kẹt: Xây Dựng (id 600038, vòng 2) "Mai Lĩnh Sơn Hoa Viên Sơn Việt Tư Tế [120,71] đã cướp Hoàng Lê Mộc ... đoạt lại", điều kiện 0/1. INFOAIM = (120,71) scene 33.
+- `bin\LoiDuLieu.txt` chỉ được ghi khi bấm menu "Xuất file lỗi" (MainForm.ExportLogFile) nên trên máy chưa có dòng 10:45–11:01; chẩn đoán từ code + ảnh sổ Q.
+- Nguyên nhân gốc: `mod_q_bang.lua` AimNpcOrFight (bản QB-2) theo iAuto "có NPC trong 3 ô quanh điểm thì nói chuyện". iAuto tách NPC (Class506.IEnumerable_0) và quái (List_1), còn `KL3D_FindNpc` của Core trả mọi `CObject_PlayerNPC` — cả quái Q "Sơn Việt Tư Tế". Auto tắt đánh, mở hội thoại với quái → không bao giờ mở → hàng đợi chờ 150×0,4 s rồi "bỏ lượt", lặp lại mãi, không đánh → 15 phút cùng nội dung Q → dừng.
+### Sửa
+- `mod_q_bang.lua`:
+  - `ModQBang.FIGHT_KEYS` (cướp, đoạt lại, tiêu diệt, đánh bại, trừng trị, giết, dạy dỗ, thu phục): Q có các chữ này → đánh luôn, không nói chuyện.
+  - Nói chuyện ở điểm 2 lần không mở được hội thoại (`st.aimTalk`, reset khi nội dung Q đổi) → coi là quái, chuyển sang đánh.
+  - `Fight`: dùng `KL3DUI.FightStep` (module đánh quái) với tâm = điểm Q, bán kính = bán kính đánh của nhân vật (`c.BanKinh`, 0 → 15). Tới bãi thì mỗi 3 s bấm vào đối tượng gần điểm Q bằng `Player:TalkToNpc(sid)` (đường bấm chuột của game: quái thì đánh) để đánh đúng mục tiêu, và `PlayerPackage:PickAllItem`.
+  - Dừng 15 phút ghi rõ chữ + id; vẫn KHÔNG tự hủy (hủy Q bang thì 15 phút không nhận lại được).
+- `MainForm.cs`: Q bang đang `..._DANH_TRAIN` → bật xoay kỹ năng F theo cấu hình đánh quái của nhân vật (SkillOnOff, SkillDelay, ô F). Trước đây chế độ module bỏ qua nhánh đánh quái nên Q bang đánh không ra kỹ năng. Ăn máu/mana, pet, tự nhặt vốn chạy chung trước nhánh module.
+- Lý do dùng Lua (quy tắc 1): Core chưa có hàm "đánh đối tượng"; `Player:TalkToNpc` là hàm game gửi CGCharDefaultEvent. Việc tiếp: dò hàm chọn mục tiêu/tấn công trong Core.
+### Tự nhặt vật phẩm
+- Mặc định ô "Tự nhặt vật phẩm" = tích (hồ sơ/nhân vật chưa có key), "Nhặt hết" và phạm vi 30 vốn là mặc định. Cấu hình đã lưu không bị ghi đè.
+- Trước đây `KL3DUI.AutoLoot` chỉ gọi `PlayerPackage:PickAllItem()` — chỉ nhặt khi bảng "Vật phẩm" đã mở; ô phạm vi 30 không được dùng. Nay: bảng chưa mở thì tìm bọc quái rơi `CTripperObject_ItemBox` trong phạm vi bằng Core `KL3D_ListTrippers`, chạy tới (AutoRunToTarget), mở bằng Core `KL3D_TripperActive` (vtable Tripper_Active của game, kiểm tra RTTI/GetType trước), rồi PickAllItem. Mỗi bọc thử tối đa 2 lần / 20 s. Đang nhặt thì FightStep trả "NHAT" và tạm dừng đánh tối đa 4 s. Log: "Tự nhặt: mở bọc => OK/BUSY/NOTFOUND...".
+- Chạy cả khi đánh quái thường và Q bang (cùng bước 5 của vòng lặp GUI).
+### Kiểm tra
+- Lua: kiểm tra cân khối (không có trình dịch Lua trên máy); cần Auto nạp lại trong game để xác nhận biên dịch.
+- GUI: csc build OK, chép vào bin (bản cũ: bin\KL3DAuto.Gui.prev.exe).
+
+### 28b. Dừng ngay khi mở lại Auto (Sandy 11:20)
+- Log: vừa "KL3DAuto Ready" đã "QB_DUNG_QUA_15_PHUT_CUNG_1_Q(XayDung id 600038)".
+- Nguyên nhân: `ModQBang.State` là biến Lua trong game, sống qua lần tắt/mở Auto; mốc `memoAt` của phiên trước (≈10:5x) vẫn còn, nội dung Q không đổi nên vừa chạy đã thấy > 15 phút.
+- Sửa `mod_q_bang.lua`: khi nạp lại module xoá `stepAt/memoAt/q`; Q bang tắt thì xoá `stepAt`; bước đầu tiên sau khi bật lại (hoặc > 30 s không chạy) đếm lại 15 phút; `Stop` xoá `memoAt/lastMemo`. Mốc 15 phút chỉ tính trong phiên đang chạy, đổi nội dung Q vẫn đếm lại.
+- `KL3DUI.Version` = "QB-3 / Q danh quai + tu nhat bo boc (05/12)" để log nạp thấy đúng bản.
+
+## 29. Kẹt map, lộ trình theo iAuto, lên/xuống ngựa cho Q bang + Khai khoáng, nhãn "Q Bang hội (demo)" (05/12, Sandy 11:30)
+### Lộ trình iAuto (src\iAuto\Class106.cs method_324 ~26627–27300, method_365/366 ~30693)
+- Khác bản đồ: (1) có vật phẩm dịch chuyển (định vị phù / thổ độn châu / địa linh châu) cho map đích thì xuống ngựa rồi dùng; (2) chưa cưỡi và có thú cưỡi thì gọi ngựa rồi THOÁT (không chạy khi đang niệm); (3) `AutoRunToTargetEx(x,y,scene)` — để game tự tìm đường liên map.
+- Cùng bản đồ: xa > ngưỡng (mặc định 20) mà chưa cưỡi thì gọi ngựa trước; rồi `AutoRunToTarget(x,y)`; có bảng "điểm sửa" (Settings/Point: toạ độ hay kẹt → toạ độ khác) và dãy điểm trung gian riêng cho vài map; đang theo sau thì `Player:StopFollow()`.
+- Tới nơi: bước có "DownRide" thì xuống ngựa (gỡ buff Ride/ThaiIcons) trước khi nói chuyện.
+### Mình khác
+- `GAutoAdapter.MoveTo` đi liên map chỉ theo cổng trong dữ liệu GAuto (BFS). Cổng sai với Kiếm Long thì cứ chạy lại đúng điểm cổng mãi → kẹt map. Kẹt chỉ gửi lại cùng lệnh, không đi vòng, không log.
+- MoveTo không lên ngựa: chỉ Khai khoáng có `RideIfFar` khi tuần tra trong map; đi xa / đổi map (Khai khoáng ra bãi, Q bang về thành, đi tới NPC, tới bãi Q) đều đi bộ.
+### Sửa
+- `gauto_adapter.lua` MoveTo:
+  - `Config.RideDist` > 0: khác bản đồ hoặc xa hơn N ô thì lên ngựa trước, đang niệm thì không ra lệnh chạy (trạng thái `LEN_NGUA`).
+  - Kẹt (đứng yên 4,5 s): log "Ket tai (x,y) map ... lan n"; lần 2–3 đi vòng 1 điểm lệch 6 ô (`DI_VONG`); trên đường cổng dữ liệu từ lần 4 nhờ auto-path liên map của game (`AUTO_PATH_GAME`, như AutoRunToTargetEx của iAuto).
+  - `Ride` ghi log "Len ngua => OK", "Xuong ngua => OK", "Len ngua => loi: ..." (hết thời gian chờ / không bấm được kỹ năng + lý do).
+- `kl3d_auto_main.lua`: Q bang và Kỹ năng sống đặt `RideDist` theo ô "Ngựa khi xa > [N]" (tab Kỹ năng sống, nhóm Khai khoáng); Thương nhân, Ác Tặc = 0 (Thương nhân vẫn đi bộ như mục 20.2).
+- `mod_q_bang.lua`: tới NPC thì xuống ngựa trước khi nói (`XUONG_NGUA`); tới bãi Q thì xuống ngựa rồi mới đánh (`DANH_XUONG_NGUA`).
+- `MainForm.cs`: nhãn ô về "Q Bang hội (demo)". Build OK, chép vào bin.
+- `KL3DUI.Version` = "QB-4 / ngua + chong ket map (05/12)".
+### Chưa làm
+- Dùng vật phẩm dịch chuyển như iAuto; bảng "điểm sửa" toạ độ hay kẹt (cần toạ độ kẹt thật của Kiếm Long từ log "Ket tai").
+
+### 29b. Log 11:35 + "chạy maps linh tinh" (Sandy 11:36)
+- Log: nạp đúng QB-4. Q bang (Xây Dựng, bãi Q map 33 Mai Lĩnh (120,71)) đi theo lộ trình dữ liệu GAuto 0 Lạc Dương -xa phu (235,322)-> 1 Tô Châu -> 30 Tây Hồ -> 32 Võ Di -> 33 Mai Lĩnh. Kẹt ở Lạc Dương (256,247) rồi (247,261) trên đường tới xa phu, 4 lần → bước "lần 4 nhờ auto-path game" (29) chạy lung tung. Không có dòng ngựa vì lý do lỗi cũ của phiên trước còn giữ trong game nên không ghi lại.
+- Sửa:
+  - `gauto_adapter.lua`: bỏ "lần 4 nhờ auto-path game"; kẹt lần 4 trên lộ trình cổng → trạng thái `KET_LO_TRINH`. Ghi log lộ trình đang dùng ("Lo trinh (du lieu GAuto): ...") và mỗi lần đổi map ("Doi map: A -> B (dich map C)"). Nạp lại thì xoá khoá ngựa/lý do lỗi cũ.
+  - `kl3d_ui_helpers.lua` FightStep: trả `LENBAI_<trạng thái MoveTo>` để Q bang biết đang kẹt lộ trình.
+  - `mod_q_bang.lua`: gặp `KET_LO_TRINH` thì dừng Q bang, log map + toạ độ kẹt; nạp lại thì xoá trạng thái log cũ.
+  - Version "QB-5 / khong chay map linh tinh (05/12)".
+- Cần Sandy: đường đúng từ Lạc Dương tới Mai Lĩnh (Sơn Hoa Viên) trong Kiếm Long, toạ độ xa phu Lạc Dương.
+
+## 30. Đi liên map tự làm (Core.dll + Tiên Nhân Chỉ Lộ + NPC dịch chuyển) — bước 1: dò dữ liệu (05/12, Sandy 14:45)
+- Sandy: "Sử dụng map. Core.dll và mình tự làm 1 hàm đi sang các map, dựa trên tiên nhân chỉ lộ và các npc di chuyển".
+- `kl3d_auto_main.lua`: thêm `KL3DAuto.MapProbe()` CHỈ ĐỌC, chạy 1 lần mỗi lần nạp (`_mapProbeVer`), ghi `%TEMP%\kl3d_map_probe.txt` + dump bytecode các hàm giao diện bản đồ (`%TEMP%\kl3d_dump_*.luac`).
+- Kết quả:
+  - `GetCurrentSceneNameById(id)` trả tên ~640 scene; số scene Kiếm Long trùng TLBB (0 Lạc Dương, 1 Tô Châu, 2 Đại Lý, 30 Tây Hồ, 32 Võ Di, 33 Mai Lĩnh, 158 Thánh Thú Sơn…).
+  - Giao diện tìm đường của game: `AutoSearch_*` = ô nhập x,y; `SceneMap_GotoDirectly` = `AutoRunToTarget` trong map; `LargeMap` chỉ xem. Không có hàm đi liên map (không có `AutoRunToTargetEx`). `GetAutoSearchScene*` không có ở toàn cục.
+  - Không thấy giao diện/hàm tên "Tiên Nhân Chỉ Lộ" → nhiều khả năng là NPC; đã hỏi Sandy chỗ đứng + hội thoại.
+- Core (`dllmain.cpp`): thêm `KL3D_ListNpcs()` ("sid,x,y,tên;…" mọi CObject_PlayerNPC trong map) và `KL3D_ListTransports()` ("sid,x,y;…" mọi `CTripperObject_Transport`, vtable dò RTTI, không thấy thì trả rỗng + lý do). Chỉ đọc bảng đối tượng. Build OK, chép `bin\KL3DAuto.Core.dll` (bản cũ `KL3DAuto.Core.prev.dll`); **có hiệu lực sau khi tắt/mở lại game**.
+- Bước sau (chờ Sandy cho thông tin Tiên Nhân Chỉ Lộ): bảng đồ thị map Kiếm Long, hàm đi liên map, chế độ "Ghi lộ trình", nối Q bang + Khai khoáng.
+
+## 30b. Dữ liệu "Tiên nhân chỉ lộ" = sơ đồ map của game (05/12, Sandy 15:00)
+- Sandy: "Xem dữ liệu đằng sau cái này, xem có liên quan giữa các map không để xây dựng sơ đồ rồi tiêm vào đi thẳng tới luôn, để ý cả map thế giới nữa".
+- Cửa sổ Tiên nhân chỉ lộ (AutoSearch) lấy dữ liệu từ `DataPool:GetAutoSearch*` (gọi kiểu phương thức `DataPool:…`):
+  - `GetAutoSearchSceneStartEnd(sceneId)` → (đầu, cuối) chỉ số dòng của scene.
+  - `GetAutoSearchSceneItem(sceneId, j)` (j từ 1) → (idx, x, y, tên, phụ, loại, ưu tiên, ?). Dòng "Bản đồ: X" loại "Vận chuyển" = cổng sang map X.
+  - Có cho MỌI scene, không chỉ map đang đứng → dựng được đồ thị toàn bộ.
+- Bản đồ thế giới (LargeMap / `MetaTable_Control_WorldMapWindow.InitWorldMap/UpdateWorldMap`) là control C++, Lua chỉ bật/tắt; không lộ quan hệ giữa các map.
+- `kl3d_auto_main.lua`: thêm `KL3DAuto.MapGraphDump()` CHỈ ĐỌC (`_mapProbeVer` = 5), ghi `%TEMP%\kl_map_graph_raw.txt`.
+- Lỗi lần 1: chuỗi `"\n"` bị script sửa thành xuống dòng thật nên `kl3d_auto_main.lua` không biên dịch được từ 14:53; bản đang chạy trong game vẫn là bản 14:50. Đã sửa bằng `string.char(10)`. Thêm `strchk.py` để dò chuỗi bị xuống dòng.
+- Kết quả xuất lúc 17:39 (Sandy bấm "Hướng nào?"): 128 scene có dữ liệu, 2374 dòng; bản thô ở `bin\kl_map_graph_raw.txt`.
+
+## 31. Sơ đồ map Kiếm Long + đi thẳng liên map theo Tiên nhân chỉ lộ (05/12, Sandy 17:23)
+- Sandy: "Hãy dựng sơ đồ và báo số map, số cổng, kèm cách đi thẳng tới map, để phục vụ những task vụ cần di chuyển".
+- `lua/kl_map_graph.lua` (sinh tự động từ dữ liệu game):
+  - `KLMapGraph.Scenes`: tên scene.
+  - `KLMapGraph.Known`: 55 scene thế giới có dữ liệu.
+  - `KLMapGraph.Gates`: 102 cổng có hướng, mỗi cổng ghi scene, x, y, scene đích, nối 67 scene.
+  - `KLMapGraph.Npcs`: 27 NPC vận chuyển, chưa biết đích nên chưa dùng.
+  - Bản cho người đọc ở `REA/KiemLong/SoDoMap.md`.
+- `gauto_adapter.lua`:
+  - `Config.UseKLGraph` và hàm `GAutoAdapter.GetEdges()`. Khi bật: BFS theo cổng Tiên nhân chỉ lộ. GAuto chỉ bổ sung cổng NPC (vào thành bang) và cạnh của scene mà Tiên nhân chỉ lộ không có.
+  - Log khi đổi hop: "Di map: A -> B qua cong (x,y)". Log "Lo trinh (so do Tien nhan chi lo)".
+  - Đổi map sai dự tính thì cảnh báo rồi BFS lại.
+  - Tới cổng thì bước hẳn vào điểm cổng. Kẹt lần 4 thì trả `KET_LO_TRINH`.
+  - Không có đường thì trả `KET_LO_TRINH_KHONG_CO_DUONG`, đứng yên, không nhờ auto-path game.
+- `kl3d_auto_main.lua`:
+  - Q bang và Kỹ năng sống (Khai khoáng, Hái dược, Trồng trọt) bật `UseKLGraph`. Thương nhân và Ác tặc giữ dữ liệu GAuto.
+  - Tắt tự xuất lại dữ liệu; muốn xuất lại thì đặt `KL3DAuto.DumpMapGraphNow = true`.
+- `MainForm.cs`: nạp thêm `kl_map_graph.lua` sau `gauto_specs_data.lua`. Đã build và chép `bin\KL3DAuto.Gui.exe`; bản cũ đổi tên thành `KL3DAuto.Gui.prev.exe`. **Cần tắt/mở lại Auto** để nạp sơ đồ; chưa mở lại thì vẫn chạy theo dữ liệu GAuto như cũ.
+- Chưa làm: tìm đích của xa phu/NPC vận chuyển (mở hội thoại, đọc dòng, lưu cache).

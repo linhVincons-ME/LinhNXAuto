@@ -1,0 +1,2503 @@
+#S|0|LÕc Dß½ng|0|146
+0|LÕc Dß½ng|1|33|130|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+0|LÕc Dß½ng|2|159|287|Bän ð°: Tung S½n||V§n chuy¬n|99|2
+0|LÕc Dß½ng|3|286|129|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+0|LÕc Dß½ng|4|59|83|A TØ|Nhi®m vø k¸ch tình||7|5
+0|LÕc Dß½ng|5|160|134|Châu Thi®n Sß|Ðào Lý Thiên HÕ |NV|7|5
+0|LÕc Dß½ng|6|234|140|Ngô ThØ Nhân|Bát Phß½ng Lai Khách|NV|7|5
+0|LÕc Dß½ng|7|118|184|L§p Ph°n|HÕo Ng÷c Næ Hi®p|NV|7|5
+0|LÕc Dß½ng|8|252|62|B¯c H¯i KÏ||NV|7|5
+0|LÕc Dß½ng|9|113|75|Ba Thiên ThÕch|||7|5
+0|LÕc Dß½ng|10|175|104|Khâu Bích Ð£c|Ái Th¥n|Ái Th¥n|7|5
+0|LÕc Dß½ng|11|136|164|BÕch Manh Sinh|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+0|LÕc Dß½ng|12|136|169|BÕch Dînh Minh|ÐÕi sß dßþc lý h÷c| Dßþc lý |5|4
+0|LÕc Dß½ng|13|133|164|BÕch Dînh Trung|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+0|LÕc Dß½ng|14|253|111|Bäo Châu|||7|5
+0|LÕc Dß½ng|15|122|74|B¡c Ði«u Trung Th¡ng|||7|5
+0|LÕc Dß½ng|16|90|208|T¤t Thång|||7|5
+0|LÕc Dß½ng|17|158|32|Sái Bi®n|Bang hµi ð°ng minh|Ð°ng minh|5|4
+0|LÕc Dß½ng|18|125|97|Thái Bính Th¥n|||7|5
+0|LÕc Dß½ng|19|126|96|Thái Kinh|||7|5
+0|LÕc Dß½ng|20|144|68|Tr¥n Phu Chi|Danh xßng kªt bái|Kªt bái|5|4
+0|LÕc Dß½ng|21|238|152|Tr¥n Th÷ Ðình|||7|5
+0|LÕc Dß½ng|22|83|149|Tr¥n tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+0|LÕc Dß½ng|23|172|90|Tr¥n Vînh Nhân|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+0|LÕc Dß½ng|24|98|205|Trình An|||7|5
+0|LÕc Dß½ng|25|88|205|Trình HÕo|||7|5
+0|LÕc Dß½ng|26|85|208|Trình Di|||7|5
+0|LÕc Dß½ng|27|83|155|ChØ tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+0|LÕc Dß½ng|28|220|200|Xuân Nhi|||7|5
+0|LÕc Dß½ng|29|230|176|Ð½n Chính|||7|5
+0|LÕc Dß½ng|30|177|176|Ð±ng Xß½ng|Ti¬u nh¸ cüa ti®m trang sÑc|Trang sÑc|6|3
+0|LÕc Dß½ng|31|158|181|Ðông Ðông|GØi bán vàng và nguyên bäo|GØi bán |5|4
+0|LÕc Dß½ng|32|255|134|Ð§u Ngô Ð°ng|Giang h° du y|Khôi phøc|5|4
+0|LÕc Dß½ng|33|140|95|PhÕm Thu¥n Nhân|Quän lý bang hµi|Bang hµi|5|2
+0|LÕc Dß½ng|34|138|140|PhÕm Th¯ng|TØu ðiªm lão bän|Thñc ph¦m|6|3
+0|LÕc Dß½ng|35|142|113|PhÕm Di Thành|SÑ giä ð±i tên|Ð±i tên|5|4
+0|LÕc Dß½ng|36|209|152|Phong H° TØ|Sß phø vû khí trang b¸|Cß¶ng hóa|5|4
+0|LÕc Dß½ng|37|87|155|Phùng tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+0|LÕc Dß½ng|38|155|174|Phùng Ðào Thiªt|ÐÕi sß gia công nguyên li®u|Gia công|5|4
+0|LÕc Dß½ng|39|193|172|Phù Mçn Chi|ÐÕi sß may vá|C¡t may|5|4
+0|LÕc Dß½ng|40|84|116|Cái Thiên Minh|||7|5
+0|LÕc Dß½ng|41|198|58|Cao C¥u|||7|5
+0|LÕc Dß½ng|42|110|162|Cung Thái L®|Âm Kim Bäo Sß½ng sÑ giä|Ð±i|5|4
+0|LÕc Dß½ng|43|268|46|Quan Hán Th÷|Xóa nhân v§t|Xóa nhân v§t|5|4
+0|LÕc Dß½ng|44|162|237|Quan Th¡ng|||7|5
+0|LÕc Dß½ng|45|175|64|Quách Thiên Tín|||7|5
+0|LÕc Dß½ng|46|161|244|Hàn Ngân Di®p|Giang h° du y|Khôi phøc|5|4
+0|LÕc Dß½ng|47|248|129|Hà Linh Chi|Thþ nhuµm tóc|Nhuµm tóc|5|4
+0|LÕc Dß½ng|48|95|152|Hà Sinh Tài|Thß½ng nhân nguyên li®u|NL|6|3
+0|LÕc Dß½ng|49|255|106|Hà Sinh Phú|Thß½ng nhân nguyên li®u|NL|6|3
+0|LÕc Dß½ng|50|113|63|Hách Liên Thiªt Thø|||7|5
+0|LÕc Dß½ng|51|46|61|Hoa Tiên|||7|5
+0|LÕc Dß½ng|52|232|181|Hoài Bính|||7|5
+0|LÕc Dß½ng|53|81|117|C± Uy Tín|||7|5
+0|LÕc Dß½ng|54|179|177|Giä Tác Trân|Trang sÑc ðiªm chß·ng qu¥y|Trang sÑc|6|3
+0|LÕc Dß½ng|55|127|154|Khß½ng Lý|TØu ðiªm lão bän|Thñc ph¦m|6|3
+0|LÕc Dß½ng|56|207|184|Khß½ng Ngß|Hu¤n luy®n kÛ nång câu cá| Câu cá |5|4
+0|LÕc Dß½ng|57|205|172|Kim Løc Gia|Ti«n trang tiªp Ñng sÑ|Ti«n trang|5|2
+0|LÕc Dß½ng|58|109|73|Kim Tä Hoán|||7|5
+0|LÕc Dß½ng|59|230|215|Khang Mçn|||7|5
+0|LÕc Dß½ng|60|65|134|Kha Bách Nhân|Giang h° du y|Khôi phøc|5|4
+0|LÕc Dß½ng|61|265|44|Kh±ng Tông Uyên|Xóa bö v§t ph¦m nhi®m vø|Xóa v§t ph¦m|5|4
+0|LÕc Dß½ng|62|63|147|Lang phu nhân|Chu bäo thß½ng nhân|Bäo thÕch|6|3
+0|LÕc Dß½ng|63|256|139|Lôi Hoành|||7|5
+0|LÕc Dß½ng|64|134|152|Lý ÐÕi ChuÖ|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+0|LÕc Dß½ng|65|249|111|Lý ma ma|||7|5
+0|LÕc Dß½ng|66|253|112|Lý Sß Sß|||7|5
+0|LÕc Dß½ng|67|212|156|Lâm Kim Long|Ti¬u nh¸ cüa ti®m vû khí|Vû khí|6|3
+0|LÕc Dß½ng|68|157|35|Lßu Quang Thª|||7|5
+0|LÕc Dß½ng|69|150|90|Lßu Ki®n Minh|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+0|LÕc Dß½ng|70|219|262|Lßu Di®c Nông|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+0|LÕc Dß½ng|71|199|57|Li­u Phúc Sinh|||7|5
+0|LÕc Dß½ng|72|100|170|Long Bá Thiên|Khôi phøc khí huyªt|Khôi phøc|5|4
+0|LÕc Dß½ng|73|60|146|Long Tam Thiªu|Sß phø kÛ nång công ngh®| Công ngh® |5|4
+0|LÕc Dß½ng|74|109|210|Lã Hu® Khanh|||7|5
+0|LÕc Dß½ng|75|112|64|N² Nhi Häi|||7|5
+0|LÕc Dß½ng|76|174|33|Bùi Tuyên|||7|5
+0|LÕc Dß½ng|77|177|184|Bành Hoài Ng÷c|Bäo ThÕch công tßþng|Bäo thÕch|5|4
+0|LÕc Dß½ng|78|112|72|Phác Minh Thi®n|||7|5
+0|LÕc Dß½ng|79|132|154|Tß¶ng V|ÐÕi sß dßÞng sinh h÷c|DßÞng sinh|5|4
+0|LÕc Dß½ng|80|230|156|Ki«u Phúc Th¸nh|CØu Châu thß½ng hµi lão bän|Thß½ng ðiªm|6|3
+0|LÕc Dß½ng|81|225|152|Ki«u Thanh Th¸nh|||7|5
+0|LÕc Dß½ng|82|175|115|Ki«u Trí Quäng|LÕc Dß½ng thß½ng nhân|Bào thß½ng|6|3
+0|LÕc Dß½ng|83|136|185|Khâu Hành LÕc|Nhi®m vø ðßa thß|Ðßa thß|7|5
+0|LÕc Dß½ng|84|128|98|C¥u Hßng|||7|5
+0|LÕc Dß½ng|85|254|146|Nhuª Phúc Tß¶ng|Chß·ng quÛ ti®m tÕp hóa|TÕp hóa|6|3
+0|LÕc Dß½ng|86|208|213|Thß ð°ng|||7|5
+0|LÕc Dß½ng|87|207|212|Tß Mã Quang|Nhi®m vø anh hùng||7|5
+0|LÕc Dß½ng|88|162|34|Tô Triªt|||7|5
+0|LÕc Dß½ng|89|180|213|Ðàm Công|||7|5
+0|LÕc Dß½ng|90|179|212|Ðàm Bà|||7|5
+0|LÕc Dß½ng|91|180|185|Ðào Ð¡c Bäo|Ti¬u nh¸ cüa ti®m qu¥n áo|Phøc sÑc|6|3
+0|LÕc Dß½ng|92|121|73|Ð¢ng Nguyên Tá Vi|||7|5
+0|LÕc Dß½ng|93|136|180|Ði«n Kiêu Minh|Mua thú cßÞi tân thü|KÜ|6|3
+0|LÕc Dß½ng|94|159|181|Ðinh Ðinh|GØi bán vàng và nguyên bäo|GØi bán |5|4
+0|LÕc Dß½ng|95|204|57|Ð°ng Quán|Giäi túc c¥u liêm phóng sÑ|Túc C¥u|5|2
+0|LÕc Dß½ng|96|230|129|Uông HÕn|CØu Châu thß½ng hµi v§n chuy¬n|V§n chuy¬n|5|1
+0|LÕc Dß½ng|97|120|196|Xa Truy«n Nghîa|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+0|LÕc Dß½ng|98|213|160|Vß½ng ÐÑc Phúc|Ðúc kiªm sß phø| ðúc khuôn |5|4
+0|LÕc Dß½ng|99|210|154|Vß½ng ÐÑc Quý|ÐÕi ðß½ng gia cüa ti®m vû khí|Vû khí|6|3
+0|LÕc Dß½ng|100|271|88|Vß½ng Tích Tân|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+0|LÕc Dß½ng|101|212|151|Tiªt Ð°ng ChuÏ|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+0|LÕc Dß½ng|102|250|106|V® tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+0|LÕc Dß½ng|103|139|182|Ngô ÐÑc Xß½ng|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+0|LÕc Dß½ng|104|89|111|Ngû Ðinh|Thß½ng nhân d¸ch dung|D¸ch dung|6|3
+0|LÕc Dß½ng|105|120|63|Võ Ði«n Tín Xß½ng|||7|5
+0|LÕc Dß½ng|106|177|94|HÖ Lai LÕc|Ngß¶i quän lý kªt hôn tu¥n du|Hôn Khánh|5|4
+0|LÕc Dß½ng|107|155|107|HÕ H¥u Nhân|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+0|LÕc Dß½ng|108|262|53|Châu Nhiên|Ngß¶i d¸ch chuy¬n ðªn chiªn trß¶ng|Chinh Thäo|5|2
+0|LÕc Dß½ng|109|280|141|Thôi Vi|Ngß¶i khôi phøc biªn thân chiªn trß¶ng|Biªn thân|5|2
+0|LÕc Dß½ng|110|110|52|Tiêu Phøng Tiên|||7|5
+0|LÕc Dß½ng|111|210|201|T× Kinh Lôi|||7|5
+0|LÕc Dß½ng|112|120|169|Nghiêm Bách Thäo|Hái dßþc ðÕi sß| Hái dßþc |5|4
+0|LÕc Dß½ng|113|252|130|Nhan Nhß Ng÷c|Sß phø thay ð±i dung mÕo|Thay ð±i dung mÕo|5|4
+0|LÕc Dß½ng|114|112|202|Yªn Thành|Ám Khí ÐÕi Sß|Ám Khí|5|4
+0|LÕc Dß½ng|115|250|129|Yªn Nhß Tuyªt|Quán phát sß phø|Quän lý ki¬u tóc|5|4
+0|LÕc Dß½ng|116|107|203|Dß½ng Th¶i|||7|5
+0|LÕc Dß½ng|117|79|152|Dß½ng Hy Bình|||7|5
+0|LÕc Dß½ng|118|234|69|Dß½ng Tranh|||7|5
+0|LÕc Dß½ng|119|118|62|Gia Lu§t ÐÕi ThÕch|||7|5
+0|LÕc Dß½ng|120|77|54|Nghi®p Phàn|||7|5
+0|LÕc Dß½ng|121|75|70|Nghi®p Không|||7|5
+0|LÕc Dß½ng|122|106|200|Du Tác|||7|5
+0|LÕc Dß½ng|123|57|82|Du Thän Chi|||7|5
+0|LÕc Dß½ng|124|160|101|Vu CØu Liên|Tung S½n phong thi«n ðài|CÕnh KÜ|5|4
+0|LÕc Dß½ng|125|47|62|Nguy®t Lão|Ðång kí kªt hôn|Kªt bái phu thê|5|4
+0|LÕc Dß½ng|126|182|155|Vân Hàm Nhi|Ngß¶i v§n chuy¬n Huy«n Vû Ðäo|Huy«n vû|5|2
+0|LÕc Dß½ng|127|182|157|Vân Diêu Diêu|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+0|LÕc Dß½ng|128|172|141|Vân Thanh Thanh|Trân thú døng ph¦m thß½ng nhân|Thú|6|3
+0|LÕc Dß½ng|129|67|126|Trß½ng Bá Trí|||7|5
+0|LÕc Dß½ng|130|200|61|Trß½ng Tu¤n|||7|5
+0|LÕc Dß½ng|131|137|164|Trß½ng Minh Cänh|ÐÕi sß chª duþc| Chª dßþc |5|4
+0|LÕc Dß½ng|132|200|103|Chß½ng Ðôn|Ð±i danh xßng Bình T£c|Bình t£c|5|4
+0|LÕc Dß½ng|133|150|114|Tri®u Bán ThuÖ|Chß½ng trình l­ hµi ðêm xuân|Ðêm xuân|5|4
+0|LÕc Dß½ng|134|228|175|Tri®u Minh Thành|LÕc Dß½ng Tào v§n sÑ|V§n chuy¬n|5|4
+0|LÕc Dß½ng|135|86|89|Tri®u Ti«n Tôn|||7|5
+0|LÕc Dß½ng|136|182|183|Chân Duy Tß|Phòng sÑc ðiªm lão bän|Phøc sÑc|6|3
+0|LÕc Dß½ng|137|77|72|Trí Quang ÐÕi Sß|||7|5
+0|LÕc Dß½ng|138|79|52|Trí Thanh ÐÕi Sß|||7|5
+0|LÕc Dß½ng|139|245|96|Châu Bang NgÕn|||7|5
+0|LÕc Dß½ng|140|63|131|Chu Ð°ng|||7|5
+0|LÕc Dß½ng|141|194|180|Gia Cát Kh±ng Minh|||7|5
+0|LÕc Dß½ng|142|112|51|Tông Ca Ban|||7|5
+0|LÕc Dß½ng|143|120|54|Tông Ca ÐÕt|||7|5
+0|LÕc Dß½ng|144|121|55|Tông Tán|||7|5
+0|LÕc Dß½ng|145|144|116|Quách Bäo Toàn|Tuyên truy«n an toàn|An toàn|5|3
+0|LÕc Dß½ng|146|246|129|Y Thiên Thái|Th¶i Trang ÐÕi Sß|Th¶i trang|5|3
+0|LÕc Dß½ng|147|220|170|Trß½ng Hàng Long|Ðiêu Vån ÐÕi Sß|Ðiêu Vån|5|3
+#S|1|Tô Châu|147|247
+1|Tô Châu|148|32|162|Bän ð°: Kính H°||V§n chuy¬n|99|2
+1|Tô Châu|149|181|33|Bän ð°: Thái H°||V§n chuy¬n|99|2
+1|Tô Châu|150|182|287|Bän ð°: Tây H°||V§n chuy¬n|99|2
+1|Tô Châu|151|128|74|A Bích|Nhi®m vø k¸ch tình||7|5
+1|Tô Châu|152|87|140|Ngäi H±|||7|5
+1|Tô Châu|153|115|71|Bao B¤t Ð°ng|||7|5
+1|Tô Châu|154|190|168|Bao Thª Vinh|PhÕn ðiªm lão bän|Thñc ph¦m|6|3
+1|Tô Châu|155|95|181|H¥u bàn Tào|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+1|Tô Châu|156|96|79|Tri«u B± Chi|||7|5
+1|Tô Châu|157|131|230|Tr¥n Quý Thß¶ng|||7|5
+1|Tô Châu|158|183|263|Trình Vi­n Chí|Giang h° du y|Khôi phøc|5|4
+1|Tô Châu|159|265|127|S· Di­n|||7|5
+1|Tô Châu|160|239|128|Ð£ng M§u|Ông chü d¸ch trÕm Thiªt Tßþng Ph¯|V§n chuy¬n|5|1
+1|Tô Châu|161|132|70|Ð£ng Bách Xuyên|||7|5
+1|Tô Châu|162|111|133|PhÕm ÐÕi Thành|Bäo ThÕch thß½ng nhân|Bäo thÕch|6|3
+1|Tô Châu|163|127|74|Phong Ba Ác|||7|5
+1|Tô Châu|164|133|70|Công Dã Càn|||7|5
+1|Tô Châu|165|96|75|HÕ Chú|||7|5
+1|Tô Châu|166|244|215|Hô Diên Báo|Nhi®m vø ThuÖ lao|ThuÖ lao|7|5
+1|Tô Châu|167|99|155|H° Ph°n|Dßþc ph¦m thß½ng nhân|Bán thu¯c|6|3
+1|Tô Châu|168|251|108|Hoa Kiªm Vû|Nhi®m vø liên hoàn phó bän|Liên hoàn|5|4
+1|Tô Châu|169|186|182|Lß½ng ÐÕo Sî|Tr÷ng HÕ|Tr÷ng HÕ|5|4
+1|Tô Châu|170|88|181|H¥u bàn Hoa|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+1|Tô Châu|171|238|77|Tß·ng Bình|ÐÕi sß kÛ nång câu cá| Câu cá |5|4
+1|Tô Châu|172|98|181|H¥u bàn Kh±ng|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+1|Tô Châu|173|81|267|Lão C¯|||7|5
+1|Tô Châu|174|111|160|Lý Th×a Phong|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+1|Tô Châu|175|240|158|Xa Truy«n An|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+1|Tô Châu|176|191|94|Lý LÕc Thi|Thi®n ác tr¸ thß½ng nhân|Thi®n Ác|6|3
+1|Tô Châu|177|224|184|PhÕm Thu¥n Tuý|Ngß¶i d¸ch chuy¬n bang hµi|Bang hµi|5|2
+1|Tô Châu|178|169|138|Lß½ng Sß Thành|Quan phø trách ngñ tÑ v§t ph¦m|Ngñ TÑ|5|4
+1|Tô Châu|179|178|129|Lâm Tri«u Hùng|Hàn Ng÷c C¯c d¸ch chuy¬n sÑ|Hàn Ng÷c|5|2
+1|Tô Châu|180|64|200|Lâm Hoà T¸nh|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+1|Tô Châu|181|123|112|Li­u Kim Thi«m|||7|5
+1|Tô Châu|182|239|101|Vi ðÕi thúc|Biªn ðá thành vàng|Ði¬m Kim|5|2
+1|Tô Châu|183|130|230|Li­u Nguy®t H°ng|ÐÕi sÑ rút thåm may m¡n|Rút thåm|5|2
+1|Tô Châu|184|234|78|Løc Sî Tranh|Tô Châu Tào v§n sÑ|V§n chuy¬n|5|4
+1|Tô Châu|185|129|76|Mµ Dung Phøc|Nhi®m vø k¸ch tình||7|5
+1|Tô Châu|186|87|80|Âu Dß½ng Tu|||7|5
+1|Tô Châu|187|266|140|Âu Dã TØ|Sß phø vû khí trang b¸|Cß¶ng hóa|5|4
+1|Tô Châu|188|266|143|Âu Tr¸ Vu|Th¥n Khí Luy®n H°n Sß|Luy®n h°n|5|4
+1|Tô Châu|189|268|213|Phan Tu¤n|N½i ðång kí quyªt ð¤u|Quyªt ð¤u|5|4
+1|Tô Châu|190|106|111|Bàng An Th¶i|ÐÕi sß chª duþc| Chª dßþc |5|4
+1|Tô Châu|191|106|114|Bàng Song|||7|5
+1|Tô Châu|192|85|162|Bình Sa NhÕn|Giang h° du y|Khôi phøc|5|4
+1|Tô Châu|193|62|162|Ti«n Hoành Vû|Nhi®m vø liên hoàn phó bän|Liên hoàn|5|4
+1|Tô Châu|194|164|80|Th¦m Trình|Quan viên lînh g¤p ðôi kinh nghi®m|Lînh song|5|4
+1|Tô Châu|195|193|138|Tô Kiªm Lînh|SÑ giä Hoa S½n Lu§n Kiªm|Lu§n kiªm|5|4
+1|Tô Châu|196|97|204|Tô ThÑc|||7|5
+1|Tô Châu|197|194|128|Tô Song|Thß½ng nhân cüa Tô Châu|Bào thß½ng|6|3
+1|Tô Châu|198|173|130|TuÏ Báo Minh|Báo danh ðÕi hµi tï võ|Tï võ|5|4
+1|Tô Châu|199|114|72|Tôn S½n|||7|5
+1|Tô Châu|200|128|173|Tôn TØ Vû|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+1|Tô Châu|201|267|116|Vß½ng An ThÕch|||7|5
+1|Tô Châu|202|94|177|Vß½ng phu nhân|Dây nhi®m vø|NV|5|4
+1|Tô Châu|203|264|126|Vß½ng Khuê|||7|5
+1|Tô Châu|204|106|109|Vß½ng Th¦m Chi|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+1|Tô Châu|205|94|206|NguÜ Hán Tân|||7|5
+1|Tô Châu|206|224|226|NguÜ Chân|||7|5
+1|Tô Châu|207|168|168|Vån NgÕn Bác|Bách Biªn Ki¬m Ph±|Biªn thân|5|5
+1|Tô Châu|208|127|133|Ngô Gi¾i|Nhi®m vø ðä ð°|Ðä ð°|7|5
+1|Tô Châu|209|187|129|HÕ ToÕi Lß½ng|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+1|Tô Châu|210|96|127|Ti¬u Cao||Ph¯i Phß½ng|6|3
+1|Tô Châu|211|109|135|TÕ Thßþng|||7|5
+1|Tô Châu|212|255|151|Tiªt Phi|Thþ sØa chæa trang b¸ cao c¤p|SØa chæa|5|4
+1|Tô Châu|213|251|151|Tiªt Chúc|ÐÕi sß luy®n kim| ðúc khuôn |5|4
+1|Tô Châu|214|200|83|Tuyªt Trúc Liên|Thanh tr× sát khí|Thanh tâm|5|4
+1|Tô Châu|215|91|181|H¥u bàn Nghiêm|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+1|Tô Châu|216|270|131|Lß½ng Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+1|Tô Châu|217|96|86|Nhan Tra Tán|||7|5
+1|Tô Châu|218|211|80|Dß Hoá Long|ÐÕi sß may vá|C¡t may|5|4
+1|Tô Châu|219|96|89|Vû M£c|||7|5
+1|Tô Châu|220|187|147|Vu Thiên Thiên|Túc c¥u ð£c sÑ|Túc C¥u|5|2
+1|Tô Châu|221|192|148|NhÕc Thß¶ng Viên|||7|5
+1|Tô Châu|222|87|142|Vân Phi Phi|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+1|Tô Châu|223|88|76|T¢ng Cüng|||7|5
+1|Tô Châu|224|109|130|T¢ng Tam Tïnh|ÐÕi sß mÛ ngh®| Công ngh® |5|4
+1|Tô Châu|225|90|177|Trß½ng Tiªn Bäo|Thß½ng nhân nguyên li®u nguyên bäo|NL|6|3
+1|Tô Châu|226|96|83|Trß½ng L²i|||7|5
+1|Tô Châu|227|267|210|Trß½ng Thø M§u|||7|5
+1|Tô Châu|228|259|132|Trß½ng Ti¬u Hà|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+1|Tô Châu|229|251|130|Trß½ng Ti¬u Tuy«n|Vû khí ðiªm lão bän|Vû khí|6|3
+1|Tô Châu|230|174|147|Trß½ng D¸ch Qu¯c|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+1|Tô Châu|231|173|179|Trß½ng TrÕch Ðoan|||7|5
+1|Tô Châu|232|234|227|Tr¸nh Thiên Th÷|||7|5
+1|Tô Châu|233|189|173|Trí Hoá|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+1|Tô Châu|234|124|113|Châu Ðôn Di|||7|5
+1|Tô Châu|235|160|72|Chu Ðan Th¥n|||7|5
+1|Tô Châu|236|181|74|H¥u bàn Chu|Giang h° du y|Khôi phøc|5|4
+1|Tô Châu|237|270|150|Châu Phong|Sß phø chª tÕo|Chª tÕo|5|4
+1|Tô Châu|238|237|168|Chúc Tam Ni®m|Thþ buôn nguyên v§t li®u|NL|6|3
+1|Tô Châu|239|217|88|Tä Quý Cao|Phòng cø ðiªm chß·ng qu¥y|Phøc sÑc|6|3
+1|Tô Châu|240|129|213|Tä Ð°ng|LÕc thi®n sÑ giä|Thiên t¥m|7|2
+1|Tô Châu|241|91|84|Thánh hoä ðàn|||7|2
+1|Tô Châu|242|217|81|Tä Vô Song|Thþ buôn ð° trang sÑc|Trang sÑc|6|3
+1|Tô Châu|243|87|143|Vân Tß Nhi|Ngß¶i v§n chuy¬n Huy«n Vû Ðäo|Huy«n vû|5|2
+1|Tô Châu|244|248|184|Vân San San|Trang B¸ Trân Thú|Thú Giáp|5|3
+1|Tô Châu|245|251|184|Vân Tuyªt Nhi|Trang B¸ Trân Thú|Thú Giáp|5|3
+1|Tô Châu|246|97|121|Phan Tinh Tinh|Phø bän TÑ Tuy®t Trang|TÑ Tuy®t|7|4
+1|Tô Châu|247|141|88|An Dî Hiên|Công chúa hÕnh phúc|Công chúa|5|3
+1|Tô Châu|248|230|152|Ngøy Tam Gia|T¯ Duyên T×|NV|5|3
+#S|2|ÐÕi Lý|248|365
+2|ÐÕi Lý|249|159|287|Bän ð°: Nhî Häi||V§n chuy¬n|99|2
+2|ÐÕi Lý|250|31|151|Bän ð°: Kiªm Các||V§n chuy¬n|99|2
+2|ÐÕi Lý|251|288|151|Bän ð°: Vô Lßþng S½n||V§n chuy¬n|99|2
+2|ÐÕi Lý|252|160|157|Tri«u Thiên Sß|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|2
+2|ÐÕi Lý|253|182|118|PhÕm Thu¥n L­|Ngß¶i d¸ch chuy¬n bang hµi|Bang hµi|5|2
+2|ÐÕi Lý|254|182|141|H°ng ÐÕi Quý|Quan viên lînh g¤p ðôi kinh nghi®m|Lînh song|5|4
+2|ÐÕi Lý|255|274|95|Lßu Tr÷ng Phü|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+2|ÐÕi Lý|256|178|133|BÕch Sùng Nghîa|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+2|ÐÕi Lý|257|278|152|BÕch Tri¬n Nguyên|Giang h° du y|Khôi phøc|5|4
+2|ÐÕi Lý|258|163|139|Trình Thanh Sß½ng|Thiên S½n phái tiªp dçn sÑ|Thiên S½n|5|2
+2|ÐÕi Lý|259|235|228|S½ Kích Bình|Thß½ng nhân giám ð¸nh bùa|Giám ð¸nh|6|3
+2|ÐÕi Lý|260|58|38|ChØ VÕn Lý|||7|5
+2|ÐÕi Lý|261|90|72|Thôi Bách Tuy«n|||7|5
+2|ÐÕi Lý|262|241|137|Thôi Phùng CØu|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+2|ÐÕi Lý|263|250|103|Xa Truy«n Chí|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+2|ÐÕi Lý|264|163|129|Ðàm Ðài TØ Vû|Tiêu Diêu phái tiªp dçn môn hÕ|Tiêu Diêu|5|2
+2|ÐÕi Lý|265|49|56|Ðao BÕch Phøng|||7|5
+2|ÐÕi Lý|266|158|164|Ð² ÐÕi Säng|SÑ giä Tài phúc|Tài phú|5|4
+2|ÐÕi Lý|267|117|157|Ð² TØ Phi|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+2|ÐÕi Lý|268|110|159|Ð² T× Ð¢ng|TØu ðiªm lão bän|Thñc ph¦m|6|3
+2|ÐÕi Lý|269|215|284|Ðoàn Diên Khánh|Nhi®m vø k¸ch tình||7|5
+2|ÐÕi Lý|270|63|36|Ðoàn Chính Thu¥n|ÐÕi Lý Tr¤n Nam Vß½ng||7|5
+2|ÐÕi Lý|271|60|39|Ðoàn Chính Minh|ÐÕi Lý Hoàng Ðª||7|5
+2|ÐÕi Lý|272|163|41|PhÕm Hoa|||7|5
+2|ÐÕi Lý|273|97|222|Phøng Tri«u Dß½ng|Võ quán quán chü|Tï võ|5|4
+2|ÐÕi Lý|274|100|129|Phó Ðß½ng Quy|ÐÕi sß chª duþc| Chª dßþc |5|4
+2|ÐÕi Lý|275|73|41|Phó Tß Quy|||7|5
+2|ÐÕi Lý|276|237|279|Cam Bäo Bäo|||7|5
+2|ÐÕi Lý|277|64|37|Cao Thång Thái|||7|5
+2|ÐÕi Lý|278|58|133|Cao Thång Tß¶ng|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+2|ÐÕi Lý|279|36|146|Các La Ách|Ngß¶i nuôi Ðiêu c±ng Tây||5|4
+2|ÐÕi Lý|280|151|255|Các La L²|Ngß¶i nuôi Ðiêu c±ng Nam||5|4
+2|ÐÕi Lý|281|281|146|Các La Thi®n|Ngß¶i nuôi Ðiêu c±ng Ðông||5|4
+2|ÐÕi Lý|282|281|164|Các La Thích|Ngß¶i nuôi Ðiêu c±ng Ðông||5|4
+2|ÐÕi Lý|283|209|279|Các La Ngµt|Ngß¶i nuôi Ðiêu c±ng Nam||5|4
+2|ÐÕi Lý|284|56|134|Các La Y|Ngß¶i nuôi Ðiêu c±ng Tây||5|4
+2|ÐÕi Lý|285|277|168|Công Tôn ÐÕi Thúc|ÐÕi sß tr°ng tr÷t c±ng Ðông| Tr°ng tr÷t |5|4
+2|ÐÕi Lý|286|171|123|Cüng Thái Vân|SÑ giä hoÕt ðµng ph¥n thß·ng|HoÕt ðµng|5|4
+2|ÐÕi Lý|287|77|41|C± Ð¯c Thành|||7|5
+2|ÐÕi Lý|288|218|110|Quá Tam ChuÏ|ÐÕi sß luy®n kim| ðúc khuôn |5|4
+2|ÐÕi Lý|289|70|120|Quá NgÕn Chi|||7|5
+2|ÐÕi Lý|290|163|136|Häi Phong TØ|Tinh Túc phái tiªp dçn ð® tØ|Tinh Túc|5|2
+2|ÐÕi Lý|291|81|162|Hàn Vînh An|Ðß½ng ph¯ lão bän|NL|6|3
+2|ÐÕi Lý|292|207|172|Hà Sinh Kim|Thß½ng nhân nguyên li®u|NL|6|3
+2|ÐÕi Lý|293|223|171|H¥u bàn Hà|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|294|75|51|Hoa Hách C¤n|Tß ð° ÐÕi Lý||7|5
+2|ÐÕi Lý|295|238|172|Hoàng Công ÐÕo|Chß·ng quî ti®m phøc trang|Phøc sÑc|6|3
+2|ÐÕi Lý|296|243|172|Hoàng Lång Ba|ÐÕi sß may vá| May m£c |5|4
+2|ÐÕi Lý|297|275|49|Hoàng Mi Tång|Trø trì cüa Niêm Hoa tñ||7|5
+2|ÐÕi Lý|298|156|132|Tu® D¸ch|Thiªu Lâm tñ tiªp dçn môn hÕ|Thiªu Lâm|5|2
+2|ÐÕi Lý|299|156|136|Giän Ninh|Cái Bang tiªp dçn trß·ng lão|Cái Bang|5|2
+2|ÐÕi Lý|300|216|194|Kim Ngû Gia|||7|5
+2|ÐÕi Lý|301|48|55|Lan Lan|||7|5
+2|ÐÕi Lý|302|160|128|Lý Công Bµ|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+2|ÐÕi Lý|303|99|133|Lßu Ký Nô|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+2|ÐÕi Lý|304|103|132|Lô Tam Th¤t|Dßþc ðiªm lão bän|Ti®m thu¯c|6|3
+2|ÐÕi Lý|305|208|196|L² Minh Nguy®t|ÐÕi sß mÛ ngh®| Công ngh® |5|4
+2|ÐÕi Lý|306|156|139|Lµ Tam Nß½ng|Nga My phái tiªp dçn cô cô|Nga My|5|2
+2|ÐÕi Lý|307|156|143|Mµ Dung truy«n|Ngß¶i tiªp dçn Mµ Dung|Mµ Dung|5|2
+2|ÐÕi Lý|308|224|173|H¥u bàn Lã|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|309|95|223|Loan Bßu|||7|5
+2|ÐÕi Lý|310|99|223|Loan H±|||7|5
+2|ÐÕi Lý|311|219|255|M­ Ph¤t|||7|5
+2|ÐÕi Lý|312|107|136|Mµc Uy¬n Thanh|Nhi®m vø k¸ch tình||7|5
+2|ÐÕi Lý|313|103|157|Møc TØ Lång|kÛ nång câu cá| Câu cá |5|4
+2|ÐÕi Lý|314|142|134|Nhiªp Chính|Ngß¶i gi¾i thi®u bái sß|Bái sß|5|4
+2|ÐÕi Lý|315|44|131|Âu Dß½ng ÐÕi Thúc|ÐÕi sß tr°ng tr÷t c±ng Tây| Tr°ng tr÷t |5|4
+2|ÐÕi Lý|316|163|132|Phá Tham|Thiên Long tñ tiªp dçn môn hÕ|Thiên Long|5|2
+2|ÐÕi Lý|317|217|134|B° Lßþng|Binh khí ðiªm lão bän|Vû khí|6|3
+2|ÐÕi Lý|318|145|139|Ti«n Long|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+2|ÐÕi Lý|319|198|171|H¥u bàn T¥n|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|320|39|165|Nhuª Tß|Mã Hí Ðoàn sÑ giä|Mã hí|5|4
+2|ÐÕi Lý|321|256|127|Thân Tình|Ngß¶i chï ðÕo Trân Thú|Thú|5|4
+2|ÐÕi Lý|322|186|74|Th¦m Hàm Hß½ng|Cô gái bán hoa|Ti®m bán hoa|6|3
+2|ÐÕi Lý|323|222|103|Th¦m Quát|Nhi®m vø anh hùng||7|5
+2|ÐÕi Lý|324|223|176|H¥u bàn Thi|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|325|163|143|ThÕch Bäo|Minh Giáo tiªp dçn sÑ|Minh Giáo|5|2
+2|ÐÕi Lý|326|173|146|Tôn Bát Gia|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+2|ÐÕi Lý|327|160|253|Ðàm Cänh Thiên|Giang h° du y|Khôi phøc|5|4
+2|ÐÕi Lý|328|39|152|Ðào Tiên Thu|Giang h° du y|Khôi phøc|5|4
+2|ÐÕi Lý|329|192|131|Thiên S½n Muµi Muµi|||7|5
+2|ÐÕi Lý|330|216|117|Ð°ng Hoá Thiªt|ÐÕi sß khai thác mö| Khai khoáng |5|4
+2|ÐÕi Lý|331|55|193|Vß½ng Nhßþc Vû|ÐÕi Lý Tào v§n SÑ|V§n chuy¬n|5|4
+2|ÐÕi Lý|332|217|255|Vß½ng Thi«u|||7|5
+2|ÐÕi Lý|333|211|173|Vß½ng Dînh|Ti«n trang lão bän||5|4
+2|ÐÕi Lý|334|209|174|Lam Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|335|213|174|Ho¡c Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|336|282|94|HÕ Thanh Thanh|Túc c¥u ð£c sÑ|Túc C¥u|5|2
+2|ÐÕi Lý|337|248|172|Ti¬u Thoa|A ð¥u ti®m qu¥n áo|Trang sÑc|6|3
+2|ÐÕi Lý|338|199|255|Ti¬u Kh¤t Cái|||7|5
+2|ÐÕi Lý|339|198|177|H¥u bàn HÑa|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|340|36|149|Dß½ng Bách Lý|||7|5
+2|ÐÕi Lý|341|156|256|Dß½ng Thiên Lý|||7|5
+2|ÐÕi Lý|342|285|156|Dß½ng Th§p Lý|||7|5
+2|ÐÕi Lý|343|54|266|Di®p Nh¸ Nß½ng|||7|5
+2|ÐÕi Lý|344|198|174|H¥u Bàn ¿u|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|345|80|133|Dß Trþ Chi|Nhi®m vø Quan thanh lý|NV|5|4
+2|ÐÕi Lý|346|265|129|Vû Phiêu Phiêu|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+2|ÐÕi Lý|347|52|267|Vân Trung HÕc|||7|5
+2|ÐÕi Lý|348|224|179|H¥u bàn Trß½ng|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|349|156|129|Trß½ng HoÕch|Võ Ðß½ng tiªp dçn ðÕo trß·ng|Võ Ðß½ng|5|2
+2|ÐÕi Lý|350|55|211|Trß½ng Linh Quân|TÕo ra bùa ð¸nh v¸|Ð¸nh v¸|5|4
+2|ÐÕi Lý|351|87|163|Trß½ng Thª Bình|ÐÕi Lý thß½ng nhân|Bào thß½ng|6|3
+2|ÐÕi Lý|352|236|279|Chung VÕn Thù|||7|5
+2|ÐÕi Lý|353|81|136|Châu Xß½ng|Xóa nhân v§t|Xóa nhân v§t|5|4
+2|ÐÕi Lý|354|198|168|H¥u bàn Chu|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+2|ÐÕi Lý|355|50|175|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+2|ÐÕi Lý|356|139|180|Vô Nhai TØ|Võ H°n|Võ H°n|5|2
+2|ÐÕi Lý|357|141|180|Võ Ð°ng|Võ H°n|Ti¬u Thß Ð°ng|5|4
+2|ÐÕi Lý|358|130|76|Khô Vinh ðÕi sß|Nhi®m vø Sát Tinh|Sát Tinh|7|4
+2|ÐÕi Lý|359|132|75|Phá Tr¥n|||7|4
+2|ÐÕi Lý|360|129|76|Phá Phàm|||7|4
+2|ÐÕi Lý|361|150|123|Chúc Phúc Quý|Ngß¶i phát lß½ng|Ti«n Lß½ng|5|2
+2|ÐÕi Lý|362|243|56|Täo Ð¸a Th¥n Tång|Ngß¶i truy«n thø tu luy®n|Tu luy®n|5|2
+2|ÐÕi Lý|363|181|75|A lý|Tr°ng hoa ðßþc hoa|Ngß¶i tr°ng hoa|5|3
+2|ÐÕi Lý|364|179|78|Ba Cái Lý|Tr°ng hoa ðßþc hoa|Hoa Thß½ng|5|3
+2|ÐÕi Lý|365|131|53|Thß½ng Nhân Th¥n Bí|Bán v§t ph¦m nguyên bäo th¥n bí|Thß½ng nhân |5|3
+2|ÐÕi Lý|366|180|180|KÏ Phúc Thiên Quan|KÏ Phúc|KÏ Phúc|5|3
+#S|3|Tung S½n|366|384
+3|Tung S½n|367|34|55|Bän ð°: LÕc Dß½ng||V§n chuy¬n|99|2
+3|Tung S½n|368|285|135|Bän ð°: Thiªu Lâm Tñ||V§n chuy¬n|99|2
+3|Tung S½n|369|286|247|Bän ð°: Thái H°||V§n chuy¬n|99|2
+3|Tung S½n|370|50|179|BÕch NgÕch H±|||1|5
+3|Tung S½n|371|200|67|Sài Tiªn|||2|5
+3|Tung S½n|372|198|66|Ðinh L®|||2|5
+3|Tung S½n|373|203|66|Ðinh Diªn|||2|5
+3|Tung S½n|374|60|98|Ác Viên|||1|5
+3|Tung S½n|375|281|243|Giang h° du y|Khôi phøc khí huyªt|Khôi phøc|2|5
+3|Tung S½n|376|280|202|Lß Nhai Ð°ng Nhân|||1|5
+3|Tung S½n|377|181|82|Løc Ngßng Sß½ng|||2|5
+3|Tung S½n|378|183|81|Løc Tùng|||2|5
+3|Tung S½n|379|128|68|Môn Ðôn|||1|5
+3|Tung S½n|380|46|56|Sách Lâm|||2|5
+3|Tung S½n|381|282|79|Ð°ng QuÛ|||1|5
+3|Tung S½n|382|210|79|Tiêu Nhßþng|||2|5
+3|Tung S½n|383|89|74|Di Khí Mµc Nhân|||1|5
+3|Tung S½n|384|246|239|Di Khí Ð°ng Nhân|||1|5
+3|Tung S½n|385|196|193|Dînh ThuÖ Lang|||1|5
+#S|4|Thái H°|385|395
+4|Thái H°|386|280|32|Bän ð°: Cái Bang||V§n chuy¬n|99|2
+4|Thái H°|387|286|230|B¯i cänh: Quang Minh Ði®n||V§n chuy¬n|99|2
+4|Thái H°|388|91|23|Bän ð°: Tung S½n||V§n chuy¬n|99|2
+4|Thái H°|389|215|281|Bän ð°: Tô Châu||V§n chuy¬n|99|2
+4|Thái H°|390|116|183|Tào Thu¥n|||2|5
+4|Thái H°|391|67|77|Hô Diên Khánh|Nhi®m vø ThuÖ lao|ThuÖ lao|2|5
+4|Thái H°|392|90|29|Giang h° du y|Khôi phøc khí huyªt|Khôi phøc|2|5
+4|Thái H°|393|67|78|Kh¤u Tuân|||2|5
+4|Thái H°|394|70|119|Lý Cß½ng|||2|5
+4|Thái H°|395|113|190|Nghê Vân|||2|5
+4|Thái H°|396|244|142|Ðào Yêu Yêu|Ðào Hoa Tr§n|Dàn tr§n|2|2
+#S|5|Kính H°|396|401
+5|Kính H°|397|285|44|Bän ð°: Tô Châu||V§n chuy¬n|99|2
+5|Kính H°|398|38|284|Bän ð°: Vô Lßþng S½n||V§n chuy¬n|99|2
+5|Kính H°|399|29|232|Bän ð°: Núi Võ Ðß½ng||V§n chuy¬n|99|2
+5|Kính H°|400|50|142|Trß·ng cänh: Mµ Dung||V§n chuy¬n|99|2
+5|Kính H°|401|199|54|T« Sát Vân|Kính H° Th± Phï|Sào huy®t cüa phï|2|5
+5|Kính H°|402|108|140|Nguy­n Tinh Trúc|||2|5
+#S|6|Vô Lßþng S½n|402|432
+6|Vô Lßþng S½n|403|32|176|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+6|Vô Lßþng S½n|404|287|77|Bän ð°: Kính H°||V§n chuy¬n|99|2
+6|Vô Lßþng S½n|405|116|32|Bän ð°: Lång Ba Ðµng||V§n chuy¬n|99|2
+6|Vô Lßþng S½n|406|94|286|Bän ð°: Thiên Long Tñ||V§n chuy¬n|99|2
+6|Vô Lßþng S½n|407|45|167|Tân Nhân B¢ng|Hß¾ng dçn tân thü|Tân thü|2|3
+6|Vô Lßþng S½n|408|235|131|B¯ Nhî Thi®n|||1|5
+6|Vô Lßþng S½n|409|138|80|ÐÕi Hoàng Phong|||1|5
+6|Vô Lßþng S½n|410|273|210|ÐÕi Thiªt Võng|||1|5
+6|Vô Lßþng S½n|411|197|160|Phß½ng Quang Trí|||2|5
+6|Vô Lßþng S½n|412|240|181|Can Quang Hào|||2|5
+6|Vô Lßþng S½n|413|87|159|Cao S½n BÕch Viên|||1|5
+6|Vô Lßþng S½n|414|240|173|Cát Quang Bµi|||2|5
+6|Vô Lßþng S½n|415|271|202|Cung Quang Ki®t|||2|5
+6|Vô Lßþng S½n|416|197|153|H¥u Quang các hÕ|||2|5
+6|Vô Lßþng S½n|417|235|184|Giä Quang ÐÕt|||2|5
+6|Vô Lßþng S½n|418|178|138|Ti­n Kính Ti¬u T£c|||1|5
+6|Vô Lßþng S½n|419|274|77|Giang h° du y|Khôi phøc khí huyªt|Khôi phøc|2|5
+6|Vô Lßþng S½n|420|234|175|Lý Quang Bích|||2|5
+6|Vô Lßþng S½n|421|190|137|Lô Vi Thäo Nhân|||1|5
+6|Vô Lßþng S½n|422|92|128|Mã Ngû ÐÑc|||2|5
+6|Vô Lßþng S½n|423|128|192|S½n Thù|||1|5
+6|Vô Lßþng S½n|424|202|82|Thi¬m Ði®n Báo|||1|5
+6|Vô Lßþng S½n|425|234|176|Tôn Quang Lßþng|||2|5
+6|Vô Lßþng S½n|426|133|125|Vß½ng Khuê|||2|5
+6|Vô Lßþng S½n|427|133|123|Vß½ng Ti¬u Nha|||2|5
+6|Vô Lßþng S½n|428|240|175|Tân Song Thanh|||2|5
+6|Vô Lßþng S½n|429|101|143|Tiªt ðÕi nß½ng|||2|5
+6|Vô Lßþng S½n|430|111|117|Tiªt V§n Lai|||2|5
+6|Vô Lßþng S½n|431|237|171|T× Quang NgÕn|||2|5
+6|Vô Lßþng S½n|432|254|171|Chung Linh|Nhi®m vø k¸ch tình||2|5
+6|Vô Lßþng S½n|433|240|180|Tä TØ Møc|||2|5
+#S|7|Kiªm Các|433|456
+7|Kiªm Các|434|36|286|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+7|Kiªm Các|435|105|40|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+7|Kiªm Các|436|285|172|Bän ð°: Núi Nga My||V§n chuy¬n|99|2
+7|Kiªm Các|437|41|273|Tân Nhân Hæu|Hß¾ng dçn tân thü|Tân thü|2|3
+7|Kiªm Các|438|197|216|BÕch Mao Thäo Nhân|||1|5
+7|Kiªm Các|439|167|150|ÐÕi Ki¬m|||1|5
+7|Kiªm Các|440|147|229|Phù Ki«u|||1|5
+7|Kiªm Các|441|209|146|QuÖ Di®n Chu Nho|||1|5
+7|Kiªm Các|442|208|68|Khß½ng Hoá|||2|5
+7|Kiªm Các|443|215|43|Khß½ng Quª Chi|||2|5
+7|Kiªm Các|444|221|68|Khß½ng MÕt|||2|5
+7|Kiªm Các|445|220|76|Khß½ng Nam|||2|5
+7|Kiªm Các|446|110|45|Giang h° du y|Khôi phøc khí huyªt|Khôi phøc|2|5
+7|Kiªm Các|447|263|201|Th¶i MÕi|||2|5
+7|Kiªm Các|448|279|194|Th¶i Thiên|||2|5
+7|Kiªm Các|449|65|252|Thøc ÐÕo BÕch Viên|||1|5
+7|Kiªm Các|450|67|133|Thøc ÐÕo H¡c Viên|||1|5
+7|Kiªm Các|451|67|168|Võ Không|||1|5
+7|Kiªm Các|452|233|139|Tu La Ti¬u QuÖ|||1|5
+7|Kiªm Các|453|126|141|Án Kì ÐÕo|||2|5
+7|Kiªm Các|454|230|119|Du Mµc Kh±i L²i|||1|5
+7|Kiªm Các|455|248|71|Doanh Vô Danh|Ð±i l¤y bµ trang b¸ T¥n Hoàng|Ð±i|2|4
+7|Kiªm Các|456|281|81|Long Giä|T¥n Ð¸a Cung|V§n chuy¬n|2|1
+7|Kiªm Các|457|147|48|Ðào Yêu Yêu|Ðào Hoa Tr§n|Dàn tr§n|2|2
+#S|8|Ðôn Hoàng|457|479
+8|Ðôn Hoàng|458|149|38|Bän ð°: Bäo Tàng Ðµng||V§n chuy¬n|99|2
+8|Ðôn Hoàng|459|231|286|Bän ð°: Kiªm Các||V§n chuy¬n|99|2
+8|Ðôn Hoàng|460|284|146|Bän ð°: LÕc Dß½ng||V§n chuy¬n|99|2
+8|Ðôn Hoàng|461|55|34|Bän ð°: Thiên S½n||V§n chuy¬n|99|2
+8|Ðôn Hoàng|462|33|277|Bän ð°: Tinh Túc Häi||V§n chuy¬n|99|2
+8|Ðôn Hoàng|463|71|107|Uông Diên|Höa Di®m S½n|V§n chuy¬n|2|2
+8|Ðôn Hoàng|464|155|180|Tàn Phá Binh Võng|||1|5
+8|Ðôn Hoàng|465|64|63|Tào Diên Hu®|||2|5
+8|Ðôn Hoàng|466|249|144|Tào Diên Th÷|||2|5
+8|Ðôn Hoàng|467|55|202|Ác Viên|||1|5
+8|Ðôn Hoàng|468|194|97|Hoang Nguyên Báo|||1|5
+8|Ðôn Hoàng|469|252|177|H°i C¯t Vß½ng Næ|||2|5
+8|Ðôn Hoàng|470|227|279|Giang h° du y|Khôi phøc khí huyªt|Khôi phøc|2|5
+8|Ðôn Hoàng|471|62|98|Cßu Ma Trí|Nhi®m vø k¸ch tình||2|5
+8|Ðôn Hoàng|472|81|99|Lý Tr÷ng Quý|||1|5
+8|Ðôn Hoàng|473|109|261|Sa MÕc Mã Phï|||1|5
+8|Ðôn Hoàng|474|238|165|Sa Pha Lang|||1|5
+8|Ðôn Hoàng|475|252|144|Dß½ng Vån Quang|||2|5
+8|Ðôn Hoàng|476|223|216|Du Mµc Kh±i L²i|||1|5
+8|Ðôn Hoàng|477|63|90|Tri®u Hành ÐÑc|||2|5
+8|Ðôn Hoàng|478|150|45|Chu ÐÑc Hßng|||2|5
+8|Ðôn Hoàng|479|63|81|Chu Vß½ng L­|||2|5
+8|Ðôn Hoàng|480|166|95|Ðào Yêu Yêu|Ðào Hoa Tr§n|Dàn tr§n|2|2
+#S|9|Thiªu Lâm Tñ|480|499
+9|Thiªu Lâm Tñ|481|96|156|Bän ð°: Tung S½n||V§n chuy¬n|99|2
+9|Thiªu Lâm Tñ|482|125|88|Phß½ng Huy«n Lao|||99|5
+9|Thiªu Lâm Tñ|483|38|102|H°ng Thái Vân|Ngß¶i dÕy khinh công Thiªu Lâm|Khinh công|5|5
+9|Thiªu Lâm Tñ|484|96|82|Tu® Phß½ng|Ngß¶i giao nhi®m vø phái Thiªu Lâm|Sß môn|5|3
+9|Thiªu Lâm Tñ|485|93|132|Tu® Luân|Thiªu Lâm chuy¬n v§n sÑ|V§n chuy¬n|5|2
+9|Thiªu Lâm Tñ|486|144|149|Mµ Dung Bác|||99|5
+9|Thiªu Lâm Tñ|487|70|105|Phan Huy«n Canh|||99|5
+9|Thiªu Lâm Tñ|488|122|143|Täo ð¸a lão tång|||99|5
+9|Thiªu Lâm Tñ|489|61|57|V® Huy«n V÷ng|||99|5
+9|Thiªu Lâm Tñ|490|39|152|Tiêu Vi­n S½n|||99|5
+9|Thiªu Lâm Tñ|491|89|72|Huy«n T¸ch|Ngß¶i bái sß cüa Thiªu Lâm|Bái sß|5|4
+9|Thiªu Lâm Tñ|492|38|98|Huy«n T×|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|4
+9|Thiªu Lâm Tñ|493|91|71|Huy«n NÕn|Ngß¶i dÕy võ phái Thiªu Lâm|Võ công|5|4
+9|Thiªu Lâm Tñ|494|57|88|Huy«n Di®t|Ngß¶i truy«n thø kÛ nång cßÞi h±|KÜ|5|4
+9|Thiªu Lâm Tñ|495|60|82|Huy«n Sinh|Ngß¶i quän lý h±|H±|5|4
+9|Thiªu Lâm Tñ|496|135|90|Huy«n Minh|Ngß¶i truy«n thø kÛ nång ph§t pháp| Ph§t pháp |5|4
+9|Thiªu Lâm Tñ|497|128|86|Huy«n Ðµ|Ngß¶i truy«n thø kÛ nång khai quang| khai quang |5|4
+9|Thiªu Lâm Tñ|498|61|62|Huy«n Tr×ng|||5|4
+9|Thiªu Lâm Tñ|499|98|145|Huy«n ChÑng|Cao tång hµ tñ|Phø bän|5|4
+9|Thiªu Lâm Tñ|500|100|127|Tri khách tång|||5|4
+#S|10|Cái Bang T±ng Ðà |500|516
+10|Cái Bang T±ng Ðà |501|91|158|Bän ð°: Thái H°||V§n chuy¬n|99|2
+10|Cái Bang T±ng Ðà |502|89|100|BÕch Thª Kính|Trß·ng lão ch¤p pháp Cái Bang||99|5
+10|Cái Bang T±ng Ðà |503|93|152|Âu Dß½ng Quä|Hµ v® t±ng ðà Cái Bang|Phø bän|5|4
+10|Cái Bang T±ng Ðà |504|41|144|Ph§t „n|||5|4
+10|Cái Bang T±ng Ðà |505|92|77|H°ng Thông|Ngß¶i giao nhi®m vø Cái Bang|Sß môn|5|3
+10|Cái Bang T±ng Ðà |506|91|98|Tr¥n Cô NhÕn|Ngß¶i bái sß cüa Cái Bang|Bái sß|5|3
+10|Cái Bang T±ng Ðà |507|92|64|T¯ng T×|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|3
+10|Cái Bang T±ng Ðà |508|94|99|H« Tam Kì|Ngß¶i dÕy võ công Cái Bang|Võ công|5|3
+10|Cái Bang T±ng Ðà |509|38|89|Tß·ng Quang Ðình|Ngß¶i dÕy kÛ nång cßÞi sói|KÜ|5|3
+10|Cái Bang T±ng Ðà |510|54|86|Lý Nh§t Vi®t|Ngß¶i quän lý thú cßÞi: Sói|T÷a lang|5|3
+10|Cái Bang T±ng Ðà |511|114|91|Ngô Trß¶ng Phong|kÛ nång n¤u tØu| N¤u tØu |5|3
+10|Cái Bang T±ng Ðà |512|120|63|Toàn Quán Thanh|||99|5
+10|Cái Bang T±ng Ðà |513|131|83|Thßþng Quan Trß¶ng Vû|Ngß¶i truy«n thø kÛ nång Liên Hoa LÕc|Liên Hoa|99|5
+10|Cái Bang T±ng Ðà |514|112|90|Ngô Tuyªt Ki«u|Ngß¶i dÕy khinh công Cái Bang|Khinh công|5|4
+10|Cái Bang T±ng Ðà |515|117|61|Lßu Trúc Trang|||99|4
+10|Cái Bang T±ng Ðà |516|95|120|Trß½ng Toàn Tß¶ng|Cái Bang chuy¬n v§n sÑ|V§n chuy¬n|5|2
+10|Cái Bang T±ng Ðà |517|89|111|Tri Khách Cái|Ngß¶i chï ðß¶ng môn phái||5|4
+#S|11|Quang Minh Ði®n|517|532
+11|Quang Minh Ði®n|518|97|173|Bän ð°: Thái H°||V§n chuy¬n|99|2
+11|Quang Minh Ði®n|519|133|117|Phß½ng Bách Hoa|Minh Giáo khinh công truy«n thø sÑ|Khinh công|5|4
+11|Quang Minh Ði®n|520|89|56|Phß½ng LÕp|||5|4
+11|Quang Minh Ði®n|521|102|167|Phß½ng Th¤t Ph§t|Minh giáo t¯ng ti­n sÑ|V§n chuy¬n|5|2
+11|Quang Minh Ði®n|522|98|105|Lâm Nham|Minh Giáo nhi®m vø tuyên ðÕt sÑ|Sß môn|5|3
+11|Quang Minh Ði®n|523|108|56|Lã Sß Tß½ng|Ngß¶i bái sß cüa Minh Giáo|Bái sß|5|3
+11|Quang Minh Ði®n|524|98|52|Lâm Thª Trß¶ng|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|3
+11|Quang Minh Ði®n|525|109|59|Bàng VÕn Xuân|Ngß¶i dÕy võ cüa Minh Giáo|Võ công|5|3
+11|Quang Minh Ði®n|526|66|118|Lþi Thiên Hæu|Ngß¶i dÕy cßÞi thú|KÜ|5|3
+11|Quang Minh Ði®n|527|64|115|Ð£ng Nguyên Giác|Chß·ng quän cßÞi thú|Sß TØ|5|3
+11|Quang Minh Ði®n|528|87|61|Thù ðÕo nhân|Ngß¶i truy«n thø kÛ nång thánh höa thu§t|Thánh Höa|5|3
+11|Quang Minh Ði®n|529|87|58|Phß½ng Thiên Ð¸nh|Ngß¶i truy«n thø Thái höa thu§t|Thái höa|5|3
+11|Quang Minh Ði®n|530|133|118|Mã LÕp|||99|5
+11|Quang Minh Ði®n|531|95|161|ThÕc Cang|Minh giáo hµ v®|Phø bän|5|4
+11|Quang Minh Ði®n|532|101|137|Dß ÐÕo An|||99|5
+11|Quang Minh Ði®n|533|93|167|Tri khách hµ v®|Ngß¶i chï ðß¶ng môn phái||5|4
+#S|12|Núi Võ Ðß½ng|533|552
+12|Núi Võ Ðß½ng|534|95|191|Bän ð°: Kính H°||V§n chuy¬n|99|2
+12|Núi Võ Ðß½ng|535|73|146|Trình Nhßþc Thanh|||99|5
+12|Núi Võ Ðß½ng|536|101|69|Hoàng Thß¶ng|||99|5
+12|Núi Võ Ðß½ng|537|65|109|Tînh S½ Tán Nhân|Ngß¶i dÕy khinh công Võ Ðß½ng|Khinh công|5|4
+12|Núi Võ Ðß½ng|538|86|84|CØu Thiên Th¥n HÕc|||99|5
+12|Núi Võ Ðß½ng|539|58|73|Lâm Linh T¯|||5|4
+12|Núi Võ Ðß½ng|540|101|136|MÕc Thái Xung|Ngß¶i chuy¬n tiªp cüa Võ Ðß½ng|V§n chuy¬n|5|2
+12|Núi Võ Ðß½ng|541|78|95|Trß½ng Trung Hành|Ngß¶i giao nhi®m vø Võ Ðß½ng|Sß môn|5|3
+12|Núi Võ Ðß½ng|542|77|85|Trß½ng Huy«n T¯|Ngß¶i bái sß Võ Ðß½ng|Bái sß|5|3
+12|Núi Võ Ðß½ng|543|82|84|Du Vi­n S½n|Ngß¶i dÕy võ công Võ Ðß½ng|Võ công|5|3
+12|Núi Võ Ðß½ng|544|102|112|Trß½ng Quân Ti­n|Ngß¶i truy«n thø kÛ nång cßÞi hÕc|KÜ|5|3
+12|Núi Võ Ðß½ng|545|101|115|Trß½ng Quân Mµ|Ngß¶i quän lý tiên hÕc|Tiên hÕc|5|3
+12|Núi Võ Ðß½ng|546|44|56|HÕc Vân ÐÕo Nhân|Ngß¶i truy«n thø kÛ nång luy®n ð½n| Luy®n ðan |5|3
+12|Núi Võ Ðß½ng|547|41|58|Ninh Hß Tán Nhân|Ngß¶i truy«n thø kÛ nång ðÕo pháp| ÐÕo pháp |5|3
+12|Núi Võ Ðß½ng|548|102|109|Thanh Minh Th¥n HÕc|||99|5
+12|Núi Võ Ðß½ng|549|74|85|Vô Cñc Th¥n HÕc|||99|5
+12|Núi Võ Ðß½ng|550|100|181|Tiêu Thiên D§t|Hµ s½n ðÕo nhân|Phø bän|5|4
+12|Núi Võ Ðß½ng|551|98|70|Trß½ng Hàm Chi|||99|5
+12|Núi Võ Ðß½ng|552|86|181|Tri Khách ÐÕo Sî|||5|4
+12|Núi Võ Ðß½ng|553|98|139|Tri khách ðÕo nhân|||5|4
+#S|13|Thiên Long Tñ |553|570
+13|Thiên Long Tñ |554|95|145|Bän ð°: Vô Lßþng S½n||V§n chuy¬n|99|2
+13|Thiên Long Tñ |555|95|88|Bän Phàm|Ngß¶i ban phát nhi®m vø Thiên Long|Sß môn|5|3
+13|Thiên Long Tñ |556|96|66|Bän Nhân|Ngß¶i bái sß Thiên Long|Bái sß|5|3
+13|Thiên Long Tñ |557|97|67|Bän Quán|Ngß¶i truy«n thø võ công Thiên Long|Võ công|5|3
+13|Thiên Long Tñ |558|148|92|Dß½ng Thanh Ngßu|Ngß¶i truy«n thø kÛ nång cßÞi ngña|KÜ|5|3
+13|Thiên Long Tñ |559|146|95|Dß½ng BÕch Ngßu|Ngß¶i quän lý ngña|Ngña|5|3
+13|Thiên Long Tñ |560|64|151|Bän Tham|Ngß¶i truy«n thø kÛ nång kinh mÕch|Kinh mÕch|5|3
+13|Thiên Long Tñ |561|35|86|Bän Tß¾ng|Ngß¶i truy«n thø kÛ nång chª trùng| Chª c± |5|3
+13|Thiên Long Tñ |562|99|142|Hµ tñ trß·ng lão|Thiên Long trß·ng lão|Phø bän|5|4
+13|Thiên Long Tñ |563|158|130|Hà H°ng Lång|||99|5
+13|Thiên Long Tñ |564|92|126|Lâm Qu¯c Thanh|||99|5
+13|Thiên Long Tñ |565|99|120|Phá Sân|Thiên Long chuy¬n v§n sÑ|V§n chuy¬n|5|2
+13|Thiên Long Tñ |566|85|68|Phá Si|||99|5
+13|Thiên Long Tñ |567|154|115|T× Qui Ði®p|||99|5
+13|Thiên Long Tñ |568|129|153|Tang Phi Yªn|||99|5
+13|Thiên Long Tñ |569|153|118|Th¸nh Nhß Lan|Ngß¶i dÕy khinh công Thiên Long|Khinh công|5|4
+13|Thiên Long Tñ |570|94|126|Ngû Trung|||99|5
+13|Thiên Long Tñ |571|92|121|Tri khách tång|||5|4
+#S|14|Ðµng Lång Ba |571|586
+14|Ðµng Lång Ba |572|37|130|Bän ð°: Vô Lßþng S½n||V§n chuy¬n|99|2
+14|Ðµng Lång Ba |573|152|153|PhÕm Bách Linh|||99|5
+14|Ðµng Lång Ba |574|44|125|Công Dã TØ Trß·ng|Hµ phái ð® tØ|Phø bän|5|4
+14|Ðµng Lång Ba |575|69|142|Lý Khôi LuÛ|Tiêu Diêu chuy¬n v§n sÑ|V§n chuy¬n|5|2
+14|Ðµng Lång Ba |576|47|71|Mµc Nhân Khôi L²i|||99|5
+14|Ðµng Lång Ba |577|119|152|T¥n Quán|Ngß¶i giao nhi®m vø phái Tiêu Diêu|Sß môn|5|3
+14|Ðµng Lång Ba |578|125|144|Tô Tinh Hà|Ngß¶i bái sß cüa Tiêu Diêu|Bái sß|5|3
+14|Ðµng Lång Ba |579|125|142|Khang Quäng Lång|Ngß¶i dÕy võ phái Tiêu Diêu|Võ công|5|3
+14|Ðµng Lång Ba |580|53|56|Ngô Lãnh Quân|Ngß¶i truy«n thø kÛ nång cßÞi lµc|KÜ|5|3
+14|Ðµng Lång Ba |581|65|55|C¦u Ðµc|Ngß¶i quän lý th¥n lµc|Th¥n Lµc|5|3
+14|Ðµng Lång Ba |582|62|68|Phùng A Tam|Ngß¶i truy«n thø kÛ nång kÏ môn ðµn giáp|KÏ môn|5|3
+14|Ðµng Lång Ba |583|52|151|ThÕch Thanh Lµ|Ngß¶i truy«n thø kÛ nång løc ngh® phong c¯t|Løc ngh®|5|3
+14|Ðµng Lång Ba |584|54|150|ThÕch Cam Sß½ng|Ngß¶i dÕy khinh công Tiêu Diêu|Khinh công|5|4
+14|Ðµng Lång Ba |585|59|71|ThÕch Nhân Khôi L²i|||99|5
+14|Ðµng Lång Ba |586|66|65|Ð°ng Nhân Khôi L²i|||99|5
+14|Ðµng Lång Ba |587|74|150|Tri Khách Ð® TØ|||5|4
+#S|15|Nga My S½n|587|608
+15|Nga My S½n|588|89|156|Bän ð°: Kiªm Các||V§n chuy¬n|99|2
+15|Nga My S½n|589|39|152|Ph§t Quang Phøng Hoàng|||99|5
+15|Nga My S½n|590|45|42|Kim Ðïnh Phøng Hoàng|||99|5
+15|Nga My S½n|591|146|46|Linh Tuy«n Phøng Hoàng|||99|5
+15|Nga My S½n|592|94|147|Li­u Tam Muµi|Thü s½n ð® tØ|Phø bän|5|4
+15|Nga My S½n|593|95|86|Mãnh Long|Ngß¶i giao nhi®m vø phái Nga My|Sß môn|5|3
+15|Nga My S½n|594|96|51|Lý th§p nh¸ nß½ng|Ngß¶i bái sß cüa Nga My|Bái sß|5|3
+15|Nga My S½n|595|96|73|MÕnh Thanh Thanh|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|3
+15|Nga My S½n|596|98|51|Thôi Løc Hoa|Ngß¶i dÕy võ phái Nga My|Võ công|5|3
+15|Nga My S½n|597|141|51|Tiêu Tß½ng Thüy|Ngß¶i truy«n thø kÛ nång cßÞi phøng|KÜ|5|3
+15|Nga My S½n|598|145|53|Tiêu Tß½ng Ng÷c|Ngß¶i quän lý phøng hoàng|Phøng hoàng|5|3
+15|Nga My S½n|599|43|108|Hàn Ánh Tuyªt|Chï ðÕo chª phù| Chª phù |5|3
+15|Nga My S½n|600|39|109|H± Tam Nß½ng|Chï ðÕo kÛ nång linh tâm thu§t|Linh tâm|5|3
+15|Nga My S½n|601|105|58|Tôn Nh¸ Nß½ng|Ngß¶i dÕy khinh công Nga My|Khinh công|5|4
+15|Nga My S½n|602|156|99|Ðào hoa tiên|||99|5
+15|Nga My S½n|603|156|112|Ðào Di®p Tiên|||99|5
+15|Nga My S½n|604|156|106|Ðào Chi Tiên|||99|5
+15|Nga My S½n|605|146|156|VÕn Niên Phøng Hoàng|||99|5
+15|Nga My S½n|606|97|71|Ti¬u Danh|||99|5
+15|Nga My S½n|607|94|71|Ti¬u Thi|||99|5
+15|Nga My S½n|608|86|142|Dß½ng TÑ Nß½ng|Nga My d¸ch chuy¬n sÑ|V§n chuy¬n|5|2
+15|Nga My S½n|609|91|140|Tri Khách Ð® TØ|||5|4
+#S|16|Tinh Túc Häi |609|625
+16|Tinh Túc Häi |610|96|159|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+16|Tinh Túc Häi |611|90|88|Xu¤t Tr¥n TØ|Ngß¶i dÕy khinh công Tinh Túc|Khinh công|5|4
+16|Tinh Túc Häi |612|142|48|ÐÕi Lý Dßþc Lâu TØ|||99|5
+16|Tinh Túc Häi |613|128|78|H°ng Ng÷c|||5|4
+16|Tinh Túc Häi |614|136|48|Khiªt Ðan Dßþc Lâu TØ|||99|5
+16|Tinh Túc Häi |615|99|150|Thiên Lang TØ|Tinh Túc chuy¬n v§n sÑ|V§n chuy¬n|5|2
+16|Tinh Túc Häi |616|100|143|Thiên Toàn TØ|Hµ v® sÑ|Phø bän|5|4
+16|Tinh Túc Häi |617|96|92|Vß½ng NgÕn|Ngß¶i giao nhi®m vø phái Tinh Túc|Sß môn|5|3
+16|Tinh Túc Häi |618|95|75|Hàn Thª Trung|Ngß¶i bái sß · phái Tinh Túc|Bái sß|5|3
+16|Tinh Túc Häi |619|142|55|Ðinh Xuân Thu|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|3
+16|Tinh Túc Häi |620|87|70|Thi Toàn|Ngß¶i dÕy võ phái Tinh Túc|Võ công|5|3
+16|Tinh Túc Häi |621|94|46|Phá Quân TØ|Ngß¶i truy«n thø kÛ nång cßÞi trâu|KÜ|5|3
+16|Tinh Túc Häi |622|97|46|Thiên ¿ng TØ|Ngß¶i quän lý Mao Ngßu|Tây TÕng Ngßu|5|3
+16|Tinh Túc Häi |623|101|89|Sß Kh±ng TØ|Ngß¶i truy«n thø kÛ nång dçn trùng|Dçn trùng|5|3
+16|Tinh Túc Häi |624|101|87|Trích Tinh TØ|Ngß¶i truy«n thø kÛ nång chª ðµc|Chª ðµc|5|3
+16|Tinh Túc Häi |625|131|48|Tây vñc Dßþc Lâu TØ|||99|5
+16|Tinh Túc Häi |626|94|151|Tri Khách sÑ|||5|4
+#S|17|Thiên S½n|626|638
+17|Thiên S½n|627|94|158|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+17|Thiên S½n|628|96|148|Ð£ng Bà|Thiên S½n tu¥n s½n sÑ|Phø bän|5|4
+17|Thiên S½n|629|95|60|Phù Mçn Nghi|Ngß¶i giao nhi®m vø Thiên S½n|Sß môn|5|3
+17|Thiên S½n|630|91|44|Mai Kiªm|Ngß¶i bái sß cüa Thiên S½n|Bái sß|5|3
+17|Thiên S½n|631|88|44|Lan Kiªm|Ngß¶i dÕy võ phái Thiên S½n|Võ công|5|3
+17|Thiên S½n|632|45|69|Lß Vû Ðình|Ngß¶i truy«n thø kÛ nång cßÞi ðiêu|KÜ|5|3
+17|Thiên S½n|633|39|71|Nh§m Phi H°ng|Ngß¶i quän lý Th¥n ðiêu|Th¥n ðiêu|5|3
+17|Thiên S½n|634|123|67|ThÕch T¦u|Ngß¶i truy«n thø kÛ nång thái bång thu§t|Thái bång|5|3
+17|Thiên S½n|635|119|67|Dß Bà|Ngß¶i truy«n thø kÛ nång huy«n bång thu§t|Huy«n bång|5|3
+17|Thiên S½n|636|101|44|Cúc Kiªm|||5|4
+17|Thiên S½n|637|90|120|Ô Lão ÐÕi|Thiên S½n chuy¬n v§n sÑ|V§n chuy¬n|5|2
+17|Thiên S½n|638|97|117|Tri Khách sÑ|||5|4
+17|Thiên S½n|639|98|44|Trúc Kiªm|Ngß¶i dÕy khinh công Thiên S½n|Khinh công|5|4
+#S|18|NhÕn Nam|639|660
+18|NhÕn Nam|640|33|58|Bän ð°: Thäo Nguyên||V§n chuy¬n|99|2
+18|NhÕn Nam|641|264|286|Bän ð°: LÕc Dß½ng||V§n chuy¬n|99|2
+18|NhÕn Nam|642|34|39|Bän ð°: Ma Nhai Ðµng||V§n chuy¬n|99|2
+18|NhÕn Nam|643|248|37|Bän ð°: NhÕn B¡c||V§n chuy¬n|99|2
+18|NhÕn Nam|644|184|66|Khôi Hùng|||1|5
+18|NhÕn Nam|645|253|210|Kim Ti«n Báo|||1|5
+18|NhÕn Nam|646|241|74|Kh¤u Phong|||2|5
+18|NhÕn Nam|647|156|163|LÕc Phøng Tiên|||1|5
+18|NhÕn Nam|648|260|88|Mã Th×a Sänh|||2|5
+18|NhÕn Nam|649|130|49|Mã Thñc|||2|5
+18|NhÕn Nam|650|38|206|T¥n Bá Kh·i|||1|5
+18|NhÕn Nam|651|37|129|T¥n Gia TrÕi Lâu La|||1|5
+18|NhÕn Nam|652|68|201|T¥n Gia TrÕi Thân Binh|||1|5
+18|NhÕn Nam|653|127|123|T¥n Gia TrÕi Thám TØ|||1|5
+18|NhÕn Nam|654|82|73|Thâm thüy thánh thú|||1|5
+18|NhÕn Nam|655|240|262|Tây B¡c Lang|||1|5
+18|NhÕn Nam|656|102|36|NhÕn Nam Chinh B¡c Hi®u Úy||Thành th¸|2|2
+18|NhÕn Nam|657|283|113|Nhan Nam Chinh Ðông Hi®u Úy||Thành th¸|2|2
+18|NhÕn Nam|658|72|284|NhÕn Nam Chinh Nam Hi®u Úy||Thành th¸|2|2
+18|NhÕn Nam|659|128|50|Gia Lu§t MÕc Ca|||2|5
+18|NhÕn Nam|660|263|46|Chüng Thª Hoành|||2|5
+18|NhÕn Nam|661|242|73|Châu Vô Uý|||2|5
+#S|19|NhÕn B¡c |661|680
+19|NhÕn B¡c |662|59|60|Bän ð°: Thäo Liêu Trß¶ng||V§n chuy¬n|99|2
+19|NhÕn B¡c |663|139|259|Bän ð°: C± Mµ mµt||V§n chuy¬n|99|2
+19|NhÕn B¡c |664|228|280|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+19|NhÕn B¡c |665|153|202|Bát träo thánh thú|||1|5
+19|NhÕn B¡c |666|184|79|Ðä Thäo C¯c Liêu Binh|||1|5
+19|NhÕn B¡c |667|233|93|H°ng Phong Hùng|||1|5
+19|NhÕn B¡c |668|150|200|H°ng Phong Tri Thù|||1|5
+19|NhÕn B¡c |669|225|131|H°ng quä phø|||1|5
+19|NhÕn B¡c |670|246|129|H°ng Thiªt träo|||1|5
+19|NhÕn B¡c |671|271|49|L² Bình|||2|5
+19|NhÕn B¡c |672|231|203|Miêu Khánh|||2|5
+19|NhÕn B¡c |673|280|60|Liêu Ðäo|Ð±i ð° bµ Yªn H¥u|Yªn H¥u|2|4
+19|NhÕn B¡c |674|40|153|T¥n Gia TrÕi Hµ V®|||1|5
+19|NhÕn B¡c |675|36|249|T¥n Gia TrÕi Giáo Ð¥u|||1|5
+19|NhÕn B¡c |676|163|136|T¥n Gia TrÕi Th± Phï|||1|5
+19|NhÕn B¡c |677|233|192|Khúc Ðoan|||2|5
+19|NhÕn B¡c |678|234|24|NhÕn B¡c Ðông B¡c Hi®u Úy||Thành th¸|2|2
+19|NhÕn B¡c |679|116|29|NhÕn B¡c Tây B¡c Hi®u Úy||Thành th¸|2|2
+19|NhÕn B¡c |680|32|128|NhÕn B¡c Chinh Tây Hi®u Úy||Thành th¸|2|2
+19|NhÕn B¡c |681|195|41|Gia Lu§t Dß Ð²|||2|5
+#S|20|Thäo Nguyên|681|702
+20|Thäo Nguyên|682|271|33|Bän ð°: Trß¶ng BÕch S½n||V§n chuy¬n|99|2
+20|Thäo Nguyên|683|119|32|Bän ð°: Liêu Tây||V§n chuy¬n|99|2
+20|Thäo Nguyên|684|65|195|Bän ð°: Thüy Tinh H°||V§n chuy¬n|99|2
+20|Thäo Nguyên|685|287|258|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+20|Thäo Nguyên|686|162|160|A Phi|||2|5
+20|Thäo Nguyên|687|161|156|A Lâm|||2|5
+20|Thäo Nguyên|688|77|124|BÕch Minh Kh·i|||1|5
+20|Thäo Nguyên|689|177|250|Thäo Nguyên Lang|||1|5
+20|Thäo Nguyên|690|97|281|Thäo Nguyên Tây Nam Hi®u Úy||Thành th¸|2|2
+20|Thäo Nguyên|691|271|191|Thäo Nguyên Chinh Ðông Hi®u Úy||Thành th¸|2|2
+20|Thäo Nguyên|692|66|202|Thäo Nguyên Chinh Tây Hi®u Úy||Thành th¸|2|2
+20|Thäo Nguyên|693|40|45|Ðä Thäo C¯c T¯ng Binh|||1|5
+20|Thäo Nguyên|694|275|146|Ðoan Mµc nguyên|||1|5
+20|Thäo Nguyên|695|199|202|Lão Li®t Ð¥u|||2|5
+20|Thäo Nguyên|696|275|269|Mông C± H¡c Phong|||1|5
+20|Thäo Nguyên|697|138|53|Nguy­n Thành|||2|5
+20|Thäo Nguyên|698|190|200|Nguy­n lão thái thái|||2|5
+20|Thäo Nguyên|699|198|202|Nguy­n Thñc|||2|5
+20|Thäo Nguyên|700|78|246|Thi¬m Ði®n Mã Phï|||1|5
+20|Thäo Nguyên|701|273|156|Loan Ðao Mã Phï|||1|5
+20|Thäo Nguyên|702|163|158|Tiêu Tß¶ng|||2|5
+20|Thäo Nguyên|703|198|104|Truy Phong Mã Phï|||1|5
+#S|21|Liêu Tây |703|724
+21|Liêu Tây |704|61|297|Bän ð°: Thäo Nguyên||V§n chuy¬n|99|2
+21|Liêu Tây |705|37|211|Bän ð°: Tiên Vß½ng Mµ||V§n chuy¬n|99|2
+21|Liêu Tây |706|285|45|Bän ð°: Tuyªt Nguyên||V§n chuy¬n|99|2
+21|Liêu Tây |707|104|59|A SØ Na M£c C¯c|||1|5
+21|Liêu Tây |708|158|195|Ba Ð°|||2|5
+21|Liêu Tây |709|161|268|BÕch Lang Vß½ng|||1|5
+21|Liêu Tây |710|164|199|Bá Nhan|||2|5
+21|Liêu Tây |711|163|191|Bác Nhî Luân|||2|5
+21|Liêu Tây |712|88|220|ÐÕi H¡c Phong|||1|5
+21|Liêu Tây |713|71|96|H¡c Y Mã Phï|||1|5
+21|Liêu Tây |714|208|59|H°ng Y Mã Phï|||1|5
+21|Liêu Tây |715|173|187|Ki¬m ð¸nh|Thß½ng nhân giám ð¸nh bùa|Giám ð¸nh|2|3
+21|Liêu Tây |716|222|70|Lý Thông|||1|5
+21|Liêu Tây |717|277|258|Liêu Tây Ðông Nam Hi®u Úy||Thành th¸|2|2
+21|Liêu Tây |718|75|35|Liêu Tây Tây B¡c Hi®u Úy||Thành th¸|2|2
+21|Liêu Tây |719|40|142|Liêu Tây Chinh Tây Hi®u Úy||Thành th¸|2|2
+21|Liêu Tây |720|279|48|Lßu Quí|Thß½ng nhân c¤u tÕo ð° |Ðä tÕo|2|3
+21|Liêu Tây |721|242|52|Long Th¡ng|||1|5
+21|Liêu Tây |722|277|204|Khinh Giáp Mãng Cái|||1|5
+21|Liêu Tây |723|217|47|Tiêu Doãn|||1|5
+21|Liêu Tây |724|170|206|Gia Lu§t Kim|||2|5
+21|Liêu Tây |725|194|216|Nh¤t Ph¦m Ðß¶ng Thích Khách|||1|5
+#S|22|Trß¶ng BÕch S½n |725|747
+22|Trß¶ng BÕch S½n |726|33|269|Bän ð°: Thäo Nguyên||V§n chuy¬n|99|1
+22|Trß¶ng BÕch S½n |727|286|73|Bän ð°: Hoàng Long Phü||V§n chuy¬n|99|1
+22|Trß¶ng BÕch S½n |728|153|107|Xa Truy«n Nhân|Ông chü d¸ch trÕm|V§n chuy¬n|2|1
+22|Trß¶ng BÕch S½n |729|116|158|Bång Phong Kh±i L²i|||1|5
+22|Trß¶ng BÕch S½n |730|216|282|Trß¶ng BÕch Chinh Nam Hi®u Úy||Thành th¸|2|2
+22|Trß¶ng BÕch S½n |731|39|63|Trß¶ng BÕch Tây B¡c Hi®u Úy||Thành th¸|2|2
+22|Trß¶ng BÕch S½n |732|280|154|Trß¶ng BÕch Chinh Ðông Hi®u Úy||Thành th¸|2|2
+22|Trß¶ng BÕch S½n |733|75|272|Ðông B¡c H±|||1|5
+22|Trß¶ng BÕch S½n |734|269|270|Hµt ThÕch Li®t A S½|||1|5
+22|Trß¶ng BÕch S½n |735|57|169|H¡c Hùng|||1|5
+22|Trß¶ng BÕch S½n |736|132|73|Liêu Nha Tuyªt Nhân|||1|5
+22|Trß¶ng BÕch S½n |737|147|123|Ð° Ðan Phúc T¤n|||2|5
+22|Trß¶ng BÕch S½n |738|234|78|Hoàn Nhan A C¯t Ðä|||2|5
+22|Trß¶ng BÕch S½n |739|178|113|Hoàn Nhan Ngoa Lý Ðóa|||2|5
+22|Trß¶ng BÕch S½n |740|117|108|Hoàn Nhan A Lý B¯|||2|5
+22|Trß¶ng BÕch S½n |741|166|94|Hoàn Nhan Cát Ly B¤t|||2|5
+22|Trß¶ng BÕch S½n |742|157|127|Hoàn Nhan Ngô Kh¤t Mãi|||2|5
+22|Trß¶ng BÕch S½n |743|118|107|Hoàn Nhan Ngµt thu§t|||2|5
+22|Trß¶ng BÕch S½n |744|147|121|Hoàn Nhan Doanh Ca|||2|5
+22|Trß¶ng BÕch S½n |745|147|120|Hoàn Nhan Niêm Mµt Khát|||2|5
+22|Trß¶ng BÕch S½n |746|117|112|Tiêu Phß½ng Trí|||2|5
+22|Trß¶ng BÕch S½n |747|201|190|Tuyªt Nhân|||1|5
+22|Trß¶ng BÕch S½n |748|230|141|Tuyªt S½n Li®p Nhân|||1|5
+#S|23|Hoàng Long Phü |748|766
+23|Hoàng Long Phü |749|48|287|Bän ð°: Trß¶ng BÕch S½n||V§n chuy¬n|99|2
+23|Hoàng Long Phü |750|201|255|Bän ð°: Tuyªt Lang H°||V§n chuy¬n|99|2
+23|Hoàng Long Phü |751|279|201|Ba Luân Mãng Cái|||1|5
+23|Hoàng Long Phü |752|174|260|ÐÕi H¡c Hùng|||1|5
+23|Hoàng Long Phü |753|166|204|Phù T¸ch Nhan|||2|5
+23|Hoàng Long Phü |754|144|104|H°ng Bá|Bäo ThÕch thß½ng nhân|Bäo thÕch|2|3
+23|Hoàng Long Phü |755|253|285|Hoàng Long Ðông Nam Hi®u Úy||Thành th¸|2|2
+23|Hoàng Long Phü |756|28|54|Hoàng Long Tây B¡c Hi®u Úy||Thành th¸|2|2
+23|Hoàng Long Phü |757|290|115|Hoàng Long Chinh Ðông Hi®u Úy||Thành th¸|2|2
+23|Hoàng Long Phü |758|206|31|Nh§m Tri®u|||2|4
+23|Hoàng Long Phü |759|79|38|Ho¡c Tß|||1|5
+23|Hoàng Long Phü |760|190|48|Lßu NgÕo Thiên|||2|5
+23|Hoàng Long Phü |761|46|276|Mµ Dung Thiên Lang|||2|5
+23|Hoàng Long Phü |762|163|191|Thác BÕt Vån|||2|5
+23|Hoàng Long Phü |763|159|133|Tuyªt S½n Lang|||1|5
+23|Hoàng Long Phü |764|67|143|Tuyªt S½n Mãng Cái|||1|5
+23|Hoàng Long Phü |765|217|84|Mµc Vân Tuyªt Nhân|||1|5
+23|Hoàng Long Phü |766|155|195|Vû Vån Tô|||2|5
+23|Hoàng Long Phü |767|78|66|Tr÷ng Giáp Mãng Cái|||1|5
+#S|24|Nhî Häi |767|786
+24|Nhî Häi |768|34|157|Bän ð°: Thß½ng S½n||V§n chuy¬n|99|2
+24|Nhî Häi |769|287|32|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+24|Nhî Häi |770|34|279|Bän ð°: ThÕch Lâm||V§n chuy¬n|99|2
+24|Nhî Häi |771|284|87|Bän ð°: Ôn Tuy«n Ðµng||V§n chuy¬n|99|2
+24|Nhî Häi |772|153|127|Xích Cß¾c Dã Nhân|||1|5
+24|Nhî Häi |773|57|73|Ðao Lang Cang|||2|5
+24|Nhî Häi |774|207|49|Ðao Nghiêu|||2|5
+24|Nhî Häi |775|57|75|Ðao Anh LÕc|||2|5
+24|Nhî Häi |776|111|130|Ác Lang Thü V®|||1|5
+24|Nhî Häi |777|285|166|Nhî Häi Chinh Ðông Hi®u Úy||Thành th¸|2|2
+24|Nhî Häi |778|173|283|Nhî Häi Chinh Nam Hi®u Úy||Thành th¸|2|2
+24|Nhî Häi |779|34|100|Nhî Häi Chinh Tây Hi®u Úy||Thành th¸|2|2
+24|Nhî Häi |780|189|195|Phong Lang|||1|5
+24|Nhî Häi |781|225|77|Hoa Ban Báo|||1|5
+24|Nhî Häi |782|275|197|Giän Ðinh|Thß½ng nhân giám ð¸nh bùa|Giám ð¸nh|2|3
+24|Nhî Häi |783|134|276|Lang Tµc Kinh SÑ|||1|5
+24|Nhî Häi |784|229|146|Lang Tµc Thám TØ|||1|5
+24|Nhî Häi |785|99|121|Lang Tµc Chiªn Sî|||1|5
+24|Nhî Häi |786|96|126|Tát Ninh|||2|5
+24|Nhî Häi |787|191|269|Ðào Yêu Yêu|Ðào Hoa Tr§n|Dàn tr§n|2|2
+#S|25|Thß½ng S½n |787|809
+25|Thß½ng S½n |788|286|56|Bän ð°: Nhî Häi||V§n chuy¬n|99|2
+25|Thß½ng S½n |789|278|122|Bän ð°: Dã Nhân Câu||V§n chuy¬n|99|2
+25|Thß½ng S½n |790|258|181|B¯i Nhî|||1|5
+25|Thß½ng S½n |791|37|172|Thß½ng S½n Tr¤n Tây hi®u quý||Thành th¸|2|2
+25|Thß½ng S½n |792|294|153|Thß½ng S½n Chinh Ðông Hi®u Úy||Thành th¸|2|2
+25|Thß½ng S½n |793|146|284|Thß½ng S½n Chinh Nam Hi®u Úy||Thành th¸|2|2
+25|Thß½ng S½n |794|52|89|Trß¶ng mao tuyªt quái|||1|5
+25|Thß½ng S½n |795|264|202|Ð¸ch Á|||1|5
+25|Thß½ng S½n |796|190|250|Lang Tµc Th¥n Hán|||1|5
+25|Thß½ng S½n |797|138|236|Lang Tµc Ð¥u Nhân|||1|5
+25|Thß½ng S½n |798|262|198|Lang Tµc Th± Ty|||1|5
+25|Thß½ng S½n |799|158|70|Lang Tµc Dûng Sî|||1|5
+25|Thß½ng S½n |800|70|47|Mã Ðâu Linh|Thß½ng nhân ði«u chª thu¯c|Ph¯i Phß½ng|2|3
+25|Thß½ng S½n |801|236|196|MÕc Phi|||1|5
+25|Thß½ng S½n |802|195|113|Tát Ðô|||2|5
+25|Thß½ng S½n |803|260|182|Tát L²|||2|5
+25|Thß½ng S½n |804|164|55|Tôn Khôn|Thúc Hà C± Tr¤n|V§n chuy¬n|2|1
+25|Thß½ng S½n |805|155|205|Tát Mã|||2|5
+25|Thß½ng S½n |806|202|108|Tát Tang|||2|5
+25|Thß½ng S½n |807|76|91|Tát Tuyªt|||2|5
+25|Thß½ng S½n |808|57|167|Soa Y Dã Nhân|||1|5
+25|Thß½ng S½n |809|40|263|Huy«n Kích Kim Cß½ng|||1|5
+25|Thß½ng S½n |810|47|104|Tuyªt Lang|||1|5
+#S|26|ThÕch Lâm |810|832
+26|ThÕch Lâm |811|268|128|Bän ð°: Nhî Häi||V§n chuy¬n|99|2
+26|ThÕch Lâm |812|33|250|Bän ð°: Nam Chiêu||V§n chuy¬n|99|2
+26|ThÕch Lâm |813|109|272|Bän ð°: Thø Ðµng||V§n chuy¬n|99|2
+26|ThÕch Lâm |814|37|273|Toàn cänh: Diêm H°||V§n chuy¬n|99|2
+26|ThÕch Lâm |815|112|34|Bän ð°: Ng÷c Khê||V§n chuy¬n|99|2
+26|ThÕch Lâm |816|130|261|A Chi|||1|5
+26|ThÕch Lâm |817|201|174|Hoa Cß½ng Sß Vß½ng|||1|5
+26|ThÕch Lâm |818|76|185|Hoa Cß½ng ThÕch Nhân|||1|5
+26|ThÕch Lâm |819|217|147|Hoa Cß½ng ThÕch Sß|||1|5
+26|ThÕch Lâm |820|185|99|Lang Thù|||1|5
+26|ThÕch Lâm |821|59|55|Lß½ng A Bà|||2|5
+26|ThÕch Lâm |822|45|44|T¥n H°ng Miên|||2|5
+26|ThÕch Lâm |823|226|36|ThÕch Lâm Chinh B¡c Hi®u Úy||Thành th¸|2|2
+26|ThÕch Lâm |824|278|281|ThÕch Lâm Chinh Nam Hi®u Úy||Thành th¸|2|2
+26|ThÕch Lâm |825|45|177|ThÕch Lâm Chinh Tây Hi®u Úy||Thành th¸|2|2
+26|ThÕch Lâm |826|167|196|Y¬n Sß ThÕch Nhân|||1|5
+26|ThÕch Lâm |827|180|160|Dß½ng Liên TØ|||2|5
+26|ThÕch Lâm |828|240|181|Dß½ng Thiªt Tín|||2|5
+26|ThÕch Lâm |829|49|55|Hi®t Nham ThÕch Nhân|||1|5
+26|ThÕch Lâm |830|183|167|Tr¸nh Viên|||2|5
+26|ThÕch Lâm |831|183|166|Tr¸nh Quân Khä|||2|5
+26|ThÕch Lâm |832|182|163|Tr¸nh Huy«n|||2|5
+26|ThÕch Lâm |833|273|45|Tông Hùng|||1|5
+#S|27|Ng÷c Khê |833|849
+27|Ng÷c Khê |834|36|46|Bän ð°: ThÕch Lâm||V§n chuy¬n|99|2
+27|Ng÷c Khê |835|54|167|Bän ð°: Ðào Hoa Nguyên||V§n chuy¬n|99|2
+27|Ng÷c Khê |836|280|47|A H¡c|||2|5
+27|Ng÷c Khê |837|277|44|A Y Na|||2|5
+27|Ng÷c Khê |838|246|273|ÐÕi Y¬n Sß|||1|5
+27|Ng÷c Khê |839|276|45|C± L² LÕp|||2|5
+27|Ng÷c Khê |840|57|73|K¸ch Ðµc Lang Thù|||1|5
+27|Ng÷c Khê |841|87|258|Long Huyªt ThÕch Nhân|||1|5
+27|Ng÷c Khê |842|46|51|La B¯c|||2|5
+27|Ng÷c Khê |843|115|250|Næ Oa ThÕch Nhân|||1|5
+27|Ng÷c Khê |844|254|147|Nhi®t B¯ Ba LÕp|||1|5
+27|Ng÷c Khê |845|49|51|Sách Mçu LÕp|||2|5
+27|Ng÷c Khê |846|222|213|Y¬n Sß Hµ Pháp|||1|5
+27|Ng÷c Khê |847|33|251|Ng÷c Khê Tây Nam Hi®u Úy||Thành th¸|2|2
+27|Ng÷c Khê |848|177|39|Ng÷c Khê Chinh B¡c Hi®u Úy||Thành th¸|2|2
+27|Ng÷c Khê |849|197|280|Ng÷c Khê Chinh Nam Hi®u Úy||Thành th¸|2|2
+27|Ng÷c Khê |850|118|98|Vân Mçu ThÕch Nhân|||1|5
+#S|28|Nam Chiêu |850|867
+28|Nam Chiêu |851|106|285|Bän ð°: Miêu Cß½ng||V§n chuy¬n|99|1
+28|Nam Chiêu |852|280|45|Bän ð°: ThÕch Lâm||V§n chuy¬n|99|1
+28|Nam Chiêu |853|187|43|Xa Truy«n Phúc|Ông chü d¸ch trÕm|V§n chuy¬n|2|1
+28|Nam Chiêu |854|151|49|A Ngõa|||2|5
+28|Nam Chiêu |855|151|67|A Vßþng|||2|5
+28|Nam Chiêu |856|128|50|BÕch Cänh Võ|||2|5
+28|Nam Chiêu |857|147|47|BÕch Lan|||2|5
+28|Nam Chiêu |858|193|95|Tùng Lâm Phong|||1|5
+28|Nam Chiêu |859|102|271|H¡c Miêu Chiªn Sî|||1|5
+28|Nam Chiêu |860|282|143|H¡c Chi¬u Báo|||1|5
+28|Nam Chiêu |861|96|42|Nam Chiêu Tây B¡c Hi®u Úy||Thành th¸|2|2
+28|Nam Chiêu |862|272|240|Nam Chiêu Ðông Nam Hi®u Úy||Thành th¸|2|2
+28|Nam Chiêu |863|39|254|Nam Chiêu Tây Nam Hi®u Úy||Thành th¸|2|2
+28|Nam Chiêu |864|182|210|Ð¢ng Giáp Dûng Sî|||1|5
+28|Nam Chiêu |865|68|189|Ð¢ng Giáp T£c|||1|5
+28|Nam Chiêu |866|103|210|Ð° Ba L²|||1|5
+28|Nam Chiêu |867|109|199|Ngµt C¯t Ðµt|||1|5
+28|Nam Chiêu |868|157|223|Dß½ng Minh|||2|5
+#S|29|Miêu Cß½ng |868|883
+29|Miêu Cß½ng |869|67|32|Bän ð°: Nam Chiêu||V§n chuy¬n|99|2
+29|Miêu Cß½ng |870|265|83|A TÏ Tu La|||1|5
+29|Miêu Cß½ng |871|92|266|A Hµi Nam|||2|5
+29|Miêu Cß½ng |872|201|256|A Tùng|||2|5
+29|Miêu Cß½ng |873|182|264|A Vû|||2|5
+29|Miêu Cß½ng |874|205|208|Ách Tu La|||1|5
+29|Miêu Cß½ng |875|196|161|C± Hán|||1|5
+29|Miêu Cß½ng |876|252|260|H°ng Thiên|Bäo ThÕch thß½ng nhân|Bäo thÕch|2|3
+29|Miêu Cß½ng |877|250|45|Miêu Cß½ng Ðông B¡c Hi®u Úy||Thành th¸|2|2
+29|Miêu Cß½ng |878|37|251|Miêu Cß½ng Tây Nam Hi®u Úy||Thành th¸|2|2
+29|Miêu Cß½ng |879|281|160|Miêu Cß½ng Chinh Ðông Hi®u Úy||Thành th¸|2|2
+29|Miêu Cß½ng |880|34|89|Miêu Vi®t Thích Khách|||1|5
+29|Miêu Cß½ng |881|186|271|ThÕch trung nham|||2|5
+29|Miêu Cß½ng |882|37|198|VÕn Kiªp Tu La|||1|5
+29|Miêu Cß½ng |883|162|48|Vînh DÕ Tu La|||1|5
+29|Miêu Cß½ng |884|44|40|Chi¬u TrÕch NgÕc Ngß|||1|5
+#S|30|Tây H°|884|902
+30|Tây H°|885|287|54|Bän ð°: Long Tuy«n||V§n chuy¬n|99|2
+30|Tây H°|886|42|227|Bän ð°: Thuy«n ‘||V§n chuy¬n|99|2
+30|Tây H°|887|34|50|Bän ð°: Tô Châu||V§n chuy¬n|99|2
+30|Tây H°|888|265|286|Bän ð°: Võ Di||V§n chuy¬n|99|2
+30|Tây H°|889|91|45|Bän ð°: DÕ Tây H°||V§n chuy¬n|99|2
+30|Tây H°|890|64|240|BÕch Ðê Li­u QuÖ|||1|5
+30|Tây H°|891|217|74|ÐoÕn Ki«u Hoa Yêu|||1|5
+30|Tây H°|892|51|184|Quy Phong Trang Trang Khách|||1|5
+30|Tây H°|893|68|48|Hoa Cäng Ðµc Phong|||1|5
+30|Tây H°|894|141|47|Kim ÐÕi Kiên|||2|5
+30|Tây H°|895|251|228|Long Tïnh ThuÖ T£c|||1|5
+30|Tây H°|896|187|256|Mã Hán|||2|5
+30|Tây H°|897|182|209|ThuÖ QuÖ Thám TØ|||1|5
+30|Tây H°|898|164|262|Tô Phi|||2|5
+30|Tây H°|899|46|55|Vß½ng Tri«u|||2|5
+30|Tây H°|900|45|267|Tây H° Tây Nam Hi®u Úy||Thành th¸|2|2
+30|Tây H°|901|261|231|Tây H° Chinh Ðông Hi®u Úy||Thành th¸|2|2
+30|Tây H°|902|39|139|Tây H° Chinh Tây Hi®u Úy||Thành th¸|2|2
+30|Tây H°|903|155|55|Trß½ng Thúc DÕ|||2|5
+#S|31|Long Tuy«n |903|926
+31|Long Tuy«n |904|172|280|Bän ð°: Kiªm Trüng||V§n chuy¬n|99|2
+31|Long Tuy«n |905|34|274|Bän ð°: Tây H°||V§n chuy¬n|99|2
+31|Long Tuy«n |906|284|154|Trß¶ng cänh: Thanh Nguyên||V§n chuy¬n|99|2
+31|Long Tuy«n |907|51|115|A Thanh|||2|5
+31|Long Tuy«n |908|242|255|Thß¶ng Quy Vân|||1|5
+31|Long Tuy«n |909|227|47|Pháp Hà|||2|5
+31|Long Tuy«n |910|239|38|Pháp H°|||2|5
+31|Long Tuy«n |911|224|47|Pháp H°ng|||2|5
+31|Long Tuy«n |912|207|63|Pháp Ni®m|||2|5
+31|Long Tuy«n |913|221|70|Quy Phong Kiªm Phách|||1|5
+31|Long Tuy«n |914|242|162|Quy Phong Trang Kiªm Sß|||1|5
+31|Long Tuy«n |915|60|194|LÕn Lµ ThuÖ QuÖ|||1|5
+31|Long Tuy«n |916|165|137|Lôi Hoán|||2|5
+31|Long Tuy«n |917|79|250|Long Tuy«n Báo|||1|5
+31|Long Tuy«n |918|218|282|Long Tuy«n Ðông Nam Hi®u Úy||Thành th¸|2|2
+31|Long Tuy«n |919|63|33|Long Tuy«n Chinh B¡c Hi®u Úy||Thành th¸|2|2
+31|Long Tuy«n |920|35|121|Long Tuy«n Chinh Tây Hi®u Úy||Thành th¸|2|2
+31|Long Tuy«n |921|129|98|Thüy QuÖ Thích Khách|||1|5
+31|Long Tuy«n |922|48|51|Thông Thiên|||1|5
+31|Long Tuy«n |923|150|126|Ông Bá Chi|||2|5
+31|Long Tuy«n |924|151|121|Ông Quý Chi|||2|5
+31|Long Tuy«n |925|154|131|Ông Thúc Chi|||2|5
+31|Long Tuy«n |926|174|260|TÕc Thuy«n ThuÖ QuÖ|||1|5
+31|Long Tuy«n |927|120|171|Tung Hoä ThuÖ QuÖ|||1|5
+#S|32|Võ Di |927|948
+32|Võ Di |928|96|44|Bän ð°: Hoàng Long Ðµng||V§n chuy¬n|99|2
+32|Võ Di |929|283|180|Bän ð°: Mai Lînh||V§n chuy¬n|99|2
+32|Võ Di |930|248|286|Bän ð°: Nam Häi||V§n chuy¬n|99|2
+32|Võ Di |931|36|33|Bän ð°: Tây H°||V§n chuy¬n|99|2
+32|Võ Di |932|158|113|BÕch Hoa Tri Thù|||1|5
+32|Võ Di |933|202|42|Phù Dung|||2|5
+32|Võ Di |934|165|213|Hàm Tiªu|||2|5
+32|Võ Di |935|212|47|Gianh Ðinh|Thß½ng nhân giám ð¸nh bùa|Giám ð¸nh|2|3
+32|Võ Di |936|51|229|Bång phách ngàn nåm|||1|5
+32|Võ Di |937|194|52|Khúc Dß½ng|||2|5
+32|Võ Di |938|169|239|S½n Vi®t Ðao Khách|||1|5
+32|Võ Di |939|156|54|S½n Vi®t ÐÕo Phï|||1|5
+32|Võ Di |940|152|47|S½n Vi®t Du H°n|||1|5
+32|Võ Di |941|268|244|S½n Vi®t Chiªn Sî|||1|5
+32|Võ Di |942|50|84|Thâm C¯c BÕch Viên|||1|5
+32|Võ Di |943|258|125|Thø Giáp Tiêu Binh|||1|5
+32|Võ Di |944|205|43|ThuÖ Tiên|||2|5
+32|Võ Di |945|158|143|Vong Tr¥n|||2|5
+32|Võ Di |946|254|38|Võ Di Ðông B¡c Hi®u Úy||Thành th¸|2|2
+32|Võ Di |947|113|280|Võ Di Chinh Nam Hi®u Úy||Thành th¸|2|2
+32|Võ Di |948|92|172|Võ Di Chinh Tây Hi®u Úy||Thành th¸|2|2
+32|Võ Di |949|195|42|TØ Vi|||2|5
+#S|33|Mai Lînh |949|968
+33|Mai Lînh |950|192|279|Bän ð°: Miêu Nhân Ðµng||V§n chuy¬n|99|2
+33|Mai Lînh |951|33|275|Bän ð°: Võ Di||V§n chuy¬n|99|2
+33|Mai Lînh |952|276|29|Trß¶ng cänh: Thanh Nguyên||V§n chuy¬n|99|2
+33|Mai Lînh |953|109|105|Tùng Lâm Dã Nhân|||1|5
+33|Mai Lînh |954|163|284|Ðông Thích|||2|5
+33|Mai Lînh |955|162|274|Cam Thäo|||2|5
+33|Mai Lînh |956|40|250|H°ng Bào Tri Thù|||1|5
+33|Mai Lînh |957|161|286|Kinh Cúc|||2|5
+33|Mai Lînh |958|169|240|Kh¡c Lý Tß Ðª An|||2|5
+33|Mai Lînh |959|230|250|Lßu Kh¤u|||1|5
+33|Mai Lînh |960|271|37|Mai Lînh Ðông B¡c Hi®u Úy||Thành th¸|2|2
+33|Mai Lînh |961|31|90|Mai Lînh Tây B¡c Hi®u Úy||Thành th¸|2|2
+33|Mai Lînh |962|282|236|Mai Lînh Chinh Ðông Hi®u Úy||Thành th¸|2|2
+33|Mai Lînh |963|167|174|B¢ng Dân|||1|5
+33|Mai Lînh |964|222|53|S½n Vi®t Hµ Pháp|||1|5
+33|Mai Lînh |965|120|71|S½n Vi®t Tß Tª|||1|5
+33|Mai Lînh |966|170|74|Th¦m VÕn Tam|||2|5
+33|Mai Lînh |967|195|48|Thái Dß½ng Hoa|||2|5
+33|Mai Lînh |968|159|285|Ngân di®p|||2|5
+33|Mai Lînh |969|192|70|Nguy®t Lý|||2|5
+#S|34|Nam Häi|969|986
+34|Nam Häi|970|70|188|Bän ð°: Häi T£c Ðµng||V§n chuy¬n|99|1
+34|Nam Häi|971|286|174|Bän ð°: QuÏnh Châu||V§n chuy¬n|99|1
+34|Nam Häi|972|34|36|Bän ð°: Võ Di||V§n chuy¬n|99|1
+34|Nam Häi|973|204|259|Xa Truy«n Tín|Ông chü d¸ch trÕm|V§n chuy¬n|2|1
+34|Nam Häi|974|111|60|Ðinh Liên Y|||2|5
+34|Nam Häi|975|194|100|NgÕc Ngß Bang Ðä Thü|||1|5
+34|Nam Häi|976|158|80|NgÕc Ngß Bang T£c Ð°|||1|5
+34|Nam Häi|977|214|243|LÛ lão thái thái|||2|5
+34|Nam Häi|978|292|58|Nam Häi Ðông B¡c Hi®u Úy||Thành th¸|2|2
+34|Nam Häi|979|70|135|Nam Häi NgÕc Ngß|||1|5
+34|Nam Häi|980|239|216|Nam Häi Häi ÐÕo|||1|5
+34|Nam Häi|981|108|227|Nam Häi Tây Nam Hi®u Úy||Thành th¸|2|2
+34|Nam Häi|982|134|40|Nam Häi Chinh B¡c Hi®u Úy||Thành th¸|2|2
+34|Nam Häi|983|250|186|ThÕch Cäm Ðß½ng|||2|5
+34|Nam Häi|984|165|167|ThÕch Lão Nhân|||1|5
+34|Nam Häi|985|115|58|Di®p Lßu Phàm|||2|5
+34|Nam Häi|986|265|193|NhÕc B¤t Bình|||2|5
+34|Nam Häi|987|206|237|NhÕc Tr÷ng Thu|||2|5
+#S|35|QuÏnh Châu|987|1002
+35|QuÏnh Châu|988|279|286|Bän ð°: Nam Häi||V§n chuy¬n|99|2
+35|QuÏnh Châu|989|169|95|NgÕc Ngß Bang Sát Thü|||1|5
+35|QuÏnh Châu|990|111|200|NgÕc Ngß Bang Ðß¶ng Chü|||1|5
+35|QuÏnh Châu|991|206|218|NgÕc Ngß Bang Dûng Sî|||1|5
+35|QuÏnh Châu|992|246|138|H°ng Long|Bäo ThÕch thß½ng nhân|Bäo thÕch|2|3
+35|QuÏnh Châu|993|246|151|Lång ºc T×|||2|5
+35|QuÏnh Châu|994|252|63|Nam Häi ÐÕo Th¥n|||1|5
+35|QuÏnh Châu|995|273|52|QuÏnh Châu Ðông B¡c Hi®u Úy||Thành th¸|2|2
+35|QuÏnh Châu|996|243|150|QuÏnh Châu Chinh Ðông Hi®u Úy||Thành th¸|2|2
+35|QuÏnh Châu|997|80|139|QuÏnh Châu Chinh Tây Hi®u Úy||Thành th¸|2|2
+35|QuÏnh Châu|998|110|110|C¥u lão th¤t|||1|5
+35|QuÏnh Châu|999|260|195|Th¸ Huyªt NgÕc Ngß|||1|5
+35|QuÏnh Châu|1000|274|269|Du Du|||2|5
+35|QuÏnh Châu|1001|241|159|Nguyên TØ Khâm|||2|5
+35|QuÏnh Châu|1002|256|242|NhÕc Lão Tam|||2|5
+35|QuÏnh Châu|1003|280|215|Võ Cát|Thþ ðúc Nam Häi|Thß½ng nhân |2|5
+#S|77|Ð¸a phü|1003|1003
+77|Ð¸a phü|1004|15|24|MÕnh Bà|||99|2
+#S|112|Nha Môn|1004|1035
+112|Nha Môn|1005|290|60|Bän ð°: Thánh Thú S½n||V§n chuy¬n|99|2
+112|Nha Môn|1006|82|30|Qui Giai||V§n chuy¬n|2|2
+112|Nha Môn|1007|85|38|Sa Châu Lãnh|||2|2
+112|Nha Môn|1008|130|86|Th¯|||3|3
+112|Nha Môn|1009|169|66|Ô Quy|||3|3
+112|Nha Môn|1010|54|65|Yªn TØ|||3|3
+112|Nha Môn|1011|139|111|Nhím|||3|4
+112|Nha Môn|1012|234|57|Tu¤t|||3|4
+112|Nha Môn|1013|203|69|H¥u TØ|||3|4
+112|Nha Môn|1014|115|122|Hoán Hùng|||3|5
+112|Nha Môn|1015|200|162|Lang|||3|5
+112|Nha Môn|1016|175|128|Tùng ThØ|||3|5
+112|Nha Môn|1017|153|157|Anh Vû|||3|5
+112|Nha Môn|1018|228|166|Bi¬n BÑc|||3|6
+112|Nha Môn|1019|59|151|Ðß¶ng Lang|||3|6
+112|Nha Môn|1020|68|121|NgÕc Ngß|||3|6
+112|Nha Môn|1021|101|155|Tích D¸ch|||3|6
+112|Nha Môn|1022|62|256|Hoan|||4|7
+112|Nha Môn|1023|96|254|H±|||4|7
+112|Nha Môn|1024|61|218|Miêu Ð¥u ¿ng|||4|7
+112|Nha Môn|1025|127|254|Dã Trß|||4|7
+112|Nha Môn|1026|250|236|Báo|||4|8
+112|Nha Môn|1027|192|232|Bång T¢m|||4|8
+112|Nha Môn|1028|181|268|Ðà Ði¬u|||4|8
+112|Nha Môn|1029|216|270|¿ng|||4|8
+112|Nha Môn|1030|216|223|B¡c Cñc Hùng|||4|9
+112|Nha Môn|1031|276|121|Tinh Tinh|||4|9
+112|Nha Môn|1032|285|149|Kiªm Xï H±|||4|9
+112|Nha Môn|1033|263|166|Kh±ng Tß¾c|||4|9
+112|Nha Môn|1034|247|98|Bác Mã|||4|10
+112|Nha Môn|1035|275|85|Kiªm Long|||4|10
+112|Nha Môn|1036|227|92|Tê Ngßu|||4|10
+#S|164|Yªn Vß½ng C± Mµ T¥ng 6|1709|1717
+164|Yªn Vß½ng C± Mµ T¥ng 6|1710|88|40|Bän ð°: Tây H°||V§n chuy¬n|99|2
+164|Yªn Vß½ng C± Mµ T¥ng 6|1711|79|45|Lång Ch¤n|Oanh Thiên Lôi||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1712|271|175|Trào Ðoan L­|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1713|270|187|Chu Ðôn Nho|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1714|275|183|Lý Quang|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1715|277|187|Hoang Ðình Kiên|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1716|280|183|Tô ThÑc|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1717|279|182|Tri«u Vân|||2|3
+164|Yªn Vß½ng C± Mµ T¥ng 6|1718|231|118|Ðào Yêu Yêu|Ðào Hoa Tr§n|Dàn tr§n|2|2
+#S|166|Yªn Vß½ng C± Mµ T¥ng 8|1036|1042
+166|Yªn Vß½ng C± Mµ T¥ng 8|1037|18|16|Bän ð°: Bäo Tàng Ðµng (t¥ng 2)||V§n chuy¬n|99|2
+166|Yªn Vß½ng C± Mµ T¥ng 8|1038|234|238|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+166|Yªn Vß½ng C± Mµ T¥ng 8|1039|157|91|ÐÕo Mµ Ti¬u T£c|||1|5
+166|Yªn Vß½ng C± Mµ T¥ng 8|1040|236|230|H° ÐÑc Häi|||2|5
+166|Yªn Vß½ng C± Mµ T¥ng 8|1041|34|230|Hµ Bäo Th¥n Thú|||1|5
+166|Yªn Vß½ng C± Mµ T¥ng 8|1042|175|100|Tôn ÐÑc Long|||2|5
+166|Yªn Vß½ng C± Mµ T¥ng 8|1043|241|236|Diêu Phu|||2|5
+#S|169|Kiªm Gia|1043|1047
+169|Kiªm Gia|1044|20|10|Bän ð°: Bäo Tàng Ðµng (t¥ng 3)||V§n chuy¬n|99|2
+169|Kiªm Gia|1045|233|236|Bän ð°: Bäo Tàng Ðµng (t¥ng 1)||V§n chuy¬n|99|2
+169|Kiªm Gia|1046|42|198|Hµ Bäo Th¥n Thú|||1|5
+169|Kiªm Gia|1047|215|206|Sa MÕc Mã Phï|||1|5
+169|Kiªm Gia|1048|236|226|Diêu Công|||2|5
+#S|182|H§u hoa viên 3|1664|1667
+182|H§u hoa viên 3|1665|96|158|Bän ð°: Thiªu Lâm Tñ||V§n chuy¬n|99|2
+182|H§u hoa viên 3|1666|96|110|Mµc Nhân Lâu La|||1|5
+182|H§u hoa viên 3|1667|96|80|Mµc Nhân Tinh Anh|||1|5
+182|H§u hoa viên 3|1668|40|98|Mµc Nhân võ sî|||1|5
+#S|183|Tàng Kinh Các|1672|1675
+183|Tàng Kinh Các|1673|91|159|Bän ð°: Cái Bang||V§n chuy¬n|99|2
+183|Tàng Kinh Các|1674|92|140|Phøc C×u Ác H¥u|||1|5
+183|Tàng Kinh Các|1675|44|114|Cß¶ng Tráng Ác H¥u|||1|5
+183|Tàng Kinh Các|1676|92|110|Tinh Tráng Ác H¥u|||1|5
+#S|184|Lôi ðài|1668|1671
+184|Lôi ðài|1669|98|159|B¯i cänh: Quang Minh Ði®n||V§n chuy¬n|99|2
+184|Lôi ðài|1670|98|124|M§t Thám Tiên Phong|||1|5
+184|Lôi ðài|1671|98|90|Thanh KÏ Thám Mã|||1|5
+184|Lôi ðài|1672|98|72|Lam KÏ Thám Mã|||1|5
+#S|185|Tàng Kinh Các|1676|1679
+185|Tàng Kinh Các|1677|95|192|Bän ð°: Núi Võ Ðß½ng||V§n chuy¬n|99|2
+185|Tàng Kinh Các|1678|86|170|Yêu D¸ Tâm Ma|||1|5
+185|Tàng Kinh Các|1679|76|130|Phá Sân Tâm Ma|||1|5
+185|Tàng Kinh Các|1680|46|58|Sát Døc Tâm Ma|||1|5
+#S|186|Lâu Lan|1688|1691
+186|Lâu Lan|1689|96|142|Bän ð°: Thiên Long Tñ||V§n chuy¬n|99|2
+186|Lâu Lan|1690|96|120|Di®t Yêu Khôi L²i|||1|5
+186|Lâu Lan|1691|96|90|Tru Tiên Khôi L²i|||1|5
+186|Lâu Lan|1692|54|72|Thí Th¥n Khôi L²i|||1|5
+#S|187|Lôi ðài|1696|1699
+187|Lôi ðài|1697|44|129|Bän ð°: Lång Ba Ðµng||V§n chuy¬n|99|2
+187|Lôi ðài|1698|52|72|Hü Th¬ Khôi L²i|||1|5
+187|Lôi ðài|1699|120|140|Thñc Tâm Khôi L²i|||1|5
+187|Lôi ðài|1700|146|58|Hóa Phách Khôi L²i|||1|5
+#S|188|Ngân ngai tuyªt nguyên|1680|1683
+188|Ngân ngai tuyªt nguyên|1681|89|146|Bän ð°: Núi Nga My||V§n chuy¬n|99|2
+188|Ngân ngai tuyªt nguyên|1682|142|102|Nga My BÕch My Ác Viên|||1|5
+188|Ngân ngai tuyªt nguyên|1683|96|86|Nga My Lþi Träo Ác Viên|||1|5
+188|Ngân ngai tuyªt nguyên|1684|38|46|Nga My Hung Nhu|||1|5
+#S|189|Kính H° Phï TrÕi|1684|1687
+189|Kính H° Phï TrÕi|1685|96|142|Bän ð°: Tinh Túc Häi||V§n chuy¬n|99|2
+189|Kính H° Phï TrÕi|1686|96|126|Mµc Vß½ng Tri Thù|||1|5
+189|Kính H° Phï TrÕi|1687|118|112|Thüy Vß½ng Tri Thù|||1|5
+189|Kính H° Phï TrÕi|1688|96|86|Höa Vß½ng Tri Thù|||1|5
+#S|190|Lôi ðài|1692|1695
+190|Lôi ðài|1693|95|148|Bän ð°: Thiên S½n||V§n chuy¬n|99|2
+190|Lôi ðài|1694|96|110|Thiên S½n Ti¬u Tuyªt Quái|||1|5
+190|Lôi ðài|1695|96|86|Thiên S½n ÐÕi Tuyªt Quái|||1|5
+190|Lôi ðài|1696|96|50|Thiên S½n Tuyªt Quái Vß½ng|||1|5
+#S|191|Lôi ðài|1060|1064
+191|Lôi ðài|1061|17|237|Bän ð°: Bäo Tàng Ðµng (t¥ng 2)||V§n chuy¬n|99|2
+191|Lôi ðài|1062|245|16|Bän ð°: Bäo Tàng Ðµng (t¥ng 4)||V§n chuy¬n|99|2
+191|Lôi ðài|1063|205|48|Hµ Bäo Th¥n Thú|||1|5
+191|Lôi ðài|1064|97|150|Hµ Bäo Ð°ng Nhân|||1|5
+191|Lôi ðài|1065|25|240|Diêu Bá|||2|5
+#S|192|Lôi ðài|1065|1069
+192|Lôi ðài|1066|26|249|Bän ð°: Bäo Tàng Ðµng (t¥ng 3)||V§n chuy¬n|99|2
+192|Lôi ðài|1067|246|22|Bän ð°: Bäo Tàng Ðµng (t¥ng 5)||V§n chuy¬n|99|2
+192|Lôi ðài|1068|234|165|Hµ Bäo Th¥n Thú|||1|5
+192|Lôi ðài|1069|74|206|T¥m Bäo Hào Ki®t|||1|5
+192|Lôi ðài|1070|21|235|Diêu Tr÷ng|||2|5
+#S|193|Khu nghï ng½i tÕi ÐÕi Lý|1070|1073
+193|Khu nghï ng½i tÕi ÐÕi Lý|1071|128|247|Bän ð°: Bäo Tàng Ðµng (t¥ng 4)||V§n chuy¬n|99|2
+193|Khu nghï ng½i tÕi ÐÕi Lý|1072|123|213|Ðµng Huy®t ThÕch Nhân|||1|5
+193|Khu nghï ng½i tÕi ÐÕi Lý|1073|127|25|Mµc Dûng Bá|||1|5
+193|Khu nghï ng½i tÕi ÐÕi Lý|1074|135|238|Diêu Thúc|||2|5
+#S|194|Hàn Ng÷c C¯c|1074|1074
+194|Hàn Ng÷c C¯c|1075|43|31|Trß½ng Chính Quý||Thân Oan|2|2
+#S|199|Mµ Dung S½n Trang|1075|1083
+199|Mµ Dung S½n Trang|1076|23|228|Bän ð°: NhÕn B¡c||V§n chuy¬n|99|2
+199|Mµ Dung S½n Trang|1077|43|213|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+199|Mµ Dung S½n Trang|1078|135|30|Ðä Thäo C¯c Liêu Binh|||1|5
+199|Mµ Dung S½n Trang|1079|207|215|H°ng Phong Hùng|||1|5
+199|Mµ Dung S½n Trang|1080|221|149|H°ng Phong Tri Thù|||1|5
+199|Mµ Dung S½n Trang|1081|48|25|Liêu Binh|||1|5
+199|Mµ Dung S½n Trang|1082|44|218|T¥n Gia TrÕi Hµ V®|||1|5
+199|Mµ Dung S½n Trang|1083|101|218|T¥n Gia TrÕi Giáo Ð¥u|||1|5
+199|Mµ Dung S½n Trang|1084|162|219|T¥n Gia TrÕi Th± Phï|||1|5
+#S|200|Mµ Dung S½n Trang|1084|1090
+200|Mµ Dung S½n Trang|1085|89|242|Bän ð°: Mai Lînh||V§n chuy¬n|99|2
+200|Mµ Dung S½n Trang|1086|74|240|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+200|Mµ Dung S½n Trang|1087|84|169|H°ng Bào Tri Thù|||1|5
+200|Mµ Dung S½n Trang|1088|185|43|Lßu Kh¤u|||1|5
+200|Mµ Dung S½n Trang|1089|85|122|B¢ng Dân|||1|5
+200|Mµ Dung S½n Trang|1090|121|15|S½n Vi®t Hµ Pháp|||1|5
+200|Mµ Dung S½n Trang|1091|29|100|S½n Vi®t Tß Tª|||1|5
+#S|201|Tát Mã Nhî Hãn|1091|1097
+201|Tát Mã Nhî Hãn|1092|235|230|Bän ð°: Huy«n Vû Ðäo||V§n chuy¬n|99|2
+201|Tát Mã Nhî Hãn|1093|221|150|Bác Mã|||4|5
+201|Tát Mã Nhî Hãn|1094|30|48|ÐÕi ThØ|||4|5
+201|Tát Mã Nhî Hãn|1095|187|98|Kiªm Long|||4|5
+201|Tát Mã Nhî Hãn|1096|161|166|Tê Ngßu|||4|5
+201|Tát Mã Nhî Hãn|1097|71|207|Ti¬u Tßþng|||4|5
+201|Tát Mã Nhî Hãn|1098|190|230|Tuyªt Ðiêu|||4|5
+#S|202|Thánh hoä cung|1098|1104
+202|Thánh hoä cung|1099|69|104|Bän ð°: NhÕn B¡c||V§n chuy¬n|99|2
+202|Thánh hoä cung|1100|29|68|Bän ð°: C± Mµ (t¥ng 2)||V§n chuy¬n|99|2
+202|Thánh hoä cung|1101|62|88|Yªn Bi®t Thu|Ðßa ðªn Yªn Vß½ng C± Mµ|NV|2|5
+202|Thánh hoä cung|1102|64|79|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+202|Thánh hoä cung|1103|107|94|QuÖ Kiªm|||1|5
+202|Thánh hoä cung|1104|65|34|Mê Änh Y¬n Sß|||1|5
+202|Thánh hoä cung|1105|74|90|Thâu Li®p Giä|||1|5
+#S|203|T¥n Hoàng Ð¸a Cung T¥ng 4|1105|1110
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1106|106|18|Bän ð°: C± Mµ (t¥ng 3)||V§n chuy¬n|99|2
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1107|87|93|Bän ð°: C± Mµ mµt||V§n chuy¬n|99|2
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1108|85|81|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1109|45|87|ThÕch Nhân|||1|5
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1110|45|87|Thø Nhân|||1|5
+203|T¥n Hoàng Ð¸a Cung T¥ng 4|1111|101|35|Nham Ma|||1|5
+#S|204|Lôi ðài|1111|1117
+204|Lôi ðài|1112|7|24|Bän ð°: C± Mµ (t¥ng 2)||V§n chuy¬n|99|2
+204|Lôi ðài|1113|110|114|Bän ð°: C± Mµ (t¥ng 4)||V§n chuy¬n|99|2
+204|Lôi ðài|1114|20|21|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+204|Lôi ðài|1115|105|104|Tri«n t½ tri chu vß½ng|||1|5
+204|Lôi ðài|1116|103|65|Ðµc Ty Tri Thù Vß½ng|||1|5
+204|Lôi ðài|1117|64|16|Huy®t Mµ Ðµc Phong|||1|5
+204|Lôi ðài|1118|24|12|Huy®t Mµ Ðµc Thù|||1|5
+#S|205|NhÕn môn 1|1118|1123
+205|NhÕn môn 1|1119|103|10|Bän ð°: C± Mµ (t¥ng 3)||V§n chuy¬n|99|2
+205|NhÕn môn 1|1120|63|52|Bän ð°: C± Mµ (t¥ng 5)||V§n chuy¬n|99|2
+205|NhÕn môn 1|1121|107|23|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+205|NhÕn môn 1|1122|57|35|Xuân Th§p Tam Nß½ng|||1|5
+205|NhÕn môn 1|1123|102|18|Khô Ban Ðµc Thù|||1|5
+205|NhÕn môn 1|1124|66|112|H¤p Huyªt Biên Phúc|||1|5
+#S|206|NhÕn môn 1|1124|1130
+206|NhÕn môn 1|1125|104|11|Bän ð°: C± Mµ (t¥ng 6)||V§n chuy¬n|99|2
+206|NhÕn môn 1|1126|20|19|Bän ð°: C± Mµ (t¥ng 4)||V§n chuy¬n|99|2
+206|NhÕn môn 1|1127|23|31|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+206|NhÕn môn 1|1128|51|27|TuÖ Ðµc Thù|||1|5
+206|NhÕn môn 1|1129|104|36|Phøc Ð¸a Ma|||1|5
+206|NhÕn môn 1|1130|92|25|Quách Ð¬ Huy|Thß½ng nhân ði«u chª thu¯c|Ph¯i Phß½ng|2|3
+206|NhÕn môn 1|1131|51|27|Khô Tâu Binh|||1|5
+#S|207|Hàng Châu 1|1131|1137
+207|Hàng Châu 1|1132|64|60|Bän ð°: C± Mµ (t¥ng 7)||V§n chuy¬n|99|2
+207|Hàng Châu 1|1133|64|116|Bän ð°: C± Mµ (t¥ng 5)||V§n chuy¬n|99|2
+207|Hàng Châu 1|1134|70|106|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+207|Hàng Châu 1|1135|65|44|BÕch Ðª|||1|5
+207|Hàng Châu 1|1136|64|64|BÕch Ðª Âm Änh|||1|5
+207|Hàng Châu 1|1137|44|99|QuÖ H°n|||1|5
+207|Hàng Châu 1|1138|76|99|U Linh|||1|5
+#S|208|Hàng Châu 1|1138|1143
+208|Hàng Châu 1|1139|79|20|Bän ð°: C± Mµ (t¥ng 8)||V§n chuy¬n|99|2
+208|Hàng Châu 1|1140|28|115|Bän ð°: C± Mµ (t¥ng 6)||V§n chuy¬n|99|2
+208|Hàng Châu 1|1141|20|99|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+208|Hàng Châu 1|1142|102|84|Minh Tß¾ng|||1|5
+208|Hàng Châu 1|1143|72|29|TØ Vong T¥n Phi|||1|5
+208|Hàng Châu 1|1144|18|81|Vong Linh Khäi Giáp Võ Sî|||1|5
+#S|209|Ði«n vñc 1|1144|1149
+209|Ði«n vñc 1|1145|38|31|Bän ð°: C± Mµ (t¥ng 9)||V§n chuy¬n|99|2
+209|Ði«n vñc 1|1146|10|13|Bän ð°: C± Mµ (t¥ng 7)||V§n chuy¬n|99|2
+209|Ði«n vñc 1|1147|23|13|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+209|Ði«n vñc 1|1148|27|38|Höa Thuçn Nê|||1|5
+209|Ði«n vñc 1|1149|25|37|Nê Tß½ng Võ Sî|||1|5
+209|Ði«n vñc 1|1150|92|16|Huyªt †m Cu°ng Ðao|||1|5
+#S|210|Ði«n vñc 1|1150|1155
+210|Ði«n vñc 1|1151|14|15|Bän ð°: C± Mµ (t¥ng 8)||V§n chuy¬n|99|2
+210|Ði«n vñc 1|1152|29|12|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+210|Ði«n vñc 1|1153|94|116|Bác Mã|||1|5
+210|Ði«n vñc 1|1154|64|77|Xích Tiêu|||1|5
+210|Ði«n vñc 1|1155|58|78|Xích tiêu hoä h°n|||1|5
+210|Ði«n vñc 1|1156|33|30|Dung Nham ThÕch Nhân|||1|5
+#S|211|Liêu ð¸a 1|1156|1162
+211|Liêu ð¸a 1|1157|24|224|Bän ð°: Tây H°||V§n chuy¬n|99|2
+211|Liêu ð¸a 1|1158|140|213|ÐoÕn Ki«u Hoa Yêu|||1|5
+211|Liêu ð¸a 1|1159|22|206|Hoa Cäng Ðµc Phong|||1|5
+211|Liêu ð¸a 1|1160|208|94|Lßu Kh¤u|||1|5
+211|Liêu ð¸a 1|1161|49|98|Long Tïnh ThuÖ T£c|||1|5
+211|Liêu ð¸a 1|1162|206|223|M§t Thám|||1|5
+211|Liêu ð¸a 1|1163|142|235|ThuÖ QuÖ Thám TØ|||1|5
+#S|212|Liêu ð¸a 1|1163|1170
+212|Liêu ð¸a 1|1164|15|15|Bän ð°: Long Tuy«n||V§n chuy¬n|99|2
+212|Liêu ð¸a 1|1165|16|24|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+212|Liêu ð¸a 1|1166|130|238|Ám Sát Giä|||1|5
+212|Liêu ð¸a 1|1167|195|149|ÐÕi Kiªm Sß|||1|5
+212|Liêu ð¸a 1|1168|69|194|Hoang dã kiªm khách|||1|5
+212|Liêu ð¸a 1|1169|19|39|Kiªm Xï Báo|||1|5
+212|Liêu ð¸a 1|1170|118|36|Kiªm Linh|||1|5
+212|Liêu ð¸a 1|1171|43|104|Kiªm Chüng Thích Khách|||1|5
+#S|213|Lînh Nam 1|1171|1179
+213|Lînh Nam 1|1172|22|235|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+213|Lînh Nam 1|1173|17|229|Ma Vân Thiên|Ðßa ðªn Ma Nhai Ðµng|NV|2|5
+213|Lînh Nam 1|1174|17|220|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+213|Lînh Nam 1|1175|216|176|Công H°n Änh Tßþng|||1|5
+213|Lînh Nam 1|1176|17|216|T¥n Gia TrÕi Ác Bá|||1|5
+213|Lînh Nam 1|1177|114|140|T¥n Gia TrÕi Hµ V® SÑ|||1|5
+213|Lînh Nam 1|1178|114|88|T¥n Gia TrÕi Thü Lînh|||1|5
+213|Lînh Nam 1|1179|106|210|T¥n Gia TrÕi Th± Phï|||1|5
+213|Lînh Nam 1|1180|57|226|T¥n Gia TrÕi V® Binh|||1|5
+#S|214|Lînh Nam 1|1180|1187
+214|Lînh Nam 1|1181|21|36|Bän ð°: Thß½ng S½n||V§n chuy¬n|99|2
+214|Lînh Nam 1|1182|30|64|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+214|Lînh Nam 1|1183|202|77|Lang Tµc Th¥n Hán|||1|5
+214|Lînh Nam 1|1184|204|26|Lang Tµc Ð¥u Nhân|||1|5
+214|Lînh Nam 1|1185|182|50|Lang Tµc Th± Ty|||1|5
+214|Lînh Nam 1|1186|114|99|Lang Tµc Dûng Sî|||1|5
+214|Lînh Nam 1|1187|32|72|Soa Y Dã Nhân|||1|5
+214|Lînh Nam 1|1188|90|107|Tuyªt Lang|||1|5
+#S|215|ThÕch Thành 1|1188|1194
+215|ThÕch Thành 1|1189|25|235|Bän ð°: Nhî Häi||V§n chuy¬n|99|2
+215|ThÕch Thành 1|1190|84|161|Xích Cß¾c Dã Nhân|||1|5
+215|ThÕch Thành 1|1191|47|87|Phong Lang|||1|5
+215|ThÕch Thành 1|1192|42|216|Hoa Ban Báo|||1|5
+215|ThÕch Thành 1|1193|175|208|Lang Tµc Kinh SÑ|||1|5
+215|ThÕch Thành 1|1194|35|27|Lang Tµc Thám TØ|||1|5
+215|ThÕch Thành 1|1195|230|77|Lang Tµc Chiªn Sî|||1|5
+#S|216|ThÕch Thành 1|1195|1202
+216|ThÕch Thành 1|1196|108|229|Bän ð°: Võ Di||V§n chuy¬n|99|2
+216|ThÕch Thành 1|1197|105|220|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+216|ThÕch Thành 1|1198|196|207|BÕch Hoa Tri Thù|||1|5
+216|ThÕch Thành 1|1199|122|124|S½n Vi®t Hµ Pháp|||1|5
+216|ThÕch Thành 1|1200|119|98|S½n Vi®t Tß Tª|||1|5
+216|ThÕch Thành 1|1201|199|163|S½n Vi®t Chiªn Sî|||1|5
+216|ThÕch Thành 1|1202|107|216|Thâm C¯c BÕch Viên|||1|5
+216|ThÕch Thành 1|1203|113|95|Thø Giáp Tiêu Binh|||1|5
+#S|217|Tái ngoÕi 1|1203|1210
+217|Tái ngoÕi 1|1204|230|236|Bän ð°: Thäo Nguyên||V§n chuy¬n|99|2
+217|Tái ngoÕi 1|1205|230|227|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+217|Tái ngoÕi 1|1206|203|229|Thäo Nguyên Lang|||1|5
+217|Tái ngoÕi 1|1207|25|218|Ðä Thäo C¯c T¯ng Binh|||1|5
+217|Tái ngoÕi 1|1208|175|207|Mông C± H¡c Phong|||1|5
+217|Tái ngoÕi 1|1209|138|178|Thi¬m Ði®n Mã Phï|||1|5
+217|Tái ngoÕi 1|1210|120|83|Loan Ðao Mã Phï|||1|5
+217|Tái ngoÕi 1|1211|170|36|Truy Phong Mã Phï|||1|5
+#S|218|Tái ngoÕi 1|1211|1218
+218|Tái ngoÕi 1|1212|127|19|Bän ð°: Liêu Tây||V§n chuy¬n|99|2
+218|Tái ngoÕi 1|1213|127|37|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+218|Tái ngoÕi 1|1214|207|128|ÐÕo Mµ Mã Phï|||1|5
+218|Tái ngoÕi 1|1215|62|32|QuÖ Lang|||1|5
+218|Tái ngoÕi 1|1216|33|27|H¡c ðµc phong|||1|5
+218|Tái ngoÕi 1|1217|105|74|Hµ Mµ Mãng Cái|||1|5
+218|Tái ngoÕi 1|1218|36|169|Khô Lâu|||1|5
+218|Tái ngoÕi 1|1219|125|238|Nh¤t Ph¦m Ðß¶ng Thích Khách|||1|5
+#S|219|Häi Kh¦u 1|1219|1225
+219|Häi Kh¦u 1|1220|237|18|Bän ð°: ThÕch Lâm||V§n chuy¬n|99|2
+219|Häi Kh¦u 1|1221|238|30|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+219|Häi Kh¦u 1|1222|50|37|Hoa Cß½ng ThÕch Nhân|||1|5
+219|Häi Kh¦u 1|1223|50|224|Hoa Cß½ng ThÕch Sß|||1|5
+219|Häi Kh¦u 1|1224|22|68|Lang Thù|||1|5
+219|Häi Kh¦u 1|1225|128|191|Hi®t Nham ThÕch Nhân|||1|5
+219|Häi Kh¦u 1|1226|107|28|Tông Hùng|||1|5
+#S|220|Häi Kh¦u 1|1226|1233
+220|Häi Kh¦u 1|1227|20|19|Bän ð°: Ng÷c Khê||V§n chuy¬n|99|2
+220|Häi Kh¦u 1|1228|32|24|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+220|Häi Kh¦u 1|1229|43|24|Hoa Ban Báo|||1|5
+220|Häi Kh¦u 1|1230|24|61|Mê Nhân Phong|||1|5
+220|Häi Kh¦u 1|1231|229|175|Ðào Cån Tiên|||1|5
+220|Häi Kh¦u 1|1232|123|63|Ðào hoa tiên|||1|5
+220|Häi Kh¦u 1|1233|93|195|Ðào Thñc Tiên|||1|5
+220|Häi Kh¦u 1|1234|208|220|Ðào Chi Tiên|||1|5
+#S|221|Miêu vñc 1|1234|1240
+221|Miêu vñc 1|1235|42|228|Bän ð°: Nam Häi||V§n chuy¬n|99|2
+221|Miêu vñc 1|1236|40|218|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+221|Miêu vñc 1|1237|193|104|NgÕc Ngß Bang Ðä Thü|||1|5
+221|Miêu vñc 1|1238|48|72|NgÕc Ngß Bang T£c Ð°|||1|5
+221|Miêu vñc 1|1239|27|177|Nam Häi NgÕc Ngß|||1|5
+221|Miêu vñc 1|1240|218|160|Nam Häi Häi ÐÕo|||1|5
+221|Miêu vñc 1|1241|155|155|ThÕch Lão Nhân|||1|5
+#S|222|Miêu vñc 1|1241|1247
+222|Miêu vñc 1|1242|108|228|Bän ð°: Hoàng Long Phü||V§n chuy¬n|99|2
+222|Miêu vñc 1|1243|109|208|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+222|Miêu vñc 1|1244|143|53|Ba Luân Mãng Cái|||1|5
+222|Miêu vñc 1|1245|154|217|ÐÕi H¡c Hùng|||1|5
+222|Miêu vñc 1|1246|29|180|Tuyªt S½n Lang|||1|5
+222|Miêu vñc 1|1247|184|210|Tuyªt S½n Mãng Cái|||1|5
+222|Miêu vñc 1|1248|30|63|Tr÷ng Giáp Mãng Cái|||1|5
+#S|224|NhÕn môn 1|1870|1874
+224|NhÕn môn 1|1871|64|61|Châu Hoa Vinh||V§n chuy¬n|99|2
+224|NhÕn môn 1|1872|65|40|Tôn Tiªn Bäo|Kim Nguyên Bäo thß½ng nhân|KNB|2|3
+224|NhÕn môn 1|1873|68|44|Ti«n phu nhân|Nhi®t mÕi ðiªm chß·ng quÛ|Bán chÕy|2|3
+224|NhÕn môn 1|1874|61|43|MÕc T¥m|Thß½ng nhân chª tÕo nguyên li®u|NL|2|3
+224|NhÕn môn 1|1875|61|29|Tôn Tø Tài|Chü chþ giao d¸ch nguyên bäo|Chþ|2|3
+#S|229|Liêu ð¸a 1|1048|1059
+229|Liêu ð¸a 1|1049|58|226|Bän ð°: Liêu Tây||V§n chuy¬n|99|2
+229|Liêu ð¸a 1|1050|53|219|Chu Du||Kháng bång Y sinh|5|4
+229|Liêu ð¸a 1|1051|215|55|Bác LÕp|||2|4
+229|Liêu ð¸a 1|1052|59|80|Ð§u Ð§u|||2|4
+229|Liêu ð¸a 1|1053|172|25|Ninh Linh Ca|||2|4
+229|Liêu ð¸a 1|1054|58|80|Viên Bình|||2|4
+229|Liêu ð¸a 1|1055|83|37|Xí Nga Vß½ng|||1|5
+229|Liêu ð¸a 1|1056|38|222|Tuyªt Nguyên Lang|||1|5
+229|Liêu ð¸a 1|1057|50|148|Ngân Ngai Tuyªt Nhân|||1|5
+229|Liêu ð¸a 1|1058|168|210|Tuyªt Nguyên Mãng Cái|||1|5
+229|Liêu ð¸a 1|1059|142|110|Linh Xí Nga Trß·ng Thành|||1|5
+229|Liêu ð¸a 1|1060|180|163|Thánh Xí Nga Trß·ng Thành|||1|5
+#S|235|Tái ngoÕi 1|1248|1262
+235|Tái ngoÕi 1|1249|49|23|Bän ð°: ThÕch Lâm||V§n chuy¬n|99|2
+235|Tái ngoÕi 1|1250|231|169|Toàn cänh: Diêm Khanh||V§n chuy¬n|99|2
+235|Tái ngoÕi 1|1251|32|38|Ðinh Ba Lang|||2|5
+235|Tái ngoÕi 1|1252|31|42|Lý Nhßþc Thüy|||2|5
+235|Tái ngoÕi 1|1253|176|194|Vß½ng Tß Gia|||2|5
+235|Tái ngoÕi 1|1254|48|34|Dß½ng Nguyên|||2|5
+235|Tái ngoÕi 1|1255|51|42|Vû Vån Th¸|||2|5
+235|Tái ngoÕi 1|1256|172|204|Tr¸nh Dß½ng|||2|5
+235|Tái ngoÕi 1|1257|214|37|C± Lý Xích|||1|5
+235|Tái ngoÕi 1|1258|62|102|Diêm H° NgÕc Ngß|||1|5
+235|Tái ngoÕi 1|1259|97|35|Diêm H° Hùng|||1|5
+235|Tái ngoÕi 1|1260|56|156|OÕt Diêm Kh± Công|||1|5
+235|Tái ngoÕi 1|1261|150|125|OÕt Diêm Mµc Nhân|||1|5
+235|Tái ngoÕi 1|1262|66|199|Y¬n Sß Giám Công|||1|5
+235|Tái ngoÕi 1|1263|199|188|Y¬n Sß Thü V®|||1|5
+#S|237|Häi Kh¦u 1|1263|1270
+237|Häi Kh¦u 1|1264|100|98|Toàn cänh: Diêm H°||V§n chuy¬n|99|2
+237|Häi Kh¦u 1|1265|102|91|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+237|Häi Kh¦u 1|1266|80|85|Diêm H° Hùng|||1|5
+237|Häi Kh¦u 1|1267|91|71|Diêm H° NgÕc Ngß|||1|5
+237|Häi Kh¦u 1|1268|29|79|OÕt Diêm Kh± Công|||1|5
+237|Häi Kh¦u 1|1269|64|55|OÕt Diêm Mµc Nhân|||1|5
+237|Häi Kh¦u 1|1270|89|36|Y¬n Sß Giám Công|||1|5
+237|Häi Kh¦u 1|1271|39|40|Y¬n Sß Thü V®|||1|5
+#S|238|Häi Kh¦u 1|1700|1701
+238|Häi Kh¦u 1|1701|32|12|H° ti¬u tiên||V§n chuy¬n|2|1
+238|Häi Kh¦u 1|1702|32|45|La Thanh Vân|Lînh 2 l¥n kinh nghi®m|Lînh song|2|4
+#S|239|Miêu vñc 1|1702|1703
+239|Miêu vñc 1|1703|32|12|H° ti¬u tiên||V§n chuy¬n|2|1
+239|Miêu vñc 1|1704|32|45|La Thanh Vân|Lînh 2 l¥n kinh nghi®m|Lînh song|2|4
+#S|240|Miêu vñc 1|1704|1705
+240|Miêu vñc 1|1705|32|12|H° ti¬u tiên||V§n chuy¬n|2|1
+240|Miêu vñc 1|1706|32|45|La Thanh Vân|Lînh 2 l¥n kinh nghi®m|Lînh song|2|4
+#S|241|NhÕn môn 1|1706|1707
+241|NhÕn môn 1|1707|32|12|H° ti¬u tiên||V§n chuy¬n|2|1
+241|NhÕn môn 1|1708|32|45|La Thanh Vân|Lînh 2 l¥n kinh nghi®m|Lînh song|2|4
+#S|242|NhÕn môn 1|1271|1417
+242|NhÕn môn 1|1272|33|130|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+242|NhÕn môn 1|1273|159|287|Bän ð°: Tung S½n||V§n chuy¬n|99|2
+242|NhÕn môn 1|1274|286|129|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+242|NhÕn môn 1|1275|59|83|A TØ|Nhi®m vø k¸ch tình||7|5
+242|NhÕn môn 1|1276|160|134|Châu Thi®n Sß|Ðào Lý Thiên HÕ |NV|7|5
+242|NhÕn môn 1|1277|234|140|Ngô ThØ Nhân|Bát Phß½ng Lai Khách|NV|7|5
+242|NhÕn môn 1|1278|118|184|L§p Ph°n|HÕo Ng÷c Næ Hi®p|NV|7|5
+242|NhÕn môn 1|1279|252|62|B¯c H¯i KÏ||NV|7|5
+242|NhÕn môn 1|1280|113|75|Ba Thiên ThÕch|||7|5
+242|NhÕn môn 1|1281|175|104|Khâu Bích Ð£c|Ái Th¥n|Ái Th¥n|7|5
+242|NhÕn môn 1|1282|136|164|BÕch Manh Sinh|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+242|NhÕn môn 1|1283|136|169|BÕch Dînh Minh|ÐÕi sß dßþc lý h÷c| Dßþc lý |5|4
+242|NhÕn môn 1|1284|133|164|BÕch Dînh Trung|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+242|NhÕn môn 1|1285|253|111|Bäo Châu|||7|5
+242|NhÕn môn 1|1286|122|74|B¡c Ði«u Trung Th¡ng|||7|5
+242|NhÕn môn 1|1287|90|208|T¤t Thång|||7|5
+242|NhÕn môn 1|1288|158|32|Sái Bi®n|Bang hµi ð°ng minh|Ð°ng minh|5|4
+242|NhÕn môn 1|1289|125|97|Thái Bính Th¥n|||7|5
+242|NhÕn môn 1|1290|126|96|Thái Kinh|||7|5
+242|NhÕn môn 1|1291|144|68|Tr¥n Phu Chi|Danh xßng kªt bái|Kªt bái|5|4
+242|NhÕn môn 1|1292|238|152|Tr¥n Th÷ Ðình|||7|5
+242|NhÕn môn 1|1293|83|149|Tr¥n tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+242|NhÕn môn 1|1294|172|90|Tr¥n Vînh Nhân|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+242|NhÕn môn 1|1295|98|205|Trình An|||7|5
+242|NhÕn môn 1|1296|88|205|Trình HÕo|||7|5
+242|NhÕn môn 1|1297|85|208|Trình Di|||7|5
+242|NhÕn môn 1|1298|83|155|ChØ tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+242|NhÕn môn 1|1299|220|200|Xuân Nhi|||7|5
+242|NhÕn môn 1|1300|230|176|Ð½n Chính|||7|5
+242|NhÕn môn 1|1301|177|176|Ð±ng Xß½ng|Ti¬u nh¸ cüa ti®m trang sÑc|Trang sÑc|6|3
+242|NhÕn môn 1|1302|158|181|Ðông Ðông|GØi bán vàng và nguyên bäo|GØi bán |5|4
+242|NhÕn môn 1|1303|255|134|Ð§u Ngô Ð°ng|Giang h° du y|Khôi phøc|5|4
+242|NhÕn môn 1|1304|140|95|PhÕm Thu¥n Nhân|Quän lý bang hµi|Bang hµi|5|2
+242|NhÕn môn 1|1305|138|140|PhÕm Th¯ng|TØu ðiªm lão bän|Thñc ph¦m|6|3
+242|NhÕn môn 1|1306|142|113|PhÕm Di Thành|SÑ giä ð±i tên|Ð±i tên|5|4
+242|NhÕn môn 1|1307|209|152|Phong H° TØ|Sß phø vû khí trang b¸|Cß¶ng hóa|5|4
+242|NhÕn môn 1|1308|87|155|Phùng tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+242|NhÕn môn 1|1309|155|174|Phùng Ðào Thiªt|ÐÕi sß gia công nguyên li®u|Gia công|5|4
+242|NhÕn môn 1|1310|193|172|Phù Mçn Chi|ÐÕi sß may vá|C¡t may|5|4
+242|NhÕn môn 1|1311|84|116|Cái Thiên Minh|||7|5
+242|NhÕn môn 1|1312|198|58|Cao C¥u|||7|5
+242|NhÕn môn 1|1313|110|162|Cung Thái L®|Âm Kim Bäo Sß½ng sÑ giä|Ð±i|5|4
+242|NhÕn môn 1|1314|268|46|Quan Hán Th÷|Xóa nhân v§t|Xóa nhân v§t|5|4
+242|NhÕn môn 1|1315|162|237|Quan Th¡ng|||7|5
+242|NhÕn môn 1|1316|175|64|Quách Thiên Tín|||7|5
+242|NhÕn môn 1|1317|161|244|Hàn Ngân Di®p|Giang h° du y|Khôi phøc|5|4
+242|NhÕn môn 1|1318|248|129|Hà Linh Chi|Thþ nhuµm tóc|Nhuµm tóc|5|4
+242|NhÕn môn 1|1319|95|152|Hà Sinh Tài|Thß½ng nhân nguyên li®u|NL|6|3
+242|NhÕn môn 1|1320|255|106|Hà Sinh Phú|Thß½ng nhân nguyên li®u|NL|6|3
+242|NhÕn môn 1|1321|113|63|Hách Liên Thiªt Thø|||7|5
+242|NhÕn môn 1|1322|46|61|Hoa Tiên|||7|5
+242|NhÕn môn 1|1323|232|181|Hoài Bính|||7|5
+242|NhÕn môn 1|1324|81|117|C± Uy Tín|||7|5
+242|NhÕn môn 1|1325|179|177|Giä Tác Trân|Trang sÑc ðiªm chß·ng qu¥y|Trang sÑc|6|3
+242|NhÕn môn 1|1326|127|154|Khß½ng Lý|TØu ðiªm lão bän|Thñc ph¦m|6|3
+242|NhÕn môn 1|1327|207|184|Khß½ng Ngß|Hu¤n luy®n kÛ nång câu cá| Câu cá |5|4
+242|NhÕn môn 1|1328|205|172|Kim Løc Gia|Ti«n trang tiªp Ñng sÑ|Ti«n trang|5|2
+242|NhÕn môn 1|1329|109|73|Kim Tä Hoán|||7|5
+242|NhÕn môn 1|1330|230|215|Khang Mçn|||7|5
+242|NhÕn môn 1|1331|65|134|Kha Bách Nhân|Giang h° du y|Khôi phøc|5|4
+242|NhÕn môn 1|1332|265|44|Kh±ng Tông Uyên|Xóa bö v§t ph¦m nhi®m vø|Xóa v§t ph¦m|5|4
+242|NhÕn môn 1|1333|63|147|Lang phu nhân|Chu bäo thß½ng nhân|Bäo thÕch|6|3
+242|NhÕn môn 1|1334|256|139|Lôi Hoành|||7|5
+242|NhÕn môn 1|1335|134|152|Lý ÐÕi ChuÖ|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+242|NhÕn môn 1|1336|249|111|Lý ma ma|||7|5
+242|NhÕn môn 1|1337|253|112|Lý Sß Sß|||7|5
+242|NhÕn môn 1|1338|212|156|Lâm Kim Long|Ti¬u nh¸ cüa ti®m vû khí|Vû khí|6|3
+242|NhÕn môn 1|1339|157|35|Lßu Quang Thª|||7|5
+242|NhÕn môn 1|1340|150|90|Lßu Ki®n Minh|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+242|NhÕn môn 1|1341|219|262|Lßu Di®c Nông|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+242|NhÕn môn 1|1342|199|57|Li­u Phúc Sinh|||7|5
+242|NhÕn môn 1|1343|100|170|Long Bá Thiên|Khôi phøc khí huyªt|Khôi phøc|5|4
+242|NhÕn môn 1|1344|60|146|Long Tam Thiªu|Sß phø kÛ nång công ngh®| Công ngh® |5|4
+242|NhÕn môn 1|1345|109|210|Lã Hu® Khanh|||7|5
+242|NhÕn môn 1|1346|112|64|N² Nhi Häi|||7|5
+242|NhÕn môn 1|1347|174|33|Bùi Tuyên|||7|5
+242|NhÕn môn 1|1348|177|184|Bành Hoài Ng÷c|Bäo ThÕch công tßþng|Bäo thÕch|5|4
+242|NhÕn môn 1|1349|112|72|Phác Minh Thi®n|||7|5
+242|NhÕn môn 1|1350|132|154|Tß¶ng V|ÐÕi sß dßÞng sinh h÷c|DßÞng sinh|5|4
+242|NhÕn môn 1|1351|230|156|Ki«u Phúc Th¸nh|CØu Châu thß½ng hµi lão bän|Thß½ng ðiªm|6|3
+242|NhÕn môn 1|1352|225|152|Ki«u Thanh Th¸nh|||7|5
+242|NhÕn môn 1|1353|175|115|Ki«u Trí Quäng|LÕc Dß½ng thß½ng nhân|Bào thß½ng|6|3
+242|NhÕn môn 1|1354|136|185|Khâu Hành LÕc|Nhi®m vø ðßa thß|Ðßa thß|7|5
+242|NhÕn môn 1|1355|128|98|C¥u Hßng|||7|5
+242|NhÕn môn 1|1356|254|146|Nhuª Phúc Tß¶ng|Chß·ng quÛ ti®m tÕp hóa|TÕp hóa|6|3
+242|NhÕn môn 1|1357|208|213|Thß ð°ng|||7|5
+242|NhÕn môn 1|1358|207|212|Tß Mã Quang|Nhi®m vø anh hùng||7|5
+242|NhÕn môn 1|1359|162|34|Tô Triªt|||7|5
+242|NhÕn môn 1|1360|180|213|Ðàm Công|||7|5
+242|NhÕn môn 1|1361|179|212|Ðàm Bà|||7|5
+242|NhÕn môn 1|1362|180|185|Ðào Ð¡c Bäo|Ti¬u nh¸ cüa ti®m qu¥n áo|Phøc sÑc|6|3
+242|NhÕn môn 1|1363|121|73|Ð¢ng Nguyên Tá Vi|||7|5
+242|NhÕn môn 1|1364|136|180|Ði«n Kiêu Minh|Mua thú cßÞi tân thü|KÜ|6|3
+242|NhÕn môn 1|1365|159|181|Ðinh Ðinh|GØi bán vàng và nguyên bäo|GØi bán |5|4
+242|NhÕn môn 1|1366|204|57|Ð°ng Quán|Giäi túc c¥u liêm phóng sÑ|Túc C¥u|5|2
+242|NhÕn môn 1|1367|230|129|Uông HÕn|CØu Châu thß½ng hµi v§n chuy¬n|V§n chuy¬n|5|1
+242|NhÕn môn 1|1368|120|196|Xa Truy«n Nghîa|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+242|NhÕn môn 1|1369|213|160|Vß½ng ÐÑc Phúc|Ðúc kiªm sß phø| ðúc khuôn |5|4
+242|NhÕn môn 1|1370|210|154|Vß½ng ÐÑc Quý|ÐÕi ðß½ng gia cüa ti®m vû khí|Vû khí|6|3
+242|NhÕn môn 1|1371|271|88|Vß½ng Tích Tân|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+242|NhÕn môn 1|1372|212|151|Tiªt Ð°ng ChuÏ|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+242|NhÕn môn 1|1373|250|106|V® tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+242|NhÕn môn 1|1374|139|182|Ngô ÐÑc Xß½ng|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+242|NhÕn môn 1|1375|89|111|Ngû Ðinh|Thß½ng nhân d¸ch dung|D¸ch dung|6|3
+242|NhÕn môn 1|1376|120|63|Võ Ði«n Tín Xß½ng|||7|5
+242|NhÕn môn 1|1377|177|94|HÖ Lai LÕc|Ngß¶i quän lý kªt hôn tu¥n du|Hôn Khánh|5|4
+242|NhÕn môn 1|1378|155|107|HÕ H¥u Nhân|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+242|NhÕn môn 1|1379|262|53|Châu Nhiên|Ngß¶i d¸ch chuy¬n ðªn chiªn trß¶ng|Chinh Thäo|5|2
+242|NhÕn môn 1|1380|280|141|Thôi Vi|Ngß¶i khôi phøc biªn thân chiªn trß¶ng|Biªn thân|5|2
+242|NhÕn môn 1|1381|110|52|Tiêu Phøng Tiên|||7|5
+242|NhÕn môn 1|1382|210|201|T× Kinh Lôi|||7|5
+242|NhÕn môn 1|1383|120|169|Nghiêm Bách Thäo|Hái dßþc ðÕi sß| Hái dßþc |5|4
+242|NhÕn môn 1|1384|252|130|Nhan Nhß Ng÷c|Sß phø thay ð±i dung mÕo|Thay ð±i dung mÕo|5|4
+242|NhÕn môn 1|1385|112|202|Yªn Thành|Ám Khí ÐÕi Sß|Ám Khí|5|4
+242|NhÕn môn 1|1386|250|129|Yªn Nhß Tuyªt|Quán phát sß phø|Quän lý ki¬u tóc|5|4
+242|NhÕn môn 1|1387|107|203|Dß½ng Th¶i|||7|5
+242|NhÕn môn 1|1388|79|152|Dß½ng Hy Bình|||7|5
+242|NhÕn môn 1|1389|234|69|Dß½ng Tranh|||7|5
+242|NhÕn môn 1|1390|118|62|Gia Lu§t ÐÕi ThÕch|||7|5
+242|NhÕn môn 1|1391|77|54|Nghi®p Phàn|||7|5
+242|NhÕn môn 1|1392|75|70|Nghi®p Không|||7|5
+242|NhÕn môn 1|1393|106|200|Du Tác|||7|5
+242|NhÕn môn 1|1394|57|82|Du Thän Chi|||7|5
+242|NhÕn môn 1|1395|160|101|Vu CØu Liên|Tung S½n phong thi«n ðài|CÕnh KÜ|5|4
+242|NhÕn môn 1|1396|47|62|Nguy®t Lão|Ðång kí kªt hôn|Kªt bái phu thê|5|4
+242|NhÕn môn 1|1397|182|155|Vân Hàm Nhi|Ngß¶i v§n chuy¬n Huy«n Vû Ðäo|Huy«n vû|5|2
+242|NhÕn môn 1|1398|182|157|Vân Diêu Diêu|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+242|NhÕn môn 1|1399|172|141|Vân Thanh Thanh|Trân thú døng ph¦m thß½ng nhân|Thú|6|3
+242|NhÕn môn 1|1400|67|126|Trß½ng Bá Trí|||7|5
+242|NhÕn môn 1|1401|200|61|Trß½ng Tu¤n|||7|5
+242|NhÕn môn 1|1402|137|164|Trß½ng Minh Cänh|ÐÕi sß chª duþc| Chª dßþc |5|4
+242|NhÕn môn 1|1403|200|103|Chß½ng Ðôn|Ð±i danh xßng Bình T£c|Bình t£c|5|4
+242|NhÕn môn 1|1404|150|114|Tri®u Bán ThuÖ|Chß½ng trình l­ hµi ðêm xuân|Ðêm xuân|5|4
+242|NhÕn môn 1|1405|228|175|Tri®u Minh Thành|LÕc Dß½ng Tào v§n sÑ|V§n chuy¬n|5|4
+242|NhÕn môn 1|1406|86|89|Tri®u Ti«n Tôn|||7|5
+242|NhÕn môn 1|1407|182|183|Chân Duy Tß|Phòng sÑc ðiªm lão bän|Phøc sÑc|6|3
+242|NhÕn môn 1|1408|77|72|Trí Quang ÐÕi Sß|||7|5
+242|NhÕn môn 1|1409|79|52|Trí Thanh ÐÕi Sß|||7|5
+242|NhÕn môn 1|1410|245|96|Châu Bang NgÕn|||7|5
+242|NhÕn môn 1|1411|63|131|Chu Ð°ng|||7|5
+242|NhÕn môn 1|1412|194|180|Gia Cát Kh±ng Minh|||7|5
+242|NhÕn môn 1|1413|112|51|Tông Ca Ban|||7|5
+242|NhÕn môn 1|1414|120|54|Tông Ca ÐÕt|||7|5
+242|NhÕn môn 1|1415|121|55|Tông Tán|||7|5
+242|NhÕn môn 1|1416|144|116|Quách Bäo Toàn|Tuyên truy«n an toàn|An toàn|5|3
+242|NhÕn môn 1|1417|246|129|Y Thiên Thái|Th¶i Trang ÐÕi Sß|Th¶i trang|5|3
+242|NhÕn môn 1|1418|220|170|Trß½ng Hàng Long|Ðiêu Vån ÐÕi Sß|Ðiêu Vån|5|3
+#S|244|Hàng Châu 1|1418|1437
+244|Hàng Châu 1|1419|20|237|D¸ch chuy¬n: Cao Xß½ng||V§n chuy¬n|99|2
+244|Hàng Châu 1|1420|26|103|D¸ch chuy¬n: Höa Di®m C¯c||V§n chuy¬n|99|2
+244|Hàng Châu 1|1421|223|24|Cáp Ð° Tß|Ðôn Hoàng|V§n chuy¬n|2|2
+244|Hàng Châu 1|1422|100|86|BÕch Ánh Trung|Dßþc ðiªm lão bän|Ti®m thu¯c|2|5
+244|Hàng Châu 1|1423|228|39|NgÕn Thª Quân|Hoä kháng y sinh|Kháng Höa|2|5
+244|Hàng Châu 1|1424|107|102|A Kh¡c|||2|5
+244|Hàng Châu 1|1425|106|101|Ðan Ni|||2|5
+244|Hàng Châu 1|1426|38|129|Hoà Trác|||2|5
+244|Hàng Châu 1|1427|144|140|LÕc Tß|||2|5
+244|Hàng Châu 1|1428|166|110|MÕch Nhã|||2|5
+244|Hàng Châu 1|1429|63|117|Khâu ThuÖ|||2|5
+244|Hàng Châu 1|1430|163|102|Ngßu Ngäi Nhî|||2|5
+244|Hàng Châu 1|1431|228|41|T¯ng Chi V¤n|||2|5
+244|Hàng Châu 1|1432|212|108|B¡c Phß½ng ÐÕo T£c|||1|5
+244|Hàng Châu 1|1433|221|209|B¡c Phß½ng Cß¶ng ÐÕo|||1|5
+244|Hàng Châu 1|1434|223|69|Hoang Nguyên Yªt|||1|5
+244|Hàng Châu 1|1435|86|215|Thiªt Dñc Ngßu|||1|5
+244|Hàng Châu 1|1436|69|51|Ð° B¯|Ð¥u Lînh Mã Phï||1|5
+244|Hàng Châu 1|1437|38|53|Tây Vñc Mã Phï|||1|5
+244|Hàng Châu 1|1438|122|172|Dñc Ngßu|||1|5
+#S|245|Ði«n vñc 1|1438|1455
+245|Ði«n vñc 1|1439|229|221|D¸ch chuy¬n: Höa Di®m S½n||V§n chuy¬n|99|2
+245|Ði«n vñc 1|1440|72|144|D¸ch chuy¬n: Mê Cung||V§n chuy¬n|99|2
+245|Ði«n vñc 1|1441|22|37|Chuy¬n d¸ch: Lâu Lan||V§n chuy¬n|99|2
+245|Ði«n vñc 1|1442|41|28|Trß½ng Uy|||2|5
+245|Ði«n vñc 1|1443|104|156|Ngäi MÕc Nhî|||2|5
+245|Ði«n vñc 1|1444|106|155|Ngäi Tô Nhî|||2|5
+245|Ði«n vñc 1|1445|37|50|Ba Tây M§t|||2|5
+245|Ði«n vñc 1|1446|104|155|M­ Thì Á|||2|5
+245|Ði«n vñc 1|1447|148|114|Bàng Ð£c Th¤m|||2|5
+245|Ði«n vñc 1|1448|51|38|Ki«u Thanh Phong|||2|5
+245|Ði«n vñc 1|1449|160|59|NhÕc Phi Änh|||2|5
+245|Ði«n vñc 1|1450|43|28|Trß½ng TrÕi|||2|5
+245|Ði«n vñc 1|1451|214|158|Phª Khß Khüng Yªt|||1|5
+245|Ði«n vñc 1|1452|181|54|Khô Tâu Binh|||1|5
+245|Ði«n vñc 1|1453|62|62|Tây Vñc Kiªp Phï|||1|5
+245|Ði«n vñc 1|1454|28|106|Tây Vñc Thiªt T£c|||1|5
+245|Ði«n vñc 1|1455|213|114|Tây Vñc Tát Mãn|||1|5
+245|Ði«n vñc 1|1456|28|214|Tây Vñc Vu Y|||1|5
+#S|246|Ði«n vñc 1|1456|1522
+246|Ði«n vñc 1|1457|21|143|B¯i cänh: ÐÕi Uy¬n||V§n chuy¬n|99|2
+246|Ði«n vñc 1|1458|298|142|B¯i cänh: Cao Xß½ng||V§n chuy¬n|99|2
+246|Ði«n vñc 1|1459|160|307|B¯i cänh: Tháp Lý Mµc||V§n chuy¬n|99|2
+246|Ði«n vñc 1|1460|22|44|A Ð« Ti®p|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1461|233|49|Ngäi Nhî Ð¸ch Kh¡c|Thß½ng nhân nguyên li®u|NL|6|3
+246|Ði«n vñc 1|1462|285|130|Ngäi Ni Ngoã Nhî|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+246|Ði«n vñc 1|1463|297|88|Xa Truy«n Bình|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+246|Ði«n vñc 1|1464|217|230|An Thác Ao|Ti¬u nh¸ cüa ti®m vû khí|Vû khí|6|3
+246|Ði«n vñc 1|1465|296|215|Bäo Tam Nß½ng|Nhi®m vø k¸ch tình|Nga My|7|5
+246|Ði«n vñc 1|1466|295|238|Bän T×|Nhi®m vø k¸ch tình|Thiên Long|7|5
+246|Ði«n vñc 1|1467|37|194|Ba Nhî|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+246|Ði«n vñc 1|1468|220|229|Trình Giäo Thiªt|Vû khí ðiªm lão bän|Vû khí|6|3
+246|Ði«n vñc 1|1469|217|235|Châu Th§p Tam|Thþ sØa chæa trang b¸ cao c¤p|SØa chæa|5|4
+246|Ði«n vñc 1|1470|25|143|Ð² B¤t Ð¢ng|Giang h° du y|Khôi phøc|5|4
+246|Ði«n vñc 1|1471|162|285|Ð² Hoàng Ð¢ng|Giang h° du y|Khôi phøc|5|4
+246|Ði«n vñc 1|1472|294|143|Ð² Thanh Ð¢ng|Giang h° du y|Khôi phøc|5|4
+246|Ði«n vñc 1|1473|211|176|Cao Dß½ng|Ti®m tØu Chß·ng Cñ|Thñc ph¦m|6|3
+246|Ði«n vñc 1|1474|154|121|Cách L² Nhî|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+246|Ði«n vñc 1|1475|191|119|Cung Thái Ðình|SÑ giä hoÕt ðµng ph¥n thß·ng|HoÕt ðµng|5|4
+246|Ði«n vñc 1|1476|34|131|C± Ly|Quán phát sß phø|Quän lý ki¬u tóc|5|4
+246|Ði«n vñc 1|1477|291|49|Quan Sách|Nhi®m vø k¸ch tình|Tiêu Diêu|7|5
+246|Ði«n vñc 1|1478|292|222|H°ng Li­u|Nhi®m vø k¸ch tình|Thiên S½n|7|5
+246|Ði«n vñc 1|1479|117|34|H°ng Li­u Muµi Muµi|||7|5
+246|Ði«n vñc 1|1480|301|22|Tu® Nguyên|Nhi®m vø k¸ch tình|Thiªu Lâm|7|5
+246|Ði«n vñc 1|1481|30|131|Gia Lam|Thþ nhuµm tóc|Nhuµm tóc|5|4
+246|Ði«n vñc 1|1482|213|118|Khang Tß Thän Ðinh|Ti«n trang lão bän|Ti«n trang|5|4
+246|Ði«n vñc 1|1483|279|198|Kh¡c Lý Mµc|Bäo ThÕch công tßþng|Bäo thÕch|6|3
+246|Ði«n vñc 1|1484|30|187|Lan Tß LÕc Ð£c|ÐÕi sß chª duþc| Chª dßþc |5|4
+246|Ði«n vñc 1|1485|279|22|LÕc ÐÕt ÐÕo Nhân|Nhi®m vø k¸ch tình|Võ Ðß½ng|7|5
+246|Ði«n vñc 1|1486|46|60|Lý Chiêu U¤t|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1487|213|172|Mã Lan|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+246|Ði«n vñc 1|1488|219|119|H¥u bàn Mao|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+246|Ði«n vñc 1|1489|218|240|MÕc Hoa Nhî Tri®t|ÐÕi Sß Ðúc Kiªm| ðúc khuôn |5|4
+246|Ði«n vñc 1|1490|91|162|NÕp Nhî Tß Ðinh|ÐÕi sß mÛ ngh®| Công ngh® |5|4
+246|Ði«n vñc 1|1491|51|53|Ni Nhßþc Mßu|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1492|28|22|MÕt Duy KÏ|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1493|219|122|Bàng Hoä Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+246|Ði«n vñc 1|1494|134|118|Ti«n Hoành Trø|Bång Phách Th¥n Châm|Bång Châm|7|3
+246|Ði«n vñc 1|1495|47|23|Nhuª Na|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1496|61|129|Tát LÕp|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+246|Ði«n vñc 1|1497|283|131|Mã Kiêu Minh|LÕc Ðà thß½ng nhân|KÜ|6|3
+246|Ði«n vñc 1|1498|193|224|Trình Thanh Sß½ng|Phiêu Mi¬u Phong chuy¬n v§n sÑ|V§n chuy¬n|5|1
+246|Ði«n vñc 1|1499|187|225|SØ T¦u|Thß½ng nhân ði«u chª thu¯c|Ph¯i Phß½ng|6|3
+246|Ði«n vñc 1|1500|190|224|Vu Bà|Thß½ng nhân ði«u chª thu¯c|Ph¯i Phß½ng|6|3
+246|Ði«n vñc 1|1501|34|194|Sa Y Liên|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+246|Ði«n vñc 1|1502|203|33|Th¦m Thi«n Quyên|Cô gái bán hoa|Ti®m bán hoa|6|3
+246|Ði«n vñc 1|1503|207|122|H¥u bàn T¯ng|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+246|Ði«n vñc 1|1504|207|119|H¥u bàn Ðàm|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+246|Ði«n vñc 1|1505|217|233|Ð°ng Kim ChuÏ|ÐÕi sß khai thác mö| Khai khoáng |5|4
+246|Ði«n vñc 1|1506|262|33|Ô Minh Th¤m|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1507|300|49|HÑa Ti¬u Tßþng|Nhi®m vø k¸ch tình|Cái Bang|7|5
+246|Ði«n vñc 1|1508|280|49|Dß½ng Nghi Trung|Nhi®m vø k¸ch tình|Tinh Túc|7|5
+246|Ði«n vñc 1|1509|298|246|Gia Lu§t Ki®t Thi®u|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1510|90|92|Di®p Hàng|kÛ nång câu cá| Câu cá |5|4
+246|Ði«n vñc 1|1511|32|131|Y Sa|Sß phø thay ð±i dung mÕo|Thay ð±i dung mÕo|5|4
+246|Ði«n vñc 1|1512|250|184|Y Mµng|ÐÕi sß may vá|C¡t may|5|4
+246|Ði«n vñc 1|1513|256|184|NhÕc Uy¬n Uy¬n|Ông chü ti®m phøc trang|Phøc sÑc|6|3
+246|Ði«n vñc 1|1514|109|121|Vân H« H«|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+246|Ði«n vñc 1|1515|227|162|Trß½ng Thi«n Thi«n|Ông chü ti®m phøc sÑc|Trang sÑc|6|3
+246|Ði«n vñc 1|1516|73|248|Trß½ng Di®c Canh|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+246|Ði«n vñc 1|1517|21|30|Tri®u Møc|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1518|23|61|Châu Vån Nguyên|Nhi®m vø k¸ch tình|Minh Giáo|7|5
+246|Ði«n vñc 1|1519|217|130|Chúc Tam Tß|Ðß½ng ph¯ tài li®u thß½ng nhân|NL|6|3
+246|Ði«n vñc 1|1520|287|238|Tông Khách B¯|Nhi®m vø k¸ch tình||7|5
+246|Ði«n vñc 1|1521|162|75|Kim CØu Linh|T¥m Bäo Hi®u Uý|T¥m bäo|5|3
+246|Ði«n vñc 1|1522|295|68|Hà Duy®t|Lâu Lan Liên Hoàn phø bän|Liên hoàn|5|4
+246|Ði«n vñc 1|1523|122|56|Lßu My|Lâu Lan Liên Hoàn phø bän|Liên hoàn|5|4
+#S|247|Liêu ð¸a 1|1523|1539
+247|Liêu ð¸a 1|1524|30|22|Chuy¬n d¸ch: Lâu Lan||V§n chuy¬n|99|2
+247|Liêu ð¸a 1|1525|236|222|Chuy¬n d¸ch: Côn Lôn S½n||V§n chuy¬n|99|2
+247|Liêu ð¸a 1|1526|104|215|Chuy¬n d¸ch: Tháp Kh¡c||V§n chuy¬n|99|2
+247|Liêu ð¸a 1|1527|28|26|Lan ÐÑc|||2|2
+247|Liêu ð¸a 1|1528|20|31|A Nhî Kim|||2|5
+247|Liêu ð¸a 1|1529|35|195|Lý Bách|||2|5
+247|Liêu ð¸a 1|1530|30|43|La Sa|||2|5
+247|Liêu ð¸a 1|1531|32|42|Ð« Na|||2|5
+247|Liêu ð¸a 1|1532|40|31|Tây Á L²|||2|5
+247|Liêu ð¸a 1|1533|30|198|Trß½ng B¢ng S½|||2|5
+247|Liêu ð¸a 1|1534|18|179|Trác B¯i Nhî|||2|5
+247|Liêu ð¸a 1|1535|115|38|Thñc Hü Ði¬u|||1|5
+247|Liêu ð¸a 1|1536|121|98|Sa Tr¥n|||1|5
+247|Liêu ð¸a 1|1537|77|128|Sa MÕc Dã Nhân|||1|5
+247|Liêu ð¸a 1|1538|142|147|Sa MÕc Li®p C¦u|||1|5
+247|Liêu ð¸a 1|1539|202|46|Sa MÕc Chiªn Sî|||1|5
+247|Liêu ð¸a 1|1540|80|223|Sa MÕc Vu Sß|||1|5
+#S|248|Liêu ð¸a 1|1726|1741
+248|Liêu ð¸a 1|1727|109|15|B¯i cänh: Tháp Lý Mµc||V§n chuy¬n|99|2
+248|Liêu ð¸a 1|1728|21|231|Trß¶ng cänh: Phúc Ð¸a||V§n chuy¬n|99|2
+248|Liêu ð¸a 1|1729|82|31|Tiên Lµc|||1|3
+248|Liêu ð¸a 1|1730|201|28|Linh HÕc|||1|3
+248|Liêu ð¸a 1|1731|210|85|Khai Minh Thú|||1|3
+248|Liêu ð¸a 1|1732|94|127|Ti¬u ÐÕo Ð°ng|||1|3
+248|Liêu ð¸a 1|1733|133|195|Thái Vân Tiên|||1|3
+248|Liêu ð¸a 1|1734|45|201|Linh Kiªm Sî|||1|3
+248|Liêu ð¸a 1|1735|25|32|Khäi ÐÕt Nhî|||2|3
+248|Liêu ð¸a 1|1736|162|163|Ng÷c Hß ÐÕo Trß·ng|||2|3
+248|Liêu ð¸a 1|1737|121|20|Ng÷c Tiên TØ|||2|3
+248|Liêu ð¸a 1|1738|34|23|C¦m s¡t|||2|3
+248|Liêu ð¸a 1|1739|36|23|C¦m Nguyên|||2|3
+248|Liêu ð¸a 1|1740|212|154|Thanh Tùng|||2|3
+248|Liêu ð¸a 1|1741|230|153|Ngßu Lão Cån|||2|3
+248|Liêu ð¸a 1|1742|222|158|Diêm Trung HÕ|||2|3
+#S|249|Lînh Nam 1|1564|1576
+249|Lînh Nam 1|1565|195|235|B¯i cänh: Lâu Lan||V§n chuy¬n|99|2
+249|Lînh Nam 1|1566|47|21|Trß·ng cänh: Tát Mã||V§n chuy¬n|99|2
+249|Lînh Nam 1|1567|20|210|B¯i cänh: Hãn Huyªt Lînh||V§n chuy¬n|99|2
+249|Lînh Nam 1|1568|124|215|Lâm T¢ng|||2|5
+249|Lînh Nam 1|1569|154|210|Lan Sách An|||2|5
+249|Lînh Nam 1|1570|232|128|Tô M§u|||2|5
+249|Lînh Nam 1|1571|222|135|Trß½ng B¢ng Uy|||2|5
+249|Lînh Nam 1|1572|123|58|Liêu Qu¯c Tát Mãn|||1|5
+249|Lînh Nam 1|1573|212|73|Gia Lu§t Diên|||1|5
+249|Lînh Nam 1|1574|170|186|Mã Trß¶ng Thü V®|||1|5
+249|Lînh Nam 1|1575|184|132|Tu¥n Mã Sß|||1|5
+249|Lînh Nam 1|1576|32|146|ÐÕi Uy¬n Mã|||1|5
+249|Lînh Nam 1|1577|87|38|Liêu Qu¯c Chiªn Sî|||1|5
+#S|250|Lînh Nam 1|1842|1857
+250|Lînh Nam 1|1843|42|231|B¯i cänh: ÐÕi Uy¬n||V§n chuy¬n|99|2
+250|Lînh Nam 1|1844|72|30|Trß¶ng cänh: Thánh Höa Cung||V§n chuy¬n|99|2
+250|Lînh Nam 1|1845|55|211|Cáp ÐÑc Kh¡c|||2|3
+250|Lînh Nam 1|1846|78|225|H°ng Tß¶ng|||2|3
+250|Lînh Nam 1|1847|76|188|MÕt L£c Kh¡c|||2|3
+250|Lînh Nam 1|1848|75|59|Ð¸ch ÐÕt LÕp|||2|3
+250|Lînh Nam 1|1849|205|45|Thanh Vân ÐÕo Trß·ng|||2|3
+250|Lînh Nam 1|1850|194|161|Ma La Ni|||2|3
+250|Lînh Nam 1|1851|97|78|Mµc Dß½ng|||2|3
+250|Lînh Nam 1|1852|75|201|Lan Ðoá|||2|3
+250|Lînh Nam 1|1853|112|42|Bái Höa SÑ Giä|||1|3
+250|Lînh Nam 1|1854|204|86|Höa Tinh Linh|||1|3
+250|Lînh Nam 1|1855|65|111|Höa Di­m Võ Sî|||1|3
+250|Lînh Nam 1|1856|197|174|Bái Höa Tª Tß|||1|3
+250|Lînh Nam 1|1857|195|44|Tam Ð¥u Khuy¬n|||1|3
+250|Lînh Nam 1|1858|95|148|Th¤m Thüy Ðà Thú|||1|3
+#S|251|ThÕch Thành 1|1540|1547
+251|ThÕch Thành 1|1541|68|23|D¸ch chuy¬n: Höa Di®m S½n||V§n chuy¬n|99|2
+251|ThÕch Thành 1|1542|65|33|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+251|ThÕch Thành 1|1543|39|94|B¡c Phß½ng ÐÕo T£c|||1|5
+251|ThÕch Thành 1|1544|50|82|B¡c Phß½ng Cß¶ng ÐÕo|||1|5
+251|ThÕch Thành 1|1545|82|81|Dñc Ngßu|||1|5
+251|ThÕch Thành 1|1546|89|78|Thiªt Dñc Ngßu|||1|5
+251|ThÕch Thành 1|1547|96|45|Hoang Nguyên Yªt|||1|5
+251|ThÕch Thành 1|1548|78|42|Tây Vñc Mã Phï|||1|5
+#S|252|ThÕch Thành 1|1548|1555
+252|ThÕch Thành 1|1549|105|105|D¸ch chuy¬n: Cao Xß½ng||V§n chuy¬n|99|2
+252|ThÕch Thành 1|1550|103|86|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+252|ThÕch Thành 1|1551|73|91|Phª Khß Khüng Yªt|||1|5
+252|ThÕch Thành 1|1552|35|59|Khô Tâu Binh|||1|5
+252|ThÕch Thành 1|1553|55|90|Tây Vñc Vu Y|||1|5
+252|ThÕch Thành 1|1554|50|46|Tây Vñc Tát Mãn|||1|5
+252|ThÕch Thành 1|1555|72|42|Tây Vñc Thiªt T£c|||1|5
+252|ThÕch Thành 1|1556|93|31|Tây Vñc Kiªp Phï|||1|5
+#S|253|Tái ngoÕi 1|1556|1563
+253|Tái ngoÕi 1|1557|34|18|Chuy¬n d¸ch: Tháp Lý Mµc||V§n chuy¬n|99|2
+253|Tái ngoÕi 1|1558|41|23|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+253|Tái ngoÕi 1|1559|101|32|Thñc Hü Ði¬u|||1|5
+253|Tái ngoÕi 1|1560|26|104|Sa Tr¥n|||1|5
+253|Tái ngoÕi 1|1561|39|48|Sa MÕc Dã Nhân|||1|5
+253|Tái ngoÕi 1|1562|57|33|Sa MÕc Li®p C¦u|||1|5
+253|Tái ngoÕi 1|1563|101|78|Sa MÕc Chiªn Sî|||1|5
+253|Tái ngoÕi 1|1564|84|98|Sa MÕc Vu Sß|||1|5
+#S|254|Tái ngoÕi 1|1718|1725
+254|Tái ngoÕi 1|1719|96|32|Trß¶ng cänh: Côn Lôn S½n||V§n chuy¬n|99|2
+254|Tái ngoÕi 1|1720|100|39|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+254|Tái ngoÕi 1|1721|28|24|Tiên Lµc|||1|5
+254|Tái ngoÕi 1|1722|61|44|Linh HÕc|||1|5
+254|Tái ngoÕi 1|1723|82|82|Khai Minh Thú|||1|5
+254|Tái ngoÕi 1|1724|59|102|Ti¬u ÐÕo Ð°ng|||1|5
+254|Tái ngoÕi 1|1725|72|103|Thái Vân Tiên|||1|5
+254|Tái ngoÕi 1|1726|39|76|Linh Kiªm Sî|||1|5
+#S|255|Häi Kh¦u 1|1577|1583
+255|Häi Kh¦u 1|1578|96|87|B¯i cänh: ÐÕi Uy¬n||V§n chuy¬n|99|2
+255|Häi Kh¦u 1|1579|84|80|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+255|Häi Kh¦u 1|1580|82|91|Liêu Qu¯c Chiªn Sî|||1|5
+255|Häi Kh¦u 1|1581|82|56|Tu¥n Mã Sß|||1|5
+255|Häi Kh¦u 1|1582|51|94|Liêu Qu¯c Tát Mãn|||1|5
+255|Häi Kh¦u 1|1583|40|68|ÐÕi Uy¬n Mã|||1|5
+255|Häi Kh¦u 1|1584|33|41|Mã Trß¶ng Thü V®|||1|5
+#S|256|Häi Kh¦u 1|1858|1865
+256|Häi Kh¦u 1|1859|24|106|Trß·ng cänh: Tát Mã||V§n chuy¬n|99|2
+256|Häi Kh¦u 1|1860|23|95|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+256|Häi Kh¦u 1|1861|52|95|Bái Höa SÑ Giä|||1|5
+256|Häi Kh¦u 1|1862|27|38|Höa Tinh Linh|||1|5
+256|Häi Kh¦u 1|1863|77|78|Höa Di­m Võ Sî|||1|5
+256|Häi Kh¦u 1|1864|81|48|Bái Höa Tª Tß|||1|5
+256|Häi Kh¦u 1|1865|102|85|Tam Ð¥u Khuy¬n|||1|5
+256|Häi Kh¦u 1|1866|51|59|Th¤m Thüy Ðà Thú|||1|5
+#S|260|NhÕn môn 1|1584|1631
+260|NhÕn môn 1|1585|138|147|Ng÷c Long|NPC Nhi®m vø||7|5
+260|NhÕn môn 1|1586|138|153|Cáp Ba|Thß½ng nhân buôn bán ph¯i phß½ng|Ph¯i Phß½ng|6|3
+260|NhÕn môn 1|1587|202|211|T× Hà Khách|D¸ch trÕm: Ông chü d¸ch trÕm|V§n chuy¬n|99|2
+260|NhÕn môn 1|1588|65|167|Kim Sa|NPC Nhi®m vø||7|5
+260|NhÕn môn 1|1589|65|164|Thß½ng Lan|NPC Nhi®m vø||7|5
+260|NhÕn môn 1|1590|171|46|Hùng Kiªm|Ông chü ti®m Vû khí, Giám ð¸nh|Giám ð¸nh|5|4
+260|NhÕn môn 1|1591|171|40|Mã Lân|Ti¬u nh¸ cüa ti®m vû khí|Vû khí|6|3
+260|NhÕn môn 1|1592|89|165|Vû Vån Yªn|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+260|NhÕn môn 1|1593|92|162|Ðß¶ng Minh|ÐÕi Sß Ðúc Kiªm| ðúc khuôn |5|4
+260|NhÕn môn 1|1594|200|258|Tr¥n Tø Tài|Ti«n trang lão bän|Ti«n trang|5|4
+260|NhÕn môn 1|1595|200|253|H¥u bàn Lßu|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+260|NhÕn môn 1|1596|200|263|H¥u bàn Løc|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+260|NhÕn môn 1|1597|200|248|Tr¥n M£c|Ðß½ng ph¯ tài li®u thß½ng nhân|NL|6|3
+260|NhÕn môn 1|1598|109|126|Vân Thiên Thiên|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+260|NhÕn môn 1|1599|193|128|Bäo Dß|Ti®m tØu Chß·ng Cñ|TØu ðiªm|6|5
+260|NhÕn môn 1|1600|192|144|Hác Sái|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+260|NhÕn môn 1|1601|190|147|NguÜ Cänh|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+260|NhÕn môn 1|1602|190|150|Tß½ng Minh Hiên|ÐÕi sß chª duþc| Chª dßþc |5|4
+260|NhÕn môn 1|1603|105|94|BÕch Thäo|Dßþc ðiªm lão bän|Ti®m thu¯c|6|3
+260|NhÕn môn 1|1604|89|129|Châu Bäo Quª|Ông chü ti®m phøc sÑc|Trang sÑc|6|3
+260|NhÕn môn 1|1605|81|124|Ban Ni Lµ|Ông chü ti®m phøc trang|Phøc Trang|6|3
+260|NhÕn môn 1|1606|134|85|Kinh Khäm Thñc|Bäo ThÕch công tßþng|Bäo thÕch|5|4
+260|NhÕn môn 1|1607|147|119|Cao Tiªu|Lînh song|Lînh song|5|4
+260|NhÕn môn 1|1608|124|185|H° Tùng L§p|Thß½ng nhân nguyên li®u|NL|6|3
+260|NhÕn môn 1|1609|158|117|Ôn Li­u|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+260|NhÕn môn 1|1610|216|154|Tôn Phäng Trang|Hu¤n luy®n kÛ nång câu cá| Câu cá |5|4
+260|NhÕn môn 1|1611|76|125|Ki«u Th÷|ÐÕi sß may vá| May m£c |5|4
+260|NhÕn môn 1|1612|131|198|Cänh Cung D§t|Sß phø kÛ nång công ngh®| Công ngh® |5|4
+260|NhÕn môn 1|1613|282|278|Trß½ng Di®c Ði«n|Nông Nghi®p ÐÕi Sß|Nông Nghi®p|5|4
+260|NhÕn môn 1|1614|154|130|Vß½ng Tiêu|CÕnh KÛ Trß¶ng|CÕnh KÜ|5|4
+260|NhÕn môn 1|1615|25|288|Lý Minh Dß½ng|Chuy¬n d¸ch (chuy¬n d¸ch ðªn Thß½ng S½n)|V§n chuy¬n|99|2
+260|NhÕn môn 1|1616|168|301|Mµc TrÕch|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1617|172|300|Mµc Hoa|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1618|176|301|Mµc Duçn|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1619|161|220|Lµ Hæu|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1620|244|116|Trß½ng TrÕch C¯c|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1621|141|73|Dß Hoa Bình|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1622|102|158|Dß½ng H°ng Nhßþc|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1623|176|199|Lý Tiêu|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1624|176|201|Lý Dao|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1625|259|90|Tri®u Hân Lê|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1626|85|74|Trình Ti¬u Vân|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1627|86|73|Ti«n Ti¬u Giang|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1628|84|76|Ðinh Ti¬u Lâm|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1629|180|113|Khß½ng B°ng Thành|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1630|182|113|Vß½ng MÕc Hàn|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1631|242|153|Løc Li­u Ca Ca|Nhi®m vø k¸ch tình||7|5
+260|NhÕn môn 1|1632|150|152|Lý Dã|Chuy¬n ðªn Phøng Hoàng C± Thành|V§n chuy¬n|99|2
+#S|262|Hàng Châu 1|1632|1641
+262|Hàng Châu 1|1633|226|237|Bän ð°: Kiªm Các||V§n chuy¬n|99|2
+262|Hàng Châu 1|1634|25|40|B¯i cänh: Ð¸a Cung 2||V§n chuy¬n|99|2
+262|Hàng Châu 1|1635|173|112|Ki®m Ð¸nh|Giám ð¸nh|Giám ð¸nh|2|3
+262|Hàng Châu 1|1636|229|199|Cao Thång Thái|NPC Nhi®m vø||2|3
+262|Hàng Châu 1|1637|231|141|Tr¥n Trß¶ng Lão|NPC Nhi®m vø||2|3
+262|Hàng Châu 1|1638|230|213|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+262|Hàng Châu 1|1639|204|153|Mµ Huy®t Giáp Trùng|||1|5
+262|Hàng Châu 1|1640|160|142|ÐÕo mµ t£c |||1|5
+262|Hàng Châu 1|1641|109|179|Ð¸a Cung Công Tßþng|||1|5
+262|Hàng Châu 1|1642|57|208|U C¤m Thü V®|||1|5
+#S|263|Ði«n vñc 1|1642|1650
+263|Ði«n vñc 1|1643|235|225|B¯i cänh: Ð¸a Cung 1||V§n chuy¬n|99|2
+263|Ði«n vñc 1|1644|96|164|B¯i cänh: Ð¸a Cung 3||V§n chuy¬n|99|2
+263|Ði«n vñc 1|1645|211|218|Lý Ngang Th¥n|NPC Nhi®m vø||2|5
+263|Ði«n vñc 1|1646|171|230|Hôi Bào Lão Giä|NPC Nhi®m vø||2|5
+263|Ði«n vñc 1|1647|213|231|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+263|Ði«n vñc 1|1648|50|216|T¥n Hoàng Tinh Binh Dûng|||1|5
+263|Ði«n vñc 1|1649|55|129|C½ Quan ThÕch Nhân|||1|5
+263|Ði«n vñc 1|1650|37|78|Ð¸a Cung U Linh|||1|5
+263|Ði«n vñc 1|1651|168|155|U Linh Tª Tñ|||1|5
+#S|264|Ði«n vñc 1|1651|1657
+264|Ði«n vñc 1|1652|237|216|B¯i cänh: Ð¸a Cung 2||V§n chuy¬n|99|2
+264|Ði«n vñc 1|1653|220|225|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+264|Ði«n vñc 1|1654|213|182|T¥n Tß¾ng Hµ V®|||1|5
+264|Ði«n vñc 1|1655|41|87|T¥n Tß¾ng Th¸ V® |||1|5
+264|Ði«n vñc 1|1656|219|94|C½ Quan Thü V®|||1|5
+264|Ði«n vñc 1|1657|130|84|T¥n Hoàng Chi Phách|||1|5
+264|Ði«n vñc 1|1658|132|33|Trß¶ng cänh: Ð¸a Cung TÑ||V§n chuy¬n|99|2
+#S|271|Tái ngoÕi 1|1708|1708
+271|Tái ngoÕi 1|1709|32|12|Kiªm Thao|Chuy¬n ðªn LÕc Dß½ng|V§n chuy¬n|2|2
+#S|273|Häi Kh¦u 1|1742|1745
+273|Häi Kh¦u 1|1743|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+273|Häi Kh¦u 1|1744|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+273|Häi Kh¦u 1|1745|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+273|Häi Kh¦u 1|1746|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|274|Häi Kh¦u 1|1746|1749
+274|Häi Kh¦u 1|1747|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+274|Häi Kh¦u 1|1748|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+274|Häi Kh¦u 1|1749|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+274|Häi Kh¦u 1|1750|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|275|Miêu vñc 1|1750|1753
+275|Miêu vñc 1|1751|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+275|Miêu vñc 1|1752|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+275|Miêu vñc 1|1753|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+275|Miêu vñc 1|1754|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|276|Miêu vñc 1|1754|1757
+276|Miêu vñc 1|1755|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+276|Miêu vñc 1|1756|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+276|Miêu vñc 1|1757|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+276|Miêu vñc 1|1758|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|277|NhÕn môn 1|1758|1761
+277|NhÕn môn 1|1759|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+277|NhÕn môn 1|1760|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+277|NhÕn môn 1|1761|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+277|NhÕn môn 1|1762|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|278|NhÕn môn 1|1762|1765
+278|NhÕn môn 1|1763|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+278|NhÕn môn 1|1764|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+278|NhÕn môn 1|1765|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+278|NhÕn môn 1|1766|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|279|Hàng Châu 1|1766|1769
+279|Hàng Châu 1|1767|82|80|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+279|Hàng Châu 1|1768|8|61|Bän ð°: ÐÕi Lý||V§n chuy¬n|99|2
+279|Hàng Châu 1|1769|73|79|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+279|Hàng Châu 1|1770|10|53|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+#S|280|Hàng Châu 1|1770|1793
+280|Hàng Châu 1|1771|67|40|Vß½ng ÐÕi Cung|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 1|V§n chuy¬n|2|2
+280|Hàng Châu 1|1772|244|26|Tr¸nh Nh¸ HÖ|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 2|V§n chuy¬n|2|2
+280|Hàng Châu 1|1773|280|61|Ngô Tam Phát|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 3|V§n chuy¬n|2|2
+280|Hàng Châu 1|1774|297|252|Chu TÑ Tài|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 4|V§n chuy¬n|2|2
+280|Hàng Châu 1|1775|255|296|Lý Vô H°ng|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 5|V§n chuy¬n|2|2
+280|Hàng Châu 1|1776|67|286|Tôn Løc Bäo|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 6|V§n chuy¬n|2|2
+280|Hàng Châu 1|1777|32|248|Ti«n Th¤t Nã|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 7|V§n chuy¬n|2|2
+280|Hàng Châu 1|1778|35|53|Tri®u Bát Lai|Ngß¶i d¸ch chuy¬n CÑ Ði¬m 8|V§n chuy¬n|2|2
+280|Hàng Châu 1|1779|72|28|Viêm MÕc Hung|Y Sß CÑ Ði¬m 1|Khôi phøc|2|3
+280|Hàng Châu 1|1780|253|22|Viêm MÕc Kiêu|Y Sß CÑ Ði¬m 2|Khôi phøc|2|3
+280|Hàng Châu 1|1781|293|70|Viêm MÕc Não|Y Sß CÑ Ði¬m 3|Khôi phøc|2|3
+280|Hàng Châu 1|1782|291|259|Viêm MÕc Ki®t|Y Sß CÑ Ði¬m 4|Khôi phøc|2|3
+280|Hàng Châu 1|1783|259|287|Viêm Quan KÏ|Y Sß CÑ Ði¬m 5|Khôi phøc|2|3
+280|Hàng Châu 1|1784|65|297|Viêm H§u Nham|Y Sß CÑ Ði¬m 6|Khôi phøc|2|3
+280|Hàng Châu 1|1785|23|253|Viêm Nhi Trung|Y Sß CÑ Ði¬m 7|Khôi phøc|2|3
+280|Hàng Châu 1|1786|43|60|Viêm Trß·ng V®|Y Sß CÑ Ði¬m 8|Khôi phøc|2|3
+280|Hàng Châu 1|1787|62|31|Viên ÐÕi Gia|Thß½ng Nhân CÑ Ði¬m 1|Thß½ng nhân |2|4
+280|Hàng Châu 1|1788|259|28|T« Nh¸ Gia|Thß½ng Nhân CÑ Ði¬m 2|Thß½ng nhân |2|4
+280|Hàng Châu 1|1789|285|57|Ngøy Tam Gia|Thß½ng Nhân CÑ Ði¬m 3|Thß½ng nhân |2|4
+280|Hàng Châu 1|1790|286|249|Lßu TÑ Gia|Thß½ng Nhân CÑ Ði¬m 4|Thß½ng nhân |2|4
+280|Hàng Châu 1|1791|265|291|Châu Ngû Gia|Thß½ng Nhân CÑ Ði¬m 5|Thß½ng nhân |2|4
+280|Hàng Châu 1|1792|57|290|Vß½ng Løc Gia|Thß½ng Nhân CÑ Ði¬m 6|Thß½ng nhân |2|4
+280|Hàng Châu 1|1793|34|254|Ngô Th¤t Gia|Thß½ng Nhân CÑ Ði¬m 7|Thß½ng nhân |2|4
+280|Hàng Châu 1|1794|26|60|Trß½ng Bát Gia|Thß½ng Nhân CÑ Ði¬m 8|Thß½ng nhân |2|4
+#S|282|Ði«n vñc 1|1794|1813
+282|Ði«n vñc 1|1795|280|45|Bän ð°: Long Tuy«n||V§n chuy¬n|99|1
+282|Ði«n vñc 1|1796|103|303|Bän ð°: Mai Lînh||V§n chuy¬n|99|1
+282|Ði«n vñc 1|1797|283|293|Trß¶ng cänh: Thanh Nguyên Ðµng||V§n chuy¬n|99|1
+282|Ði«n vñc 1|1798|251|63|C¯ Hoành T±||NV|2|2
+282|Ði«n vñc 1|1799|146|39|Hoa Mai|||2|2
+282|Ði«n vñc 1|1800|151|60|Lßu Tra L­|||2|2
+282|Ði«n vñc 1|1801|137|43|Dß½ng An|||2|3
+282|Ði«n vñc 1|1802|189|41|Lý Lµ|||2|2
+282|Ði«n vñc 1|1803|248|146|Lý Côn|||2|3
+282|Ði«n vñc 1|1804|247|145|Hoa Th¦m|||2|3
+282|Ði«n vñc 1|1805|261|170|Hàn Sâm|||2|3
+282|Ði«n vñc 1|1806|260|169|BÕch Thiªt Lßu |||2|3
+282|Ði«n vñc 1|1807|279|127|Nghênh Khách Mao T£c|||1|5
+282|Ði«n vñc 1|1808|17|274|C¦m Y Kh¤t Cái|||1|5
+282|Ði«n vñc 1|1809|150|260|Hoa TØu Hoà Thßþng|||1|5
+282|Ði«n vñc 1|1810|166|295|Ngøy Thiên|||1|4
+282|Ði«n vñc 1|1811|266|185|H¡c Viên|||1|5
+282|Ði«n vñc 1|1812|56|198|Cñ HÕt|||1|5
+282|Ði«n vñc 1|1813|170|231|Yêu Tà Tri Thù|||1|5
+282|Ði«n vñc 1|1814|232|232|Thi«m Th× Quái|||1|5
+#S|283|Liêu ð¸a 1|1814|1819
+283|Liêu ð¸a 1|1815|42|228|Trß¶ng cänh: Thanh Nguyên||V§n chuy¬n|99|1
+283|Liêu ð¸a 1|1816|50|222|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|2
+283|Liêu ð¸a 1|1817|78|96|C¦m Y Kh¤t Cái|||1|5
+283|Liêu ð¸a 1|1818|61|69|Hoa TØu Hoà Thßþng|||1|5
+283|Liêu ð¸a 1|1819|199|69|Vån Võ TrÕng Nguyên|||1|5
+283|Liêu ð¸a 1|1820|141|226|LÕi Thiên Ðäo|S½n T£c Vß½ng|S½n T£c Vß½ng|1|3
+#S|284|Liêu ð¸a 1|1820|1841
+284|Liêu ð¸a 1|1821|160|168|Bän ð°: Kính H°||V§n chuy¬n|99|2
+284|Liêu ð¸a 1|1822|27|137|Ð£ng VÕn Nh§n|Ngß¶i d¸ch chuy¬n Mµ Dung|V§n chuy¬n|5|2
+284|Liêu ð¸a 1|1823|159|163|Công Dã Khôn|Mµ Dung Thü V®|Phø bän|5|4
+284|Liêu ð¸a 1|1824|69|125|Mµ Dung Th¡ng|Ngß¶i giao nhi®m vø Mµ Dung|Sß môn|5|3
+284|Liêu ð¸a 1|1825|69|109|Mµ Dung ThuÏ|Ð±i v§t ph¦m danh xßng|Chß·ng môn|5|3
+284|Liêu ð¸a 1|1826|48|144|Mµ Dung Ki®t|Ngß¶i bái sß Mµ Dung|Bái sß|5|3
+284|Liêu ð¸a 1|1827|48|134|Mµ Dung Thanh S½n|Ngß¶i truy«n thø võ công Mµ Dung|Võ công|5|3
+284|Liêu ð¸a 1|1828|25|166|Phong Thiên Lý|Ngß¶i quän lý Linh Dß½ng|Linh Dß½ng|5|3
+284|Liêu ð¸a 1|1829|25|163|Phong Tiêu|Truy«n thø KÜ Thu§t|KÜ|5|3
+284|Liêu ð¸a 1|1830|127|30|Vß½ng T¸ch HÕo|Truy«n thø Ma L® Thu§t|Ma L®|5|3
+284|Liêu ð¸a 1|1831|132|31|Vß½ng Chi Lâm|Chï ðÕo kÛ nång Bói Toán|Bói Toán|5|3
+284|Liêu ð¸a 1|1832|30|127|Bao Nhßþc Hành|Ngß¶i dçn ðß¶ng Mµ Dung S½n Trang|Dçn ðß¶ng|5|3
+284|Liêu ð¸a 1|1833|45|23|Mµ Dung Tùy Phong|Ngß¶i truy«n thø khinh công Mµ Dung|Khinh công|5|3
+284|Liêu ð¸a 1|1834|67|107|A Ðình|||99|5
+284|Liêu ð¸a 1|1835|71|107|A Ð°ng|||99|5
+284|Liêu ð¸a 1|1836|63|34|Th± Phi«n SØ Quan|||99|5
+284|Liêu ð¸a 1|1837|66|34|ÐÕi Li®u SØ Quan|||99|5
+284|Liêu ð¸a 1|1838|69|34|Tây HÕ SØ Quan|||99|5
+284|Liêu ð¸a 1|1839|154|93|Th§p Bát H÷c Sî.|||99|5
+284|Liêu ð¸a 1|1840|78|142|TrÕng Nguyên H°ng|||99|5
+284|Liêu ð¸a 1|1841|28|28|Hoa HÕc L®nh|||99|5
+284|Liêu ð¸a 1|1842|119|36|H°ng Lµ Trân|||99|5
+#S|289|Tái ngoÕi 1|1866|1869
+289|Tái ngoÕi 1|1867|160|169|Trß·ng cänh: Mµ Dung||V§n chuy¬n|99|2
+289|Tái ngoÕi 1|1868|69|123|Thám Bí Phi T£c|||1|5
+289|Tái ngoÕi 1|1869|54|60|T¥m Thß Phi T£c|||1|5
+289|Tái ngoÕi 1|1870|160|90|Sßu Bäo Phi T£c|||1|5
+#S|292|Häi Kh¦u 1|1658|1663
+292|Häi Kh¦u 1|1659|25|31|B¯i cänh: Ð¸a Cung 3||V§n chuy¬n|99|2
+292|Häi Kh¦u 1|1660|45|35|C¤m V® Ðô Th¯ng|Chiªu L®nh Ban B¯ Nhi®m Vø|Chiªu L®nh|2|3
+292|Häi Kh¦u 1|1661|73|134|T¥n Lång Bi¬n BÑc|||1|5
+292|Häi Kh¦u 1|1662|197|190|T¥n Lång Ngñ V®|||1|5
+292|Häi Kh¦u 1|1663|76|202|T¥n Lång Táng Phi|||1|5
+292|Häi Kh¦u 1|1664|64|202|Ðª H§u|||1|5
+#S|302|Liêu ð¸a 1|1875|2021
+302|Liêu ð¸a 1|1948|33|130|Bän ð°: Ðôn Hoàng||V§n chuy¬n|99|2
+302|Liêu ð¸a 1|1949|159|287|Bän ð°: Tung S½n||V§n chuy¬n|99|2
+302|Liêu ð¸a 1|1950|286|129|Bän ð°: NhÕn Nam||V§n chuy¬n|99|2
+302|Liêu ð¸a 1|1951|59|83|A TØ|Nhi®m vø k¸ch tình||7|5
+302|Liêu ð¸a 1|1952|160|134|Châu Thi®n Sß|Ðào Lý Thiên HÕ |NV|7|5
+302|Liêu ð¸a 1|1953|234|140|Ngô ThØ Nhân|Bát Phß½ng Lai Khách|NV|7|5
+302|Liêu ð¸a 1|1954|118|184|L§p Ph°n|HÕo Ng÷c Næ Hi®p|NV|7|5
+302|Liêu ð¸a 1|1955|252|62|B¯c H¯i KÏ||NV|7|5
+302|Liêu ð¸a 1|1956|113|75|Ba Thiên ThÕch|||7|5
+302|Liêu ð¸a 1|1957|175|104|Khâu Bích Ð£c|Ái Th¥n|Ái Th¥n|7|5
+302|Liêu ð¸a 1|1958|136|164|BÕch Manh Sinh|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+302|Liêu ð¸a 1|1959|136|169|BÕch Dînh Minh|ÐÕi sß dßþc lý h÷c| Dßþc lý |5|4
+302|Liêu ð¸a 1|1960|133|164|BÕch Dînh Trung|Dßþc ðiªm lão bän|Bán thu¯c|6|3
+302|Liêu ð¸a 1|1961|253|111|Bäo Châu|||7|5
+302|Liêu ð¸a 1|1962|122|74|B¡c Ði«u Trung Th¡ng|||7|5
+302|Liêu ð¸a 1|1963|90|208|T¤t Thång|||7|5
+302|Liêu ð¸a 1|1964|158|32|Sái Bi®n|Bang hµi ð°ng minh|Ð°ng minh|5|4
+302|Liêu ð¸a 1|1965|125|97|Thái Bính Th¥n|||7|5
+302|Liêu ð¸a 1|1966|126|96|Thái Kinh|||7|5
+302|Liêu ð¸a 1|1967|144|68|Tr¥n Phu Chi|Danh xßng kªt bái|Kªt bái|5|4
+302|Liêu ð¸a 1|1968|238|152|Tr¥n Th÷ Ðình|||7|5
+302|Liêu ð¸a 1|1969|83|149|Tr¥n tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+302|Liêu ð¸a 1|1970|172|90|Tr¥n Vînh Nhân|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+302|Liêu ð¸a 1|1971|98|205|Trình An|||7|5
+302|Liêu ð¸a 1|1972|88|205|Trình HÕo|||7|5
+302|Liêu ð¸a 1|1973|85|208|Trình Di|||7|5
+302|Liêu ð¸a 1|1974|83|155|ChØ tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+302|Liêu ð¸a 1|1975|220|200|Xuân Nhi|||7|5
+302|Liêu ð¸a 1|1976|230|176|Ð½n Chính|||7|5
+302|Liêu ð¸a 1|1977|177|176|Ð±ng Xß½ng|Ti¬u nh¸ cüa ti®m trang sÑc|Trang sÑc|6|3
+302|Liêu ð¸a 1|1978|158|181|Ðông Ðông|GØi bán vàng và nguyên bäo|GØi bán |5|4
+302|Liêu ð¸a 1|1979|255|134|Ð§u Ngô Ð°ng|Giang h° du y|Khôi phøc|5|4
+302|Liêu ð¸a 1|1980|140|95|PhÕm Thu¥n Nhân|Quän lý bang hµi|Bang hµi|5|2
+302|Liêu ð¸a 1|1981|138|140|PhÕm Th¯ng|TØu ðiªm lão bän|Thñc ph¦m|6|3
+302|Liêu ð¸a 1|1982|142|113|PhÕm Di Thành|SÑ giä ð±i tên|Ð±i tên|5|4
+302|Liêu ð¸a 1|1983|209|152|Phong H° TØ|Sß phø vû khí trang b¸|Cß¶ng hóa|5|4
+302|Liêu ð¸a 1|1984|87|155|Phùng tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+302|Liêu ð¸a 1|1985|155|174|Phùng Ðào Thiªt|ÐÕi sß gia công nguyên li®u|Gia công|5|4
+302|Liêu ð¸a 1|1986|193|172|Phù Mçn Chi|ÐÕi sß may vá|C¡t may|5|4
+302|Liêu ð¸a 1|1987|84|116|Cái Thiên Minh|||7|5
+302|Liêu ð¸a 1|1988|198|58|Cao C¥u|||7|5
+302|Liêu ð¸a 1|1989|110|162|Cung Thái L®|Âm Kim Bäo Sß½ng sÑ giä|Ð±i|5|4
+302|Liêu ð¸a 1|1990|268|46|Quan Hán Th÷|Xóa nhân v§t|Xóa nhân v§t|5|4
+302|Liêu ð¸a 1|1991|162|237|Quan Th¡ng|||7|5
+302|Liêu ð¸a 1|1992|175|64|Quách Thiên Tín|||7|5
+302|Liêu ð¸a 1|1993|161|244|Hàn Ngân Di®p|Giang h° du y|Khôi phøc|5|4
+302|Liêu ð¸a 1|1994|248|129|Hà Linh Chi|Thþ nhuµm tóc|Nhuµm tóc|5|4
+302|Liêu ð¸a 1|1995|95|152|Hà Sinh Tài|Thß½ng nhân nguyên li®u|NL|6|3
+302|Liêu ð¸a 1|1996|255|106|Hà Sinh Phú|Thß½ng nhân nguyên li®u|NL|6|3
+302|Liêu ð¸a 1|1997|113|63|Hách Liên Thiªt Thø|||7|5
+302|Liêu ð¸a 1|1998|46|61|Hoa Tiên|||7|5
+302|Liêu ð¸a 1|1999|232|181|Hoài Bính|||7|5
+302|Liêu ð¸a 1|2000|81|117|C± Uy Tín|||7|5
+302|Liêu ð¸a 1|2001|179|177|Giä Tác Trân|Trang sÑc ðiªm chß·ng qu¥y|Trang sÑc|6|3
+302|Liêu ð¸a 1|2002|127|154|Khß½ng Lý|TØu ðiªm lão bän|Thñc ph¦m|6|3
+302|Liêu ð¸a 1|2003|207|184|Khß½ng Ngß|Hu¤n luy®n kÛ nång câu cá| Câu cá |5|4
+302|Liêu ð¸a 1|2004|205|172|Kim Løc Gia|Ti«n trang tiªp Ñng sÑ|Ti«n trang|5|2
+302|Liêu ð¸a 1|2005|109|73|Kim Tä Hoán|||7|5
+302|Liêu ð¸a 1|2006|230|215|Khang Mçn|||7|5
+302|Liêu ð¸a 1|2007|65|134|Kha Bách Nhân|Giang h° du y|Khôi phøc|5|4
+302|Liêu ð¸a 1|2008|265|44|Kh±ng Tông Uyên|Xóa bö v§t ph¦m nhi®m vø|Xóa v§t ph¦m|5|4
+302|Liêu ð¸a 1|2009|63|147|Lang phu nhân|Chu bäo thß½ng nhân|Bäo thÕch|6|3
+302|Liêu ð¸a 1|2010|256|139|Lôi Hoành|||7|5
+302|Liêu ð¸a 1|2011|134|152|Lý ÐÕi ChuÖ|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+302|Liêu ð¸a 1|2012|249|111|Lý ma ma|||7|5
+302|Liêu ð¸a 1|2013|253|112|Lý Sß Sß|||7|5
+302|Liêu ð¸a 1|2014|212|156|Lâm Kim Long|Ti¬u nh¸ cüa ti®m vû khí|Vû khí|6|3
+302|Liêu ð¸a 1|2015|157|35|Lßu Quang Thª|||7|5
+302|Liêu ð¸a 1|2016|150|90|Lßu Ki®n Minh|Lînh 2 l¥n kinh nghi®m|Lînh song|5|4
+302|Liêu ð¸a 1|2017|219|262|Lßu Di®c Nông|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+302|Liêu ð¸a 1|2018|199|57|Li­u Phúc Sinh|||7|5
+302|Liêu ð¸a 1|2019|100|170|Long Bá Thiên|Khôi phøc khí huyªt|Khôi phøc|5|4
+302|Liêu ð¸a 1|2020|60|146|Long Tam Thiªu|Sß phø kÛ nång công ngh®| Công ngh® |5|4
+302|Liêu ð¸a 1|2021|109|210|Lã Hu® Khanh|||7|5
+302|Liêu ð¸a 1|2022|112|64|N² Nhi Häi|||7|5
+302|Liêu ð¸a 1|2023|174|33|Bùi Tuyên|||7|5
+302|Liêu ð¸a 1|2024|177|184|Bành Hoài Ng÷c|Bäo ThÕch công tßþng|Bäo thÕch|5|4
+302|Liêu ð¸a 1|2025|112|72|Phác Minh Thi®n|||7|5
+302|Liêu ð¸a 1|2026|132|154|Tß¶ng V|ÐÕi sß dßÞng sinh h÷c|DßÞng sinh|5|4
+302|Liêu ð¸a 1|2027|230|156|Ki«u Phúc Th¸nh|CØu Châu thß½ng hµi lão bän|Thß½ng ðiªm|6|3
+302|Liêu ð¸a 1|2028|225|152|Ki«u Thanh Th¸nh|||7|5
+302|Liêu ð¸a 1|2029|175|115|Ki«u Trí Quäng|LÕc Dß½ng thß½ng nhân|Bào thß½ng|6|3
+302|Liêu ð¸a 1|2030|136|185|Khâu Hành LÕc|Nhi®m vø ðßa thß|Ðßa thß|7|5
+302|Liêu ð¸a 1|2031|128|98|C¥u Hßng|||7|5
+302|Liêu ð¸a 1|2032|254|146|Nhuª Phúc Tß¶ng|Chß·ng quÛ ti®m tÕp hóa|TÕp hóa|6|3
+302|Liêu ð¸a 1|2033|208|213|Thß ð°ng|||7|5
+302|Liêu ð¸a 1|2034|207|212|Tß Mã Quang|Nhi®m vø anh hùng||7|5
+302|Liêu ð¸a 1|2035|162|34|Tô Triªt|||7|5
+302|Liêu ð¸a 1|2036|180|213|Ðàm Công|||7|5
+302|Liêu ð¸a 1|2037|179|212|Ðàm Bà|||7|5
+302|Liêu ð¸a 1|2038|180|185|Ðào Ð¡c Bäo|Ti¬u nh¸ cüa ti®m qu¥n áo|Phøc sÑc|6|3
+302|Liêu ð¸a 1|2039|121|73|Ð¢ng Nguyên Tá Vi|||7|5
+302|Liêu ð¸a 1|2040|136|180|Ði«n Kiêu Minh|Mua thú cßÞi tân thü|KÜ|6|3
+302|Liêu ð¸a 1|2041|159|181|Ðinh Ðinh|GØi bán vàng và nguyên bäo|GØi bán |5|4
+302|Liêu ð¸a 1|2042|204|57|Ð°ng Quán|Giäi túc c¥u liêm phóng sÑ|Túc C¥u|5|2
+302|Liêu ð¸a 1|2043|230|129|Uông HÕn|CØu Châu thß½ng hµi v§n chuy¬n|V§n chuy¬n|5|1
+302|Liêu ð¸a 1|2044|120|196|Xa Truy«n Nghîa|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+302|Liêu ð¸a 1|2045|213|160|Vß½ng ÐÑc Phúc|Ðúc kiªm sß phø| ðúc khuôn |5|4
+302|Liêu ð¸a 1|2046|210|154|Vß½ng ÐÑc Quý|ÐÕi ðß½ng gia cüa ti®m vû khí|Vû khí|6|3
+302|Liêu ð¸a 1|2047|271|88|Vß½ng Tích Tân|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+302|Liêu ð¸a 1|2048|212|151|Tiªt Ð°ng ChuÏ|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+302|Liêu ð¸a 1|2049|250|106|V® tiên sinh|Ti«n Trang chß·ng qu¥y|Ti«n trang|5|4
+302|Liêu ð¸a 1|2050|139|182|Ngô ÐÑc Xß½ng|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+302|Liêu ð¸a 1|2051|89|111|Ngû Ðinh|Thß½ng nhân d¸ch dung|D¸ch dung|6|3
+302|Liêu ð¸a 1|2052|120|63|Võ Ði«n Tín Xß½ng|||7|5
+302|Liêu ð¸a 1|2053|177|94|HÖ Lai LÕc|Ngß¶i quän lý kªt hôn tu¥n du|Hôn Khánh|5|4
+302|Liêu ð¸a 1|2054|155|107|HÕ H¥u Nhân|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+302|Liêu ð¸a 1|2055|262|53|Châu Nhiên|Ngß¶i d¸ch chuy¬n ðªn chiªn trß¶ng|Chinh Thäo|5|2
+302|Liêu ð¸a 1|2056|280|141|Thôi Vi|Ngß¶i khôi phøc biªn thân chiªn trß¶ng|Biªn thân|5|2
+302|Liêu ð¸a 1|2057|110|52|Tiêu Phøng Tiên|||7|5
+302|Liêu ð¸a 1|2058|210|201|T× Kinh Lôi|||7|5
+302|Liêu ð¸a 1|2059|120|169|Nghiêm Bách Thäo|Hái dßþc ðÕi sß| Hái dßþc |5|4
+302|Liêu ð¸a 1|2060|252|130|Nhan Nhß Ng÷c|Sß phø thay ð±i dung mÕo|Thay ð±i dung mÕo|5|4
+302|Liêu ð¸a 1|2061|112|202|Yªn Thành|Ám Khí ÐÕi Sß|Ám Khí|5|4
+302|Liêu ð¸a 1|2062|250|129|Yªn Nhß Tuyªt|Quán phát sß phø|Quän lý ki¬u tóc|5|4
+302|Liêu ð¸a 1|2063|107|203|Dß½ng Th¶i|||7|5
+302|Liêu ð¸a 1|2064|79|152|Dß½ng Hy Bình|||7|5
+302|Liêu ð¸a 1|2065|234|69|Dß½ng Tranh|||7|5
+302|Liêu ð¸a 1|2066|118|62|Gia Lu§t ÐÕi ThÕch|||7|5
+302|Liêu ð¸a 1|2067|77|54|Nghi®p Phàn|||7|5
+302|Liêu ð¸a 1|2068|75|70|Nghi®p Không|||7|5
+302|Liêu ð¸a 1|2069|106|200|Du Tác|||7|5
+302|Liêu ð¸a 1|2070|57|82|Du Thän Chi|||7|5
+302|Liêu ð¸a 1|2071|160|101|Vu CØu Liên|Tung S½n phong thi«n ðài|CÕnh KÜ|5|4
+302|Liêu ð¸a 1|2072|47|62|Nguy®t Lão|Ðång kí kªt hôn|Kªt bái phu thê|5|4
+302|Liêu ð¸a 1|2073|182|155|Vân Hàm Nhi|Ngß¶i v§n chuy¬n Huy«n Vû Ðäo|Huy«n vû|5|2
+302|Liêu ð¸a 1|2074|182|157|Vân Diêu Diêu|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+302|Liêu ð¸a 1|2075|172|141|Vân Thanh Thanh|Trân thú døng ph¦m thß½ng nhân|Thú|6|3
+302|Liêu ð¸a 1|2076|67|126|Trß½ng Bá Trí|||7|5
+302|Liêu ð¸a 1|2077|200|61|Trß½ng Tu¤n|||7|5
+302|Liêu ð¸a 1|2078|137|164|Trß½ng Minh Cänh|ÐÕi sß chª duþc| Chª dßþc |5|4
+302|Liêu ð¸a 1|2079|200|103|Chß½ng Ðôn|Ð±i danh xßng Bình T£c|Bình t£c|5|4
+302|Liêu ð¸a 1|2080|150|114|Tri®u Bán ThuÖ|Chß½ng trình l­ hµi ðêm xuân|Ðêm xuân|5|4
+302|Liêu ð¸a 1|2081|228|175|Tri®u Minh Thành|LÕc Dß½ng Tào v§n sÑ|V§n chuy¬n|5|4
+302|Liêu ð¸a 1|2082|86|89|Tri®u Ti«n Tôn|||7|5
+302|Liêu ð¸a 1|2083|182|183|Chân Duy Tß|Phòng sÑc ðiªm lão bän|Phøc sÑc|6|3
+302|Liêu ð¸a 1|2084|77|72|Trí Quang ÐÕi Sß|||7|5
+302|Liêu ð¸a 1|2085|79|52|Trí Thanh ÐÕi Sß|||7|5
+302|Liêu ð¸a 1|2086|245|96|Châu Bang NgÕn|||7|5
+302|Liêu ð¸a 1|2087|63|131|Chu Ð°ng|||7|5
+302|Liêu ð¸a 1|2088|194|180|Gia Cát Kh±ng Minh|||7|5
+302|Liêu ð¸a 1|2089|112|51|Tông Ca Ban|||7|5
+302|Liêu ð¸a 1|2090|120|54|Tông Ca ÐÕt|||7|5
+302|Liêu ð¸a 1|2091|121|55|Tông Tán|||7|5
+302|Liêu ð¸a 1|2092|144|116|Quách Bäo Toàn|Tuyên truy«n an toàn|An toàn|5|3
+302|Liêu ð¸a 1|2093|246|129|Y Thiên Thái|Th¶i Trang ÐÕi Sß|Th¶i trang|5|3
+302|Liêu ð¸a 1|2094|220|170|Trß½ng Hàng Long|Ðiêu Vån ÐÕi Sß|Ðiêu Vån|5|3
+#S|303|Lînh Nam 1|2022|2122
+303|Lînh Nam 1|2095|32|162|Bän ð°: Kính H°||V§n chuy¬n|99|2
+303|Lînh Nam 1|2096|181|33|Bän ð°: Thái H°||V§n chuy¬n|99|2
+303|Lînh Nam 1|2097|182|287|Bän ð°: Tây H°||V§n chuy¬n|99|2
+303|Lînh Nam 1|2098|128|74|A Bích|Nhi®m vø k¸ch tình||7|5
+303|Lînh Nam 1|2099|87|140|Ngäi H±|||7|5
+303|Lînh Nam 1|2100|115|71|Bao B¤t Ð°ng|||7|5
+303|Lînh Nam 1|2101|190|168|Bao Thª Vinh|PhÕn ðiªm lão bän|Thñc ph¦m|6|3
+303|Lînh Nam 1|2102|95|181|H¥u bàn Tào|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+303|Lînh Nam 1|2103|96|79|Tri«u B± Chi|||7|5
+303|Lînh Nam 1|2104|131|230|Tr¥n Quý Thß¶ng|||7|5
+303|Lînh Nam 1|2105|183|263|Trình Vi­n Chí|Giang h° du y|Khôi phøc|5|4
+303|Lînh Nam 1|2106|265|127|S· Di­n|||7|5
+303|Lînh Nam 1|2107|239|128|Ð£ng M§u|Ông chü d¸ch trÕm Thiªt Tßþng Ph¯|V§n chuy¬n|5|1
+303|Lînh Nam 1|2108|132|70|Ð£ng Bách Xuyên|||7|5
+303|Lînh Nam 1|2109|111|133|PhÕm ÐÕi Thành|Bäo ThÕch thß½ng nhân|Bäo thÕch|6|3
+303|Lînh Nam 1|2110|127|74|Phong Ba Ác|||7|5
+303|Lînh Nam 1|2111|133|70|Công Dã Càn|||7|5
+303|Lînh Nam 1|2112|96|75|HÕ Chú|||7|5
+303|Lînh Nam 1|2113|244|215|Hô Diên Báo|Nhi®m vø ThuÖ lao|ThuÖ lao|7|5
+303|Lînh Nam 1|2114|99|155|H° Ph°n|Dßþc ph¦m thß½ng nhân|Bán thu¯c|6|3
+303|Lînh Nam 1|2115|251|108|Hoa Kiªm Vû|Nhi®m vø liên hoàn phó bän|Liên hoàn|5|4
+303|Lînh Nam 1|2116|186|182|Lß½ng ÐÕo Sî|Tr÷ng HÕ|Tr÷ng HÕ|5|4
+303|Lînh Nam 1|2117|88|181|H¥u bàn Hoa|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+303|Lînh Nam 1|2118|238|77|Tß·ng Bình|ÐÕi sß kÛ nång câu cá| Câu cá |5|4
+303|Lînh Nam 1|2119|98|181|H¥u bàn Kh±ng|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+303|Lînh Nam 1|2120|81|267|Lão C¯|||7|5
+303|Lînh Nam 1|2121|111|160|Lý Th×a Phong|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+303|Lînh Nam 1|2122|240|158|Xa Truy«n An|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+303|Lînh Nam 1|2123|191|94|Lý LÕc Thi|Thi®n ác tr¸ thß½ng nhân|Thi®n Ác|6|3
+303|Lînh Nam 1|2124|224|184|PhÕm Thu¥n Tuý|Ngß¶i d¸ch chuy¬n bang hµi|Bang hµi|5|2
+303|Lînh Nam 1|2125|169|138|Lß½ng Sß Thành|Quan phø trách ngñ tÑ v§t ph¦m|Ngñ TÑ|5|4
+303|Lînh Nam 1|2126|178|129|Lâm Tri«u Hùng|Hàn Ng÷c C¯c d¸ch chuy¬n sÑ|Hàn Ng÷c|5|2
+303|Lînh Nam 1|2127|64|200|Lâm Hoà T¸nh|ÐÕi sß tr°ng tr÷t| Tr°ng tr÷t |5|4
+303|Lînh Nam 1|2128|123|112|Li­u Kim Thi«m|||7|5
+303|Lînh Nam 1|2129|239|101|Vi ðÕi thúc|Biªn ðá thành vàng|Ði¬m Kim|5|2
+303|Lînh Nam 1|2130|130|230|Li­u Nguy®t H°ng|ÐÕi sÑ rút thåm may m¡n|Rút thåm|5|2
+303|Lînh Nam 1|2131|234|78|Løc Sî Tranh|Tô Châu Tào v§n sÑ|V§n chuy¬n|5|4
+303|Lînh Nam 1|2132|129|76|Mµ Dung Phøc|Nhi®m vø k¸ch tình||7|5
+303|Lînh Nam 1|2133|87|80|Âu Dß½ng Tu|||7|5
+303|Lînh Nam 1|2134|266|140|Âu Dã TØ|Sß phø vû khí trang b¸|Cß¶ng hóa|5|4
+303|Lînh Nam 1|2135|266|143|Âu Tr¸ Vu|Th¥n Khí Luy®n H°n Sß|Luy®n h°n|5|4
+303|Lînh Nam 1|2136|268|213|Phan Tu¤n|N½i ðång kí quyªt ð¤u|Quyªt ð¤u|5|4
+303|Lînh Nam 1|2137|106|111|Bàng An Th¶i|ÐÕi sß chª duþc| Chª dßþc |5|4
+303|Lînh Nam 1|2138|106|114|Bàng Song|||7|5
+303|Lînh Nam 1|2139|85|162|Bình Sa NhÕn|Giang h° du y|Khôi phøc|5|4
+303|Lînh Nam 1|2140|62|162|Ti«n Hoành Vû|Nhi®m vø liên hoàn phó bän|Liên hoàn|5|4
+303|Lînh Nam 1|2141|164|80|Th¦m Trình|Quan viên lînh g¤p ðôi kinh nghi®m|Lînh song|5|4
+303|Lînh Nam 1|2142|193|138|Tô Kiªm Lînh|SÑ giä Hoa S½n Lu§n Kiªm|Lu§n kiªm|5|4
+303|Lînh Nam 1|2143|97|204|Tô ThÑc|||7|5
+303|Lînh Nam 1|2144|194|128|Tô Song|Thß½ng nhân cüa Tô Châu|Bào thß½ng|6|3
+303|Lînh Nam 1|2145|173|130|TuÏ Báo Minh|Báo danh ðÕi hµi tï võ|Tï võ|5|4
+303|Lînh Nam 1|2146|114|72|Tôn S½n|||7|5
+303|Lînh Nam 1|2147|128|173|Tôn TØ Vû|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+303|Lînh Nam 1|2148|267|116|Vß½ng An ThÕch|||7|5
+303|Lînh Nam 1|2149|94|177|Vß½ng phu nhân|Dây nhi®m vø|NV|5|4
+303|Lînh Nam 1|2150|264|126|Vß½ng Khuê|||7|5
+303|Lînh Nam 1|2151|106|109|Vß½ng Th¦m Chi|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+303|Lînh Nam 1|2152|94|206|NguÜ Hán Tân|||7|5
+303|Lînh Nam 1|2153|224|226|NguÜ Chân|||7|5
+303|Lînh Nam 1|2154|168|168|Vån NgÕn Bác|Bách Biªn Ki¬m Ph±|Biªn thân|5|5
+303|Lînh Nam 1|2155|127|133|Ngô Gi¾i|Nhi®m vø ðä ð°|Ðä ð°|7|5
+303|Lînh Nam 1|2156|187|129|HÕ ToÕi Lß½ng|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+303|Lînh Nam 1|2157|96|127|Ti¬u Cao||Ph¯i Phß½ng|6|3
+303|Lînh Nam 1|2158|109|135|TÕ Thßþng|||7|5
+303|Lînh Nam 1|2159|255|151|Tiªt Phi|Thþ sØa chæa trang b¸ cao c¤p|SØa chæa|5|4
+303|Lînh Nam 1|2160|251|151|Tiªt Chúc|ÐÕi sß luy®n kim| ðúc khuôn |5|4
+303|Lînh Nam 1|2161|200|83|Tuyªt Trúc Liên|Thanh tr× sát khí|Thanh tâm|5|4
+303|Lînh Nam 1|2162|91|181|H¥u bàn Nghiêm|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+303|Lînh Nam 1|2163|270|131|Lß½ng Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+303|Lînh Nam 1|2164|96|86|Nhan Tra Tán|||7|5
+303|Lînh Nam 1|2165|211|80|Dß Hoá Long|ÐÕi sß may vá|C¡t may|5|4
+303|Lînh Nam 1|2166|96|89|Vû M£c|||7|5
+303|Lînh Nam 1|2167|187|147|Vu Thiên Thiên|Túc c¥u ð£c sÑ|Túc C¥u|5|2
+303|Lînh Nam 1|2168|192|148|NhÕc Thß¶ng Viên|||7|5
+303|Lînh Nam 1|2169|87|142|Vân Phi Phi|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+303|Lînh Nam 1|2170|88|76|T¢ng Cüng|||7|5
+303|Lînh Nam 1|2171|109|130|T¢ng Tam Tïnh|ÐÕi sß mÛ ngh®| Công ngh® |5|4
+303|Lînh Nam 1|2172|90|177|Trß½ng Tiªn Bäo|Thß½ng nhân nguyên li®u nguyên bäo|NL|6|3
+303|Lînh Nam 1|2173|96|83|Trß½ng L²i|||7|5
+303|Lînh Nam 1|2174|267|210|Trß½ng Thø M§u|||7|5
+303|Lînh Nam 1|2175|259|132|Trß½ng Ti¬u Hà|Sß phø kÛ nång khai khoáng| Khai khoáng |5|4
+303|Lînh Nam 1|2176|251|130|Trß½ng Ti¬u Tuy«n|Vû khí ðiªm lão bän|Vû khí|6|3
+303|Lînh Nam 1|2177|174|147|Trß½ng D¸ch Qu¯c|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+303|Lînh Nam 1|2178|173|179|Trß½ng TrÕch Ðoan|||7|5
+303|Lînh Nam 1|2179|234|227|Tr¸nh Thiên Th÷|||7|5
+303|Lînh Nam 1|2180|189|173|Trí Hoá|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+303|Lînh Nam 1|2181|124|113|Châu Ðôn Di|||7|5
+303|Lînh Nam 1|2182|160|72|Chu Ðan Th¥n|||7|5
+303|Lînh Nam 1|2183|181|74|H¥u bàn Chu|Giang h° du y|Khôi phøc|5|4
+303|Lînh Nam 1|2184|270|150|Châu Phong|Sß phø chª tÕo|Chª tÕo|5|4
+303|Lînh Nam 1|2185|237|168|Chúc Tam Ni®m|Thþ buôn nguyên v§t li®u|NL|6|3
+303|Lînh Nam 1|2186|217|88|Tä Quý Cao|Phòng cø ðiªm chß·ng qu¥y|Phøc sÑc|6|3
+303|Lînh Nam 1|2187|129|213|Tä Ð°ng|LÕc thi®n sÑ giä|Thiên t¥m|7|2
+303|Lînh Nam 1|2188|91|84|Thánh hoä ðàn|||7|2
+303|Lînh Nam 1|2189|217|81|Tä Vô Song|Thþ buôn ð° trang sÑc|Trang sÑc|6|3
+303|Lînh Nam 1|2190|87|143|Vân Tß Nhi|Ngß¶i v§n chuy¬n Huy«n Vû Ðäo|Huy«n vû|5|2
+303|Lînh Nam 1|2191|248|184|Vân San San|Trang B¸ Trân Thú|Thú Giáp|5|3
+303|Lînh Nam 1|2192|251|184|Vân Tuyªt Nhi|Trang B¸ Trân Thú|Thú Giáp|5|3
+303|Lînh Nam 1|2193|97|121|Phan Tinh Tinh|Phø bän TÑ Tuy®t Trang|TÑ Tuy®t|7|4
+303|Lînh Nam 1|2194|141|88|An Dî Hiên|Công chúa hÕnh phúc|Công chúa|5|3
+303|Lînh Nam 1|2195|230|152|Ngøy Tam Gia|T¯ Duyên T×|NV|5|3
+#S|304|Lînh Nam 1|2123|2240
+304|Lînh Nam 1|2196|159|287|Bän ð°: Nhî Häi||V§n chuy¬n|99|2
+304|Lînh Nam 1|2197|31|151|Bän ð°: Kiªm Các||V§n chuy¬n|99|2
+304|Lînh Nam 1|2198|288|151|Bän ð°: Vô Lßþng S½n||V§n chuy¬n|99|2
+304|Lînh Nam 1|2199|160|157|Tri«u Thiên Sß|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|2
+304|Lînh Nam 1|2200|182|118|PhÕm Thu¥n L­|Ngß¶i d¸ch chuy¬n bang hµi|Bang hµi|5|2
+304|Lînh Nam 1|2201|182|141|H°ng ÐÕi Quý|Quan viên lînh g¤p ðôi kinh nghi®m|Lînh song|5|4
+304|Lînh Nam 1|2202|274|95|Lßu Tr÷ng Phü|Ngß¶i tiªp dçn kÏ cuµc|KÏ cuµc|5|4
+304|Lînh Nam 1|2203|178|133|BÕch Sùng Nghîa|Tung S½n phong thi«n ðài|CÕnh KÜ|5|2
+304|Lînh Nam 1|2204|278|152|BÕch Tri¬n Nguyên|Giang h° du y|Khôi phøc|5|4
+304|Lînh Nam 1|2205|163|139|Trình Thanh Sß½ng|Thiên S½n phái tiªp dçn sÑ|Thiên S½n|5|2
+304|Lînh Nam 1|2206|235|228|S½ Kích Bình|Thß½ng nhân giám ð¸nh bùa|Giám ð¸nh|6|3
+304|Lînh Nam 1|2207|58|38|ChØ VÕn Lý|||7|5
+304|Lînh Nam 1|2208|90|72|Thôi Bách Tuy«n|||7|5
+304|Lînh Nam 1|2209|241|137|Thôi Phùng CØu|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+304|Lînh Nam 1|2210|250|103|Xa Truy«n Chí|Ông chü d¸ch trÕm|V§n chuy¬n|5|1
+304|Lînh Nam 1|2211|163|129|Ðàm Ðài TØ Vû|Tiêu Diêu phái tiªp dçn môn hÕ|Tiêu Diêu|5|2
+304|Lînh Nam 1|2212|49|56|Ðao BÕch Phøng|||7|5
+304|Lînh Nam 1|2213|158|164|Ð² ÐÕi Säng|SÑ giä Tài phúc|Tài phú|5|4
+304|Lînh Nam 1|2214|117|157|Ð² TØ Phi|ÐÕi sß n¤u ån| N¤u nß¾ng |5|4
+304|Lînh Nam 1|2215|110|159|Ð² T× Ð¢ng|TØu ðiªm lão bän|Thñc ph¦m|6|3
+304|Lînh Nam 1|2216|215|284|Ðoàn Diên Khánh|Nhi®m vø k¸ch tình||7|5
+304|Lînh Nam 1|2217|63|36|Ðoàn Chính Thu¥n|ÐÕi Lý Tr¤n Nam Vß½ng||7|5
+304|Lînh Nam 1|2218|60|39|Ðoàn Chính Minh|ÐÕi Lý Hoàng Ðª||7|5
+304|Lînh Nam 1|2219|163|41|PhÕm Hoa|||7|5
+304|Lînh Nam 1|2220|97|222|Phøng Tri«u Dß½ng|Võ quán quán chü|Tï võ|5|4
+304|Lînh Nam 1|2221|100|129|Phó Ðß½ng Quy|ÐÕi sß chª duþc| Chª dßþc |5|4
+304|Lînh Nam 1|2222|73|41|Phó Tß Quy|||7|5
+304|Lînh Nam 1|2223|237|279|Cam Bäo Bäo|||7|5
+304|Lînh Nam 1|2224|64|37|Cao Thång Thái|||7|5
+304|Lînh Nam 1|2225|58|133|Cao Thång Tß¶ng|TÕp hóa thß½ng nhân|TÕp hóa|6|3
+304|Lînh Nam 1|2226|36|146|Các La Ách|Ngß¶i nuôi Ðiêu c±ng Tây||5|4
+304|Lînh Nam 1|2227|151|255|Các La L²|Ngß¶i nuôi Ðiêu c±ng Nam||5|4
+304|Lînh Nam 1|2228|281|146|Các La Thi®n|Ngß¶i nuôi Ðiêu c±ng Ðông||5|4
+304|Lînh Nam 1|2229|281|164|Các La Thích|Ngß¶i nuôi Ðiêu c±ng Ðông||5|4
+304|Lînh Nam 1|2230|209|279|Các La Ngµt|Ngß¶i nuôi Ðiêu c±ng Nam||5|4
+304|Lînh Nam 1|2231|56|134|Các La Y|Ngß¶i nuôi Ðiêu c±ng Tây||5|4
+304|Lînh Nam 1|2232|277|168|Công Tôn ÐÕi Thúc|ÐÕi sß tr°ng tr÷t c±ng Ðông| Tr°ng tr÷t |5|4
+304|Lînh Nam 1|2233|171|123|Cüng Thái Vân|SÑ giä hoÕt ðµng ph¥n thß·ng|HoÕt ðµng|5|4
+304|Lînh Nam 1|2234|77|41|C± Ð¯c Thành|||7|5
+304|Lînh Nam 1|2235|218|110|Quá Tam ChuÏ|ÐÕi sß luy®n kim| ðúc khuôn |5|4
+304|Lînh Nam 1|2236|70|120|Quá NgÕn Chi|||7|5
+304|Lînh Nam 1|2237|163|136|Häi Phong TØ|Tinh Túc phái tiªp dçn ð® tØ|Tinh Túc|5|2
+304|Lînh Nam 1|2238|81|162|Hàn Vînh An|Ðß½ng ph¯ lão bän|NL|6|3
+304|Lînh Nam 1|2239|207|172|Hà Sinh Kim|Thß½ng nhân nguyên li®u|NL|6|3
+304|Lînh Nam 1|2240|223|171|H¥u bàn Hà|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2241|75|51|Hoa Hách C¤n|Tß ð° ÐÕi Lý||7|5
+304|Lînh Nam 1|2242|238|172|Hoàng Công ÐÕo|Chß·ng quî ti®m phøc trang|Phøc sÑc|6|3
+304|Lînh Nam 1|2243|243|172|Hoàng Lång Ba|ÐÕi sß may vá| May m£c |5|4
+304|Lînh Nam 1|2244|275|49|Hoàng Mi Tång|Trø trì cüa Niêm Hoa tñ||7|5
+304|Lînh Nam 1|2245|156|132|Tu® D¸ch|Thiªu Lâm tñ tiªp dçn môn hÕ|Thiªu Lâm|5|2
+304|Lînh Nam 1|2246|156|136|Giän Ninh|Cái Bang tiªp dçn trß·ng lão|Cái Bang|5|2
+304|Lînh Nam 1|2247|216|194|Kim Ngû Gia|||7|5
+304|Lînh Nam 1|2248|48|55|Lan Lan|||7|5
+304|Lînh Nam 1|2249|160|128|Lý Công Bµ|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+304|Lînh Nam 1|2250|99|133|Lßu Ký Nô|ÐÕi sß hái thu¯c| Hái dßþc |5|4
+304|Lînh Nam 1|2251|103|132|Lô Tam Th¤t|Dßþc ðiªm lão bän|Ti®m thu¯c|6|3
+304|Lînh Nam 1|2252|208|196|L² Minh Nguy®t|ÐÕi sß mÛ ngh®| Công ngh® |5|4
+304|Lînh Nam 1|2253|156|139|Lµ Tam Nß½ng|Nga My phái tiªp dçn cô cô|Nga My|5|2
+304|Lînh Nam 1|2254|156|143|Mµ Dung truy«n|Ngß¶i tiªp dçn Mµ Dung|Mµ Dung|5|2
+304|Lînh Nam 1|2255|224|173|H¥u bàn Lã|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2256|95|223|Loan Bßu|||7|5
+304|Lînh Nam 1|2257|99|223|Loan H±|||7|5
+304|Lînh Nam 1|2258|219|255|M­ Ph¤t|||7|5
+304|Lînh Nam 1|2259|107|136|Mµc Uy¬n Thanh|Nhi®m vø k¸ch tình||7|5
+304|Lînh Nam 1|2260|103|157|Møc TØ Lång|kÛ nång câu cá| Câu cá |5|4
+304|Lînh Nam 1|2261|142|134|Nhiªp Chính|Ngß¶i gi¾i thi®u bái sß|Bái sß|5|4
+304|Lînh Nam 1|2262|44|131|Âu Dß½ng ÐÕi Thúc|ÐÕi sß tr°ng tr÷t c±ng Tây| Tr°ng tr÷t |5|4
+304|Lînh Nam 1|2263|163|132|Phá Tham|Thiên Long tñ tiªp dçn môn hÕ|Thiên Long|5|2
+304|Lînh Nam 1|2264|217|134|B° Lßþng|Binh khí ðiªm lão bän|Vû khí|6|3
+304|Lînh Nam 1|2265|145|139|Ti«n Long|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+304|Lînh Nam 1|2266|198|171|H¥u bàn T¥n|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2267|39|165|Nhuª Tß|Mã Hí Ðoàn sÑ giä|Mã hí|5|4
+304|Lînh Nam 1|2268|256|127|Thân Tình|Ngß¶i chï ðÕo Trân Thú|Thú|5|4
+304|Lînh Nam 1|2269|186|74|Th¦m Hàm Hß½ng|Cô gái bán hoa|Ti®m bán hoa|6|3
+304|Lînh Nam 1|2270|222|103|Th¦m Quát|Nhi®m vø anh hùng||7|5
+304|Lînh Nam 1|2271|223|176|H¥u bàn Thi|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2272|163|143|ThÕch Bäo|Minh Giáo tiªp dçn sÑ|Minh Giáo|5|2
+304|Lînh Nam 1|2273|173|146|Tôn Bát Gia|TÑ ÐÕi Thi®n Nhân|Thi®n nhân|7|5
+304|Lînh Nam 1|2274|160|253|Ðàm Cänh Thiên|Giang h° du y|Khôi phøc|5|4
+304|Lînh Nam 1|2275|39|152|Ðào Tiên Thu|Giang h° du y|Khôi phøc|5|4
+304|Lînh Nam 1|2276|192|131|Thiên S½n Muµi Muµi|||7|5
+304|Lînh Nam 1|2277|216|117|Ð°ng Hoá Thiªt|ÐÕi sß khai thác mö| Khai khoáng |5|4
+304|Lînh Nam 1|2278|55|193|Vß½ng Nhßþc Vû|ÐÕi Lý Tào v§n SÑ|V§n chuy¬n|5|4
+304|Lînh Nam 1|2279|217|255|Vß½ng Thi«u|||7|5
+304|Lînh Nam 1|2280|211|173|Vß½ng Dînh|Ti«n trang lão bän||5|4
+304|Lînh Nam 1|2281|209|174|Lam Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2282|213|174|Ho¡c Höa Kª|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2283|282|94|HÕ Thanh Thanh|Túc c¥u ð£c sÑ|Túc C¥u|5|2
+304|Lînh Nam 1|2284|248|172|Ti¬u Thoa|A ð¥u ti®m qu¥n áo|Trang sÑc|6|3
+304|Lînh Nam 1|2285|199|255|Ti¬u Kh¤t Cái|||7|5
+304|Lînh Nam 1|2286|198|177|H¥u bàn HÑa|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2287|36|149|Dß½ng Bách Lý|||7|5
+304|Lînh Nam 1|2288|156|256|Dß½ng Thiên Lý|||7|5
+304|Lînh Nam 1|2289|285|156|Dß½ng Th§p Lý|||7|5
+304|Lînh Nam 1|2290|54|266|Di®p Nh¸ Nß½ng|||7|5
+304|Lînh Nam 1|2291|198|174|H¥u Bàn ¿u|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2292|80|133|Dß Trþ Chi|Nhi®m vø Quan thanh lý|NV|5|4
+304|Lînh Nam 1|2293|265|129|Vû Phiêu Phiêu|Phß¶ng chü Trùng Ði¬u phß¶ng|Thú|6|3
+304|Lînh Nam 1|2294|52|267|Vân Trung HÕc|||7|5
+304|Lînh Nam 1|2295|224|179|H¥u bàn Trß½ng|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2296|156|129|Trß½ng HoÕch|Võ Ðß½ng tiªp dçn ðÕo trß·ng|Võ Ðß½ng|5|2
+304|Lînh Nam 1|2297|55|211|Trß½ng Linh Quân|TÕo ra bùa ð¸nh v¸|Ð¸nh v¸|5|4
+304|Lînh Nam 1|2298|87|163|Trß½ng Thª Bình|ÐÕi Lý thß½ng nhân|Bào thß½ng|6|3
+304|Lînh Nam 1|2299|236|279|Chung VÕn Thù|||7|5
+304|Lînh Nam 1|2300|81|136|Châu Xß½ng|Xóa nhân v§t|Xóa nhân v§t|5|4
+304|Lînh Nam 1|2301|198|168|H¥u bàn Chu|Ti«n trang ti¬u nh¸|Ti«n trang|5|4
+304|Lînh Nam 1|2302|50|175|Phó Kiªp Sinh|T§n sÑc tr× ác|Tr× ác|5|2
+304|Lînh Nam 1|2303|139|180|Vô Nhai TØ|Võ H°n|Võ H°n|5|2
+304|Lînh Nam 1|2304|141|180|Võ Ð°ng|Võ H°n|Ti¬u Thß Ð°ng|5|4
+304|Lînh Nam 1|2305|130|76|Khô Vinh ðÕi sß|Nhi®m vø Sát Tinh|Sát Tinh|7|4
+304|Lînh Nam 1|2306|132|75|Phá Tr¥n|||7|4
+304|Lînh Nam 1|2307|129|76|Phá Phàm|||7|4
+304|Lînh Nam 1|2308|150|123|Chúc Phúc Quý|Ngß¶i phát lß½ng|Ti«n Lß½ng|5|2
+304|Lînh Nam 1|2309|243|56|Täo Ð¸a Th¥n Tång|Ngß¶i truy«n thø tu luy®n|Tu luy®n|5|2
+304|Lînh Nam 1|2310|181|75|A lý|Tr°ng hoa ðßþc hoa|Ngß¶i tr°ng hoa|5|3
+304|Lînh Nam 1|2311|179|78|Ba Cái Lý|Tr°ng hoa ðßþc hoa|Hoa Thß½ng|5|3
+304|Lînh Nam 1|2312|131|53|Thß½ng Nhân Th¥n Bí|Bán v§t ph¦m nguyên bäo th¥n bí|Thß½ng nhân |5|3
+304|Lînh Nam 1|2313|180|180|KÏ Phúc Thiên Quan|KÏ Phúc|KÏ Phúc|5|3
+#S|592||2241|2271
+592||2314|140|75|Vß½ng Phu Nhân|MÕn Ðà S½n Trang Trang Chü|Chß·ng môn|5|3
+592||2315|140|88|Vß½ng T¯ Thß½ng|MÕn Ðà S½n Trang Bái Sß Nhân|Bái sß|5|3
+592||2316|155|114|Vß½ng Hòa Linh|MÕn Ðà S½n Trang Vû Công Truy®n Thø Nhân|Võ công|5|3
+592||2317|151|36|Vß½ng NhÕn Túc|MÕn Ðà S½n Trang Khinh Công Truy®n Thø Nhân|Khinh công|5|3
+592||2318|129|106|Vß½ng An Ca|MÕn Ðà S½n Trang Nh§m Vø Phát B¯ Nhân|Sß môn|5|3
+592||2319|135|154|Vß½ng Quän Gia|MÕn Ðà S½n Trang Chï Lµ Nhân|Dçn ðß¶ng|5|4
+592||2320|143|159|U Thäo|MÕn Ðà S½n Trang Truy«n T¯ng|Truy«n t¯ng|5|2
+592||2321|157|164|Vß½ng Lu§t Chi|S½n Trang Thú V® T±ng Lînh||99|5
+592||2322|63|132|Di®p Bà Bà|Linh Hµc Tñ DßÞng Viên|Thú cßÞi|5|3
+592||2323|63|137|TØ Câm|||99|5
+592||2324|210|158|Quan S½n Nguy®t|Sinh HoÕt KÛ Nång|KÛ nång|5|3
+592||2325|186|171|Vß½ng Thüy Phong|Sinh HoÕt KÛ Nång|KÛ nång|5|3
+592||2326|185|142|Kê Linh Phong|Vãn LÕi Vû ÐÕo Trß¶ng Lão||99|5
+592||2327|183|132|Kê Phù Quang|Chiêu Minh Vû ÐÕo Trß¶ng Lão||99|5
+592||2328|154|135|Vß½ng NhÕc S½n|Môn Phái CØ Tiªn Nhân|Tiªn cØ|5|4
+592||2329|127|135|Vß½ng Y¬n Nguy®t|Môn Phái V¤n Ðïnh Nhân|V¤n ðïnh|5|4
+592||2330|138|73|Dß½ng Xuân|S½n Trang Thân V®||99|5
+592||2331|142|73|BÕch Tuyªt|S½n Trang Thân V®||99|5
+592||2332|30|197|Vß½ng Ði®p Quyên|Chß¾c C¥m Sß||99|5
+592||2333|228|196|Nghiêm Mø Mø|||99|5
+592||2334|179|79|Vß½ng Ngæ Yên|||99|5
+592||2335|61|65|Vß½ng Ly ¿u|||99|5
+592||2336|231|79|Vß½ng Linh Quân|||99|5
+592||2337|231|178|Vß½ng Tinh Lãng|||99|5
+592||2338|225|149|Hoa Chiªu Thüy|||99|5
+592||2339|125|199|Li­u Phù Phong|||99|5
+592||2340|62|191|Ðào Lînh|||99|5
+592||2341|63|140|Tô Tô|||99|5
+592||2342|181|79|Vß½ng Ngßng Duy®t|||99|5
+592||2343|188|69|Vß½ng Oän Oän|||99|5
+592||2344|176|63|Vß½ng D¸ch Giän|||99|5
+#S|624|Lînh Nam 1|2272|2288
+624|Lînh Nam 1|2345|66|30|Ðß¶ng NhÕc Thiên|Ðß¶ng Môn Chß·ng Môn|Chß·ng môn|5|3
+624|Lînh Nam 1|2346|78|35|Ðß¶ng Di®c Phong|Ðß¶ng Môn Bái Sß|Bái sß|5|3
+624|Lînh Nam 1|2347|40|142|Ðß¶ng Môn M² M²|Môn Phái Sinh HoÕt KÛ Nång|KÛ nång|5|3
+624|Lînh Nam 1|2348|65|51|Ðß¶ng Môn Ð® TØ|||99|5
+624|Lînh Nam 1|2349|88|111|Ðß¶ng Xuân|Ðß¶ng Môn Khinh Công Truy«n Thø|Khinh công|5|3
+624|Lînh Nam 1|2350|38|75|Ðß¶ng NhÕc Trùng|Ðß¶ng Môn Võ Công Truy«n Thø|Võ công|5|3
+624|Lînh Nam 1|2351|167|33|Ðß¶ng Hoàn Hân|||99|5
+624|Lînh Nam 1|2352|169|33|Ðß¶ng Tñ C½|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+624|Lînh Nam 1|2353|100|64|Ðß¶ng Thanh Thu|Ðß¶ng Môn Nh§m Vø Phát B¯|Sß môn|5|3
+624|Lînh Nam 1|2354|126|68|Ðß¶ng Dß Thành|Ðß¶ng Môn Truy«n T¯ng|Truy«n t¯ng|5|2
+624|Lînh Nam 1|2355|41|140|Ðß¶ng Nhßþc H«|Môn Phái Sinh HoÕt Phø Trþ KÛ Nång|KÛ nång|5|3
+624|Lînh Nam 1|2356|122|78|Ðß¶ng Phi Phi|Môn Phái Chï Lµ|Dçn ðß¶ng|5|4
+624|Lînh Nam 1|2357|68|29|Ðß¶ng Thái|||99|5
+624|Lînh Nam 1|2358|152|154|Ðß¶ng Mµ Tß¶ng|Hµ V®||99|5
+624|Lînh Nam 1|2359|64|31|Ðß¶ng Khôn|||99|5
+624|Lînh Nam 1|2360|35|152|Ðß¶ng Phong|Sâm La Võ ÐÕo Trß¶ng Lão||99|5
+624|Lînh Nam 1|2361|111|123|Ðß¶ng Lôi|Vô Ngã Võ ÐÕo Trß¶ng Lão||99|5
+#S|689|Hàng Châu 1|2289|2309
+689|Hàng Châu 1|2362|96|52|Vß½ng Hü Chi|QuÖ C¯c Chß·ng Môn|Chß·ng môn|5|3
+689|Hàng Châu 1|2363|89|149|CØu Nh§t Thông|QuÖ C¯c Truy®n T¯ng|Truy«n t¯ng|5|2
+689|Hàng Châu 1|2364|96|98|Vß½ng Huy«n Phong|Nh§m Vø Phát B¯|Sß môn|5|3
+689|Hàng Châu 1|2365|99|56|Vß½ng Thi«n Nh¤t|QuÖ C¯c Bái Sß|Bái sß|5|3
+689|Hàng Châu 1|2366|92|55|Lý Kª Long|Võ Công Truy®n Thø|Võ công|5|3
+689|Hàng Châu 1|2367|75|130|Tô Mµc Nhiên|Hµ V® SØ||99|5
+689|Hàng Châu 1|2368|106|56|Ngô Bành|QuÖ C¯c Khinh Công Truy®n Thø|Khinh công|5|3
+689|Hàng Châu 1|2369|86|57|Tiªt T¢ng Huy|||99|5
+689|Hàng Châu 1|2370|39|43|Tr§n Linh ThÕch #GThiên|||99|5
+689|Hàng Châu 1|2371|160|47|Tr§n Linh ThÕch #GNhân|||99|5
+689|Hàng Châu 1|2372|95|141|Tr§n Linh ThÕch #YÐ¸a|||99|5
+689|Hàng Châu 1|2373|36|76|QuÖ C¯c Sách Sî|||99|5
+689|Hàng Châu 1|2374|29|131|Vß½ng Húc|||99|5
+689|Hàng Châu 1|2375|150|150|Tô C¥m|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+689|Hàng Châu 1|2376|147|149|Vß½ng Bàng Nhi|||99|5
+689|Hàng Châu 1|2377|79|148|Cao Dß½ng Bùi|Môn Phái Chï Lµ|Dçn ðß¶ng|5|4
+689|Hàng Châu 1|2378|50|63|Trß½ng Di|Môn Phái Sinh HoÕt KÛ Nång|KÛ nång|5|3
+689|Hàng Châu 1|2379|48|61|Ti¬u Tiên Nhi|Môn Phái Sinh HoÕt Phø Trþ KÛ Nång|KÛ nång|5|3
+689|Hàng Châu 1|2380|140|63|Giang H° Hãn Phï|||99|5
+689|Hàng Châu 1|2381|142|61|Giang H° Thiªt T£c|||99|5
+689|Hàng Châu 1|2382|146|60|Giang H° Lßu Kh¤u|||99|5
+#S|731||2310|2334
+731||2383|256|169|Ðào Ân|Ðào Hoa Ðäo Truy®n T¯ng|Truy«n t¯ng|5|2
+731||2384|226|141|Lý Trß¶ng Cát|Ðào Hoa Ðäo Chï Lµ|Dçn ðß¶ng|5|4
+731||2385|160|72|Tiêu Thanh Yªt|Nh§m Vø Phát B¯|Sß môn|5|3
+731||2386|207|72|Quân Hoàn Châu|Ðào Hoa Ðäo Bái Sß|Bái sß|5|3
+731||2387|234|133|Ðào Ðào|Ðào Hoa Ðäo Phó Bän Truy®n T¯ng|Truy«n t¯ng|5|2
+731||2388|160|51|Ch¦m Mµng Quy|Ðoái Hoán Xßng Hào V§t Ph¦m|Danh hi®u|5|4
+731||2389|207|66|Yªn Phän|Vû Công Truy®n Thø|Võ công|5|3
+731||2390|101|139|Hoàng Trí Tâm|T÷a KÜ Giäng Giäi Viên|Thú cßÞi|5|3
+731||2391|105|73|Túc H°i Chi|Cách V§t KÛ Nång Truy®n Thø|KÛ nång|5|3
+731||2392|108|71|Lâm HÕ Phong|Thông Cäm KÛ Nång Truy®n Thø|KÛ nång|5|3
+731||2393|207|78|TÕ Xuân Hàn|Ðào Hoa Ðäo Khinh Công Truy®n Thø|Khinh công|5|3
+731||2394|207|200|U Nguy|Du Thuy«n Quän Lý|Du thuy«n|5|4
+731||2395|37|148|U Lan|Du Thuy«n Quän Lý|Du thuy«n|5|4
+731||2396|80|140|A Ðß¶ng|Thang Tuy«n Quän Lý||99|5
+731||2397|76|180|V÷ng Häi Tri«u|||99|5
+731||2398|181|270|Lan Ðình Sinh|Ðào Hoa Ðäo Ch¤p Bút||99|5
+731||2399|162|50|Ðào Khê|||99|5
+731||2400|158|50|Lan Yªn|||99|5
+731||2401|270|69|T× Lý Tiên Sinh|||99|5
+731||2402|269|66|Nhiªp Tiên Sinh|||99|5
+731||2403|127|202|Ti¬u Vû Hiªt|||99|5
+731||2404|128|200|Ti¬u Thiên Thanh|||99|5
+731||2405|146|243|Hàn Hàm|Chí Tình Chí Lý||99|5
+731||2406|96|127|Mµc Diên|||99|5
+731||2407|103|138|Hoàng Trí Tri|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+#S|824||2335|2343
+824||2408|60|86|C¦n Hành|VÕn Kiªm C¯c Truy«n T¯ng|Truy«n t¯ng|5|2
+824||2409|60|32|Th¤t Thúc|Nh§m Vø Phát B¯ Nhân|Sß môn|5|3
+824||2410|60|15|Hành Nghiêm|VÕn Kiªm C¯c Bái Sß Nhân|Bái sß|5|3
+824||2411|66|15|Vân Kiêu|Vû Công Truy®n Thø Nhân|Võ công|5|3
+824||2412|38|57|Lµ MÕn|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+824||2413|32|63|Lµ Nguyên|T÷a KÜ Giäng Giäi Viên|Thú cßÞi|5|3
+824||2414|84|56|Vu Chï|Thông Nh§n Thu§t KÛ Nång Truy®n Thø Nhân|KÛ nång|5|3
+824||2415|90|64|Dî H¢ng|Ph¥n Tâm KÛ Nång Truy®n Thø Nhân|KÛ nång|5|3
+824||2416|105|19|Lång Xß¾c|VÕn Kiªm C¯c Khinh Công Truy®n Thø Nhân|Khinh công|5|3
+#S|832||2344|2364
+832||2417|120|150|Tôn Tam Bá|Ác Nhân C¯c Truy«n T¯ng|Truy«n t¯ng|5|2
+832||2418|195|157|Lµc B¤t Bình|Hµ V® SØ||99|5
+832||2419|84|27|S½n QuÖ|Ác Nhân C¯c C¯c Chü|Chß·ng môn|5|3
+832||2420|155|56|ÐoÕn Diên Khánh|Ác Nhân C¯c Bái Sß Nhân|Bái sß|5|3
+832||2421|188|120|Di®p Nh¸ Nß½ng|Ác Nhân C¯c Vû Công Truy®n Thø Nhân|Võ công|5|3
+832||2422|79|162|Vân Trung HÕc|Ác Nhân C¯c Khinh Công Truy®n Thø Nhân|Khinh công|5|3
+832||2423|183|181|NhÕc Lão Tam|Ác Nhân C¯c Nh§m Vø Phát B¯ Nhân|Sß môn|5|3
+832||2424|38|57|Hình VÕn Lý|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+832||2425|43|53|„n Bà|||99|5
+832||2426|111|120|S½n Lßu Nhi|Môn Phái Sinh HoÕt KÛ Nång|KÛ nång|5|3
+832||2427|112|123|S½n Di®u|||99|5
+832||2428|127|158|Ngß Lâu|||99|5
+832||2429|87|154|Ðàm Thanh|||99|5
+832||2430|119|100|S½n Võng|Môn Phái CØ Tiªn Nhân|Tiªn cØ|5|4
+832||2431|127|98|S½n Lßþng|Môn Phái V¤n Ðïnh Báo Danh Nhân|V¤n ðïnh|5|4
+832||2432|105|32|S½n Nhân Mµc|T¯ H°n Vû ÐÕo Trß¶ng Lão||99|5
+832||2433|201|43|S½n M²|Phán M®nh Vû ÐÕo Trß¶ng Lão||99|5
+832||2434|50|141|T« Ti¬u Hoàn|||99|5
+832||2435|157|156|S½n Nguy®t|||99|5
+832||2436|133|122|„n T±|||99|5
+832||2437|144|148|„n Công|||99|5
+#S|843||2365|2373
+843||2438|96|44|Løc Song Song|Côn Luân Truy«n T¯ng|Truy«n t¯ng|5|2
+843||2439|36|43|Møc Tâm|Nh§m Vø Phát B¯ Nhân|Sß môn|5|3
+843||2440|31|26|U¤t Ðµ|Côn Luân Bái Sß Nhân|Bái sß|5|3
+843||2441|44|36|U¤t Phong|Vû Công Truy®n Thø Nhân|Võ công|5|3
+843||2442|33|87|Hàn Ti¬u Chu|T÷a KÜ Quän Lý Viên|Thú cßÞi|5|3
+843||2443|35|92|U¤t Thß½ng Thß½ng|T÷a KÜ Giäng Giäi Viên|Thú cßÞi|5|3
+843||2444|37|69|Thiên Trúc Tång|Thông Nh§n Thu§t KÛ Nång Truy®n Thø Nhân|KÛ nång|5|3
+843||2445|41|69|U¤t Thi®n|Ph¥n Tâm KÛ Nång Truy®n Thø Nhân|KÛ nång|5|3
+843||2446|88|71|Dß Thi|Côn Luân Khinh Công Truy®n Thø Nhân|Khinh công|5|3
+#END scenes=128 rows=2374

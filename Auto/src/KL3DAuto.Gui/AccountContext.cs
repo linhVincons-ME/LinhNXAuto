@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using KL3DAuto.Bridge;
 
@@ -45,6 +45,7 @@ namespace KL3DAuto.Gui
         public string ModuleStatus = string.Empty;
         public bool PetWasOut = false;
         public string LastDeathState = string.Empty;
+        public string LastLootState = string.Empty;
         public int SkillCursor = 0;
 
         public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();

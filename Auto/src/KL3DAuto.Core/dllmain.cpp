@@ -766,6 +766,82 @@ static void RegisterOne(void* L, const char* name, int(__cdecl* f)(void*))
     g_luaSetTable(L, LUA_GLOBALS_50);
 }
 
+// ---------------------------------------------------------------------------
+// Bản đồ (05/12, Sandy: tự làm hàm đi liên map bằng cổng + NPC dịch chuyển). Chỉ ĐỌC bảng đối tượng.
+// KL3D_ListNpcs()       -> "sid,x,y,tên;..." mọi CObject_PlayerNPC trong map (NPC + quái), trạng thái.
+// KL3D_ListTransports() -> "sid,x,y;..." mọi CTripperObject_Transport (cổng dịch chuyển) trong map, trạng thái.
+// vtable dò bằng RTTI; không thấy thì trả "" + lý do, không đọc gì.
+// ---------------------------------------------------------------------------
+static void** g_vtTransport = NULL;
+static int    g_tpInit = 0;
+static char   g_mapOut[32768];
+static char   g_mapStatus[96] = "CHUA_DO";
+
+static void MapInit()
+{
+    if (g_tpInit != 0) return;
+    NpcInit();
+    __try
+    {
+        DWORD base = (DWORD)GetModuleHandleA(NULL);
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+        g_vtTransport = FindVtableByRtti(base, nt->OptionalHeader.SizeOfImage, ".?AVCTripperObject_Transport@@");
+        g_tpInit = 1;
+        sprintf_s(g_mapStatus, "OK vtT=%p vtN=%p", g_vtTransport, g_vtNpc);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_tpInit = -1; strcpy_s(g_mapStatus, "TAT: loi khi do vtable cong"); }
+}
+
+struct MapListCtx { size_t len; int npc; };
+static void MapAppend(MapListCtx* c, const char* line, int n)
+{
+    if (n <= 0 || c->len + n + 1 >= sizeof(g_mapOut)) return;
+    memcpy(g_mapOut + c->len, line, n);
+    c->len += n;
+    g_mapOut[c->len] = '\0';
+}
+static int VisitMapObj(int key, DWORD obj, void* p)
+{
+    MapListCtx* c = (MapListCtx*)p;
+    if (!obj) return 1;
+    void** vt = *(void***)obj;
+    char line[200];
+    int n = 0;
+    float x = *(float*)(obj + OFF_OBJ_POS_X), y = *(float*)(obj + OFF_OBJ_POS_Z);
+    if (c->npc)
+    {
+        if (!g_vtNpc || vt != g_vtNpc) return 1;
+        char nm[128];
+        if (ReadObjName(obj, nm, sizeof(nm)) < 0) nm[0] = '\0';
+        for (char* q = nm; *q; q++) if (*q == ';' || *q == ',') *q = ' ';
+        n = sprintf_s(line, "%d,%.1f,%.1f,%s;", key, x, y, nm);
+    }
+    else
+    {
+        if (!g_vtTransport || vt != g_vtTransport) return 1;
+        n = sprintf_s(line, "%d,%.1f,%.1f;", key, x, y);
+    }
+    MapAppend(c, line, n);
+    return 1;
+}
+static int __cdecl Lua_KL3D_ListMapObjs(void* L, int npc)
+{
+    MapInit();
+    g_mapOut[0] = '\0';
+    if (g_tpInit == 1 && (npc ? g_npcInit == 1 : g_vtTransport != NULL))
+    {
+        MapListCtx c = { 0, npc };
+        __try { WalkServerMap(VisitMapObj, &c); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_mapOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_mapOut);
+    g_luaPushString(L, g_mapStatus);
+    return 2;
+}
+static int __cdecl Lua_KL3D_ListNpcs(void* L) { return Lua_KL3D_ListMapObjs(L, 1); }
+static int __cdecl Lua_KL3D_ListTransports(void* L) { return Lua_KL3D_ListMapObjs(L, 0); }
+
 static void RegisterTripperFunctions(void* L)
 {
     if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
@@ -778,6 +854,8 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
+    RegisterOne(L, "KL3D_ListNpcs", Lua_KL3D_ListNpcs);
+    RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
 }
 
 static void ExecuteSharedLuaSafe(WPARAM wParam)

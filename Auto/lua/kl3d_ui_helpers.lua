@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "TN-11 / Thu hoach (04/12)"
+KL3DUI.Version = "QB-5 / khong chay map linh tinh (05/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -1457,8 +1457,9 @@ end
 -- ---------------------------------------------------------------------------
 KL3DUI._pendingLootFilter = nil
 
-function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv)
+function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
     mode = tonumber(mode) or 0
+    nowMs = tonumber(nowMs)
     local pp = _G["PlayerPackage"]
     local canPick = (pp and pp.PickAllItem) or type(_G["PickAllItem"]) == "function"
     if KL3DUI.IsDead() or not canPick then __KL3D_OUT = "" return end
@@ -1471,8 +1472,56 @@ function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv)
         KL3DUI._pendingLootFilter = { mode = mode, empty = empty,
             inc = CsvTokens(includeCsv), exc = CsvTokens(excludeCsv) }
     end
+    -- Bảng "Vật phẩm" chưa mở: tìm bọc quái rơi (CTripperObject_ItemBox) trong phạm vi, chạy tới rồi mở bằng
+    -- hàm của game qua Core (KL3D_TripperActive = vtable Tripper_Active, như bấm chuột vào bọc), xong mới PickAllItem.
+    if not KL3DUI.LootOpen() and nowMs and (tonumber(range) or 0) > 0 then
+        local r = KL3DUI.LootBoxStep(tonumber(range), nowMs)
+        if r ~= "" then __KL3D_OUT = r return end
+    end
     KL3DUI.PickAll()
     __KL3D_OUT = ""
+end
+
+KL3DUI._boxTried = {}
+--- Bọc gần nhất chưa thử quá 2 lần (thử lại sau 20 s). Trả "" nếu không có việc, "NHAT_DI" / "NHAT_MO_<kết quả>".
+function KL3DUI.LootBoxStep(range, nowMs)
+    if type(KL3D_ListTrippers) ~= "function" or type(KL3D_TripperActive) ~= "function" then return "" end
+    local ok, raw = pcall(KL3D_ListTrippers)
+    if not ok or not raw or raw == "" then return "" end
+    local px, py = KL3DUI.GetPos()
+    local best, bestD = nil, range + 0.01
+    local p = 1
+    while true do
+        local e = string.find(raw, ";", p, true)
+        if not e then break end
+        local item = string.sub(raw, p, e - 1)
+        p = e + 1
+        local _, _, sid, kind, x, y = string.find(item, "^(%-?%d+),(%a),([%d%.%-]+),([%d%.%-]+),")
+        if sid and kind == "I" then
+            x = tonumber(x) y = tonumber(y)
+            local t = KL3DUI._boxTried[sid]
+            if t and nowMs - t.at > 20000 then KL3DUI._boxTried[sid] = nil t = nil end
+            local d = Dist(px, py, x, y)
+            if (not t or t.n < 2) and d < bestD then best = { sid = sid, x = x, y = y } bestD = d end
+        end
+    end
+    if not best then return "" end
+    KL3DUI._lootBusyUntil = nowMs + 4000
+    KL3DUI.SetAutoTrain(false)
+    if bestD > 1.5 then
+        if Ready("lootmove", nowMs, 1500) then
+            Mark("lootmove", nowMs)
+            if type(AutoRunToTarget) == "function" then pcall(AutoRunToTarget, best.x, best.y, KL3DUI.GetScene()) end
+        end
+        return "NHAT_DI"
+    end
+    if not Ready("lootopen", nowMs, 1200) then return "NHAT_CHO" end
+    Mark("lootopen", nowMs)
+    local t = KL3DUI._boxTried[best.sid] or { n = 0, at = nowMs }
+    t.n = t.n + 1 t.at = nowMs
+    KL3DUI._boxTried[best.sid] = t
+    local okA, res = pcall(KL3D_TripperActive, tostring(best.sid))
+    return "NHAT_MO_" .. tostring(okA and res or "ERR")
 end
 
 function KL3DUI.ApplyLootFilter()
@@ -1601,12 +1650,19 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs)
             Mark("lenbai", nowMs)
             local dest = trainMap >= 0 and trainMap or scene
             if GAutoAdapter and GAutoAdapter.MoveTo then
-                pcall(GAutoAdapter.MoveTo, trainX, trainY, dest, nowMs)
+                local okm, _, mst = pcall(GAutoAdapter.MoveTo, trainX, trainY, dest, nowMs)
+                KL3DUI._lenbaiSt = okm and tostring(mst or "") or "ERR"
             elseif type(AutoRunToTarget) == "function" then
                 pcall(AutoRunToTarget, trainX, trainY, dest)
             end
         end
-        __KL3D_OUT = "LENBAI"
+        __KL3D_OUT = "LENBAI_" .. tostring(KL3DUI._lenbaiSt or "")
+        return
+    end
+    KL3DUI._lenbaiSt = nil
+    -- Đang chạy tới / mở bọc (AutoLoot): tạm dừng đánh tối đa 4 s
+    if KL3DUI._lootBusyUntil and nowMs < KL3DUI._lootBusyUntil then
+        __KL3D_OUT = "NHAT"
         return
     end
     KL3DUI.SetAutoTrain(true)
@@ -1754,7 +1810,8 @@ function KL3DUI.NpcOptions()
             for j = 2, table.getn(r) do
                 if type(r[j]) == "string" and string.len(r[j]) > string.len(text) then text = r[j] end
             end
-            table.insert(out, { i = i, kind = tostring(r[2] or ""), script = tonumber(r[4]) or 0, opt = tonumber(r[5]) or 0, text = text })
+            -- t = loại dòng dạng số (cột 3, VD "id|6|714021|254" => 6; iAuto Class519.Int32_3) - Q bang bấm theo loại 1/2/3/10
+            table.insert(out, { i = i, kind = tostring(r[2] or ""), t = tonumber(r[3]) or -1, script = tonumber(r[4]) or 0, opt = tonumber(r[5]) or 0, text = text })
         end
     end
     return out

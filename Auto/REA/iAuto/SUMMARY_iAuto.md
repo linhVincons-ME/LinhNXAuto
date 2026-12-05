@@ -11,6 +11,7 @@ Thư mục này chỉ chứa **tài liệu văn bản**. Không chứa mã ngu�
 |---|---|
 | `SUMMARY_iAuto.md` | Tệp này: kiến trúc, bảng tra lớp, tính năng liên quan KiemLongAuto |
 | `QBang_iAuto.md` | Q Bang hội 8 chữ: giao diện, khung chung, logic từng chữ, ánh xạ `Class106.method_7..14`, đối chiếu `mod_q_bang.lua` |
+| `LoTrinh_QBang_iAuto.md` | Lộ trình Q bang: vào/ra thành bang, đường liên map (máy chủ iAuto), ngựa, kẹt, ví dụ Xây Dựng Mai Lĩnh |
 | `goc_LAuto/spec.md` | Bản đồ vận hành iAuto (viết khi dịch ngược, 20/10) |
 | `goc_LAuto/BaoCao_PhanTich_iAuto.md` | Báo cáo phân tích tĩnh iAuto (tệp, DLL native, tính năng, mạng) |
 | `goc_LAuto/BaoCao_GiaoDien_Toi.md` | Báo cáo giao diện tối của LAuto |
