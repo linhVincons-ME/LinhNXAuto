@@ -654,3 +654,18 @@ Phân tích chi tiết: `PHAN_TICH_Q_BANG_HOI.md`. Mục nào Sandy trả lời 
    1. Tab Nhiệm vụ, bấm **+** ở dòng Q Bang hội, bấm "Xem Q bang". Log phải hiện `XayDung:id=600038:aim=120,71,33`.
    2. Tích "Q Bang hội (demo)" và theo dõi log và cột T.Thái.
    3. Nếu kẹt ở bước vào thành hoặc ở NPC chữ, gửi lại dòng log và T.Thái để chỉnh toạ độ hoặc lời thoại.
+
+## 22. Đổi tên thành LinhNXAuto + logo riêng (05/12, Sandy 02:37)
+- Tiêu đề cửa sổ là **LinhNXAuto**. Đổi luôn dòng log khởi động, hộp "Về chương trình", thông báo "Mua giờ", dòng đầu file cấu hình Lua sinh ra và tin nhắn hệ thống trong game (`[LinhNXAuto] ...`).
+- Logo thiết kế riêng: ô bo góc nền xanh đêm chuyển sang ngọc, viền vàng, chữ **LN** trắng và một thanh kiếm vàng chéo phía sau. Ở cỡ 16/24 chỉ giữ chữ "L" để còn nhìn rõ.
+  - Script tạo logo: `tools\make_logo.ps1`, dùng PowerShell + System.Drawing, chạy lại được.
+  - `src\LinhNXAuto.ico`: đủ cỡ 16, 24, 32, 48, 64, 128, 256.
+  - `src\LinhNXAuto.png`: ảnh gốc 512 px.
+  - `bin\LinhNXAuto_logo.png`: ảnh xem trước 256 px.
+- Logo hiện ở:
+  - icon của exe (`/win32icon`), dùng cho Explorer và taskbar;
+  - icon cửa sổ (`Form.Icon`, nạp từ resource nhúng `/resource:LinhNXAuto.ico` nên thanh tiêu đề và taskbar đều nét);
+  - hộp "Về chương trình" (logo lớn).
+- `Build_Auto.bat` có thêm `/win32icon` và `/resource` khi build GUI.
+- Tên file exe vẫn là `KL3DAuto.Gui.exe`, để không lệch shortcut và đường dẫn cũ.
+- Cần tắt Auto và mở lại để thấy tên và logo mới.

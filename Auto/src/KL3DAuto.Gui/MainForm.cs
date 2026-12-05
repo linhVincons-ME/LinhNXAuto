@@ -146,9 +146,43 @@ namespace KL3DAuto.Gui
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        private const string AppTitle = "LinhNXAuto";
+
+        /// <summary>Logo LinhNXAuto (src\LinhNXAuto.ico, nhúng vào exe bằng /resource) - nhiều cỡ để thanh tiêu đề và taskbar đều nét.</summary>
+        private static Icon LoadAppIcon()
+        {
+            try
+            {
+                using (var st = typeof(MainForm).Assembly.GetManifestResourceStream("LinhNXAuto.ico"))
+                    if (st != null) return new Icon(st);
+            }
+            catch { }
+            try { return Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            return null;
+        }
+
+        private void ShowAbout()
+        {
+            using (var dlg = new Form { Text = "Về " + AppTitle, Size = new Size(360, 190), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, Icon = Icon, ShowInTaskbar = false })
+            {
+                var pic = new PictureBox { Location = new Point(14, 14), Size = new Size(96, 96), SizeMode = PictureBoxSizeMode.Zoom };
+                try { var ic = LoadAppIcon(); if (ic != null) pic.Image = new Icon(ic, 128, 128).ToBitmap(); } catch { }
+                var lbl = new Label
+                {
+                    Location = new Point(122, 18), Size = new Size(220, 100),
+                    Text = AppTitle + "\nAuto cho Kiếm Long 3D (KL3DClient.exe)\nChống crash SEH + Lua Stack Guard\n\nPhím tắt: Ctrl+PageDown ẩn/hiện game"
+                };
+                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(262, 120), Size = new Size(70, 24) };
+                dlg.Controls.AddRange(new Control[] { pic, lbl, ok });
+                dlg.AcceptButton = ok;
+                dlg.ShowDialog(this);
+            }
+        }
+
         public MainForm()
         {
-            Text = "GAutoFree - Kiem Long 3D";
+            Text = AppTitle;
+            Icon = LoadAppIcon() ?? Icon;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -168,7 +202,7 @@ namespace KL3DAuto.Gui
             RelayoutForm();
             LoadSettings();
 
-            AppendLog("Khởi động GAutoFree - Kiếm Long 3D thành công.");
+            AppendLog("Khởi động " + AppTitle + " thành công.");
 
             // Chu kỳ tối ưu 180ms (150-200ms) tránh quá tải/crash
             ApplyTimerInterval();
@@ -217,7 +251,7 @@ namespace KL3DAuto.Gui
             mHelp.DropDownItems.Add("Hướng dẫn sử dụng", null, (s, e) =>
                 MessageBox.Show("1. Mở game Kiếm Long 3D.\n2. Mở Auto (chạy quyền Admin).\n3. Tích ô vuông trước tên nhân vật để Tạm dừng/Tiếp tục Auto.", "Hướng dẫn"));
             mHelp.DropDownItems.Add("Về chương trình", null, (s, e) =>
-                MessageBox.Show("KiemLongAuto (GAutoFree UI)\nHỗ trợ: KL3DClient.exe (WuXiaShiJie WndClass)\nChống crash SEH + Lua Stack Guard", "Về chương trình"));
+                ShowAbout());
             mHelp.DropDownItems.Add(new ToolStripSeparator());
             _mShowLog = new ToolStripMenuItem("Hiện/Ẩn log")
             {
@@ -352,7 +386,7 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(bMoiDoi, "Mời các nhân vật/mục tiêu xung quanh vào tổ đội.");
 
             var bTrieuTap = new Button { Text = "Triệu tập", Location = new Point(116, 34), Size = new Size(68, 24), BackColor = pinkBtn, FlatStyle = FlatStyle.Flat };
-            bTrieuTap.Click += (s, e) => { ExecSafeLua("if Player and type(Player.GetPos)=='function' then local x,y=Player:GetPos(); if ShowSystemInfo then ShowSystemInfo(string.format('[GAutoFree] Trieu tap ve (%.0f, %.0f)', x or 0, y or 0)) end end"); LogT("Thực hiện: Triệu tập đồng đội về tọa độ hiện tại."); };
+            bTrieuTap.Click += (s, e) => { ExecSafeLua("if Player and type(Player.GetPos)=='function' then local x,y=Player:GetPos(); if ShowSystemInfo then ShowSystemInfo(string.format('[LinhNXAuto] Trieu tap ve (%.0f, %.0f)', x or 0, y or 0)) end end"); LogT("Thực hiện: Triệu tập đồng đội về tọa độ hiện tại."); };
             _toolTip.SetToolTip(bTrieuTap, "Gọi các thành viên đang bật Tự theo di chuyển về vị trí của bạn.");
 
             _chkTuTheo = new CheckBox { Text = "Tự theo", Location = new Point(116, 64), AutoSize = true, Checked = _cboxTheoSau != null && _cboxTheoSau.Checked };
@@ -386,7 +420,7 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(numGroup, "Đặt số hiệu nhóm để đồng bộ thao tác nhiều nhân vật cùng nhóm.");
 
             var bMuaGio = new Button { Text = "Mua giờ", Location = new Point(332, 60), Size = new Size(70, 24), BackColor = Color.FromArgb(255, 75, 10), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            bMuaGio.Click += (s, e) => MessageBox.Show("Phiên bản GAutoFree - Kiếm Long 3D miễn phí hoàn toàn.", "Thông tin");
+            bMuaGio.Click += (s, e) => MessageBox.Show("Phiên bản " + AppTitle + " miễn phí hoàn toàn.", "Thông tin");
             _toolTip.SetToolTip(bMuaGio, "Thông tin bản quyền (Miễn phí cho Kiếm Long 3D).");
 
             _pnlQuickBar.Controls.AddRange(new Control[] { b11, bGom, bKey, bTen, bMoiDoi, bTrieuTap, _chkTuTheo, lblSpeed, numSpeed, lblGroup, numGroup, bMuaGio });
@@ -2992,7 +3026,7 @@ namespace KL3DAuto.Gui
 
                 var acc = ActiveAccount;
                 var cfgObj = acc != null ? ReadConfigFromDict(acc.Settings, acc) : ReadConfigFromDict(new Dictionary<string, string>(_defaults), new AccountContext(0));
-                string cfg = "-- Tự động sinh bởi GAutoFree - Kiem Long 3D\r\n" + BuildModuleConfigLua(cfgObj).Replace("; ", "\r\n") + "\r\n";
+                string cfg = "-- Tự động sinh bởi " + AppTitle + "\r\n" + BuildModuleConfigLua(cfgObj).Replace("; ", "\r\n") + "\r\n";
                 File.WriteAllText(Path.Combine(targetDir, "auto_config.lua"), cfg, Encoding.UTF8);
                 if (showPopup)
                     MessageBox.Show("Đã đồng bộ AutoLua và auto_config.lua vào:\n" + targetDir, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -3111,7 +3145,7 @@ namespace KL3DAuto.Gui
                 MessageBox.Show("Chưa gắn kết vào KL3DClient.exe.", "Test game");
                 return;
             }
-            ExecSafeLua("if ShowSystemInfo then ShowSystemInfo('[GAutoFree-KL3D] Ket noi Lua thanh cong!') end");
+            ExecSafeLua("if ShowSystemInfo then ShowSystemInfo('[LinhNXAuto] Ket noi Lua thanh cong!') end");
             MessageBox.Show("Đã gửi lệnh kiểm tra vào khung chat hệ thống trong game cho " + acc.CharName + ".", "Test game");
         }
 
