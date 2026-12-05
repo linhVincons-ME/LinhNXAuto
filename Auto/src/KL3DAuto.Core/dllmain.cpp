@@ -26,6 +26,7 @@ static const DWORD RVA_SCRIPT_SYSTEM = 0x002820E0; // DAT_006820e0 - chỉ còn 
 static const DWORD RVA_MAIN_HWND     = 0x0026F620; // DAT_0066f620
 static const int   LUA_GLOBALS_50    = -10001;     // Lua 5.0.1 LUA_GLOBALSINDEX
 static const int   RESULT_OFFSET     = 32768;      // Nửa sau buffer 64KB dùng trả kết quả
+static const int   SECRET_OFFSET     = 65536 - 256; // 256 byte cuối: dữ liệu bí mật (mật khẩu G-Login), đọc 1 lần rồi xoá
 
 static WNDPROC g_origWndProc = NULL;
 static HWND    g_gameHwnd    = NULL;
@@ -842,6 +843,30 @@ static int __cdecl Lua_KL3D_ListMapObjs(void* L, int npc)
 static int __cdecl Lua_KL3D_ListNpcs(void* L) { return Lua_KL3D_ListMapObjs(L, 1); }
 static int __cdecl Lua_KL3D_ListTransports(void* L) { return Lua_KL3D_ListMapObjs(L, 0); }
 
+// ---------------------------------------------------------------------------
+// G-Login (06/12, Sandy): mật khẩu KHÔNG nằm trong chuỗi lệnh Lua (chuỗi lệnh có thể hiện trong thông báo lỗi /
+// Client.log). GUI ghi mật khẩu vào 256 byte cuối vùng nhớ chung ngay trước lệnh; Lua gọi KL3D_TakeSecret()
+// lấy ra đúng 1 lần, Core xoá vùng đó ngay. Sau mỗi lệnh Core cũng xoá lại cho chắc.
+// ---------------------------------------------------------------------------
+static void WipeSecret()
+{
+    if (g_pSharedBuf) SecureZeroMemory(g_pSharedBuf + SECRET_OFFSET, 256);
+}
+static int __cdecl Lua_KL3D_TakeSecret(void* L)
+{
+    char tmp[256];
+    tmp[0] = 0;
+    if (g_pSharedBuf)
+    {
+        memcpy(tmp, g_pSharedBuf + SECRET_OFFSET, 255);
+        tmp[255] = 0;
+        WipeSecret();
+    }
+    g_luaPushString(L, tmp);
+    SecureZeroMemory(tmp, sizeof(tmp));
+    return 1;
+}
+
 static void RegisterTripperFunctions(void* L)
 {
     if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
@@ -856,6 +881,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
     RegisterOne(L, "KL3D_ListNpcs", Lua_KL3D_ListNpcs);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
+    RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);
 }
 
 static void ExecuteSharedLuaSafe(WPARAM wParam)
@@ -908,7 +934,7 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
         {
             const char* res = g_luaToString(L, -1);
             if (res)
-                strncpy_s(g_pSharedBuf + RESULT_OFFSET, 32768, res, _TRUNCATE);
+                strncpy_s(g_pSharedBuf + RESULT_OFFSET, SECRET_OFFSET - RESULT_OFFSET, res, _TRUNCATE);
         }
     }
 
@@ -927,7 +953,10 @@ static void ExecuteSharedLua(WPARAM wParam)
         // Nuốt ngoại lệ SEH để không làm crash tiến trình game
     }
     if (g_pSharedBuf)
+    {
         g_pSharedBuf[0] = '\0';
+        WipeSecret();
+    }
 }
 
 static LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)

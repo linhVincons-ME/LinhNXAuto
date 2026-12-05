@@ -27,6 +27,10 @@ namespace KL3DAuto.Gui
         public bool IsDead = false;
         public bool AutoTrainOn = false;
         public bool GameHidden = false;
+        // Tab Tiện ích (06/12): giờ online, tốc độ train, số lần rao chat, tự lên cấp
+        public DateTime OnlineSince = DateTime.Now, TrainResetAt = DateTime.Now;
+        public long ExpGainReset, ExpGainTotal, NeedExp, CurExp;
+        public int ChatCount, Level, LevelUpAt;
 
         public bool UiHelperBootstrapped = false;
         public bool LuaBootstrapped = false;
@@ -48,8 +52,16 @@ namespace KL3DAuto.Gui
         public string LastLootState = string.Empty;
         public int SkillCursor = 0;
 
+        // Dự đoán tốc độ train (Tiện ích, 06/12)
+        public int ExpNextAt, ExpBaseTick;
+        public long ExpBase, ExpLast;
+        public double ExpPerHour;
+        public string TrainSpeedText = string.Empty;
+
         public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();
         public bool HasLoadedSavedProfile = false;
+        /// <summary>Tên nhân vật mà Settings hiện thuộc về (05/12): đổi nhân vật trong cùng cửa sổ game thì lưu hồ sơ cũ, nạp hồ sơ mới.</summary>
+        public string ProfileCharName;
 
         public AccountContext(int pid)
         {

@@ -126,6 +126,7 @@ namespace KL3DAuto.Bridge
         // Bố cục vùng nhớ chia sẻ với KL3DAuto.Core.dll (phải khớp dllmain.cpp)
         public const int SHARED_SIZE   = 65536;
         public const int RESULT_OFFSET = 32768;
+        public const int SECRET_OFFSET = 65536 - 256; // 256 byte cuối: mật khẩu G-Login (Core xoá sau khi đọc)
         public const int MAX_CODE_LEN  = 32760;
 
         /// <summary>Thời gian tối đa chờ game xử lý 1 lệnh Lua (ms). Quá hạn => bỏ qua, không treo GUI.</summary>
@@ -139,6 +140,7 @@ namespace KL3DAuto.Bridge
 
         private int _lastInjectTick = 0;
         private bool _injectTried = false;
+        private int _busySince = 0;
 
         private const uint PROCESS_VM_READ = 0x0010;
         private const uint PROCESS_VM_WRITE = 0x0020;
@@ -279,10 +281,23 @@ namespace KL3DAuto.Bridge
             return res == null ? string.Empty : LuaEncoding.GetString(res);
         }
 
+        /// <summary>
+        /// G-Login (06/12): như QueryLua nhưng kèm 1 chuỗi bí mật (mật khẩu) đặt ở vùng riêng của bộ nhớ chung,
+        /// KHÔNG nằm trong mã Lua. Lua lấy bằng KL3D_TakeSecret() (Core xoá ngay khi đọc và sau mỗi lệnh).
+        /// Mảng secret do người gọi xoá sau khi dùng.
+        /// </summary>
+        public string QueryLuaWithSecret(string luaCode, byte[] secret)
+        {
+            if (string.IsNullOrEmpty(luaCode)) return string.Empty;
+            if (secret == null || secret.Length > 255) { LastLuaError = "Mật khẩu quá dài"; return string.Empty; }
+            byte[] res = SendLuaBytes(LuaEncoding.GetBytes("__KL3D_OUT=nil; " + luaCode), true, secret);
+            return res == null ? string.Empty : LuaEncoding.GetString(res);
+        }
+
         /// <summary>Lỗi cuối cùng khi gửi lệnh Lua (rỗng nếu thành công).</summary>
         public string LastLuaError { get; private set; }
 
-        private byte[] SendLuaBytes(byte[] bytes, bool readResult)
+        private byte[] SendLuaBytes(byte[] bytes, bool readResult, byte[] secret = null)
         {
             LastLuaError = string.Empty;
             if (ProcessId == 0 || bytes == null || bytes.Length == 0) return null;
@@ -316,12 +331,27 @@ namespace KL3DAuto.Bridge
                 // Lệnh trước còn đang chờ game xử lý (do timeout) => không ghi đè buffer.
                 if (Marshal.ReadByte(pBuf, 0) != 0)
                 {
-                    LastLuaError = "Game đang bận xử lý lệnh trước";
-                    return null;
+                    // 06/12: lệnh gửi lúc game đang tải (cửa sổ đơ) có thể bị bỏ, buffer kẹt mãi => mọi lệnh sau đều "bận".
+                    // Bận liên tục quá 15 giây thì coi lệnh cũ đã mất, xoá buffer để gửi tiếp.
+                    int nowB = Environment.TickCount;
+                    if (_busySince == 0) _busySince = nowB;
+                    if (unchecked(nowB - _busySince) < 15000)
+                    {
+                        LastLuaError = "Game đang bận xử lý lệnh trước";
+                        return null;
+                    }
+                    Marshal.WriteByte(pBuf, 0, 0);
                 }
+                _busySince = 0;
 
                 Marshal.Copy(bytes, 0, pBuf, bytes.Length);
                 Marshal.WriteByte(pBuf, bytes.Length, 0);
+                if (secret != null)
+                {
+                    IntPtr pSec = IntPtr.Add(pBuf, SECRET_OFFSET);
+                    Marshal.Copy(secret, 0, pSec, secret.Length);
+                    for (int z = secret.Length; z < 256; z++) Marshal.WriteByte(pSec, z, 0);
+                }
                 if (readResult)
                     Marshal.WriteByte(pBuf, RESULT_OFFSET, 0);
 
@@ -349,6 +379,11 @@ namespace KL3DAuto.Bridge
             }
             finally
             {
+                if (secret != null)
+                {
+                    IntPtr pSec = IntPtr.Add(pBuf, SECRET_OFFSET);
+                    for (int z = 0; z < 256; z++) Marshal.WriteByte(pSec, z, 0);
+                }
                 UnmapViewOfFile(pBuf);
                 CloseHandle(hMap);
             }

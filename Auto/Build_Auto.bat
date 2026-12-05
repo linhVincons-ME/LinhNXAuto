@@ -43,7 +43,7 @@ if errorlevel 1 (
 )
 
 echo [3/3] Dang build KL3DAuto.Gui.exe (x86, Admin)...
-"%CSC%" /nologo /platform:x86 /target:winexe /win32manifest:"%~dp0src\app.manifest" /win32icon:"%~dp0src\LinhNXAuto.ico" /resource:"%~dp0src\LinhNXAuto.ico",LinhNXAuto.ico /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /out:"%~dp0bin\KL3DAuto.Gui.exe" "%~dp0src\KL3DAuto.Gui\MainForm.cs" "%~dp0src\KL3DAuto.Gui\AccountContext.cs" "%~dp0src\KL3DAuto.Bridge\KL3DMemory.cs"
+"%CSC%" /nologo /platform:x86 /target:winexe /win32manifest:"%~dp0src\app.manifest" /win32icon:"%~dp0src\LinhNXAuto.ico" /resource:"%~dp0src\LinhNXAuto.ico",LinhNXAuto.ico /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Security.dll /out:"%~dp0bin\KL3DAuto.Gui.exe" "%~dp0src\KL3DAuto.Gui\MainForm.cs" "%~dp0src\KL3DAuto.Gui\AccountContext.cs" "%~dp0src\KL3DAuto.Gui\LoginProfiles.cs" "%~dp0src\KL3DAuto.Gui\GLogin.cs" "%~dp0src\KL3DAuto.Bridge\KL3DMemory.cs"
 if errorlevel 1 (
     echo [LOI] Build KL3DAuto.Gui.exe that bai!
     pause

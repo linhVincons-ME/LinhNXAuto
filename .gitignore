@@ -7,3 +7,7 @@
 LoiDuLieu.txt
 .vs/
 Thumbs.db
+
+# G-Login: tai khoan + mat khau (DPAPI) - KHONG BAO GIO commit
+KL3DAuto.accounts
+KL3DAuto.accounts.*

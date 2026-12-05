@@ -726,8 +726,33 @@ Phân tích chi tiết: `PHAN_TICH_Q_BANG_HOI.md`. Mục nào Sandy trả lời 
   - chạy cập nhật thật trên một bản clone lùi 1 commit, có sửa `.lua` chưa commit, `.ini` có sửa riêng, và Core bị giữ khoá.
   - Kết quả: pull fast-forward OK, stash rồi pop OK, `.ini` giữ nguyên, Core đổi tên OK, build OK.
 
+## 25. Đổi nhân vật trong cùng một cửa sổ game thì hồ sơ đi theo đúng nhân vật (05/12, Sandy 10:15)
+
+### Lỗi
+- Trong cùng một cửa sổ game: vào nhân vật A (cấu hình trồng trọt), đăng xuất, rồi vào nhân vật B (cấu hình khai khoáng). B lại chạy theo cấu hình của A.
+- Nguyên nhân:
+  - Hồ sơ chỉ được nạp **một lần** cho mỗi cửa sổ game (PID), ở lần đầu đọc được tên nhân vật.
+  - Khi đổi sang nhân vật B, Auto vẫn giữ cấu hình của A.
+  - Lúc lưu, Auto lấy cấu hình đó ghi đè vào hồ sơ của B, theo tên đang đọc được. Những gì đã chỉnh cho A trước khi đăng xuất thì mất.
+
+### Sửa
+- Mỗi cửa sổ game ghi nhớ **nhân vật đang sở hữu cấu hình** (`ProfileCharName`). Hồ sơ luôn được lưu theo tên này, kể cả lúc đang ở màn hình chọn nhân vật.
+- Khi đọc được tên nhân vật khác (`SwitchProfile`):
+  - cất hồ sơ của nhân vật cũ;
+  - nạp hồ sơ riêng của nhân vật mới, chưa có thì dùng cấu hình **mặc định**;
+  - xoá trạng thái chạy của nhân vật cũ: tắt auto-train, reset Thương nhân / Kỹ năng sống / Q bang, đẩy lại cấu hình module;
+  - nếu đang chọn dòng đó thì giao diện hiện cấu hình mới.
+- Log: `[PID …] Đổi nhân vật A -> B: đã cất hồ sơ A, nạp hồ sơ riêng của B`.
+- Ô tích bật / tạm dừng auto của dòng vẫn giữ theo cửa sổ game.
+
+### Cần làm
+- Tắt Auto, mở lại `bin\KL3DAuto.Gui.exe`. Bản cũ đổi tên thành `KL3DAuto.Gui.prev.exe`.
+- Hồ sơ nào đã bị bản cũ ghi đè (B mang cấu hình của A) thì chỉnh lại một lần. Từ giờ Auto giữ riêng từng nhân vật.
+- Nhãn "Đang chỉnh": lúc đang ở màn hình chọn nhân vật thì hiện "Đang chỉnh: A (đã thoát nhân vật)", để biết thay đổi lúc đó vẫn lưu vào hồ sơ của A.
+- Đã build bằng `Build_Auto.bat`: Core, Bridge và GUI đều OK.
+
 ## 26. Đọc log Q bang (LoiDuLieu.txt 05/12 10:16) + sửa log Q bang bị lỗi chữ và quá ít (05/12, Sandy)
-(Số 25 dành cho mục "hồ sơ riêng theo nhân vật" đang làm ở máy khác, chưa commit.)
+(Mục 25 "hồ sơ riêng theo nhân vật" làm ở máy E:, đã gộp vào ngay trên.)
 
 ### Log cho thấy gì (ZzHàNhizZ, PID 8876)
 - 10:16:14 "Xem Q bang": `scene=0 city=false missions=9 XayDung:id=600038:aim=120,71,33`.
@@ -891,3 +916,287 @@ Phân tích nguồn: `REA/iAuto/QBang_iAuto.md` (iAuto `Class106.method_7..14`).
   - Tắt tự xuất lại dữ liệu; muốn xuất lại thì đặt `KL3DAuto.DumpMapGraphNow = true`.
 - `MainForm.cs`: nạp thêm `kl_map_graph.lua` sau `gauto_specs_data.lua`. Đã build và chép `bin\KL3DAuto.Gui.exe`; bản cũ đổi tên thành `KL3DAuto.Gui.prev.exe`. **Cần tắt/mở lại Auto** để nạp sơ đồ; chưa mở lại thì vẫn chạy theo dữ liệu GAuto như cũ.
 - Chưa làm: tìm đích của xa phu/NPC vận chuyển (mở hội thoại, đọc dòng, lưu cache).
+
+## 32. G-Login "Quản lý profile": phân tích và đề xuất, chưa code (06/12, Sandy)
+- Gộp code máy E: (mục 25) với origin/main b917b52. Không xung đột code; trong file này chỉ đặt mục 25 lên trước mục 26.
+- Viết `PHAN_TICH_G_LOGIN.md`, gồm:
+  - hiện trạng menu G-Login;
+  - Launcher.exe / `LoginServer.txt` / `Accounts\System.cfg` của Kiếm Long;
+  - cách GAutoFree và iAuto làm;
+  - các hàm `GameProduceLogin` / `CGamePro_Login` của game;
+  - thiết kế form, file `bin\KL3DAuto.accounts` (mật khẩu mã hoá DPAPI), tự đăng nhập qua Core.dll, đăng nhập lại khi rớt mạng;
+  - câu hỏi cho Sandy.
+- `.gitignore`: thêm `KL3DAuto.accounts`, `KL3DAuto.accounts.*` (không bao giờ commit file tài khoản).
+
+## 33. G-Login: quản lý profile + tự đăng nhập + đăng nhập lại khi rớt mạng (06/12, Sandy)
+Sandy chốt 7 câu (06/12):
+- chọn nhân vật theo tên, không thấy tên thì theo số;
+- nút Update chỉ mở Launcher.exe;
+- đăng nhập lại: tích riêng từng dòng, đợi 30 giây, tối đa 5 lần;
+- dùng chung thư mục game;
+- vào game xong không tự bật auto;
+- chưa chia nhóm;
+- dùng DPAPI.
+
+### Dò trong game (chỉ đọc, trên 1 client thứ 3 do Auto mở rồi đóng lại)
+- `GameProduceLogin` là userdata, các hàm nằm ở metatable:
+  - `GetServerAreaCount()` = 2, `GetServerAreaName(0..)`;
+  - `GetAreaLoginServerInfo(cụm, server)` trả tên server (vd "2GVN"), chỉ số tính từ 0;
+  - `SelectLoginServer(0,0)` chuyển sang màn nhập tài khoản;
+  - `GetRoleCount`, `GetRoleInfo(i)` (trả tên trước).
+- Màn hình nhận biết bằng `LoginSelectServer_Env`, `LoginLogOn_Env`, `LoginSelectRole_Env`, `LoginSelectServerQuest_Env`, `LoginCreateRole_Env` (`.this:IsVisible()`).
+- Ô nhập là `LoginLogOn_Env.LogOn_ID` / `LogOn_PassWord`, nút đăng nhập gọi `LogOn_CheckAccount()`. Vào game: `SelectRole_SelectRoleN()` + `SelectRole_EnterGame()`.
+- Script đăng nhập của game bị khoá (`source = "=(protected)"`), nên không biết chắc tham số của `GameProduceLogin:CheckAccount`. Vì vậy đi đúng đường nút bấm của game; game tự dựng gói và gửi.
+
+### Làm
+- **Core.dll**: thêm `KL3D_TakeSecret()`.
+  - Mật khẩu nằm ở 256 byte cuối vùng nhớ chung, Lua đọc đúng 1 lần, Core xoá ngay và xoá lại sau mỗi lệnh.
+  - Mật khẩu không bao giờ nằm trong chuỗi lệnh Lua, nên không lộ ra thông báo lỗi hay `Client.log`.
+- **Bridge** (`KL3DMemory`):
+  - `QueryLuaWithSecret`.
+  - Sửa lỗi buffer kẹt "Game đang bận" mãi khi lệnh gửi lúc game đang tải bị mất: bận liên tục quá 15 giây thì xoá.
+- **`lua/kl3d_glogin.lua`** (`KL3DLogin`): `State`, `SelectServer`, `Login`, `Roles`, `Enter`, `BackToServer`.
+- **`GLogin.cs`**: máy trạng thái cho từng profile.
+  1. Lấy game đang ở màn đăng nhập mà chưa profile nào dùng. Không có thì mở game mới (thư mục + tham số như "Mở thêm game", các game mở cách nhau 20 giây).
+  2. Chờ game tải 10 giây, gắn Core, nạp `kl3d_glogin.lua`, kiểm tra Core mới.
+  3. Chọn server, nhập tài khoản (tối đa 2 lần), chọn nhân vật theo tên hoặc số, rồi vào game.
+  - Hộp thông báo của game có chữ mật khẩu / khoá / xác minh / phiên bản thì dừng hẳn.
+  - Rớt mạng (dòng có tích): đợi 30 giây rồi đăng nhập lại, tối đa 5 lần liền; chơi ổn 10 phút thì xoá đếm.
+  - Kẹt ngoài màn đăng nhập quá 45 giây thì gọi `ExitToSelectServer` 1 lần.
+- **Form Quản lý profile**:
+  - không chặn cửa sổ chính;
+  - cột: Tên gợi nhớ / Tài khoản / Server / Nhân vật / Login lại / Trạng thái;
+  - nút: Thêm, Sửa, Xoá, ▲▼, Đăng nhập, Đăng nhập tất cả, Dừng, Mở Update client.
+- Cột T.Thái của dòng nhân vật ở màn đăng nhập hiện "GL: …".
+- Vào game bằng G-Login thì dòng nhân vật để **Tạm dừng**. Hồ sơ riêng tự nạp theo tên (mục 25).
+- Menu G-Login có thêm "Mở Update client (Launcher.exe)". Nếu còn game mở từ cùng thư mục thì cảnh báo trước.
+
+### Đã thử
+Client mới do test tự mở, không dùng tài khoản thật:
+- mở game → gắn Core → nạp Lua → chọn "Cụm 2GVN / 2GVN S1" → tới màn nhập tài khoản. Dừng ở đây.
+- `KL3D_TakeSecret`: lần 1 trả đúng dữ liệu thử, lần 2 rỗng.
+- Lưu/đọc `KL3DAuto.accounts`: file không chứa mật khẩu rõ, giải mã đúng.
+
+### Chưa thử được
+- Nhập tài khoản thật, chọn nhân vật, đăng nhập lại: Sandy cần thử (xem báo cáo).
+- Game mở **trước** bản này đang dùng Core cũ (thiếu `KL3D_TakeSecret`). G-Login báo "Tắt game này, mở lại".
+
+## 34. Menu Tiện ích giống GAutoFree (06/12, Sandy)
+- Đọc menu GAutoFree 2.4.3.8 từ IL + resources của `GAuto_Auto_None.exe` (chỉ đọc, không chạy, không đụng phần license).
+- Menu Tiện ích của GAutoFree gồm:
+  - Mở thêm game (Ctrl+O)
+  - Mở thêm nhiều game... (Ctrl+Shift+O)
+  - Chọn lại đường dẫn Game.exe
+  - | Ẩn auto
+  - Ẩn danh hiệu, tên pet (Ctrl+Delete)
+  - | Dự đoán tốc độ train (tích sẵn)
+  - | Tắt máy khi thoát hết game
+  - Thu gọn/mở rộng auto (Ctrl+M)
+  - Thu khung tài khoản (Ctrl+Shift+G)
+- LinhNXAuto giờ cùng tên, thứ tự, phím tắt. Thêm mới:
+  - **Mở thêm nhiều game...**: hỏi số game (1–10) và số giây giãn cách (mặc định 20), mở lần lượt. Bấm lại để dừng.
+  - **Dự đoán tốc độ train**: đọc `Player:GetData("EXP"/"NEEDEXP")` của game 15 giây/lần. Thanh trạng thái hiện "Train ~X EXP/giờ, lên cấp ~HhMM".
+  - **Tắt máy khi thoát hết game**: game cuối tắt thì đếm ngược 60 giây, có nút Huỷ, rồi `shutdown /s /t 0`. Dùng 1 lần tự bỏ tích.
+  - **Thu khung tài khoản**: danh sách nhân vật còn tiêu đề + 1 dòng. Có lưu vào .ini.
+- **Ẩn danh hiệu, tên pet**: để **mờ**, có tooltip.
+  - Chưa tìm được hàm game gọi qua Core. Trong exe chỉ thấy phím F11/F12 bật/tắt tên người chơi.
+  - Trước đây ô này tích được nhưng không làm gì.
+- "Chọn lại đường dẫn KL3DClient.exe" giữ tên exe của Kiếm Long, khác GAutoFree.
+- Menu bật hiện tooltip.
+
+## 35. Kiểm kê tab Nhiệm vụ: bảng PHAN_TICH_NHIEM_VU.md, chưa code (06/12, Sandy)
+
+- Thêm `PHAN_TICH_NHIEM_VU.md`: 23 mục với các cột trạng thái hiện tại, nguồn tham chiếu (GAutoFree → GAuto → iAuto), NPC/scene trong Kiếm Long, "Kiếm Long đã mở chưa", độ khó, đề xuất. Kèm thứ tự làm và 9 câu hỏi.
+- Nguồn kiểm tra (chỉ đọc):
+  - Dữ liệu Tiên nhân chỉ lộ `bin/kl_map_graph_raw.txt`, giải mã VISCII.
+  - Probe `GetCurrentSceneNameById` 0..600 và nhật ký nhiệm vụ `DataPool:GetPlayerMission_*` trên game đang chạy.
+  - GAuto TLBB.db: các bảng PhuBanRaVao, ItemNV, phubanpp.
+- Kết quả:
+  - Mở: Ác Tặc, Ác Bá, Trừng Ác, Lv28–40, Quest Sư Môn, Kỳ Cuộc, Luyện Kim/Xây Dựng (theo bang).
+  - Chưa chắc: Linh Thú, Tàng Bảo Đồ, Tàng Kinh Các, Cầu Phúc, Q1/Q2 Tô Châu, YTO.
+  - Chưa mở: Tụ Bảo Bồn, Bách Hoa Duyên, Tu Dưỡng Con, PHLM, Cầu Nguyện, Đoạt Bảo Rương, Phiêu Miễu Phong, LL Tầm Bảo.
+- Chưa sửa code hay GUI. Chờ Sandy duyệt rồi làm từng mục.
+
+## 36. Ác Tặc / Ác Bá theo dữ liệu Kiếm Long + Trừng Ác (demo) (06/12, Sandy)
+
+Đây là mục 1 và 2 trong thứ tự ở `PHAN_TICH_NHIEM_VU.md`. Chưa thử chạy thật trên Kiếm Long. Tôi chỉ kiểm biên dịch Lua trong game (io.open + loadstring) và thử các hàm đọc trong sandbox (setfenv), không chạy module trên nhân vật.
+
+**Kiểm lại điểm tuần tra theo Kiếm Long** (dữ liệu Tiên nhân chỉ lộ):
+- Ác Bá = phó bản môn phái, scene 182–190. Mỗi scene có 1 cổng ra trùng toạ độ "Exit" của bảng GAuto PhuBanRaVao và 3 điểm quái.
+  - Ví dụ: 183 Cái Bang có Phục Cừu / Cường Tráng / Tinh Tráng Ác Hầu; 189 Tinh Túc có Mộc / Thủy / Hỏa Vương Tri Thù.
+- NPC vào phó bản đứng ở map phái, khớp toạ độ GAuto: Huyền Chứng (Thiếu Lâm 98,145), Trương Toàn Tường (Cái Bang 95,120), Thạc Cang (Minh Giáo 95,161), Tiêu Thiên Dật (Võ Đang 100,181), Hộ tự trưởng lão (Thiên Long 99,142), Công Dã Tử Trưởng (Tiêu Dao 44,125), Liễu Tam Muội (Nga My 94,147), Thiên Toàn Tử (Tinh Túc 100,143), Đặng Bà (Thiên Sơn 96,148).
+- Bỏ các điểm GAuto không có trên Kiếm Long: map 521 (Đường Gia Bảo; trên KL 521 là "Lôi đài"), 1101, 195 (Mộ Dung, không có NPC vào).
+- Ác Tặc: các điểm GAuto nằm ở map 48, trên Kiếm Long là "Dã ngoại trại phỉ". Tiên nhân chỉ lộ không có cổng hay NPC vào map này.
+
+**`lua/modules/mod_ac_tac_ac_ba.lua`** (viết lại, "ATAB-2"):
+- Trong phó bản:
+  - Nhận ra phó bản qua id 182–190, id GAuto 139–147, hoặc tên scene trùng tên map phái.
+  - Tuần tra 3 điểm quái của Kiếm Long, mỗi điểm bật auto-train DwellMs. Phái nào không có điểm KL thì lấy điểm ATAB của GAuto cho phái đó.
+- Ngoài phó bản:
+  - Chọn phái của nhân vật theo `Player:GetData("MEMPAI")`, hoặc map phái đang đứng.
+  - Đi liên map bằng sơ đồ Tiên nhân chỉ lộ tới NPC vào phó bản, xuống ngựa, mở hội thoại.
+  - Bấm dòng theo script GAuto (`<phái>035`, ví dụ 9035), nếu không có thì dòng có chữ "ác bá" / "phó bản". Chờ đổi scene tối đa 12 s.
+  - Không có dòng khớp: ghi các dòng hội thoại ra log, chờ 60 s rồi thử lại. Bấm rồi mà không vào được: chờ 30 s rồi thử lại.
+- Ác Tặc: chỉ tuần tra khi đang ở map 48; ở ngoài thì đứng yên, trạng thái `ATAB_AT_CHUA_VAO_TRAI_PHI`. Bản cũ cố tìm đường tới map 48 nên kẹt lộ trình.
+- Khi đang đứng đánh, trạng thái là `ATAB_*_DANH_TRAIN`, để GUI bật xoay kỹ năng F như Q bang.
+
+**`lua/modules/mod_trung_ac.lua`** (mới, "TA-1 demo"):
+- NPC: Phó Kiếp Sinh "Tận sức trừ ác", Đại Lý (50,175).
+- Vòng làm:
+  1. Chưa có Q: tới NPC (đi liên map bằng sơ đồ), bấm dòng có chữ "trừ ác" / "trừng ác" / "tận sức", rồi Nhận. Q mới xuất hiện trong sổ thì nhớ mã Q (Display 7).
+  2. Đang làm: đọc `_INFOAIMx,y,scene` và tên mục tiêu `#R..#W` trong sổ Q. Định dạng này tôi đã xác nhận trên sổ Q của Kiếm Long, ví dụ `#{_INFOAIM275,49,2,Hoàng Mi Tăng}`. Tới điểm, đánh bằng module chung `KL3DUI.FightStep` (bán kính lấy từ tab Đánh quái, mặc định 15), bấm vào mục tiêu bằng `Player:TalkToNpc`, nhặt bọc.
+  3. Q xong (biến 0 = 1): về NPC, bấm dòng tên Q, rồi Continue và Complete.
+- Dừng (`TA_DUNG_*`) khi: nhận hụt 2 lần, Q thất bại, hoặc NPC không có dòng Trừng Ác. Khi dừng, các dòng hội thoại được ghi ra log.
+- Sổ Q không có toạ độ (memo dạng `#{Mis_...}`): ghi memo ra log một lần rồi đứng yên.
+
+**`kl3d_auto_main.lua`**:
+- Thứ tự ưu tiên: Q bang > Thương nhân > Kỹ năng sống > **Trừng Ác** > Ác Tặc/Ác Bá.
+- Trừng Ác và Ác Tặc/Ác Bá dùng sơ đồ Tiên nhân chỉ lộ (`UseKLGraph`) và ngựa khi đi xa (ô "Ngựa khi xa > N").
+
+**`MainForm.cs`**:
+- Bật ô "Trừng Ác (demo)": bỏ khỏi danh sách khoá; đổi chữ trên ô; dời ô "Lv28 - 40" sang x=158 cho đủ chỗ.
+- Đổi chữ ô Ác Bá thành "Ác Bá (demo)". Khoá lưu .ini theo tên field nên đổi chữ không ảnh hưởng.
+- Cập nhật tooltip Ác Tặc / Ác Bá / Trừng Ác.
+- Thêm `TrungAc` vào cấu hình nhân vật và `AnyModuleOn`. Đẩy `ModTrungAc.Config.Enabled` / `BanKinh` xuống game. Nạp thêm `modules\mod_trung_ac.lua`.
+- `TA_DUNG_*` thì bỏ tích Trừng Ác của đúng nhân vật đó (`StopTrungAc`).
+- Xoay kỹ năng F bật khi trạng thái `TA_*` / `ATAB_*` có `_DANH_TRAIN`.
+
+**Build**:
+- Build GUI OK. Bản đang chạy đổi tên thành `bin\KL3DAuto.Gui.prev.exe`; bản prev cũ hơn chuyển ra thư mục tạm.
+- **Cần tắt / mở lại Auto** để nạp exe và Lua mới.
+- Core và Bridge không đổi. Không commit.
+
+## 37. Quest Sư Môn (demo) + Kỳ Cuộc (demo), hàm nhiệm vụ dùng chung (06/12, Sandy)
+
+Đây là mục 3 và 4 trong thứ tự ở `PHAN_TICH_NHIEM_VU.md`. Chưa thử chạy trên nhân vật.
+
+Phần đã kiểm:
+- Lua biên dịch trong game (io.open + loadstring).
+- Thử các hàm đọc trong sandbox (setfenv), không chạy module trên nhân vật:
+  - đọc sổ Q: 18 Q;
+  - phái Nga My → map 15;
+  - đọc điểm `_INFOAIM275,49,2` và mục tiêu "Hoàng Mi Tăng";
+  - nhận scene 44 theo tên;
+  - tìm đường 24 → 2.
+
+**`lua/modules/kl_quest.lua`** (mới, `KLQuest`) gom các hàm dùng chung cho Q:
+- `ReadMissions` (DataPool), `Snapshot` / `NewMission` (nhận ra Q vừa nhận), `ParseAim`, `Between` (bỏ khoảng trắng 2 đầu; memo KL có dạng "#R Hoàng Mi Tăng#W").
+- Hàng đợi thao tác cách ~1 s.
+- `TalkAt` / `TalkAtRaw`: đi liên map, xuống ngựa, tìm NPC qua Core, mở hội thoại.
+- `ClickQuest`: chọn dòng theo tên Q hoặc theo nhóm từ khoá. `OptionsText`: ghi các dòng ra log.
+- `Fight`: module đánh chung, bấm vào đúng mục tiêu bằng `Player:TalkToNpc`, nhặt bọc.
+- `MySectMap` (MEMPAI → map phái), `InScene` (so id hoặc tên scene).
+
+**`lua/modules/mod_su_mon.lua`** (mới, "SM-1 demo"):
+- NPC giao Q theo phái, dữ liệu Tiên nhân chỉ lộ:
+  - Tuệ Phương (Thiếu Lâm 96,82), Hồng Thông (Cái Bang 92,77), Lâm Nham (Minh Giáo 98,105)
+  - Trương Trung Hành (Võ Đang 78,95), Bản Phàm (Thiên Long 95,88), Tần Quán (Tiêu Dao 119,152)
+  - Mãnh Long (Nga My 95,86), Vương Ngạn (Tinh Túc 96,92), Phù Mẫn Nghi (Thiên Sơn 95,60)
+- Nhận Q: bấm dòng theo thứ tự "sư môn" → "nhiệm vụ môn phái / nhiệm vụ phái" → "nhiệm vụ". Có cấp 2 thì bấm tiếp, rồi bấm Nhận.
+  - Nhớ mã Q trong `ModSuMon.Mem`, giữ qua lần nạp lại file.
+- Làm Q: đọc `_INFOAIM` trong sổ Q.
+  - Q dạng đánh (có chữ cướp / tiêu diệt / đánh bại…), hoặc ở điểm không có NPC, hoặc nói 2 lần không xong: đánh quanh điểm.
+  - Còn lại: nói với NPC ở điểm, bấm dòng tên Q, bấm hết các dòng (như iAuto), rồi Continue / Complete.
+  - Không có toạ độ: ghi memo ra log một lần, đứng yên.
+- Q xong: về NPC phái, bấm dòng tên Q, Continue, Complete.
+- Dừng (`SM_DUNG_*`) khi: không rõ phái, nhận hụt 2 lần, Q thất bại, hoặc NPC không có dòng Q. Các dòng hội thoại được ghi ra log.
+- Chưa làm: Q thu thập vật phẩm "tản mát" (bảng ItemNV của GAuto). Hiện các Q này đi theo nhánh đánh + nhặt bọc; nếu không xong thì cần log thật.
+
+**`lua/modules/mod_ky_cuoc.lua`** (mới, "KC-1 demo"):
+- Người tiếp dẫn kỳ cuộc: Vương Tích Tân (Lạc Dương 271,88), Trương Dịch Quốc (Tô Châu 174,147), Lưu Trọng Phủ (Đại Lý 274,95). Chọn NPC ở cùng thành, không thì NPC ít cổng nhất theo sơ đồ.
+- Bấm dòng "kỳ cuộc / trân long", cấp 2 thì bấm thêm "tiến vào / vào". Chờ vào scene 44 tối đa 12 s.
+- Không vào được: ghi dòng trước và sau khi bấm ra log, rồi DỪNG (`KC_DUNG_CHUA_VAO_DUOC`). Có thể do chưa tới giờ hoặc cần tổ đội; giờ mở và tổ đội chờ Sandy trả lời Q6.
+- Trong scene 44: bật auto đánh quanh chỗ đứng, nhặt bọc.
+- Bị đưa ra ngoài thì DỪNG (`KC_DUNG_DA_RA_KHOI_KY_CUOC`).
+
+**`kl3d_auto_main.lua`**:
+- Thứ tự ưu tiên: Q bang > Thương nhân > Kỹ năng sống > **Kỳ Cuộc** > Trừng Ác > **Sư Môn** > Ác Tặc/Ác Bá.
+- Kỳ Cuộc và Sư Môn đi liên map theo sơ đồ Tiên nhân chỉ lộ.
+
+**`mod_trung_ac.lua`**: `Between` bỏ khoảng trắng 2 đầu tên mục tiêu.
+
+**`MainForm.cs`**:
+- Bật ô "Quest Sư Môn (demo)" và "Kỳ Cuộc (demo)". Dời ô "Cầu Phúc" sang x=172 cho đủ chỗ. Thêm tooltip.
+- Thêm `QSM`, `KyCuoc` vào cấu hình nhân vật và `AnyModuleOn`. Đẩy `Config.Enabled` / `BanKinh` xuống game.
+- Nạp thêm `kl_quest.lua`, `mod_su_mon.lua`, `mod_ky_cuoc.lua`.
+- `StopTrungAc` đổi thành `StopQuestBox` dùng chung: `TA_DUNG_*`, `SM_DUNG_*`, `KC_DUNG_*` bỏ tích đúng ô của đúng nhân vật.
+- Xoay kỹ năng F khi trạng thái `SM_*` / `KC_*` có `_DANH_TRAIN`.
+
+**Build**:
+- Build GUI OK, đã chép vào `bin\KL3DAuto.Gui.exe`.
+- **Cần tắt / mở lại Auto** để nạp.
+- Core và Bridge không đổi. Không commit.
+
+## 38. Tab Tiện ích làm lại theo GAutoFree (06/12, Sandy)
+
+Sandy: "Check lại tiện ích, cần giống với GautoFree". Tab Tiện ích dựng lại theo thứ tự nhóm của tabTienIch trong GAutoFree. Nhóm có nút thu/mở giống GAutoFree (cao 19 khi thu).
+
+| Nhóm | Đã làm | Tắt (lý do ghi ở tooltip) |
+|---|---|---|
+| Tự rao chat | Ô tự rao ở tiêu đề nhóm, đếm ngược lần rao tới, số lần đã rao. Nội dung nhiều dòng (gửi gộp 1 dòng), chọn kênh (Thế giới = `scene`, Gần = `near`; Bang/Liên Minh `guild`/`league` là demo), nút Gửi ngay, Xóa | "Lấy" (lấy chữ từ khung chat game), "Nội dung lưu" |
+| Tùy chọn | Tự lên cấp tới level N (demo: đủ EXP thì gọi `AskLevelUp` của game, 30 s/lần), Ẩn/hiện cửa sổ game, hẹn giờ tắt máy (giờ:phút + nút Shutdown, tới giờ đếm ngược 60 s có nút Huỷ), Reset giờ online, Skill chạy nhanh (khinh công phái khi đi đường dài, `KL3DAuto.RunFast`), Tự bấm bảng đồng ý chuyển cảnh (đồng bộ với menu) | Mật khẩu cấp 2 (không lưu pass 2), tự ăn x2/x4, các mục GAuto chưa có hàm tương ứng |
+| Tốc độ train | EXP/giờ, EXP đã nhận từ lúc Reset, tổng EXP, thời gian dự kiến lên cấp; chọn cách tính; nút Reset. Luôn tính cho nhân vật đang chọn (menu "Dự đoán tốc độ train" chỉ bật/tắt chữ ở thanh trạng thái) | |
+| Về thành | Chọn thành quay về: Lạc Dương / Tô Châu / Đại Lý (thay hằng số cũ = Lạc Dương) | Lâu Lan / Phụng Minh / Thúc Hà (Kiếm Long chưa mở) |
+| Hỗ trợ tổ đội | | Toàn bộ tắt, chờ Sandy chọn cách tự nhận mời tổ đội |
+| Sau khi chết | Giữ như cũ | |
+| Khác (LinhNXAuto) | Thư mục game, đồng bộ, bảng mã (các ô cũ của tab) | |
+
+Bỏ hẳn: "Quảng bá GAuto", "VIP PM", "Support" (của riêng GAuto).
+
+Mã:
+- `MainForm.cs`:
+  - BuildTabTienIch viết lại.
+  - Thêm TiGroup, TiRelayout, ChatChannel, SendChatNow, ToggleShutdownAt, UpdateTienIchLabels và ComboIdx.
+  - Cấu hình theo nhân vật: ChatChannel, TuUpLevel, UpLevel, ChayNhanh, VeThanhCity.
+  - ShutdownCountdown(why).
+  - Bỏ hằng VeThanhMapId.
+  - Ô Ẩn/hiện game không lưu vào .ini (trạng thái thật ở acc.GameHidden).
+- `AccountContext.cs`: OnlineSince, TrainResetAt, ExpGainReset, ExpGainTotal, NeedExp, CurExp, ChatCount, Level, LevelUpAt.
+- `kl3d_auto_main.lua`: các nhánh module dùng `UseRunFast = KL3DAuto.RunFast`.
+
+Build GUI OK, đã chép vào `bin\KL3DAuto.Gui.exe`. Cần tắt và mở lại Auto. Không đụng KL3DAuto.ini. Không commit.
+
+## 39. Tab Nhiệm vụ: đối chiếu với GAutoFree, làm các mục còn thiếu (06/12, Sandy)
+
+Sandy: "Check các mục trên với các auto, mục nào chưa tiến hành làm thì tham chiếu và tiêm chính xác".
+
+Cách đối chiếu:
+- Đọc chuỗi và lời gọi trong từng hàm `NhiemVu*` của GAutoFree (`GAuto_Auto_None.exe`, chỉ đọc IL, không chạy). Công cụ là StrDump ở scratchpad.
+- Đọc chú thích tooltip `lang*` của GAutoFree.
+- So với NPC và scene trong Tiên nhân chỉ lộ của Kiếm Long.
+
+| Mục | GAutoFree làm gì | Kiếm Long | Kết quả |
+|---|---|---|---|
+| Linh Thú | "tìm Linh Thú để vào đánh", đếm vòng Dã Trư | Dã Trư ở Nha Môn 112 (127,254). Nha Môn không có cổng, vào qua Thân Tình "Người chỉ đạo Trân Thú" ở Đại Lý (256,127) | **Làm (demo)**: `mod_linh_thu.lua` |
+| Lv28-40 | Chính tuyến chia 3 phần: đánh cờ, Ác tặc, Ác bá (1 mình) | Có Kỳ Cuộc, Ác Tặc, Ác Bá | **Làm (demo)**: `mod_chinh_tuyen.lua`. Đọc sổ Q rồi gọi Kỳ Cuộc / Ác Bá, hoặc đánh tại điểm Q; Q xong thì về điểm trả |
+| Mở Tàng Bảo Đồ | Dùng bản đồ, tới chỗ đào, đánh quái, nhặt chìa khóa | Có Bảo Tàng Động. Chưa biết server có rơi bản đồ không | **Làm (demo)**: `mod_tang_bao_do.lua`. Đọc toạ độ trong mô tả vật phẩm (`act:GetDesc()`, đã thử trong game), dùng vật phẩm, đánh 40 s, nhặt |
+| Xây Dựng | Q bang "tìm thủ lĩnh... đoạt lại" | Q bang 8 chữ có sẵn | **Làm**: ô Xây Dựng = Q bang chỉ chữ Xây Dựng |
+| Cầu Phúc | Thả quả cầu chúc phúc, đi lại gần, nhặt bọc | Kỳ Phúc Thiên Quan, Đại Lý (180,180) | **Làm (demo)**: `mod_cau_phuc.lua` |
+| Q1 / Q2 Tô Châu | Q1 là Tiền Hoành Vũ; Q2 lùa 80 gấu và đánh boss; tổ đội | Tô Châu có Tiền Hoành Vũ (62,162) và Hoa Kiếm Vũ (251,108), chức danh "Nhiệm vụ liên hoàn phó bản" | **Làm (demo)**: `mod_q12_to_chau.lua`, phần nhận và vào; phó bản thì auto đánh, Q thì theo điểm. Phần mua giờ / gia hạn GG không làm |
+| Luyện Kim | Q bang, nộp nguyên liệu | Không thấy NPC (thành bang không có trong Tiên nhân chỉ lộ) | Khóa, tooltip ghi lý do |
+| Tàng Kinh Các | Tìm "Thiếu Lâm Vân Du Võ Tăng" để vào, đánh Ác Tăng | Không có Võ Tăng. Scene 183/185 là phó bản môn phái | Khóa |
+| YTO | Thái Hồ, khinh công lên tàu, đánh Mộ Dung Phục | Scene 37/69 chỉ có tên, không có cổng hay NPC | Khóa |
+| PHLM | Phụng Hoàng Cổ Thành, Mô Kim Hiệu Úy | Không có | Khóa |
+| PMP / LL Tầm Bảo | Lâu Lan | Lâu Lan 186 là phó bản phái, NPC tầm bảo nằm ở scene lạ | Khóa |
+| Tụ Bảo Bồn, Bách Hoa Duyên, Tu Dưỡng Con, Cầu Nguyện, Đoạt Bảo Rương | | Không có NPC | Khóa |
+
+Mã:
+- `kl_quest.lua` thêm các hàm:
+  - `EnterVia`: tới NPC, bấm dòng cấp 1 và cấp 2, Nhận, chờ vào. Không vào được thì ghi các dòng ra log.
+  - `FindBagItem` / `UseBagItem`: dùng vật phẩm bằng hàm dùng vật phẩm của game.
+  - `FollowAim`: theo điểm trong sổ Q, nói với NPC hoặc đánh, rồi trả.
+- `mod_ky_cuoc.lua`, `mod_ac_tac_ac_ba.lua`: `Step(nowMs, force)` để Lv28-40 gọi được khi ô của chúng không tích.
+- `kl3d_auto_main.lua`: thứ tự ưu tiên … > Sư Môn > Lv28-40 > Q1/Q2 > Cầu Phúc > Linh Thú > Tàng Bảo Đồ > Ác Tặc/Ác Bá.
+- `MainForm.cs`:
+  - Mở 7 ô. Ô khóa có tooltip ghi lý do theo GAutoFree.
+  - Cấu hình theo nhân vật: LinhThu, TanThu, BTD, XayDung, CauPhuc, Q1, Q2.
+  - Module báo `LT_/CP_/BTD_/CT_/Q12_DUNG_*` thì bỏ tích ô đó. Q bang dừng thì bỏ tích cả ô Xây Dựng.
+  - Cột trạng thái `*_DANH_TRAIN` bật xoay skill.
+  - "Cầu Nguyện" dời sang x=290 để không đè chữ "Cầu Phúc (demo)".
+
+Kiểm tra:
+- Biên dịch Lua trong game (io.open + loadstring): 9 file OK.
+- Thử trong sandbox: đọc sổ Q OK (18 Q, chưa có Q đánh cờ / ác tặc / ác bá). Mô tả vật phẩm đọc được bằng `act:GetDesc()`.
+- Chưa chạy thật trên nhân vật nào.
+
+Build GUI OK, đã chép vào `bin\KL3DAuto.Gui.exe`. Cần tắt và mở lại Auto. Không đụng KL3DAuto.ini. Không commit.
