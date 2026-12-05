@@ -41,6 +41,7 @@ namespace KL3DAuto.Gui
         public bool BagFullLogged = false;
         public int LastChatTick = 0;
         public string LastModuleCfg = string.Empty;
+        public string ObjMgrSourceLogged;
         public string ModuleStatus = string.Empty;
         public bool PetWasOut = false;
         public string LastDeathState = string.Empty;

@@ -34,6 +34,7 @@ KL3D_Auto/
 ## 2. Cách chạy
 
 1. Chạy `Build_Auto.bat` (cần Visual Studio Build Tools để build `KL3DAuto.Core.dll`) rồi `Mo_Auto.bat` bằng quyền Admin.
+   - **Cập nhật bản mới:** chạy `Update_Auto.bat`. Script lấy code mới từ GitHub, đóng Auto, build lại rồi mở lại Auto, giữ nguyên `bin\KL3DAuto.ini`. Chạy `Update_Auto.bat /thu` để chỉ xem có gì mới mà không thay đổi gì.
 2. Mở game, vào nhân vật. Auto tự tiêm `KL3DAuto.Core.dll`, rồi **tự nạp toàn bộ thư mục `lua/` vào game** theo thứ tự:
    `kl3d_ui_helpers.lua` → `gauto_specs_data.lua` → `gauto_adapter.lua` → `modules/*.lua` → `kl3d_auto_main.lua`.
    File lớn hơn 32KB được chia nhỏ và ghép lại trong game (`loadstring`), không cần copy vào `BinRelease\AutoLua` nữa.

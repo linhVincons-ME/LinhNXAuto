@@ -669,3 +669,59 @@ Phân tích chi tiết: `PHAN_TICH_Q_BANG_HOI.md`. Mục nào Sandy trả lời 
 - `Build_Auto.bat` có thêm `/win32icon` và `/resource` khi build GUI.
 - Tên file exe vẫn là `KL3DAuto.Gui.exe`, để không lệch shortcut và đường dẫn cũ.
 - Cần tắt Auto và mở lại để thấy tên và logo mới.
+
+## 23. Sửa lỗi: game đã vào nhân vật mà Auto vẫn hiện "(Chọn NV)", HP 0%, T.Thái "Login" (05/12, Sandy 07:43)
+
+### Nguyên nhân
+- `KL3DClient.exe` đã được cập nhật: file ghi ngày 05/12 01:00, MD5 `ECB45082…`.
+- Bản mới dời các biến toàn cục thêm **+0x1000**:
+  - `CObjectManager*` từ `0x66F7C0` sang `0x6707C0`;
+  - `CScriptSystem*` từ `0x6820E0` sang `0x6830E0`.
+- Bridge (GUI) và Core đều **ghi cứng** địa chỉ cũ, nên:
+  - GUI đọc ra rác (`0x526D6574`, là chữ "temR"), không thấy PlayerMySelf, hiện "(Chọn NV)" / "Login";
+  - vì không thấy nhân vật nên GUI **không tiêm Core**, không nạp KL3DUI (log thiếu dòng "Đã nạp KL3DUI");
+  - Core cũ, nếu được tiêm, cũng không chạy Lua được vì đọc sai `CScriptSystem`.
+- Các offset bên trong không đổi: +0x3C PlayerMySelf, +0x11C, +0x08, HP +0x3C, tên +0x08. Các hàm dò bằng mẫu byte (bán gói tin `KL3D_ShopSell`, bọc, NPC) vẫn đúng.
+- Không liên quan tới lần đổi tên / logo hay phần tách tài khoản.
+
+### Sửa (theo nguyên tắc: dò bằng RTTI, không ghi cứng)
+- **Bridge** (`KL3DMemory.cs`):
+  - Dò biến `CObjectManager*` bằng RTTI. Tìm vtable `.?AVCObjectManager@@`, rồi quét section ghi được của exe tìm con trỏ tới đối tượng mang vtable đó. Có nhiều kết quả thì lấy biến gần RVA cũ nhất.
+  - Kiểm tra lại vtable mỗi lần đọc; sai thì dò lại.
+  - PlayerMySelf phải mang vtable `.?AVCObject_PlayerMySelf@@` mới được dùng.
+  - Không có RTTI thì dùng RVA cũ.
+  - Lần dò đầu mất khoảng 25 ms mỗi game.
+- **Core** (`dllmain.cpp`): `ObjMgr()` và `CScriptSystem` dùng cùng cách dò (`ResolveGlobal`, `FindGlobalByVtable`), có `__try`, thử lại sau 2 s nếu game chưa tạo đối tượng.
+- GUI ghi log mỗi game một lần: `[PID …] Đọc nhân vật qua CObjectManager: RTTI 0x6707C0.`
+
+### Đã thử trên 2 game đang chạy
+- Bridge mới đọc đúng: ZzTiểuLinhzZ HP 96%, ZzHàNhizZ HP 100%.
+- Core mới tiêm vào PID 9672:
+  - chạy Lua được;
+  - `KL3D_ShopSell` khởi tạo OK (fn 004AC2FD, vt 00607870);
+  - `KL3D_FindNpc` tìm thấy NPC gần;
+  - kiểm tra biên dịch các file Lua đều OK.
+- PID 7432 đã lỡ nạp **Core cũ** khi thử (Core cũ không chạy Lua trên bản game mới), nên **game ZzHàNhizZ (PID 7432) phải tắt và mở lại**.
+
+### Cần làm
+1. Tắt Auto, mở lại `bin\KL3DAuto.Gui.exe` (bản cũ đổi tên thành `KL3DAuto.Gui.prev.exe`).
+2. Tắt và mở lại game của ZzHàNhizZ (PID 7432). Game ZzTiểuLinhzZ (PID 9672) giữ nguyên, Core mới đã nạp.
+3. Core cũ đổi tên thành `KL3DAuto.Core.prev.dll`, xoá được khi PID 7432 đã tắt.
+- 07:59: PID 7432 chưa mở lại nên vẫn báo "Lỗi nạp kl3d_ui_helpers.lua". Tôi đã nạp thêm Core mới (bản sao tên khác `KL3DAuto.Core.v2.dll` trong thư mục tạm) vào game đó. Core mới móc WndProc chồng lên Core cũ và dùng chung vùng nhớ, Lua chạy lại được, KL3DUI đã nạp. Lần mở game sau chỉ còn Core mới.
+
+## 24. File cập nhật một chạm `Update_Auto.bat` (05/12, Sandy 08:40)
+- `Update_Auto.bat`: tự chép mình sang `%TEMP%` rồi chạy bản sao, để `git pull` ghi đè file này giữa chừng cũng không hỏng.
+- Các bước:
+  1. `git fetch`, in ra danh sách commit và file mới.
+  2. Nếu có mã nguồn sửa mà chưa commit thì hỏi Y/N. Y thì cất tạm bằng `git stash`, xong việc tự `git stash pop`. N thì dừng, không đụng gì.
+  3. Đóng Auto bình thường để Auto tự lưu cấu hình. Sau 15 giây chưa đóng thì nhờ đóng tay, không ép tắt.
+  4. Sao lưu `KL3DAuto.Gui.prev.exe`, `KL3DAuto.Core.prev.dll`, `KL3DAuto.Bridge.prev.exe`. Dọn các file thừa `.old`, `.tach`, `.prev2`, `.cu*.dll` (file đang bị khoá thì để lại).
+     - Core đang bị game giữ thì đổi tên thành `KL3DAuto.Core.cuNNNN.dll` (game vẫn chạy bình thường) và lấy lại bản trong git, để cập nhật và build không bị chặn.
+  5. `git pull --ff-only origin main`: không ép, không `reset --hard`. Không fast-forward được thì dừng và báo lỗi.
+  6. Chạy `Build_Auto.bat`. Build lỗi thì dùng exe/dll có sẵn trong git. Xong thì mở lại Auto và in tóm tắt. Nếu Core bị game giữ thì nhắc tắt rồi mở lại game.
+- `bin\KL3DAuto.ini` luôn được giữ nguyên: lưu tạm trước khi pull, chép trả lại sau khi pull.
+- `Update_Auto.bat /thu`: chỉ xem có gì mới, không thay đổi gì.
+- Đã thử trên máy này mà không động tới Auto và game đang chạy:
+  - chạy `/thu` trên kho thật;
+  - chạy cập nhật thật trên một bản clone lùi 1 commit, có sửa `.lua` chưa commit, `.ini` có sửa riêng, và Core bị giữ khoá.
+  - Kết quả: pull fast-forward OK, stash rồi pop OK, `.ini` giữ nguyên, Core đổi tên OK, build OK.

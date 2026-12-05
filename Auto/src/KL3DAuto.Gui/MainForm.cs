@@ -2583,6 +2583,11 @@ namespace KL3DAuto.Gui
                 CheckLuaFilesChanged(acc);
 
                 var snap = acc.Mem.ReadPlayerSnapshot();
+                if (acc.Mem.ObjectManagerSource != null && acc.Mem.ObjectManagerSource != acc.ObjMgrSourceLogged)
+                {
+                    acc.ObjMgrSourceLogged = acc.Mem.ObjectManagerSource;
+                    AppendLog(string.Format("[PID {0}] Đọc nhân vật qua CObjectManager: {1}.", acc.Pid, acc.ObjMgrSourceLogged));
+                }
                 acc.CharName = snap.PlayerMySelfPtr == IntPtr.Zero
                     ? "(Chọn NV)"
                     : (string.IsNullOrEmpty(snap.Name) ? "(Đang đọc)" : snap.Name);

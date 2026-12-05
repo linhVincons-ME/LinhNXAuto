@@ -22,7 +22,7 @@ typedef int(__cdecl* fn_lua_isstring)(void* L, int idx);
 typedef const char*(__cdecl* fn_lua_tostring)(void* L, int idx);
 typedef void*(__thiscall* fn_get_luastate)(void* pScriptSystem);
 
-static const DWORD RVA_SCRIPT_SYSTEM = 0x002820E0; // DAT_006820e0
+static const DWORD RVA_SCRIPT_SYSTEM = 0x002820E0; // DAT_006820e0 - chỉ còn làm RVA dự phòng, xem g_gsScript (RTTI)
 static const DWORD RVA_MAIN_HWND     = 0x0026F620; // DAT_0066f620
 static const int   LUA_GLOBALS_50    = -10001;     // Lua 5.0.1 LUA_GLOBALSINDEX
 static const int   RESULT_OFFSET     = 32768;      // Nửa sau buffer 64KB dùng trả kết quả
@@ -136,9 +136,91 @@ static void TripperInit()
     __except (EXCEPTION_EXECUTE_HANDLER) { g_trInit = -1; strcpy_s(g_trStatus, "TAT: loi khi do RTTI"); }
 }
 
+// ----------------------------------------------------------------------------
+// Biến toàn cục CObjectManager* / CScriptSystem* dò bằng RTTI (05/12).
+// Bản game tự cập nhật 05/12 dời các biến này +0x1000 (0x66F7C0 -> 0x6707C0, 0x6820E0 -> 0x6830E0)
+// nên RVA ghi cứng đọc sai => Core không chạy Lua được. Cách dò:
+//   vtable lớp (RTTI) -> quét section ghi được của exe tìm DWORD trỏ ra heap tới đối tượng mang vtable đó.
+//   Nhiều kết quả thì lấy biến gần RVA cũ nhất. Mỗi lần dùng kiểm tra lại vtable; sai thì dò lại.
+//   Không có RTTI (bản lạ) thì dùng RVA cũ.
+// ----------------------------------------------------------------------------
+static DWORD SafeReadDword(DWORD a)
+{
+    __try { return *(DWORD*)a; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
+static DWORD FindGlobalByVtable(DWORD base, DWORD vt, DWORD preferRva)
+{
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    DWORD best = 0, bestScore = 0xFFFFFFFF;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++)
+    {
+        if (!(sec[i].Characteristics & IMAGE_SCN_MEM_WRITE)) continue;
+        DWORD va = sec[i].VirtualAddress, vs = sec[i].Misc.VirtualSize;
+        if (!va || !vs || va + vs > size) continue;
+        for (DWORD off = va; off + 4 <= va + vs; off += 4)
+        {
+            DWORD v = *(DWORD*)(base + off);
+            if (v < 0x10000 || (v & 3) || (v >= base && v < base + size)) continue;
+            if (SafeReadDword(v) != vt) continue;
+            DWORD score = off > preferRva ? off - preferRva : preferRva - off;
+            if (score < bestScore) { bestScore = score; best = base + off; }
+        }
+    }
+    return best;
+}
+
+struct GlobalSlot
+{
+    const char* rtti1; const char* rtti2; DWORD oldRva;
+    DWORD vt1, vt2, var, nextTry; int rttiDone;
+};
+static GlobalSlot g_gsObjMgr = { ".?AVCObjectManager@@", NULL, 0x0026F7C0, 0, 0, 0, 0, 0 };
+static GlobalSlot g_gsScript = { ".?AVCScriptSystem@@", ".?AVtScriptSystem@@", 0x002820E0, 0, 0, 0, 0, 0 };
+
+static DWORD ResolveGlobalSafe(GlobalSlot* g)
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    if (g->var)
+    {
+        DWORD o = *(DWORD*)g->var;
+        DWORD vt = o ? SafeReadDword(o) : 0;
+        if (!g->vt1 || !o || vt == g->vt1 || (g->vt2 && vt == g->vt2)) return g->var;
+        g->var = 0;
+    }
+    DWORD now = GetTickCount();
+    if (g->nextTry && (int)(now - g->nextTry) < 0) return 0;
+    g->nextTry = now + 2000;
+    if (!g->rttiDone)
+    {
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+        DWORD size = nt->OptionalHeader.SizeOfImage;
+        g->vt1 = (DWORD)FindVtableByRtti(base, size, g->rtti1);
+        if (g->rtti2) g->vt2 = (DWORD)FindVtableByRtti(base, size, g->rtti2);
+        g->rttiDone = 1;
+    }
+    if (!g->vt1 && !g->vt2) { g->var = base + g->oldRva; return g->var; } // không có RTTI: RVA cũ
+    DWORD v = g->vt1 ? FindGlobalByVtable(base, g->vt1, g->oldRva) : 0;
+    if (!v && g->vt2) v = FindGlobalByVtable(base, g->vt2, g->oldRva);
+    g->var = v;
+    return v; // 0 = đối tượng chưa tạo, thử lại sau 2 s
+}
+
+static DWORD ResolveGlobal(GlobalSlot* g)
+{
+    __try { return ResolveGlobalSafe(g); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
 static DWORD ObjMgr()
 {
-    return *(DWORD*)((DWORD)GetModuleHandleA(NULL) + RVA_OBJECT_MANAGER);
+    DWORD var = ResolveGlobal(&g_gsObjMgr);
+    return var ? SafeReadDword(var) : 0;
 }
 
 // Duyệt cây std::map (MSVC): node +0 left, +4 parent, +8 right, +0xD isnil, +0x10 key, +0x14 value.
@@ -720,8 +802,9 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
     }
     if (!g_luaDoString) return;
 
-    DWORD base = (DWORD)GetModuleHandleA(NULL);
-    void* pScriptSys = *(void**)(base + RVA_SCRIPT_SYSTEM);
+    DWORD ssVar = ResolveGlobal(&g_gsScript);
+    if (!ssVar) return;
+    void* pScriptSys = *(void**)ssVar;
     if (!pScriptSys) return;
 
     void** vtable = *(void***)pScriptSys;

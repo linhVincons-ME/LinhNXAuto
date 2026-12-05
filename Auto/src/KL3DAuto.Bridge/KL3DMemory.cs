@@ -30,6 +30,8 @@ namespace KL3DAuto.Bridge
         public const string KL3D_WINDOW_CLASS = "WuXiaShiJie WndClass";
 
         // Các RVA tĩnh (ImageBase mặc định 0x400000) đã xác minh bằng Ghidra:
+        // RVA cũ của bản v100059, chỉ dùng khi dò RTTI thất bại. Bản cập nhật 05/12 đã dời biến này sang 0x6707C0
+        // => từ nay dò bằng RTTI (FindObjectManagerGlobal), không ghi cứng.
         public const int RVA_OBJECT_MANAGER = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
         public const int RVA_SCENE_MANAGER  = 0x0026F698; // DAT_0066f698 (GetSceneID)
         public const int RVA_SCRIPT_SYSTEM  = 0x002820E0; // DAT_006820e0 (CScriptSystem*)
@@ -530,11 +532,15 @@ namespace KL3DAuto.Bridge
             if (_processHandle == IntPtr.Zero || BaseAddress == IntPtr.Zero)
                 return snap;
 
-            int objMgr = ReadInt32(IntPtr.Add(BaseAddress, RVA_OBJECT_MANAGER));
+            int objMgrVar = ResolveObjectManagerVar();
+            if (objMgrVar == 0) return snap;
+            int objMgr = ReadInt32(new IntPtr(objMgrVar));
             snap.ObjectManagerPtr = new IntPtr(objMgr);
             if (objMgr == 0) return snap;
 
             int mySelf = ReadInt32(new IntPtr(objMgr + OFF_PLAYER_MYSELF));
+            // Kiểm tra trước khi dùng: đối tượng phải đúng là CObject_PlayerMySelf (so vtable RTTI) nếu đã dò được vtable.
+            if (mySelf != 0 && _vtPlayerMySelf != 0 && ReadInt32(new IntPtr(mySelf)) != _vtPlayerMySelf) mySelf = 0;
             snap.PlayerMySelfPtr = new IntPtr(mySelf);
             if (mySelf == 0) return snap;
 
@@ -552,8 +558,130 @@ namespace KL3DAuto.Bridge
             return snap;
         }
 
+        // ---------------------------------------------------------------------------------------------
+        // Dò biến toàn cục CObjectManager* bằng RTTI (05/12): game tự cập nhật đã dời biến từ 0x66F7C0 sang 0x6707C0
+        // khiến Auto đọc sai => mọi nhân vật hiện "(Chọn NV)" / "Login" và Core không được tiêm.
+        //   1. Tìm TypeDescriptor ".?AVCObjectManager@@" trong ảnh exe -> CompleteObjectLocator -> vtable.
+        //   2. Quét vùng dữ liệu của exe tìm DWORD trỏ ra heap tới đối tượng có vtable đó => biến toàn cục.
+        //   3. Không thấy (game còn đang nạp) thì thử lại sau 3 s; lỗi hẳn thì dùng RVA cũ.
+        // ---------------------------------------------------------------------------------------------
+        private int _objMgrVar;
+        private int _vtObjMgr, _vtPlayerMySelf;
+        private int _objMgrNextTry;
+        private byte[] _image;
+        public string ObjectManagerSource { get; private set; }
+
+        private int ResolveObjectManagerVar()
+        {
+            if (_objMgrVar != 0)
+            {
+                // vẫn đúng? (đối tượng còn mang vtable CObjectManager)
+                int o = ReadInt32(new IntPtr(_objMgrVar));
+                if (_vtObjMgr == 0 || o == 0 || ReadInt32(new IntPtr(o)) == _vtObjMgr) return _objMgrVar;
+                _objMgrVar = 0;
+            }
+            int now = Environment.TickCount;
+            if (_objMgrNextTry != 0 && unchecked(now - _objMgrNextTry) < 0) return 0;
+            _objMgrNextTry = unchecked(now + 3000);
+            try
+            {
+                if (_image == null) _image = ReadImage();
+                if (_image == null) return 0;
+                if (_vtObjMgr == 0) _vtObjMgr = FindVtableByRtti(".?AVCObjectManager@@");
+                if (_vtPlayerMySelf == 0) _vtPlayerMySelf = FindVtableByRtti(".?AVCObject_PlayerMySelf@@");
+                if (_vtObjMgr != 0)
+                {
+                    int b = BaseAddress.ToInt32();
+                    // Ưu tiên biến nằm gần RVA cũ nhất (cùng khu .data), rồi tới biến địa chỉ thấp nhất.
+                    int best = 0, bestScore = int.MaxValue;
+                    // Chỉ quét section ghi được (.data), đọc LẠI từ game mỗi lần thử vì biến đổi giá trị lúc chạy.
+                    int lf = BitConverter.ToInt32(_image, 0x3C);
+                    int nSec = BitConverter.ToUInt16(_image, lf + 6);
+                    int secTab = lf + 24 + BitConverter.ToUInt16(_image, lf + 20);
+                    for (int si = 0; si < nSec; si++)
+                    {
+                        int e = secTab + si * 40;
+                        int vsz = BitConverter.ToInt32(_image, e + 8), va = BitConverter.ToInt32(_image, e + 12);
+                        uint ch = BitConverter.ToUInt32(_image, e + 36);
+                        if ((ch & 0x80000000u) == 0 || vsz <= 0 || va <= 0 || va + vsz > _image.Length) continue;
+                        var data = new byte[vsz];
+                        int rd;
+                        if (!ReadProcessMemory(_processHandle, new IntPtr(b + va), data, vsz, out rd) || rd < 4) continue;
+                        for (int off = 0; off + 4 <= rd; off += 4)
+                        {
+                            int v = BitConverter.ToInt32(data, off);
+                            if (v < 0x10000 || (v & 3) != 0 || (v >= b && v < b + _image.Length)) continue;
+                            if (ReadInt32(new IntPtr(v)) != _vtObjMgr) continue;
+                            int score = Math.Abs(va + off - RVA_OBJECT_MANAGER);
+                            if (score < bestScore) { bestScore = score; best = b + va + off; }
+                        }
+                    }
+                    if (best != 0)
+                    {
+                        _objMgrVar = best;
+                        ObjectManagerSource = string.Format("RTTI 0x{0:X}", best);
+                        return best;
+                    }
+                    return 0; // vtable có nhưng đối tượng chưa tạo => thử lại sau
+                }
+            }
+            catch { }
+            // Không dò được RTTI: dùng RVA cũ (bản v100059)
+            ObjectManagerSource = "RVA cũ 0x" + (BaseAddress.ToInt32() + RVA_OBJECT_MANAGER).ToString("X");
+            return BaseAddress.ToInt32() + RVA_OBJECT_MANAGER;
+        }
+
+        private byte[] ReadImage()
+        {
+            int b = BaseAddress.ToInt32();
+            int lfanew = ReadInt32(new IntPtr(b + 0x3C));
+            if (lfanew <= 0 || lfanew > 0x1000) return null;
+            int size = ReadInt32(new IntPtr(b + lfanew + 0x50)); // SizeOfImage
+            if (size <= 0 || size > 0x4000000) return null;
+            var img = new byte[size];
+            var page = new byte[0x1000];
+            for (int off = 0; off < size; off += 0x1000)
+            {
+                int n = Math.Min(0x1000, size - off), read;
+                if (ReadProcessMemory(_processHandle, new IntPtr(b + off), page, n, out read) && read > 0)
+                    Buffer.BlockCopy(page, 0, img, off, read);
+            }
+            return img;
+        }
+
+        private static int IndexOf(byte[] hay, byte[] needle, int start)
+        {
+            for (int i = start; i <= hay.Length - needle.Length; i++)
+            {
+                if (hay[i] != needle[0]) continue;
+                int j = 1;
+                while (j < needle.Length && hay[i + j] == needle[j]) j++;
+                if (j == needle.Length) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>vtable của lớp theo tên RTTI (MSVC x86): TypeDescriptor -> CompleteObjectLocator (offset 0) -> vtable.</summary>
+        private int FindVtableByRtti(string mangled)
+        {
+            int b = BaseAddress.ToInt32();
+            int nameAt = IndexOf(_image, Encoding.ASCII.GetBytes(mangled + "\0"), 0);
+            if (nameAt < 8) return 0;
+            byte[] td = BitConverter.GetBytes(b + nameAt - 8);
+            for (int i = IndexOf(_image, td, 0); i >= 0; i = IndexOf(_image, td, i + 1))
+            {
+                if (i < 12 || (i & 3) != 0) continue;
+                if (BitConverter.ToInt32(_image, i - 12) != 0 || BitConverter.ToInt32(_image, i - 8) != 0) continue; // signature 0, offset 0
+                byte[] col = BitConverter.GetBytes(b + i - 12);
+                for (int k = IndexOf(_image, col, 0); k >= 0; k = IndexOf(_image, col, k + 1))
+                    if ((k & 3) == 0 && k + 8 <= _image.Length) return b + k + 4;
+            }
+            return 0;
+        }
+
         public void Dispose()
         {
+            _objMgrVar = 0; _vtObjMgr = 0; _vtPlayerMySelf = 0; _objMgrNextTry = 0; _image = null;
             if (_processHandle != IntPtr.Zero)
             {
                 CloseHandle(_processHandle);
