@@ -1235,67 +1235,126 @@ end
 -- Sandy 23:55: đi lại giữa (13,28) và (48,31) là thấy hết quái
 -- Sandy 23:58: đánh 2 bên trước, xong ra chính giữa (31,26) chờ
 -- (toạ độ minimap: KL3DUI.SCENE_SCALE[100] = 5 đã đổi GetPos sang đơn vị này)
-ModQBang.PB_POINT = { XayDung = { pts = { { x = 13, y = 28 }, { x = 48, y = 31 } }, wait = { x = 31, y = 26 } } }
+-- 07/12 00:27 Sandy "thay 3 tọa độ thành 5 tọa độ kiểu iAuto, lưu ý tọa độ đã nhân hệ số": 5 điểm tuần tra của
+-- iAuto cho Công địa (resx [MAP] 153=13,29-32,34-48,34-32,20-40,18), đi vòng, bắt đầu từ điểm gần nhất. Toạ độ là
+-- đơn vị minimap; GetPos đã chia hệ số scene (SCENE_SCALE[100] = 5) nên dùng thẳng, không nhân thêm.
+-- Không còn điểm "giữa chờ": hết vòng thì quay lại điểm đầu (như iAuto method_424). rad = bán kính đánh / tới điểm.
+ModQBang.PB_POINT = { XayDung = { rad = 15, pts = { { x = 13, y = 29 }, { x = 32, y = 34 }, { x = 48, y = 34 }, { x = 32, y = 20 }, { x = 40, y = 18 } } } }
+-- 07/12 00:23 Sandy chọn "2 bên rồi giữa, kiểu iAuto" (iAuto Class106 method_10/423/424: đánh quái gần, chỉ khi
+-- > 2 s không có gì để đánh mới đi điểm kế). Đổi điểm: 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s/điểm;
+-- ở giữa 60 s liền không có quái mà Q chưa xong => đánh lại 2 bên.
+ModQBang.PB_IDLE_MS = 3000
+ModQBang.PB_MAX_MS = 60000
+ModQBang.PB_WAIT_IDLE_MS = 60000
+ModQBang.PB_SKIP_NAMES = ModQBang.PB_SKIP_NAMES or {}   -- tên NPC thân thiện trong phó bản (không tính là quái)
+
+-- Số quái quanh (x,y) trong bán kính r. KL3D_ListNpcs (Core) trả mọi CObject_PlayerNPC trong map = NPC + quái +
+-- pet, toạ độ đúng đơn vị game hiện (như NPC thành bang). Không có cờ thù địch => bỏ pet của mình (Pet:GetName)
+-- và tên trong PB_SKIP_NAMES; người chơi khác không thuộc lớp này. Trả số, tên con đầu tiên.
+local function PbMobsNear(x, y, r)
+    local skip = {}
+    for i = 0, 9 do
+        pcall(function()
+            local nm = Pet:GetName(i)
+            if nm and nm ~= "" then skip[tostring(nm)] = true end
+        end)
+    end
+    for _, s in ipairs(ModQBang.PB_SKIP_NAMES) do skip[U().ToGame(s)] = true end
+    local cnt, first = 0, nil
+    for _, n in ipairs(ListNpcs()) do
+        if not skip[n.name] and U().Dist(x, y, n.x, n.y) <= r then
+            cnt = cnt + 1
+            if not first then first = n.name end
+        end
+    end
+    return cnt, first
+end
+
 local function InstanceFight(chu, nowMs)
     local st = ModQBang.State
     local scene = U().GetScene()
     if not st.pb or st.pb.scene ~= scene then
         local px, py = U().GetPos()
-        st.pb = { scene = scene, x = px, y = py, tried = {} }
-        st.pb.cfg = ModQBang.PB_POINT[chu.id]
-        st.pb.ph = "side"
-        st.pb.pi = 1
+        st.pb = { scene = scene, x = px, y = py, tried = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
     end
     local P = st.pb
     -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
-    if not P.ph then P.cfg = ModQBang.PB_POINT[chu.id] P.ph = "side" P.pi = 1 end
+    if not P.ph or P.cfg ~= ModQBang.PB_POINT[chu.id] then
+        -- vừa vào / nạp lại Lua: lấy cấu hình điểm, bắt đầu từ điểm gần nhất (iAuto method_424)
+        P.cfg = ModQBang.PB_POINT[chu.id]
+        P.ph = "side"
+        P.pi = 1
+        P.atPt = nil
+        P.idleSince = nil
+        if P.cfg and P.cfg.pts then
+            local px0, py0 = U().GetPos()
+            local bd = 99999
+            for i = 1, table.getn(P.cfg.pts) do
+                local d = U().Dist(px0, py0, P.cfg.pts[i].x, P.cfg.pts[i].y)
+                if d < bd then bd = d P.pi = i end
+            end
+            Log("Q bang: phó bản - bắt đầu từ điểm gần nhất (" .. P.cfg.pts[P.pi].x .. "," .. P.cfg.pts[P.pi].y .. ")")
+        end
+    end
     if U().NpcDialogOpen() then U().NpcClose() end
     local tx, ty, rad = P.x, P.y, 30
     local cfg = P.cfg
     if cfg and cfg.pts and table.getn(cfg.pts) > 0 then
         local n = table.getn(cfg.pts)
+        local px, py = U().GetPos()
         if P.ph == "wait" and cfg.wait then
-            -- giữa: đánh tại chỗ (boss ra thì đánh) tới khi Q xong; quá 90 s chưa xong => đánh lại 2 bên
+            -- giữa: đánh mọi thứ tới (boss) tới khi Q xong; 60 s liền không có quái mà chưa xong => đánh lại 2 bên
             tx, ty, rad = cfg.wait.x, cfg.wait.y, 20
-            if not P.waitAt then P.waitAt = nowMs end
-            if nowMs - P.waitAt > 90000 then
-                P.ph = "side"
-                P.pi = 1
-                P.atPt = nil
-                P.waitAt = nil
-                Log("Q bang: phó bản - chờ giữa 90 s chưa xong, đánh lại 2 bên")
-                local p1 = cfg.pts[1]
-                tx, ty = p1.x, p1.y
+            if U().Dist(px, py, tx, ty) <= rad then
+                if PbMobsNear(tx, ty, rad) > 0 then P.idleSince = nil
+                elseif not P.idleSince then P.idleSince = nowMs end
+                if P.idleSince and nowMs - P.idleSince > ModQBang.PB_WAIT_IDLE_MS then
+                    P.ph = "side"
+                    P.pi = 1
+                    P.atPt = nil
+                    P.idleSince = nil
+                    Log("Q bang: phó bản - chờ giữa 60 s không có quái, đánh lại 2 bên")
+                    tx, ty = cfg.pts[1].x, cfg.pts[1].y
+                end
+            else
+                P.idleSince = nil
             end
         else
-            -- 2 bên: vào bán kính điểm thì đánh ở đó 25 s rồi sang điểm kế; hết điểm => ra giữa chờ
+            -- 2 bên: ở điểm (bán kính 20) đánh tới khi 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s;
+            -- rồi sang điểm kế; hết điểm => ra giữa chờ
             P.ph = "side"
             if P.pi > n then P.pi = 1 end
             local pt = cfg.pts[P.pi]
-            tx, ty, rad = pt.x, pt.y, 20
-            local px, py = U().GetPos()
+            tx, ty, rad = pt.x, pt.y, (cfg.rad or 20)
             if U().Dist(px, py, tx, ty) <= rad then
                 if not P.atPt then P.atPt = nowMs end
-                if nowMs - P.atPt > 25000 then
+                if PbMobsNear(tx, ty, rad) > 0 then P.idleSince = nil
+                elseif not P.idleSince then P.idleSince = nowMs end
+                local why = nil
+                if P.idleSince and nowMs - P.idleSince >= ModQBang.PB_IDLE_MS then why = "het quai 3s"
+                elseif nowMs - P.atPt > ModQBang.PB_MAX_MS then why = "qua 60s" end
+                if why then
                     P.atPt = nil
+                    P.idleSince = nil
                     if P.pi < n then
                         P.pi = P.pi + 1
                         local nx = cfg.pts[P.pi]
-                        Log("Q bang: phó bản - sang điểm (" .. nx.x .. "," .. nx.y .. ")")
+                        Log("Q bang: phó bản - sang điểm (" .. nx.x .. "," .. nx.y .. ") - " .. why)
                         tx, ty = nx.x, nx.y
                     elseif cfg.wait then
                         P.ph = "wait"
-                        P.waitAt = nowMs
-                        Log("Q bang: phó bản - đã đánh 2 bên, ra giữa (" .. cfg.wait.x .. "," .. cfg.wait.y .. ") chờ")
+                        Log("Q bang: phó bản - đã đánh 2 bên, ra giữa (" .. cfg.wait.x .. "," .. cfg.wait.y .. ") chờ - " .. why)
                         tx, ty = cfg.wait.x, cfg.wait.y
                     else
                         P.pi = 1
+                        Log("Q bang: phó bản - quay lại điểm (" .. cfg.pts[1].x .. "," .. cfg.pts[1].y .. ") - " .. why)
                         tx, ty = cfg.pts[1].x, cfg.pts[1].y
                     end
                 end
             else
                 P.atPt = nil
+                P.idleSince = nil
             end
         end
     end

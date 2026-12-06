@@ -1369,3 +1369,8 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - Log 23:56: Công địa là scene 100; đứng đúng (31,26) trên minimap mà Auto đọc (155,130) => kẹt 7 lần, không vào được bán kính đánh.
 - kl3d_ui_helpers.lua: KL3DUI.SCENE_SCALE[100] = 5. gauto_adapter.lua: tự học hệ số nhận tỉ lệ tới 8 (trước chỉ tới 3).
 - Công địa: đánh (13,28) rồi (48,31), mỗi bên 25 s, rồi ra giữa (31,26) chờ đánh boss; chờ 90 s chưa xong thì đánh lại 2 bên (Sandy 23:58).
+
+### 41w. Công địa đổi điểm kiểu iAuto (07/12 00:2x)
+- Công địa đổi điểm kiểu iAuto: 3 s không còn quái hoặc tối đa 60 s/điểm; giữa 60 s không có quái thì đánh lại 2 bên (Sandy chọn 07/12 00:23, đối chiếu iAuto Class106 method_10/423/424).
+- mod_q_bang.lua: PbMobsNear(x, y, r) đếm quái quanh điểm bằng KL3D_ListNpcs (Core, mọi CObject_PlayerNPC, không có cờ thù địch) trừ pet của mình (Pet:GetName) và ModQBang.PB_SKIP_NAMES. Mỗi lần đổi điểm ghi lý do (het quai 3s / qua 60s).
+- Thay 3 điểm (2 bên + giữa) bằng 5 điểm vòng của iAuto, bắt đầu từ điểm gần nhất (Sandy 00:27): (13,29) (32,34) (48,34) (32,20) (40,18), toạ độ minimap (GetPos đã chia hệ số scene 100 = 5, không nhân thêm), bán kính 15, hết vòng thì "quay lại điểm" đầu.
