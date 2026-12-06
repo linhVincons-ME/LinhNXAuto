@@ -355,6 +355,7 @@ KL3DUI.COORD_SCALE = 1.6
 -- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
 KL3DUI.SCENE_SCALE = KL3DUI.SCENE_SCALE or { [295] = 1.66 }
+KL3DUI.SCENE_SCALE[100] = KL3DUI.SCENE_SCALE[100] or 5   -- Công địa (phó bản Q Xây dựng): GetPos/1.6 = 5 x toạ độ minimap (log 06/12 23:56: đứng (31,26) đọc (155,130))
 KL3DUI.SceneScaleHook = KL3DUI.SceneScaleHook  -- function(scene) -> số hoặc nil (mod Q bang: thành bang)
 function KL3DUI.SceneScale(sc)
     sc = sc or KL3DUI.GetScene()

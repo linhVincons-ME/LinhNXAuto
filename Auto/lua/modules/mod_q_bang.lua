@@ -1213,6 +1213,171 @@ local function Special(chu, sp, nowMs)
 end
 
 -- ---------------------------------------------------------------------------
+-- Phó bản Q bang (06/12 23:47 Sandy "công địa là đang đứng yên"): Q Xây dựng 600039 "Tìm thủ lĩnh ... Thiết Quyền
+-- Bá Vương ... giết" có dòng "Vào công trường" (loại 10, 600039/1) => vào map phụ bản không nằm trong sơ đồ map,
+-- bản cũ đi "về thành" => NO_PATH, đứng yên. Nay: map không có đường về 3 thành và không phải thành bang = phó bản:
+-- Q chưa xong => đánh quanh điểm vào (bán kính >= 30); Q xong => nói NPC gần nhất, bấm dòng rời/trở về.
+-- ---------------------------------------------------------------------------
+ModQBang.INST_CACHE = ModQBang.INST_CACHE or {}
+local function InInstance(scene)
+    if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) then return false end
+    local c = ModQBang.INST_CACHE[scene]
+    if c == nil then
+        local ok, path = pcall(GAutoAdapter.FindPathBetweenMaps, scene, 0)
+        c = not (ok and path)
+        ModQBang.INST_CACHE[scene] = c
+    end
+    return c
+end
+
+-- Điểm đánh trong phó bản theo chữ (Sandy 06/12 23:53: Công địa - tới (31,26), giết 10 quái + 1 boss; diệt hết thì
+-- 15 s sau game tự đưa ra khỏi map)
+-- Sandy 23:55: đi lại giữa (13,28) và (48,31) là thấy hết quái
+-- Sandy 23:58: đánh 2 bên trước, xong ra chính giữa (31,26) chờ
+-- (toạ độ minimap: KL3DUI.SCENE_SCALE[100] = 5 đã đổi GetPos sang đơn vị này)
+ModQBang.PB_POINT = { XayDung = { pts = { { x = 13, y = 28 }, { x = 48, y = 31 } }, wait = { x = 31, y = 26 } } }
+local function InstanceFight(chu, nowMs)
+    local st = ModQBang.State
+    local scene = U().GetScene()
+    if not st.pb or st.pb.scene ~= scene then
+        local px, py = U().GetPos()
+        st.pb = { scene = scene, x = px, y = py, tried = {} }
+        st.pb.cfg = ModQBang.PB_POINT[chu.id]
+        st.pb.ph = "side"
+        st.pb.pi = 1
+        Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+    end
+    local P = st.pb
+    -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
+    if not P.ph then P.cfg = ModQBang.PB_POINT[chu.id] P.ph = "side" P.pi = 1 end
+    if U().NpcDialogOpen() then U().NpcClose() end
+    local tx, ty, rad = P.x, P.y, 30
+    local cfg = P.cfg
+    if cfg and cfg.pts and table.getn(cfg.pts) > 0 then
+        local n = table.getn(cfg.pts)
+        if P.ph == "wait" and cfg.wait then
+            -- giữa: đánh tại chỗ (boss ra thì đánh) tới khi Q xong; quá 90 s chưa xong => đánh lại 2 bên
+            tx, ty, rad = cfg.wait.x, cfg.wait.y, 20
+            if not P.waitAt then P.waitAt = nowMs end
+            if nowMs - P.waitAt > 90000 then
+                P.ph = "side"
+                P.pi = 1
+                P.atPt = nil
+                P.waitAt = nil
+                Log("Q bang: phó bản - chờ giữa 90 s chưa xong, đánh lại 2 bên")
+                local p1 = cfg.pts[1]
+                tx, ty = p1.x, p1.y
+            end
+        else
+            -- 2 bên: vào bán kính điểm thì đánh ở đó 25 s rồi sang điểm kế; hết điểm => ra giữa chờ
+            P.ph = "side"
+            if P.pi > n then P.pi = 1 end
+            local pt = cfg.pts[P.pi]
+            tx, ty, rad = pt.x, pt.y, 20
+            local px, py = U().GetPos()
+            if U().Dist(px, py, tx, ty) <= rad then
+                if not P.atPt then P.atPt = nowMs end
+                if nowMs - P.atPt > 25000 then
+                    P.atPt = nil
+                    if P.pi < n then
+                        P.pi = P.pi + 1
+                        local nx = cfg.pts[P.pi]
+                        Log("Q bang: phó bản - sang điểm (" .. nx.x .. "," .. nx.y .. ")")
+                        tx, ty = nx.x, nx.y
+                    elseif cfg.wait then
+                        P.ph = "wait"
+                        P.waitAt = nowMs
+                        Log("Q bang: phó bản - đã đánh 2 bên, ra giữa (" .. cfg.wait.x .. "," .. cfg.wait.y .. ") chờ")
+                        tx, ty = cfg.wait.x, cfg.wait.y
+                    else
+                        P.pi = 1
+                        tx, ty = cfg.pts[1].x, cfg.pts[1].y
+                    end
+                end
+            else
+                P.atPt = nil
+            end
+        end
+    end
+    -- Sandy 06/12 23:56 "cần xuống ngựa để đánh quái": trong phó bản luôn đi bộ. Đang cưỡi => tắt auto đánh, xuống
+    -- ngựa trước; khi chạy giữa 2 điểm không gọi ngựa lại (RideDist = 0 tạm thời, MoveTo trong FightStep đi bộ).
+    if U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
+        KL3DUI.SetAutoTrain(false)
+        return "PB_XUONG_NGUA_" .. tostring(GAutoAdapter.Ride(false, nowMs))
+    end
+    local old = C.BanKinh
+    if (tonumber(C.BanKinh) or 15) < rad then C.BanKinh = rad end
+    local gc = GAutoAdapter.Config
+    local oldRide = gc and gc.RideDist
+    if gc then gc.RideDist = 0 end
+    local okf, r = pcall(Fight, { x = tx, y = ty, scene = scene }, nowMs)
+    if gc then gc.RideDist = oldRide end
+    C.BanKinh = old
+    if not okf then return "PB_LOI_" .. tostring(r) end
+    return r
+end
+
+ModQBang.PB_EXIT_KEYS = { "rời khỏi", "ra khỏi", "rời công", "trở về", "về thành", "thành bang", "rời đi", "truyền tống" }
+local function LeaveInstance(nowMs)
+    local st = ModQBang.State
+    local scene = U().GetScene()
+    if not st.pb or st.pb.scene ~= scene then
+        local px, py = U().GetPos()
+        st.pb = { scene = scene, x = px, y = py, tried = {} }
+    end
+    local P = st.pb
+    -- Q xong: game tự đưa ra sau ~15 s => chờ 30 s trước khi tự tìm NPC rời
+    if not P.doneAt then P.doneAt = nowMs Log("Q bang: phó bản xong - chờ game đưa ra (tối đa 30 s)") end
+    if nowMs - P.doneAt < 30000 then KL3DUI.SetAutoTrain(false) return "PB_CHO_GAME_DUA_RA" end
+    if P.leaveAt and nowMs - P.leaveAt < 10000 then
+        if nowMs - P.leaveAt > 800 then Call("DoConfirm") end
+        return "PB_CHO_ROI"
+    end
+    KL3DUI.SetAutoTrain(false)
+    if U().NpcDialogOpen() then
+        if not P.openAt then P.openAt = nowMs return "PB_CHO_HOI_THOAI" end
+        if nowMs - P.openAt < 800 then return "PB_CHO_HOI_THOAI" end
+        P.openAt = nil
+        for _, o in ipairs(Options()) do
+            if HasAny(U().GL(o.text), ModQBang.PB_EXIT_KEYS) and not HasAny(U().GL(o.text), ModQBang.EXIT_NEVER_KEYS) then
+                ClickO(o)
+                P.leaveAt = nowMs
+                Log("Q bang: rời phó bản - dòng: ", tostring(o.text))
+                return "PB_ROI"
+            end
+        end
+        LogOptions("phó bản: NPC " .. tostring(P.cur or "") .. " không có dòng rời")
+        U().NpcClose()
+        if P.cur then P.tried[P.cur] = true end
+        P.cur = nil
+        return "PB_THU_NPC_KHAC"
+    end
+    -- NPC gần nhất chưa thử
+    local px, py = U().GetPos()
+    local best, bd = nil, 9999
+    for _, n in ipairs(ListNpcs()) do
+        local d = U().Dist(px, py, n.x, n.y)
+        if not P.tried[n.sid] and d < bd then best, bd = n, d end
+    end
+    if not best then
+        LogNpcsNear("phó bản: không có NPC rời", math.floor(px), math.floor(py), 80)
+        return Stop("KHONG_RA_DUOC_PHO_BAN scene " .. scene .. " - xem log NPC, cho biet cach ra")
+    end
+    if bd > 3 then
+        local _, s = GAutoAdapter.MoveTo(best.x, best.y, scene, nowMs, 2)
+        return "PB_DI_NPC_" .. tostring(s)
+    end
+    if P.talkSid == best.sid and P.talkAt and nowMs - P.talkAt > 6000 then
+        P.tried[best.sid] = true   -- nói mãi không mở hộp (quái / NPC câm)
+        return "PB_BO_" .. tostring(best.name)
+    end
+    if P.talkSid ~= best.sid then P.talkSid = best.sid P.talkAt = nowMs end
+    P.cur = best.sid
+    local ok, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
+    return "PB_NOI_" .. tostring(why)
+end
+
+-- ---------------------------------------------------------------------------
 -- Thứ tự chạy: C.Order lọc theo C.Chu
 -- ---------------------------------------------------------------------------
 local function OrderedChu()
@@ -1352,6 +1517,13 @@ StepInner = function(nowMs)
         end
     end
 
+    -- phó bản (map ngoài sơ đồ, không phải thành bang): đánh / rời ra, không đi "về thành" (NO_PATH)
+    local aim0 = m and ParseAim(m.memo)
+    if chu.id ~= "QuocPhong" and InInstance(scene) and not (aim0 and aim0.scene ~= scene) then
+        if m and not m.done then return "QB_" .. chu.id .. "_PB_" .. InstanceFight(chu, nowMs) end
+        return "QB_" .. chu.id .. "_" .. LeaveInstance(nowMs)
+    end
+    st.pb = nil   -- đã ra khỏi phó bản: lần vào sau làm lại từ đầu
     if chu.id == "QuocPhong" then return "QB_QuocPhong_" .. QuocPhong(chu, m, list, nowMs) end
     if not m or m.done then return "QB_" .. chu.id .. "_" .. Cycle(chu, m, nowMs) end
 

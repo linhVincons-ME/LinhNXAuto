@@ -1358,3 +1358,14 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - Sandy 23:34: Q Xây dựng đã HOÀN THÀNH (ảnh sổ Q), nhưng bước cuối về bang không lên ngựa.
 - Log cũ của ZzHàNhizZ luôn "Len ngua => loi ... KHONG_THAY_NUT aid=14504" => các ô CommonSkill_Skill chưa gắn kỹ năng thú cưỡi, Auto đi bộ.
 - kl3d_ui_helpers.lua ToggleMount: không có ô nào gắn thì gắn tạm kỹ năng thú cưỡi (aid) vào CommonSkill_Skill1 (hoặc nút hành động bất kỳ) rồi DoAction - cách "nút gắn tạm" đã dùng cho vật phẩm.
+
+### 41u. Q bang: phó bản (Công địa) - đánh rồi chờ game đưa ra (06/12 23:5x)
+- Log 23:44: trả Q Xây dựng OK, nhận Q mới 600039 (giết Thiết Quyền Bá Vương), bấm "Vào công trường" => vào Công địa. Auto tưởng ở ngoài thành bang, đi "về thành" => NO_PATH, đứng yên.
+- Sandy 23:53: Công địa - tới (31,26), giết 10 quái + 1 boss; diệt hết thì 15 s sau game tự đưa ra.
+- mod_q_bang.lua: InInstance(scene) = không phải 3 thành / thành bang và không có đường về Lạc Dương trong sơ đồ. Q chưa xong => InstanceFight (đi lại giữa (13,28) và (48,31), mỗi điểm đánh 25 s, bán kính 20); Q xong => chờ 30 s cho game đưa ra, quá thì nói NPC gần nhất bấm dòng rời/trở về, hết NPC thì dừng và ghi log NPC.
+- Sandy 23:56 "cần xuống ngựa để đánh quái": InstanceFight đang cưỡi thì tắt auto đánh, xuống ngựa trước (PB_XUONG_NGUA_*); khi chạy giữa 2 điểm đặt tạm GAutoAdapter.Config.RideDist = 0 để MoveTo trong FightStep đi bộ, không gọi ngựa lại.
+
+### 41v. Hệ số toạ độ Công địa (scene 100) = 5 (06/12 23:5x)
+- Log 23:56: Công địa là scene 100; đứng đúng (31,26) trên minimap mà Auto đọc (155,130) => kẹt 7 lần, không vào được bán kính đánh.
+- kl3d_ui_helpers.lua: KL3DUI.SCENE_SCALE[100] = 5. gauto_adapter.lua: tự học hệ số nhận tỉ lệ tới 8 (trước chỉ tới 3).
+- Công địa: đánh (13,28) rồi (48,31), mỗi bên 25 s, rồi ra giữa (31,26) chờ đánh boss; chờ 90 s chưa xong thì đánh lại 2 bên (Sandy 23:58).

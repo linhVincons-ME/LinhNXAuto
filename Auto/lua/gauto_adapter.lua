@@ -454,7 +454,7 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
             if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale then
                 local rx, ry = p.X / nx, p.Y / ny
                 local avg = (rx + ry) / 2
-                if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 3) or (avg > 0.33 and avg < 0.87)) then
+                if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 8) or (avg > 0.12 and avg < 0.87)) then
                     local f = KL3DUI.SceneScale(p.SceneID) * avg
                     KL3DUI.SCENE_SCALE[p.SceneID] = f
                     GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
