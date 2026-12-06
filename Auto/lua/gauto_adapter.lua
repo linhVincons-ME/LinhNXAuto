@@ -15,7 +15,13 @@ GAutoAdapter.Config = {
     UseRunFast     = false,  -- dùng khinh công môn phái khi chạy đường dài (RunFastTN)
     RideDist       = 0,      -- > 0: MoveTo tự lên ngựa khi xa hơn số ô này hoặc khác bản đồ (KL3DAuto.Step đặt)
     UseKLGraph     = false,  -- true: tìm đường liên map theo sơ đồ Tiên nhân chỉ lộ (KLMapGraph) (KL3DAuto.Step đặt)
+    UseDichTram    = false,  -- true: thêm cạnh dịch trạm Lạc Dương / Tô Châu / Đại Lý (KL3DAuto.Step đặt; thương nhân thì tắt)
+    UsePhu         = false,  -- true: có phù dịch chuyển hợp đích trong túi thì dùng trước khi đi bộ (KL3DAuto.Step đặt)
+    UseXaPhu       = false,  -- true: dùng xa phu (đi map xa, tốn tiền) - ô tuỳ chọn, mặc định tắt (Sandy 06/12)
+    GameRouteFallback = false, -- true: lộ trình của Auto kẹt / không có đường thì thử đường của game (AutoRunToTarget liên map)
 }
+-- Chữ UTF-8 trong file này (tên NPC/map) -> mã game (VISCII) trước khi ghi log (GUI đọc log theo VISCII)
+local function GN(t) if KL3DUI and KL3DUI.ToGame then return KL3DUI.ToGame(t) end return t end
 GAutoAdapter._mv = { x = 0, y = 0, scene = -1, since = nil, lastCmd = nil, destKey = "", stuckCount = 0 }
 
 local function SafeCall(fn, a1, a2, a3)
@@ -97,13 +103,157 @@ function GAutoAdapter.NormalizeCoords(x, y)
     return nx, ny
 end
 
+-- ---------------------------------------------------------------------------
+-- DỊCH TRẠM 3 thành chính (Sandy 06/12: "đi từ thành này tới thành kia có NPC dịch trạm" => rút ngắn đường).
+-- NPC Sandy chọn (06/12, ảnh hội thoại): Lạc Dương Ngô Đức Xương, Tô Châu Lý Thừa Phong, Đại Lý Thôi Phùng Cửu.
+-- Dòng hội thoại dạng "Thành Thị - Tô Châu" (bỏ "- Thiết Tượng Phô", "- Cửu Châu Thương Hộ": chọn dòng ngắn nhất có
+-- tên thành). Không được thì ghi log các dòng và bỏ cạnh đó (đi cổng như cũ).
+-- 3 ông còn lại (Xa Truyền Nghĩa/An/Chí) là XA PHU: đi map xa, tốn tiền => chỉ dùng khi bật Config.UseXaPhu.
+-- Đang là thương nhân (buff Thương Nhân hoặc Ngân phiếu trong túi) => không dùng dịch trạm / xa phu / phù.
+-- ---------------------------------------------------------------------------
+GAutoAdapter.CITY_NAME = { [0] = "Lạc Dương", [1] = "Tô Châu", [2] = "Đại Lý" }
+GAutoAdapter.DICH_TRAM = {
+    [0] = { { x = 139, y = 182, name = "Ngô Đức Xương" } },
+    [1] = { { x = 111, y = 160, name = "Lý Thừa Phong" } },
+    [2] = { { x = 241, y = 137, name = "Thôi Phùng Cửu" } },
+}
+-- Xa phu: map đích chưa biết => Auto tự đọc hội thoại 1 lần mỗi thành (LearnXaPhu), dòng nào có tên map trong
+-- KLMapGraph.Scenes thì thêm cạnh "xp". Có thể điền tay: XA_PHU_DEST[0] = { [33] = true, ... }.
+GAutoAdapter.XA_PHU = {
+    [0] = { x = 120, y = 196, name = "Xa Truyền Nghĩa" },
+    [1] = { x = 240, y = 158, name = "Xa Truyền An" },
+    [2] = { x = 250, y = 103, name = "Xa Truyền Chí" },
+}
+GAutoAdapter.XA_PHU_DEST = GAutoAdapter.XA_PHU_DEST or {}
+-- NPC vận chuyển ở 9 môn phái (Sandy 06/12, ảnh Ô Lão Đại: "Thành Thị - Đại Lý / Lạc Dương / Tô Châu", "Đi các môn phái
+-- khác"). Toạ độ từ Tiên nhân chỉ lộ. short = tên phái trên dòng hội thoại (đoán, dùng cho chiều thành -> phái).
+GAutoAdapter.MON_PHAI = {
+    [9]  = { x = 93,  y = 132, name = "Tuệ Luân",         short = "Thiếu Lâm" },
+    [10] = { x = 95,  y = 120, name = "Trương Toàn Tường", short = "Cái Bang" },
+    [11] = { x = 102, y = 167, name = "Phương Thất Phật",  short = "Minh Giáo" },
+    [12] = { x = 101, y = 136, name = "Mạc Thái Xung",     short = "Võ Đang" },
+    [13] = { x = 99,  y = 120, name = "Phá Sân",           short = "Thiên Long" },
+    [14] = { x = 69,  y = 142, name = "Lý Khôi Luỹ",       short = "Tiêu Dao" },
+    [15] = { x = 86,  y = 142, name = "Dương Tứ Nương",    short = "Nga My" },
+    [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc" },
+    [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn" },
+}
+GAutoAdapter._xp = GAutoAdapter._xp or { learned = {}, lines = {} }
+-- bad["0>1"] = true: cạnh hỏng (bỏ); good["0>1"] = chỉ số ông đã đi được; ver tăng mỗi khi bad/good đổi (xoá cache cạnh)
+GAutoAdapter._dt = GAutoAdapter._dt or { bad = {}, good = {}, ver = 0 }
+-- Nạp lại (mở lại Auto): thử lại các cạnh từng hỏng (có thể do lúc đó thiếu tiền / đang chiến đấu)
+GAutoAdapter._dt.bad = {} GAutoAdapter._dt.lastSt = nil GAutoAdapter._dt.key = nil GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1
+
+-- PHÙ DỊCH CHUYỂN (Sandy 06/12 "ưu tiên cả sử dụng phù"). Mỗi dòng: tên vật phẩm đúng như trong túi (UTF-8) và scene
+-- nó đưa tới (0 Lạc Dương / 1 Tô Châu / 2 Đại Lý / "BANG" = thành bang của mình). CHƯA có tên phù của Kiếm Long =>
+-- để trống, chờ Sandy cho tên. Ví dụ: { name = "Hồi Thành Phù - Lạc Dương", to = 0 }.
+GAutoAdapter.PHU = GAutoAdapter.PHU or {}
+GAutoAdapter._phu = GAutoAdapter._phu or { fail = {} }
+
+--- Đang là thương nhân? Sandy 06/12 22:36: CHỈ khi tích ô Thương nhân (module Thương nhân bật) mới bỏ qua dịch trạm /
+--- xa phu / phù; không xem buff hay Ngân phiếu nữa.
+function GAutoAdapter.IsTrader()
+    return (ModThuongNhan and ModThuongNhan.Config and ModThuongNhan.Config.Enabled) and true or false
+end
+
+-- Hàm buff của game chưa thử: bảo vệ bằng file đánh dấu %TEMP%/kl3d_buff_guard.txt (B trước khi gọi, X sau khi xong;
+-- thấy B mà không có X => lần trước sập => không gọi nữa). Hiện chỉ dùng để gỡ buff cưỡi khi không thấy nút thú cưỡi.
+GAutoAdapter._buff = GAutoAdapter._buff or {}
+local function BuffGuardFile()
+    if not (io and io.open) then return nil end
+    local d = (KL3DUI and KL3DUI.DumpDir) or nil
+    if not d and os and os.getenv then
+        local t = os.getenv("TEMP")
+        if t and t ~= "" then d = t .. string.char(92) end
+    end
+    if not d then return nil end
+    return d .. "kl3d_buff_guard.txt"
+end
+-- Chạy run() (gọi hàm buff của game) trong vùng bảo vệ B/X. Trả kết quả run() hoặc nil nếu đã biết là sập.
+local function BuffGuarded(run)
+    local B = GAutoAdapter._buff
+    if B.off then return nil end
+    local gf = BuffGuardFile()
+    if not gf then B.off = true return nil end
+    if not B.ok then
+        local fh = io.open(gf, "r")
+        local st = fh and fh:read("*l") or nil
+        if fh then fh:close() end
+        if st == "B" then
+            B.off = true
+            GAutoAdapter.Log("Doc buff (Player:GetBuffNumber...) lam sap lenh Lua lan truoc => tat cac viec dung buff (buff Thuong Nhan, xuong ngua bang go buff).")
+            return nil
+        end
+        if st == "X" then B.ok = true end
+    end
+    if not B.ok then
+        local fw = io.open(gf, "w") if fw then fw:write("B") fw:close() end
+    end
+    local r = run()
+    if not B.ok then
+        local fw = io.open(gf, "w") if fw then fw:write("X") fw:close() end
+        B.ok = true
+        GAutoAdapter.Log("Doc buff OK.")
+    end
+    return r
+end
+local function BuffText(i)
+    local t = ""
+    pcall(function() t = tostring(Player:GetBuffToolTipsByIndex(i) or "") end)
+    local ic = ""
+    pcall(function() ic = tostring(Player:GetBuffIconNameByIndex(i) or "") end)
+    return t, ic
+end
+local function BuffCount()
+    local n = 0
+    pcall(function() n = tonumber(Player:GetBuffNumber()) or 0 end)
+    return n
+end
+
+function GAutoAdapter.HasBuff(key)
+    local ui = KL3DUI
+    local want = (ui and ui.ToGame) and ui.GL(ui.ToGame(key)) or string.lower(key)
+    local r = BuffGuarded(function()
+        for i = 0, BuffCount() - 1 do
+            local t, ic = BuffText(i)
+            local low = (ui and ui.GL) and ui.GL(t .. " " .. ic) or string.lower(t .. " " .. ic)
+            if string.find(low, want, 1, true) then return true end
+        end
+        return false
+    end)
+    return r == true
+end
+
+--- Xuống ngựa bằng gỡ buff cưỡi (iAuto method_366: buff có icon "Ride"/"ThaiIcons" -> Player:DispelBuffByIndex).
+--- Dùng khi không bấm được nút kỹ năng thú cưỡi (log 06/12 22:28 "KHONG_THAY_NUT" ở nhân vật ZzHàNhizZ).
+function GAutoAdapter.DispelRide()
+    local r = BuffGuarded(function()
+        for i = 0, BuffCount() - 1 do
+            local t, ic = BuffText(i)
+            local low = string.lower(ic)
+            if string.find(low, "ride", 1, true) or string.find(low, "thaiicons", 1, true) then
+                local ok = pcall(function() Player:DispelBuffByIndex(i) end)
+                return ok and ("GO_BUFF_" .. ic) or "GO_BUFF_LOI"
+            end
+        end
+        return "KHONG_THAY_BUFF_CUOI"
+    end)
+    return r or "BUFF_TAT"
+end
+
+function GAutoAdapter.DichTramAllowed()
+    return GAutoAdapter.Config.UseDichTram and not GAutoAdapter.IsTrader()
+end
+
 --- Bảng cạnh dùng để tìm đường. Config.UseKLGraph (Q bang + Kỹ năng sống) = dùng sơ đồ Kiếm Long lấy từ
 --- "Tiên nhân chỉ lộ" (lua/kl_map_graph.lua) trước; GAuto chỉ còn bổ sung cổng NPC (vào thành bang...) và
 --- cạnh của scene mà Tiên nhân chỉ lộ không có. Thương nhân (UseKLGraph = false) giữ nguyên dữ liệu GAuto.
 GAutoAdapter._edgeCache = nil
 function GAutoAdapter.GetEdges()
     local useKL = GAutoAdapter.Config.UseKLGraph and KLMapGraph and KLMapGraph.Gates
-    local key = useKL and "KL" or "GA"
+    local useDT = useKL and GAutoAdapter.DichTramAllowed()
+    local useXP = useDT and GAutoAdapter.Config.UseXaPhu
+    local key = (useKL and "KL" or "GA") .. (useDT and ("DT" .. tostring(GAutoAdapter._dt.ver)) or "") .. (useXP and ("XP" .. tostring(GAutoAdapter._xp.ver or 0)) or "")
     local c = GAutoAdapter._edgeCache
     if c and c.key == key then return c.list end
     local list = {}
@@ -114,10 +264,63 @@ function GAutoAdapter.GetEdges()
                 mapname = names[g[1]] or tostring(g[1]), tomapname = names[g[4]] or tostring(g[4]), label = g[5] })
         end
     end
+    if useDT then
+        -- Dịch trạm: 1 bước nhảy thay cho 3-4 cổng (Lạc Dương <-> Tô Châu <-> Đại Lý). Đặt SAU cổng Tiên nhân chỉ lộ
+        -- để cùng số bước thì BFS ưu tiên cổng (không tốn tiền); cạnh đã thử hỏng (_dt.bad) thì bỏ.
+        for a, cands in pairs(GAutoAdapter.DICH_TRAM) do
+            for b, _ in pairs(GAutoAdapter.DICH_TRAM) do
+                local k = a .. ">" .. b
+                if a ~= b and not GAutoAdapter._dt.bad["dt" .. k] then
+                    local c1 = cands[1]
+                    table.insert(list, { mapid = a, gateposx = c1.x, gateposy = c1.y, tomapid = b, gatetype = "dt", cands = cands,
+                        destName = GAutoAdapter.CITY_NAME[b],
+                        mapname = GAutoAdapter.CITY_NAME[a], tomapname = GAutoAdapter.CITY_NAME[b], label = "Dich tram" })
+                end
+            end
+        end
+    end
+    if useDT then
+        -- Môn phái -> 3 thành (đã thấy dòng "Thành Thị - X" trên NPC phái). Thành -> môn phái: dịch trạm, menu
+        -- "Đi đến các môn phái" rồi dòng có tên phái (CHƯA xác nhận tên dòng => sai thì bỏ cạnh, đi cổng).
+        for sc, np in pairs(GAutoAdapter.MON_PHAI) do
+            for b, _ in pairs(GAutoAdapter.DICH_TRAM) do
+                local k1 = "mp" .. sc .. ">" .. b
+                if not GAutoAdapter._dt.bad[k1] then
+                    table.insert(list, { mapid = sc, gateposx = np.x, gateposy = np.y, tomapid = b, gatetype = "mp", cands = { np },
+                        destName = GAutoAdapter.CITY_NAME[b], mapname = (KLMapGraph and KLMapGraph.Scenes[sc]) or tostring(sc),
+                        tomapname = GAutoAdapter.CITY_NAME[b], label = "NPC mon phai" })
+                end
+                local dts = GAutoAdapter.DICH_TRAM[b]
+                local k2 = "mp" .. b .. ">" .. sc
+                if not GAutoAdapter._dt.bad[k2] then
+                    table.insert(list, { mapid = b, gateposx = dts[1].x, gateposy = dts[1].y, tomapid = sc, gatetype = "mp", cands = dts,
+                        destName = np.short, menu = "các môn phái", mapname = GAutoAdapter.CITY_NAME[b],
+                        tomapname = (KLMapGraph and KLMapGraph.Scenes[sc]) or tostring(sc), label = "Dich tram -> mon phai" })
+                end
+            end
+        end
+    end
+    if useXP then
+        -- Xa phu: đặt cuối (tốn tiền), chỉ cho map đích đã biết (đọc hội thoại hoặc điền tay)
+        local names = (KLMapGraph and KLMapGraph.Scenes) or {}
+        for a, xp in pairs(GAutoAdapter.XA_PHU) do
+            for b, _ in pairs(GAutoAdapter.XaPhuDest(a)) do
+                local k = "xp" .. a .. ">" .. b
+                if a ~= b and not GAutoAdapter._dt.bad[k] then
+                    table.insert(list, { mapid = a, gateposx = xp.x, gateposy = xp.y, tomapid = b, gatetype = "xp", cands = { xp },
+                        destName = names[b] or tostring(b),
+                        mapname = GAutoAdapter.CITY_NAME[a], tomapname = names[b] or tostring(b), label = "Xa phu" })
+                end
+            end
+        end
+    end
     if GAutoSpecs and GAutoSpecs.AutoPaths then
         local known = (useKL and KLMapGraph.Known) or {}
         for _, e in ipairs(GAutoSpecs.AutoPaths) do
-            if e.gatetype == "npc" or not known[e.mapid] then table.insert(list, e) end
+            -- Cổng NPC của dữ liệu GAuto (TLBB) ở 3 thành chính sai với Kiếm Long (log 22:41: xa phu (318,224) Tô Châu
+            -- không có) => bỏ khi dùng sơ đồ Kiếm Long; 3 thành đã có dịch trạm
+            local tlbbCityNpc = useKL and e.gatetype == "npc" and GAutoAdapter.DICH_TRAM[e.mapid]
+            if not tlbbCityNpc and (e.gatetype == "npc" or not known[e.mapid]) then table.insert(list, e) end
         end
     end
     GAutoAdapter._edgeCache = { key = key, list = list }
@@ -200,6 +403,12 @@ local function Detour(px, py, tx, ty, n)
     local dx, dy = tx - px, ty - py
     local len = math.sqrt(dx * dx + dy * dy)
     if len < 0.5 then return tx, ty end
+    -- Lần 1: đi từng đoạn 15 ô thẳng về đích (06/12 log: Thiên Sơn (150,200) -> (90,120) đứng yên, đường tìm của game
+    -- có thể không tìm được đích xa); lần 2-3: lệch trái/phải
+    if n == 1 then
+        if len <= 15 then return tx, ty end
+        return px + dx / len * 15, py + dy / len * 15
+    end
     local side = (math.mod(n, 2) == 0) and 1 or -1
     return px + dx / len * 4 - dy / len * 6 * side, py + dy / len * 4 + dx / len * 6 * side
 end
@@ -213,6 +422,7 @@ local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
 --- thì nhờ auto-path liên map của game (iAuto AutoRunToTargetEx(x,y,scene)). Mỗi lần kẹt ghi log.
 function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     nowMs = tonumber(nowMs) or 0
+    GAutoAdapter._now = nowMs
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
     if type(AutoRunToTarget) ~= "function" then return false, "NO_AUTORUN_API" end
@@ -234,12 +444,53 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
         local stuck = TrackStuck(p, destKey, nowMs)
         if stuck then
             GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d -> dich (%d,%d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount))
-            if mv.stuckCount == 2 or mv.stuckCount == 3 then
-                local ax, ay = Detour(p.X, p.Y, nx, ny, mv.stuckCount)
-                mv.lastCmd = nowMs
-                pcall(AutoRunToTarget, ax, ay, destScene)
-                return true, "DI_VONG"
+            -- 06/12 23:00 log: thành bang 295 kẹt ở (166,91) -> (100,55) 74 lần, đi vòng lần 1-3 cũng đứng yên =>
+            -- lệnh không có tác dụng chứ không phải vướng địa hình. Thành bang (map phụ bản) có thể không nằm trong dữ
+            -- liệu tìm đường liên map của game, nên gọi AutoRunToTarget(x, y, scene) thì game bỏ qua. Nay xoay vòng
+            -- 6 cách: (1) AutoRunToTarget 2 tham số (cùng map), (2) đoạn 15 ô 2 tham số, (3) đoạn 15 ô có scene,
+            -- (4) chữ L qua (đích x, đang y), (5) chữ L qua (đang x, đích y), (6) lùi 10 ô rồi đi lại. Ghi kết quả gọi.
+            -- Tự học hệ số toạ độ của map (06/12 23:03: thành bang đứng đúng NPC mà vị trí đọc = đích x 1.66): kẹt lần 2+
+            -- mà vị trí/đích cùng một tỉ lệ (lệch < 3%) trong khoảng 1.15-3 hoặc 0.33-0.87 => nhân vào hệ số scene.
+            if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale then
+                local rx, ry = p.X / nx, p.Y / ny
+                local avg = (rx + ry) / 2
+                if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 3) or (avg > 0.33 and avg < 0.87)) then
+                    local f = KL3DUI.SceneScale(p.SceneID) * avg
+                    KL3DUI.SCENE_SCALE[p.SceneID] = f
+                    GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
+                        p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
+                    mv.stuckCount = 0
+                    return true, "HOC_TOA_DO"
+                end
             end
+            local k = math.mod(mv.stuckCount - 1, 6) + 1
+            local ax, ay, withScene = nx, ny, false
+            if k == 2 or k == 3 then ax, ay = Detour(p.X, p.Y, nx, ny, 1) withScene = (k == 3)
+            elseif k == 4 then ax, ay = nx, p.Y
+            elseif k == 5 then ax, ay = p.X, ny
+            elseif k == 6 then
+                local dx, dy = nx - p.X, ny - p.Y
+                local len = math.sqrt(dx * dx + dy * dy)
+                if len > 0.5 then ax, ay = p.X - dx / len * 10, p.Y - dy / len * 10 end
+            end
+            mv.lastCmd = nowMs
+            local okc, err
+            if withScene then okc, err = pcall(AutoRunToTarget, ax, ay, destScene)
+            else okc, err = pcall(AutoRunToTarget, ax, ay) end
+            local dlg = KL3DUI and KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen()
+            GAutoAdapter.Log(string.format("  thu cach %d: AutoRunToTarget(%d,%d%s) => %s%s", k, math.floor(ax), math.floor(ay),
+                withScene and ("," .. destScene) or "", okc and "ok" or ("loi " .. tostring(err)), dlg and " (hop hoi thoai dang mo)" or ""))
+            if dlg and KL3DUI.NpcClose and mv.stuckCount >= 2 then pcall(KL3DUI.NpcClose) end
+            mv.sameMap2 = (k == 1) and destKey or mv.sameMap2
+            return true, "DI_VONG"
+        end
+        -- đã từng thấy AutoRunToTarget 2 tham số giúp đi được ở map này => giữ cách đó cho đích này
+        if mv.sameMap2 == destKey then
+            if not (mv.lastCmd and nowMs >= mv.lastCmd and (nowMs - mv.lastCmd) < 3000) then
+                mv.lastCmd = nowMs
+                pcall(AutoRunToTarget, nx, ny)
+            end
+            return true, "MOVING"
         end
         IssueRun(nx, ny, destScene, nowMs, stuck)
         return true, stuck and "STUCK" or "MOVING"
@@ -257,10 +508,38 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
         mv.lastScene = p.SceneID
         mv.expectScene = nil
         mv.hopKey = nil
+        GAutoAdapter.OnSceneChanged(p.SceneID)
     end
-    -- Khác bản đồ: lên ngựa trước (iAuto), rồi đi theo cổng trong auto_paths (BFS)
-    if RideFirst(rideDist > 0, nowMs) then return true, "LEN_NGUA" end
+    -- Module đặt móc rời map đặc biệt (Q bang: đang ở thành bang thì ra qua NPC trước, sơ đồ không có thành bang)
+    if type(GAutoAdapter.LeaveScene) == "function" then
+        local okL, sL = pcall(GAutoAdapter.LeaveScene, p, destScene, nowMs)
+        if okL and sL then return true, sL end
+        if not okL then GAutoAdapter.Log("LeaveScene loi: " .. tostring(sL)) end
+    end
     local path = GAutoAdapter.FindPathBetweenMaps(p.SceneID, destScene)
+    -- Phù dịch chuyển hợp đích: dùng trước khi gọi ngựa / đi bộ
+    local phu = GAutoAdapter.TryPhu(p, destScene, path, nowMs)
+    if phu then return true, phu end
+    -- Xa phu (tuỳ chọn): đang ở thành chính, đường còn xa (>= 3 bước) mà chưa biết xa phu thành này đi đâu => đọc 1 lần
+    if GAutoAdapter.Config.UseXaPhu and GAutoAdapter.DichTramAllowed() and GAutoAdapter.XA_PHU[p.SceneID]
+       and not GAutoAdapter._xp.learned[p.SceneID] and (not path or table.getn(path) >= 3) then
+        local xs = GAutoAdapter.LearnXaPhu(p, nowMs)
+        if xs then return true, xs end
+        path = GAutoAdapter.FindPathBetweenMaps(p.SceneID, destScene)
+    end
+    -- Đang thử đường của game (lộ trình Auto kẹt trước đó, cùng map)
+    local gr = GAutoAdapter.GameRouteStep(p, nx, ny, destScene, destKey, nowMs)
+    if gr then return true, gr end
+    -- Khác bản đồ: lên ngựa trước (iAuto), rồi đi theo cổng trong auto_paths (BFS)
+    -- Không gọi ngựa khi đang nói chuyện với NPC, hoặc sắp qua NPC dịch chuyển (log 22:36: xuống ngựa để nói với
+    -- Lý Thừa Phong rồi MoveTo lại gọi ngựa ngay => hội thoại không mở được)
+    local nearNpcHop = false
+    if path and path[1] and path[1].cands and path[1].cands[1] then
+        local c0 = path[1].cands[GAutoAdapter._dt.ci or 1] or path[1].cands[1]
+        if GAutoAdapter.Distance(p.X, p.Y, c0.x, c0.y) <= 12 then nearNpcHop = true end
+    end
+    local talking = KL3DUI and KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen()
+    if not nearNpcHop and not talking and RideFirst(rideDist > 0, nowMs) then return true, "LEN_NGUA" end
     if not path or table.getn(path) == 0 then
         -- Sơ đồ Tiên nhân chỉ lộ không có đường: đứng yên, báo lý do (không chạy linh tinh)
         if GAutoAdapter.Config.UseKLGraph and KLMapGraph then
@@ -268,6 +547,8 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
                 mv.noPathKey = rkNoPath(p.SceneID, destScene)
                 GAutoAdapter.Log(string.format("Khong co duong tu map %s toi map %d trong so do (cong + NPC da biet). Dung.", tostring(p.SceneID), destScene))
             end
+            local g0 = GAutoAdapter.GameRouteStart(p, destKey, nx, ny, destScene, nowMs, "khong co duong trong so do")
+            if g0 then return true, g0 end
             return false, "KET_LO_TRINH_KHONG_CO_DUONG"
         end
         -- Không có trong dữ liệu: nhờ auto-run của game tự tìm đường liên map
@@ -283,14 +564,23 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
         mv.routeKey = rk
         local parts = {}
         for _, e in ipairs(path) do table.insert(parts, tostring(e.mapid) .. "(" .. tostring(e.gateposx) .. "," .. tostring(e.gateposy) .. ")->" .. tostring(e.tomapid)) end
-        GAutoAdapter.Log("Lo trinh (" .. ((hop.gatetype == "kl") and "so do Tien nhan chi lo" or "du lieu GAuto") .. "): " .. table.concat(parts, " | "))
+        GAutoAdapter.Log("Lo trinh (" .. ((hop.gatetype ~= "npc" and hop.gatetype ~= nil and hop.gatetype ~= "") and "so do Tien nhan chi lo + dich tram" or "du lieu GAuto") .. "): " .. table.concat(parts, " | "))
     end
     local hk = p.SceneID .. ">" .. tostring(hop.tomapid)
     if mv.hopKey ~= hk then
         mv.hopKey = hk
         mv.expectScene = hop.tomapid
-        GAutoAdapter.Log(string.format("Di map: %s -> %s qua cong (%d,%d)%s", tostring(hop.mapname or p.SceneID), tostring(hop.tomapname or hop.tomapid),
-            math.floor(gx), math.floor(gy), hop.gatetype == "npc" and " [NPC]" or ""))
+        GAutoAdapter.Log(string.format("Di map: %s -> %s qua cong (%d,%d)%s", GN(tostring(hop.mapname or p.SceneID)), GN(tostring(hop.tomapname or hop.tomapid)),
+            math.floor(gx), math.floor(gy), (hop.gatetype == "npc" and " [NPC]") or (hop.gatetype == "dt" and " [DICH TRAM]") or ""))
+    end
+    if hop.gatetype == "dt" or hop.gatetype == "xp" or hop.gatetype == "mp" then
+        local dts = GAutoAdapter.UseDichTram(hop, p, nowMs)
+        -- log mỗi khi bước dịch trạm đổi (bước này chạy trong hàng đợi Q bang nên trạng thái không lên log Q bang)
+        if dts ~= GAutoAdapter._dt.lastSt then
+            GAutoAdapter._dt.lastSt = dts
+            GAutoAdapter.Log("Dich tram " .. tostring(hop.gatetype) .. hop.mapid .. ">" .. hop.tomapid .. ": " .. tostring(dts))
+        end
+        return true, dts
     end
     local stuck = TrackStuck(p, "gate:" .. destKey, nowMs)
     if GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= GAutoAdapter.Config.GateTolerance then
@@ -301,12 +591,15 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
         if hop.gatetype == "kl" and mv.stuckCount < 4 then
             IssueRun(gx, gy, p.SceneID, nowMs, stuck)
         end
-        if mv.stuckCount >= 4 then return true, "KET_LO_TRINH" end
+        if mv.stuckCount >= 4 then
+            local g1 = GAutoAdapter.GameRouteStart(p, destKey, nx, ny, destScene, nowMs, "ket o cong")
+            return true, g1 or "KET_LO_TRINH"
+        end
         return true, "GATE"
     end
     if stuck then
         GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d tren duong toi cong (%d,%d) -> map %s, lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(gx), math.floor(gy), tostring(hop.tomapid), mv.stuckCount))
-        if mv.stuckCount == 2 or mv.stuckCount == 3 then
+        if mv.stuckCount >= 1 and mv.stuckCount <= 3 then
             local ax, ay = Detour(p.X, p.Y, gx, gy, mv.stuckCount)
             mv.lastCmd = nowMs
             pcall(AutoRunToTarget, ax, ay, p.SceneID)
@@ -316,11 +609,366 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     if mv.stuckCount >= 4 then
         -- 05/12 11:36 Sandy "chạy maps linh tinh": KHÔNG nhờ auto-path game nữa (không chắc đích). Báo kẹt lộ trình
         -- để module dừng và hỏi đường đúng; vẫn chạy lại tới cổng nếu module không dừng.
+        local g2 = GAutoAdapter.GameRouteStart(p, destKey, nx, ny, destScene, nowMs, "ket tren duong toi cong")
+        if g2 then return true, g2 end
         IssueRun(gx, gy, p.SceneID, nowMs, stuck)
         return true, "KET_LO_TRINH"
     end
     IssueRun(gx, gy, p.SceneID, nowMs, stuck)
     return true, stuck and "STUCK" or "MOVING"
+end
+
+-- ---------------------------------------------------------------------------
+-- Dịch trạm (cạnh "dt"): chạy tới ông chủ dịch trạm, xuống ngựa, nói chuyện, bấm dòng có tên thành đích
+-- (có thể qua 1 menu con "dịch trạm / đi xe..."), bấm xác nhận, chờ đổi map. Hội thoại bằng hàm game
+-- (Player:TalkToNpc qua KL3DUI.NpcTalk, QuestFrameOptionClicked) - chưa dò hàm C++ CGEventRequest trong Core.
+-- ---------------------------------------------------------------------------
+local DT_MENU_KEYS = { "dịch trạm", "xa phu", "thuê xe", "đi xe", "ngồi xe", "vận chuyển", "truyền tống", "dịch chuyển", "đi đến" }
+local DT_NEVER_KEYS = { "thiết tượng", "cửu châu", "môn phái", "rời khỏi", "hủy", "thôi", "kết thúc" }
+local function DtLow(s) return (KL3DUI and KL3DUI.GL) and KL3DUI.GL(s or "") or string.lower(s or "") end
+local function DtHas(low, list)
+    local kl = (KL3DUI and KL3DUI.K) and KL3DUI.K(list) or list
+    for _, w in ipairs(kl) do
+        if w ~= "" and string.find(low, w, 1, true) then return true end
+    end
+    return false
+end
+local function DtLogOptions(tag)
+    local t = {}
+    for _, o in ipairs(KL3DUI.NpcOptions()) do table.insert(t, tostring(o.i) .. ":" .. tostring(o.script) .. "/" .. tostring(o.opt) .. ":" .. tostring(o.text)) end
+    GAutoAdapter.Log(tag .. " - cac dong: " .. table.concat(t, " | "))
+end
+-- Bỏ ông đang thử, sang ông kế; hết ông thì bỏ hẳn cạnh này (tìm lại đường qua cổng)
+local function DtNext(D, why)
+    GAutoAdapter.Log("Dich tram/xa phu " .. D.key .. ": ong " .. tostring(D.ci) .. " khong duoc (" .. why .. "), thu ong khac.")
+    if KL3DUI.NpcDialogOpen() then KL3DUI.NpcClose() end
+    D.tried[D.ci] = true
+    D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.talkAt = nil
+end
+
+-- Cạnh "dt" (dịch trạm) và "xp" (xa phu): hop.cands = các NPC thử lần lượt, hop.destName = tên map đích trên dòng.
+function GAutoAdapter.UseDichTram(hop, p, nowMs)
+    local D = GAutoAdapter._dt
+    local ui = KL3DUI
+    if not (ui and ui.NpcFind and ui.NpcTalk and ui.NpcOptions and ui.NpcClick) then return "DT_KHONG_CO_API" end
+    local key = tostring(hop.gatetype) .. hop.mapid .. ">" .. hop.tomapid
+    if D.key ~= key or not D.since or nowMs < D.since or nowMs - D.since > 180000 then
+        D.key = key D.since = nowMs D.tried = {} D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.fails = 0 D.talks = 0
+    end
+    local cands = hop.cands or GAutoAdapter.DICH_TRAM[hop.mapid] or {}
+    if not D.ci then
+        local best, bd = nil, 1e9
+        for i, c in ipairs(cands) do
+            local d = GAutoAdapter.Distance(p.X, p.Y, c.x, c.y)
+            if not D.tried[i] and d < bd then best, bd = i, d end
+        end
+        D.ci = best
+        if not D.ci then
+            D.bad[key] = true D.ver = D.ver + 1 D.key = nil
+            GAutoAdapter._edgeCache = nil
+            GAutoAdapter.Log("Dich tram/xa phu " .. key .. ": khong dua di duoc => bo duong nay, di cong.")
+            return "DT_BO"
+        end
+    end
+    local c = cands[D.ci]
+    local mv = GAutoAdapter._mv
+    -- Log 22:40-22:42: hộp của Lý Thừa Phong CÓ mở (Sandy thấy) nhưng NpcDialogOpen() (xem khung Quest_Env) trả false,
+    -- Auto nói lại lần nữa => hộp đóng. Nay: vừa nói (<= 8 s) mà danh sách dòng của game đã có dòng => coi như đang mở.
+    local open = ui.NpcDialogOpen()
+    if not open and D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000 and ui.NpcDialogCount() > 0 then
+        open = true
+        if not D.loggedVis then
+            D.loggedVis = true
+            GAutoAdapter.Log("Dich tram: hop hoi thoai mo nhung khung Quest_Env bao an (so dong " .. tostring(ui.NpcDialogCount()) .. ") - van doc dong.")
+        end
+    end
+    if not open then
+        if D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000 and not D.clickAt then
+            return "DT_CHO_MO_HOI_THOAI"   -- đã nói: chờ server mở hộp, KHÔNG nói lại (nói lại làm đóng hộp)
+        end
+        if D.clickAt then
+            -- đã bấm dòng đi: chờ đổi map (OnSceneChanged ghi nhận), bấm xác nhận nếu có hộp
+            if nowMs - D.clickAt < 10000 then
+                if nowMs - D.clickAt > 800 and type(DoConfirm) == "function" then pcall(DoConfirm) end
+                return "DT_CHO_DOI_MAP"
+            end
+            D.clickAt = nil
+            D.fails = (D.fails or 0) + 1
+            if D.fails >= 2 then D.fails = 0 DtNext(D, "bam roi ma khong doi map (thieu tien? dang chien dau?)") end
+            return "DT_THU_LAI"
+        end
+        local d = GAutoAdapter.Distance(p.X, p.Y, c.x, c.y)
+        if d > 3 then
+            local stuck = TrackStuck(p, "dt:" .. key .. ":" .. D.ci, nowMs)
+            if stuck then
+                GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d tren duong toi %s (%d,%d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, GN(c.name), c.x, c.y, mv.stuckCount))
+                if mv.stuckCount >= 4 then DtNext(D, "ket duong") return "DT_KET" end
+                if mv.stuckCount >= 1 and mv.stuckCount <= 3 then
+                    local ax, ay = Detour(p.X, p.Y, c.x, c.y, mv.stuckCount)
+                    mv.lastCmd = nowMs
+                    pcall(AutoRunToTarget, ax, ay, p.SceneID)
+                    return "DT_DI_VONG"
+                end
+            end
+            local rd = tonumber(GAutoAdapter.Config.RideDist) or 0
+            if RideFirst(rd > 0 and d > rd, nowMs) then return "LEN_NGUA" end
+            IssueRun(c.x, c.y, p.SceneID, nowMs, stuck)
+            return "DT_DI"
+        end
+        -- Sandy 06/12 22:36: nói với NPC dịch chuyển KHÔNG cần xuống ngựa
+        local npc = ui.NpcFind(ui.ToGame(c.name), c.x, c.y, 10)
+        if not npc then DtNext(D, "khong thay NPC " .. GN(c.name)) return "DT_KHONG_THAY_NPC" end
+        D.at = nil
+        local _, why = ui.NpcTalk(npc, nowMs, "dt")
+        if why == "OK" then
+            D.talkAt = nowMs
+            D.talks = (D.talks or 0) + 1
+            if D.talks > 4 then
+                D.talks = 0
+                DtNext(D, "noi chuyen 4 lan khong mo duoc hoi thoai (sid " .. tostring(npc.sid) .. ")")
+                return "DT_KHONG_MO_DUOC"
+            end
+        end
+        return "DT_MO_" .. tostring(why)
+    end
+    -- Hội thoại đang mở: chờ 0,8 s cho đủ dòng
+    if not D.at then D.at = nowMs return "DT_CHO_HOI_THOAI" end
+    if nowMs - D.at < 800 then return "DT_CHO_HOI_THOAI" end
+    local want = DtLow(ui.ToGame(hop.destName or GAutoAdapter.CITY_NAME[hop.tomapid] or ""))
+    local opts = ui.NpcOptions()
+    -- Dòng có tên map đích, ngắn nhất ("Thành Thị - Tô Châu" chứ không phải "... - Tô Châu - Thiết Tượng Phô")
+    local pick = nil
+    for _, o in ipairs(opts) do
+        local low = DtLow(o.text)
+        if want ~= "" and string.find(low, want, 1, true) and not DtHas(low, DT_NEVER_KEYS) then
+            if not pick or string.len(o.text) < string.len(pick.text) then pick = o end
+        end
+    end
+    if pick then
+        ui.NpcClick(pick.i, pick.script, pick.opt)
+        D.clicks = (D.clicks or 0) + 1
+        D.at = nowMs D.clickAt = nowMs D.talkAt = nil
+        D.pending = { key = key, ci = D.ci, to = hop.tomapid }
+        GAutoAdapter.Log("Dich tram/xa phu " .. key .. ": bam dong '" .. tostring(pick.text) .. "' (" .. GN(c.name) .. ")")
+        if D.clicks > 3 then D.clicks = 0 DtNext(D, "bam dong dich nhieu lan") end
+        return "DT_BAM"
+    end
+    -- Cạnh có menu riêng (thành -> môn phái: "Đi đến các môn phái") bấm menu đó trước
+    if hop.menu and (D.menu or 0) < 2 then
+        local mk = DtLow(ui.ToGame(hop.menu))
+        for _, o in ipairs(opts) do
+            if string.find(DtLow(o.text), mk, 1, true) then
+                ui.NpcClick(o.i, o.script, o.opt)
+                D.menu = (D.menu or 0) + 1
+                D.at = nowMs
+                GAutoAdapter.Log("Dich tram " .. key .. ": mo menu '" .. tostring(o.text) .. "'")
+                return "DT_MO_MENU"
+            end
+        end
+    end
+    if (D.menu or 0) < 2 then
+        for _, o in ipairs(opts) do
+            local low = DtLow(o.text)
+            if DtHas(low, DT_MENU_KEYS) and not DtHas(low, DT_NEVER_KEYS) then
+                ui.NpcClick(o.i, o.script, o.opt)
+                D.menu = (D.menu or 0) + 1
+                D.at = nowMs
+                GAutoAdapter.Log("Dich tram/xa phu " .. key .. ": mo menu '" .. tostring(o.text) .. "'")
+                return "DT_MO_MENU"
+            end
+        end
+    end
+    DtLogOptions("Dich tram/xa phu " .. key .. " " .. GN(c.name) .. " khong co dong di " .. tostring(hop.destName))
+    DtNext(D, "khong co dong map dich")
+    return "DT_SAI_NPC"
+end
+
+-- Map đích của xa phu thành `city`: điền tay (XA_PHU_DEST) + đã đọc từ hội thoại
+function GAutoAdapter.XaPhuDest(city)
+    local out = {}
+    for b, v in pairs(GAutoAdapter.XA_PHU_DEST[city] or {}) do if v then out[b] = true end end
+    for b, v in pairs(GAutoAdapter._xp.learned[city] or {}) do if v then out[b] = true end end
+    return out
+end
+
+--- Đọc hội thoại xa phu ở thành đang đứng (1 lần mỗi thành mỗi lần nạp): dòng nào có tên map trong KLMapGraph.Scenes
+--- thì ghi là map xa phu đi được. Trả trạng thái khi đang làm, nil khi xong / không cần.
+function GAutoAdapter.LearnXaPhu(p, nowMs)
+    local X = GAutoAdapter._xp
+    local city = p.SceneID
+    local xp = GAutoAdapter.XA_PHU[city]
+    if not xp or X.learned[city] then return nil end
+    local ui = KL3DUI
+    if not (ui and ui.NpcFind and ui.NpcOptions) then X.learned[city] = {} return nil end
+    X.tries = X.tries or {}
+    if (X.tries[city] or 0) >= 3 then X.learned[city] = {} return nil end
+    if not ui.NpcDialogOpen() then
+        local d = GAutoAdapter.Distance(p.X, p.Y, xp.x, xp.y)
+        if d > 3 then
+            IssueRun(xp.x, xp.y, city, nowMs, false)
+            return "XP_DI_DOC_XA_PHU"
+        end
+        local npc = ui.NpcFind(ui.ToGame(xp.name), xp.x, xp.y, 10)
+        if not npc then X.tries[city] = 3 return "XP_KHONG_THAY" end
+        X.at = nil
+        X.tries[city] = (X.tries[city] or 0) + 1
+        ui.NpcTalk(npc, nowMs, "xp")
+        return "XP_MO"
+    end
+    if not X.at then X.at = nowMs return "XP_CHO" end
+    if nowMs - X.at < 800 then return "XP_CHO" end
+    local got = {}
+    local names = (KLMapGraph and KLMapGraph.Scenes) or {}
+    local txt = {}
+    for _, o in ipairs(ui.NpcOptions()) do
+        local low = DtLow(o.text)
+        table.insert(txt, tostring(o.text))
+        for sc, nm in pairs(names) do
+            local w = DtLow(ui.ToGame(nm))
+            if sc ~= city and w ~= "" and string.find(low, w, 1, true) then got[sc] = true end
+        end
+    end
+    X.learned[city] = got
+    X.ver = (X.ver or 0) + 1
+    GAutoAdapter._edgeCache = nil
+    local list = {}
+    for sc, _ in pairs(got) do table.insert(list, tostring(sc)) end
+    GAutoAdapter.Log("Xa phu " .. GN(xp.name) .. " (map " .. city .. "): di duoc map " .. table.concat(list, ",") .. " | cac dong: " .. table.concat(txt, " | "))
+    ui.NpcClose()
+    return "XP_DA_DOC"
+end
+
+-- ---------------------------------------------------------------------------
+-- Dự phòng: lộ trình của Auto kẹt / không có đường => thử đường của game (Sandy 06/12: "nếu di chuyển làm Q không
+-- được thì tham khảo lộ trình kia, vẫn ưu tiên lộ trình của auto"). Gọi AutoRunToTarget(x, y, scene) của game
+-- (giống bấm toạ độ Q). Đổi map là quay lại lộ trình Auto. Đứng yên 3 lần (~13 s) hoặc quá 5 phút cùng map => thôi,
+-- báo KET_LO_TRINH; cặp (map, đích) đó không thử lại tới khi nạp lại.
+-- ---------------------------------------------------------------------------
+GAutoAdapter._gr = { failed = {} }
+function GAutoAdapter.GameRouteStart(p, destKey, nx, ny, destScene, nowMs, why)
+    if not GAutoAdapter.Config.GameRouteFallback or type(AutoRunToTarget) ~= "function" then return nil end
+    local G = GAutoAdapter._gr
+    local fk = p.SceneID .. ">" .. destKey
+    if G.failed[fk] then return nil end
+    G.cur = { key = destKey, scene = p.SceneID, since = nowMs, fk = fk }
+    GAutoAdapter.Log(string.format("Lo trinh Auto %s tai map %d -> thu duong cua game toi (%d,%d) map %d", why, p.SceneID, math.floor(nx), math.floor(ny), destScene))
+    GAutoAdapter._mv.lastCmd = nil
+    IssueRun(nx, ny, destScene, nowMs, true)
+    return "DUONG_GAME"
+end
+function GAutoAdapter.GameRouteStep(p, nx, ny, destScene, destKey, nowMs)
+    local G = GAutoAdapter._gr
+    local c = G.cur
+    if not c then return nil end
+    if c.key ~= destKey or c.scene ~= p.SceneID then G.cur = nil return nil end
+    local stuck = TrackStuck(p, "game:" .. destKey, nowMs)
+    local mv = GAutoAdapter._mv
+    if (stuck and mv.stuckCount >= 3) or nowMs < c.since or nowMs - c.since > 300000 then
+        G.failed[c.fk] = true
+        G.cur = nil
+        GAutoAdapter.Log("Duong cua game cung khong di duoc tai map " .. tostring(p.SceneID) .. ".")
+        return "KET_LO_TRINH"
+    end
+    IssueRun(nx, ny, destScene, nowMs, stuck)
+    return "DUONG_GAME"
+end
+
+-- Gọi khi đổi map trong MoveTo: ghi nhận dịch trạm / phù vừa dùng có đưa đúng chỗ không
+function GAutoAdapter.OnSceneChanged(scene)
+    GAutoAdapter._gr.cur = nil   -- sang map mới: quay lại lộ trình của Auto
+    local D = GAutoAdapter._dt
+    if D.pending then
+        if D.pending.to == scene then
+            D.good[D.pending.key] = D.pending.ci
+            D.ver = D.ver + 1
+            GAutoAdapter._edgeCache = nil
+            GAutoAdapter.Log("Dich tram " .. D.pending.key .. " OK (ong so " .. tostring(D.pending.ci) .. ")")
+        end
+        D.pending = nil D.key = nil D.clickAt = nil
+    end
+    local P = GAutoAdapter._phu
+    if P.pending then
+        if P.pending.to ~= "BANG" and P.pending.to ~= scene then
+            GAutoAdapter.Log("Phu " .. GN(tostring(P.pending.name)) .. " dua toi map " .. tostring(scene) .. ", khong phai map " .. tostring(P.pending.to) .. " - xem lai bang PHU.")
+        end
+        P.pending = nil
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Phù dịch chuyển: trong túi có phù đưa tới map đích, hoặc tới 1 map mà từ đó đi tiếp ngắn hơn đường hiện tại
+-- ít nhất 2 bước, thì xuống ngựa và dùng (iAuto method_404). Đang thương nhân thì không dùng. "BANG" do module
+-- Q bang tự dùng (GAutoAdapter.UsePhuTo("BANG")). Phù dùng mà 12 s không đổi map thì bỏ phù đó 5 phút.
+-- ---------------------------------------------------------------------------
+local function PhuSlot(name)
+    local ui = KL3DUI
+    if not (ui and ui.BagMax and ui.BagAction and ui.ActionId and ui.BagItemName and ui.ToGame) then return nil end
+    local want = ui.ToGame(name)
+    for i = 0, ui.BagMax() - 1 do
+        local a = ui.BagAction(i)
+        if ui.ActionId(a) > 0 and ui.BagItemName(a, i) == want then return i, a end
+    end
+    return nil
+end
+
+function GAutoAdapter.UsePhu(entry, nowMs)
+    local P = GAutoAdapter._phu
+    if P.usingAt and nowMs >= P.usingAt and nowMs - P.usingAt < 12000 then return "PHU_CHO_DOI_MAP" end
+    if P.usingAt and P.pending then
+        P.fail[P.pending.name] = nowMs
+        GAutoAdapter.Log("Phu " .. GN(tostring(P.pending.name)) .. ": dung 12 s ma khong doi map - bo 5 phut.")
+        P.pending = nil P.usingAt = nil
+        return nil
+    end
+    local slot, act = PhuSlot(entry.name)
+    if not slot then return nil end
+    if KL3DUI.IsMounted and KL3DUI.IsMounted() and GAutoAdapter.Ride then
+        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "PHU_XUONG_NGUA" end
+    end
+    KL3DUI.ActivateBagItem(act, slot)
+    P.usingAt = nowMs
+    P.pending = { name = entry.name, to = entry.to }
+    GAutoAdapter.Log("Dung phu: " .. GN(tostring(entry.name)) .. " -> map " .. tostring(entry.to))
+    return "PHU_DUNG"
+end
+
+local function PhuUsable(e, nowMs)
+    local f = GAutoAdapter._phu.fail[e.name]
+    return not (f and nowMs >= f and nowMs - f < 300000)
+end
+
+function GAutoAdapter.UsePhuTo(to, nowMs)
+    if not GAutoAdapter.Config.UsePhu or GAutoAdapter.IsTrader() then return nil end
+    local P = GAutoAdapter._phu
+    if P.pending and P.usingAt then return GAutoAdapter.UsePhu({ name = P.pending.name, to = P.pending.to }, nowMs) end
+    for _, e in ipairs(GAutoAdapter.PHU) do
+        if e.to == to and PhuUsable(e, nowMs) then
+            local r = GAutoAdapter.UsePhu(e, nowMs)
+            if r then return r end
+        end
+    end
+    return nil
+end
+
+function GAutoAdapter.TryPhu(p, destScene, path, nowMs)
+    if not GAutoAdapter.Config.UsePhu or table.getn(GAutoAdapter.PHU) == 0 then return nil end
+    if GAutoAdapter.IsTrader() then return nil end
+    local P = GAutoAdapter._phu
+    if P.pending and P.usingAt then return GAutoAdapter.UsePhu({ name = P.pending.name, to = P.pending.to }, nowMs) end
+    local cur = path and table.getn(path) or 99
+    if cur <= 1 then return nil end
+    local best, bestHops = nil, cur - 1   -- phải ngắn hơn ít nhất 2 bước (dùng phù tính 1 bước)
+    for _, e in ipairs(GAutoAdapter.PHU) do
+        if type(e.to) == "number" and e.to ~= p.SceneID and PhuUsable(e, nowMs) and PhuSlot(e.name) then
+            local rest = GAutoAdapter.FindPathBetweenMaps(e.to, destScene)
+            if rest then
+                local h = 1 + table.getn(rest)
+                if h < bestHops then best, bestHops = e, h end
+            end
+        end
+    end
+    if not best then return nil end
+    return GAutoAdapter.UsePhu(best, nowMs)
 end
 
 -- Cổng NPC (vào thành bang...): mở hội thoại NPC đứng ở cổng bằng hàm của game, rồi bấm dòng thứ
@@ -388,27 +1036,41 @@ function GAutoAdapter.Ride(want, nowMs)
         if R.castWant then
             R.fails = R.fails + 1
             if R.fails >= 2 then
+                -- 06/12: hay hỏng ngay sau khi đánh quái (quái còn đánh / auto đánh chưa dừng) => chỉ đi bộ 30 s rồi thử lại
                 R.fails = 0
-                R.failUntil = nowMs + 120000
-                GAutoAdapter.Log("Ngua: goi thu cuoi khong duoc 2 lan (bi ngat / cho nay cam cuoi / chua co thu cuoi) - di bo 2 phut.")
+                R.failUntil = nowMs + 30000
+                GAutoAdapter.Log("Ngua: goi thu cuoi khong duoc 2 lan (bi ngat / dang chien dau / cho nay cam cuoi) - di bo 30 giay.")
             end
         end
         return "READY"
     end
     if m == want then return "READY" end
     if want then
-        if R.failUntil ~= 0 and nowMs >= R.failUntil - 120000 and nowMs < R.failUntil then return "READY" end
+        if R.failUntil ~= 0 and nowMs < R.failUntil and nowMs >= R.failUntil - 120000 then return "READY" end
+        -- còn auto đánh (vừa đánh xong) thì tắt trước, không thì gọi ngựa bị ngắt
+        if KL3DUI.SetAutoTrain then KL3DUI.SetAutoTrain(false) end
         local act = -1
         if type(KL3D_ActionState) == "function" then pcall(function() act = tonumber(KL3D_ActionState()) or -1 end) end
         if act == 8 or act == 5 then return "READY" end
     end
     local ok, why = ui.ToggleMount()
+    if not ok and not want then
+        -- không có nút kỹ năng thú cưỡi: gỡ buff cưỡi
+        local g = GAutoAdapter.DispelRide()
+        if string.sub(g, 1, 8) == "GO_BUFF_" and g ~= "GO_BUFF_LOI" then
+            if R.lastWhy ~= g then R.lastWhy = g GAutoAdapter.Log("Xuong ngua bang go buff cuoi: " .. g) end
+            R.castWant, R.castAt = false, nowMs
+            R.castUntil = nowMs + 1500
+            return "CASTING"
+        end
+        why = tostring(why) .. "/" .. g
+    end
     if not ok then
         if why ~= R.lastWhy then
             R.lastWhy = why
-            GAutoAdapter.Log((want and "Len ngua" or "Xuong ngua") .. " => loi: khong bam duoc ky nang thu cuoi (" .. tostring(why) .. ") - di bo 2 phut.")
+            GAutoAdapter.Log((want and "Len ngua" or "Xuong ngua") .. " => loi: khong bam duoc ky nang thu cuoi (" .. tostring(why) .. ")" .. (want and " - di bo 30 giay." or " - van tiep tuc (noi chuyen / danh khi dang cuoi)."))
         end
-        if want then R.failUntil = nowMs + 120000 end
+        if want then R.failUntil = nowMs + 30000 end
         return "READY"
     end
     R.castWant, R.castAt = want, nowMs

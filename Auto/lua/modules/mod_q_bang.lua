@@ -23,7 +23,11 @@ if C.HuyQP600032 == nil then C.HuyQP600032 = false end     -- iAuto "Hủy Q Bin
 if C.HuyNguyenLieu == nil then C.HuyNguyenLieu = false end -- iAuto "Hủy Q Bang Nguyên Liệu"
 if C.TuMua == nil then C.TuMua = true end                  -- iAuto luôn tự mua (Thương hội / Hà Sinh Tài)
 C.CityScene = C.CityScene or -1  -- -1 = tự học khi vào thành
-ModQBang.QB_VER = "QB-2 theo iAuto (05/12)"
+if C.DichTram == nil then C.DichTram = true end  -- dùng dịch trạm Lạc Dương/Tô Châu/Đại Lý (tự tắt khi là thương nhân)
+if C.DungPhu == nil then C.DungPhu = true end    -- dùng phù dịch chuyển khi có (bảng GAutoAdapter.PHU)
+if C.XaPhu == nil then C.XaPhu = false end       -- dùng xa phu (map xa, tốn tiền) - Sandy 06/12 "thêm option"
+if C.DuongGame == nil then C.DuongGame = true end -- lộ trình Auto kẹt thì thử đường của game
+ModQBang.QB_VER = "QB-8 tra Q dung chung + log (06/12)"
 
 ModQBang.State = ModQBang.State or {}
 -- Nạp lại module (mở lại Auto): bỏ mốc 15 phút và thao tác dở của phiên trước
@@ -42,8 +46,8 @@ end
 -- Dữ liệu 8 chữ (iAuto): keys = tên Q để dò sổ và dòng hội thoại; ms = mã #{MS_CL_xx} ở một số server
 -- ---------------------------------------------------------------------------
 ModQBang.CHU = {
-    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1 },
-    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1 },
+    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
+    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
     { id = "KhuyechTruong", chu = "Trường", ten = "Khuếch Trương", keys = { "mở rộng", "khuếch trương", "khuyếch trương" }, ms = "MS_CL_33",  x = 148, y = 96, cont = 1 },
     { id = "ThuongNghiep",  chu = "Thương", ten = "Thương Nghiệp", keys = { "thương nghiệp", "nhiệm vụ chợ" },              ms = "MS_CL_26",  x = 46,  y = 91, cont = 1, npc = "Mộc Dịch", twice = true },
     { id = "CongTrinh",     chu = "Công",   ten = "Công Trình",    keys = { "công trình" },                                 ms = "MS_CL_01",  x = 66,  y = 55, cont = 0 },
@@ -56,12 +60,19 @@ local CHU_BY_ID = {}
 for _, c in ipairs(ModQBang.CHU) do CHU_BY_ID[c.id] = c end
 ModQBang.DEFAULT_ORDER = { "XayDung", "NghienCuu", "KhuyechTruong", "ThuongNghiep", "CongTrinh", "KyThuat", "PhatTrien", "QuocPhong" }
 
--- NPC vào thành bang ở 3 thành chính (iAuto: bản thường + bản phụ)
+-- NPC vào thành bang ở 3 thành chính. Kiếm Long = bộ toạ độ "máy chủ loại 2" của iAuto (Class106.cs:41819),
+-- khớp Tiên nhân chỉ lộ: Lạc Dương (140,95) Phạm Thuần Nhân "Quản lý bang hội", Tô Châu (224,184) Phạm Thuần Tuý,
+-- Đại Lý (182,118) Phạm Thuần Lễ. Toạ độ TLBB (237,236 / 322,264 / 179,121) để làm dự phòng.
+-- (06/12: bản trước đi toạ độ TLBB trước => tới chỗ không có NPC bang, nói nhầm NPC khác, kẹt mãi không vào thành.)
 ModQBang.GATE = {
-    [0] = { { x = 237, y = 236, name = "Phạm Thuần Nhân" }, { x = 140, y = 95, name = "Phạm Thuần Nhân" } },
-    [1] = { { x = 322, y = 264, name = "" },                { x = 224, y = 184, name = "Phạm Thuần Tuý" } },
-    [2] = { { x = 179, y = 121, name = "Phạm Thuần Lễ" },   { x = 182, y = 118, name = "Bang Hội" } },
+    [0] = { { x = 140, y = 95,  name = "Phạm Thuần Nhân" }, { x = 237, y = 236, name = "Phạm Thuần Nhân" } },
+    [1] = { { x = 224, y = 184, name = "Phạm Thuần Tuý" },  { x = 322, y = 264, name = "Phạm Thuần Tuý" } },
+    [2] = { { x = 182, y = 118, name = "Phạm Thuần Lễ" },   { x = 179, y = 121, name = "Phạm Thuần Lễ" } },
 }
+-- Thành chính gần nhất theo vùng (map ngoài 0/1/2): vùng Đại Lý 24..29 -> Đại Lý; vùng Tô Châu 4, 30..33 -> Tô Châu;
+-- còn lại -> Lạc Dương. (Theo sơ đồ Tiên nhân chỉ lộ: 1 Tô Châu -> 30 Tây Hồ -> 32 Võ Di -> 33 Mai Lĩnh.)
+ModQBang.HOME_OF = { [24] = 2, [25] = 2, [26] = 2, [27] = 2, [28] = 2, [29] = 2,
+                     [4] = 1, [30] = 1, [31] = 1, [32] = 1, [33] = 1 }
 -- Thương hội (dạng "Tìm"): iAuto (65,40) scene 224, NPC đứng trong 3 ô, dòng (181000, 4), lật 11 trang
 ModQBang.SHOP_TIM = { x = 65, y = 40, scene = 224, script = 181000, opt = 4, pages = 11 }
 ModQBang.HA_SINH_TAI = { x = 95, y = 152, scene = 0, name = "Hà Sinh Tài" }
@@ -119,6 +130,21 @@ local function ReadMissions()
             table.insert(out, { idx = i, name = tostring(name), memo = tostring(memo or ""), id = id, done = (v0 == 1), fail = (v0 == 2) })
         end
     end
+    -- 06/12 23:06 log: đứng ở Trịnh Vô Danh mà trạng thái là "NHAN" (không thấy Q Xây dựng trong sổ) => ghi sổ Q mỗi
+    -- khi thay đổi để biết tên/mã Q bang thật của Kiếm Long (và có đọc được sổ không).
+    local sig = {}
+    for _, m in ipairs(out) do
+        table.insert(sig, tostring(m.idx) .. ":" .. tostring(m.id) .. ":" .. (m.done and "XONG" or (m.fail and "HONG" or "-")) .. ":" .. m.name)
+    end
+    local n = table.getn(out)
+    local key = tostring(n) .. "#" .. table.concat(sig, " | ")
+    local st = ModQBang.State
+    if st.bookSig ~= key then
+        st.bookSig = key
+        if GAutoAdapter and GAutoAdapter.Log then
+            GAutoAdapter.Log("Q bang: so Q (Num=" .. tostring(n) .. ", doc duoc " .. table.getn(out) .. "): " .. table.concat(sig, " | "))
+        end
+    end
     return out
 end
 
@@ -163,11 +189,26 @@ end
 -- ---------------------------------------------------------------------------
 -- Thành bang
 -- ---------------------------------------------------------------------------
+ModQBang.CITY_SCENES = ModQBang.CITY_SCENES or { [295] = true }  -- thành bang đã biết (295 = Nhạn môn 4 của Sandy)
 local function InCity(scene)
     local st = ModQBang.State
     if (tonumber(C.CityScene) or -1) >= 0 then return scene == tonumber(C.CityScene) end
     if st.cityScene and scene == st.cityScene then return true end
+    -- 06/12 23:19: sau khi bật lại Auto, State mất cityScene => đang đứng trong thành bang 295 mà tưởng ở ngoài, đi
+    -- "về thành" và báo NO_PATH. Nay nhớ thành bang ngoài State (ModQBang.CITY_SCENES, không bị xoá khi bật lại),
+    -- và lấy thêm ID thành bang mình / bạn ở ô cấu hình Thương nhân.
+    if ModQBang.CITY_SCENES[scene] then return true end
+    local tc = ModThuongNhan and ModThuongNhan.Config
+    if tc and (scene == tonumber(tc.HomeCityMapId) or scene == tonumber(tc.FriendCityMapId)) and scene >= 0 then return true end
     return scene >= 501 and scene <= 545  -- iAuto Class527.method_2
+end
+
+-- Thành bang: đơn vị toạ độ game = vị trí/1.6/1.66 (06/12 23:03, Nhạn môn 4 scene 295: Trịnh Vô Danh game hiện
+-- (100,55), GetPos/1.6 = (166,91)). Áp dụng chung cho mọi NPC chữ trong thành bang.
+ModQBang.CITY_SCALE = 1.66
+KL3DUI.SceneScaleHook = function(sc)
+    if InCity(sc) then return ModQBang.CITY_SCALE end
+    return nil
 end
 
 -- Hàng đợi thao tác cách nhau ~1 s (thay cho Thread.Sleep(999) của iAuto)
@@ -177,6 +218,7 @@ local function Queue(list, nowMs)
     st.qi = 1
     st.qAt = nowMs
     st.qWait = 0
+    st.qMove = 0
 end
 local function RunQueue(nowMs)
     local st = ModQBang.State
@@ -186,6 +228,21 @@ local function RunQueue(nowMs)
     if not f then st.q = nil return false end
     local okc, wait = pcall(f, nowMs)
     if not okc then Log("Q bang: lỗi thao tác ", tostring(wait)) st.q = nil return false end
+    -- 06/12 23:23: ghi mỗi khi bước hàng đợi / kết quả đổi (trước đây im lặng, không biết đứng ở bước nào)
+    local tag = tostring(st.qi) .. "/" .. tostring(table.getn(st.q)) .. "=" .. tostring(wait or "xong") .. (st.qTalk and (" " .. st.qTalk) or "")
+    if tag ~= st.qLogTag then
+        st.qLogTag = tag
+        Log("Q bang: buoc " .. tag)
+    end
+    if wait == "MOVE" then
+        -- đang chạy tới NPC: không tính vào 60 s chờ. Giới hạn riêng ~12 phút (06/12: đi liên map qua dịch trạm / ra
+        -- thành bang tới NPC ở map xa mất vài phút; MoveTo tự báo KET_LO_TRINH nếu kẹt thật)
+        st.qMove = (st.qMove or 0) + 1
+        if st.qMove > 1800 then Log("Q bang: chạy tới NPC quá 12 phút, bỏ lượt này.") st.q = nil st.qMove = 0 return false end
+        st.qAt = nowMs + 400
+        return true
+    end
+    st.qMove = 0
     if wait == "WAIT" then
         st.qWait = (st.qWait or 0) + 1
         if st.qWait > 150 then Log("Q bang: thao tác chờ quá lâu, bỏ lượt này.") st.q = nil st.qWait = 0 return false end
@@ -194,6 +251,7 @@ local function RunQueue(nowMs)
     end
     if wait == "STOP" then st.q = nil st.qWait = 0 return false end
     st.qWait = 0
+    st.qTalk = nil
     st.qi = st.qi + 1
     st.qAt = nowMs + 1000
     return true
@@ -215,13 +273,22 @@ local function ClickName(chu)
         local low = U().GL(o.text)
         return HasAny(low, chu.keys) or (chu.ms ~= "" and string.find(o.text, chu.ms, 1, true))
     end
-    if ClickWhere(function(o) local k = Kind(o) return (k == 1 or k == 3 or k == 4) and hit(o) end) then return true end
-    return ClickWhere(hit)
+    -- 06/12 ảnh hộp Trịnh Vô Danh: "Xây dựng nhiệm vụ" và "Xây dựng thành thị" đều có chữ "xây dựng" => ưu tiên dòng
+    -- có cả "nhiệm vụ" (dòng Q), không bấm nhầm dòng chức năng bang. Áp dụng chung cho mọi NPC Q bang.
+    if ClickWhere(function(o) return hit(o) and HasAny(U().GL(o.text), { "nhiệm vụ" }) end) then return true end
+    if ClickWhere(function(o) local k = Kind(o) return (k == 1 or k == 3 or k == 4) and hit(o)
+        and not HasAny(U().GL(o.text), { "thành thị" }) end) then return true end
+    return ClickWhere(function(o) return hit(o) and not HasAny(U().GL(o.text), { "thành thị" }) end)
 end
-local function ClickKind(k) return ClickWhere(function(o) return Kind(o) == k end) end    -- iAuto method_4(k)
-local function ClickAllKind(k) for _, o in ipairs(Options()) do if Kind(o) == k then ClickO(o) end end end
+-- 06/12 23:21: bấm "loại 1" mù (iAuto/TLBB) có thể trúng "Trở về thành thị" của Trịnh Vô Danh (bị đưa về Lạc Dương).
+-- Bấm theo loại không bao giờ chọn dòng chức năng thành/bang.
+local function SafeOpt(o)
+    return not HasAny(U().GL(o.text), { "thành thị", "trở về", "rời khỏi", "rời bang", "giải tán", "cống hiến", "tin nhắn", "thương nghiệp", "thăng cấp" })
+end
+local function ClickKind(k) return ClickWhere(function(o) return Kind(o) == k and SafeOpt(o) end) end    -- iAuto method_4(k)
+local function ClickAllKind(k) for _, o in ipairs(Options()) do if Kind(o) == k and SafeOpt(o) then ClickO(o) end end end
 local function ClickScript(sc, op) return ClickWhere(function(o) return o.script == sc and o.opt == op end) end
-local function ClickAll() for _, o in ipairs(Options()) do ClickO(o) end end                  -- iAuto method_0
+local function ClickAll() for _, o in ipairs(Options()) do if SafeOpt(o) then ClickO(o) end end end                  -- iAuto method_0
 local function Call(name, a)
     local f = _G[name]
     if type(f) ~= "function" then return end
@@ -229,52 +296,323 @@ local function Call(name, a)
 end
 
 -- Chạy tới (x,y,scene) rồi mở hội thoại NPC (tên rỗng = NPC gần điểm nhất). Trả "OPEN" | trạng thái đang đi.
+-- NPC tên `nameGame` (VISCII) ở bất cứ đâu trong map đang đứng (Core KL3D_ListNpcs): { x, y } hoặc nil
+local function NpcAnywhere(nameGame)
+    if not nameGame or nameGame == "" or type(KL3D_ListNpcs) ~= "function" then return nil end
+    local ok, s = pcall(KL3D_ListNpcs)
+    for _, x2, y2, nm in string.gfind(tostring(ok and s or ""), "(%-?%d+),([%d%.]+),([%d%.]+),([^;]*)") do
+        if nm == nameGame then return { x = tonumber(x2), y = tonumber(y2) } end
+    end
+    return nil
+end
+
 local function TalkAt(x, y, scene, name, nowMs, key, near)
-    if U().NpcDialogOpen() then return "OPEN" end
+    -- 06/12 22:40 Sandy "có mở hội thoại, xong lại đóng": bản cũ thấy hộp hội thoại nào đang mở cũng coi là của NPC
+    -- Q, nên hộp của NPC dịch trạm (MoveTo vừa mở trên đường đi) bị hàng đợi bấm dòng Q rồi ĐÓNG. Nay chỉ coi là
+    -- "OPEN" khi đã đứng ở chỗ NPC Q; còn đang đi thì để MoveTo xử lý hộp dịch trạm.
     local px, py = U().GetPos()
     local cur = U().GetScene()
+    -- Toạ độ NPC (nhiều chỗ là dữ liệu iAuto/TLBB) lệch: cùng map mà thấy NPC đúng tên ở chỗ khác thì đi tới đó
+    if cur == scene and name and name ~= "" and not U().NpcFind(name, x, y, 8) then
+        local a = NpcAnywhere(name)
+        if a then x, y = a.x, a.y end
+    end
     if cur ~= scene or U().Dist(px, py, x, y) > (near or 4) then
         local _, st = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3)
+        ModQBang.State.qTalk = "di toi " .. math.floor(x) .. "," .. math.floor(y) .. " map " .. tostring(scene) .. " " .. tostring(st)
         if st ~= "ARRIVED" then return "DI_" .. tostring(st) end
     end
-    -- Tới nơi: xuống ngựa trước khi nói chuyện (iAuto "DownRide" -> method_366)
-    if U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
-        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "XUONG_NGUA" end
-    end
+    ModQBang.State.qTalk = "o NPC " .. math.floor(x) .. "," .. math.floor(y)
+    if U().NpcDialogOpen() then return "OPEN" end
+    -- Sandy 06/12: nói chuyện NPC (nhận/trả Q) KHÔNG xuống ngựa; chỉ xuống ngựa khi đánh quái
     local npc = U().NpcFind(name or "", x, y, 8)
     if not npc and name and name ~= "" then npc = U().NpcFind("", x, y, 6) end
     if not npc then return "KHONG_THAY_NPC" end
     local okt, why = U().NpcTalk(npc, nowMs, key)
     if okt then return "OPEN" end
+    -- 06/12 23:08: đứng ở NPC mà im lặng => ghi mỗi lần gửi lệnh nói chuyện (không ghi khi chỉ đang chờ)
+    if why ~= "CHO" then
+        Log("Q bang: noi chuyen NPC ", tostring(npc.name) .. " sid " .. tostring(npc.sid) .. " (" .. math.floor(npc.x or 0) .. "," .. math.floor(npc.y or 0) .. ") => " .. tostring(why))
+    end
     return "MO_" .. tostring(why)
+end
+
+-- Ghi log (để dò dữ liệu Kiếm Long): các dòng hội thoại đang mở / NPC quanh (x,y). Tên/chữ lấy từ game => raw.
+local function LogOptions(tag)
+    local t = {}
+    for _, o in ipairs(Options()) do
+        table.insert(t, tostring(o.i) .. ":" .. tostring(o.t) .. ":" .. tostring(o.script) .. "/" .. tostring(o.opt) .. ":" .. tostring(o.text))
+    end
+    Log("Q bang: " .. tag .. " - các dòng hội thoại: ", table.concat(t, " | "))
+end
+local function LogNpcsNear(tag, x, y, r)
+    if type(KL3D_ListNpcs) ~= "function" then return end
+    local ok, s = pcall(KL3D_ListNpcs)
+    local t = {}
+    for _, x2, y2, nm in string.gfind(tostring(ok and s or ""), "(%-?%d+),([%d%.]+),([%d%.]+),([^;]*)") do
+        local nx, ny = tonumber(x2), tonumber(y2)
+        if nm ~= "" and nx and U().Dist(nx, ny, x, y) <= (r or 30) then
+            table.insert(t, nm .. "(" .. math.floor(nx) .. "," .. math.floor(ny) .. ")")
+        end
+    end
+    Log("Q bang: " .. tag .. " - NPC quanh (" .. x .. "," .. y .. "): ", table.concat(t, ", "))
 end
 
 -- ---------------------------------------------------------------------------
 -- Vào thành bang qua NPC bang ở Lạc Dương / Tô Châu / Đại Lý (iAuto method_387)
 -- ---------------------------------------------------------------------------
+local function IsEnterLine(o)
+    if string.find(o.text, "BHCS_090219_07", 1, true) then return true end
+    return HasAny(U().GL(o.text), { "vào thành", "về thành bang", "về bang", "thành thị bang", "đến thành bang", "dịch chuyển" })
+end
 local function GoCity(nowMs)
     local st = ModQBang.State
     local scene = U().GetScene()
-    local home = ModQBang.GATE[scene] and scene or 0
+    -- Phù về thành bang (nếu có trong bảng PHU với to = "BANG") dùng trước
+    local ph = GAutoAdapter.UsePhuTo and GAutoAdapter.UsePhuTo("BANG", nowMs)
+    if ph then
+        if ph == "PHU_DUNG" then st.waitCityFrom = scene end
+        return "PHU_" .. ph
+    end
+    local home = ModQBang.GATE[scene] and scene or ModQBang.NearestCity(scene)
     if scene ~= home then
         local _, s = GAutoAdapter.GoToMap(home, nowMs)
         return "VE_THANH_" .. tostring(s)
     end
+    -- vừa bấm "Vào thành", map đang tải: chờ tối đa 10 s, không tìm lại NPC bang (log 23:21 "không thấy NPC bang")
+    if st.waitCityFrom == scene and st.waitCityAt and nowMs - st.waitCityAt < 10000 then return "CHO_VAO_THANH" end
     local gates = ModQBang.GATE[home]
     st.gateAlt = st.gateAlt or 1
     local g = gates[st.gateAlt] or gates[1]
-    local r = TalkAt(g.x, g.y, home, U().ToGame(g.name), nowMs, "qb_gate")
-    if r == "KHONG_THAY_NPC" then
-        st.gateAlt = (st.gateAlt == 1) and 2 or 1
-        return "GATE_DOI_TOA_DO"
+    local nameG = U().ToGame(g.name)
+    -- Nói với đúng NPC bang (theo tên). Không lấy NPC bất kỳ gần điểm: bản cũ hay nói nhầm NPC khác rồi kẹt.
+    if not U().NpcDialogOpen() then
+        local px, py = U().GetPos()
+        if U().Dist(px, py, g.x, g.y) > 4 then
+            local _, s = GAutoAdapter.MoveTo(g.x, g.y, home, nowMs, 3)
+            if s ~= "ARRIVED" then return "GATE_DI_" .. tostring(s) end
+        end
+        -- NPC vào thành bang: không cần xuống ngựa (Sandy 06/12)
+        local npc = U().NpcFind(nameG, g.x, g.y, 10)
+        if not npc then
+            LogNpcsNear("không thấy NPC bang " .. g.name, g.x, g.y, 20)
+            st.gateFail = (st.gateFail or 0) + 1
+            st.gateAlt = (st.gateAlt == 1) and 2 or 1
+            if st.gateFail >= 4 then st.gateFail = 0 return "KHONG_VAO_DUOC_THANH_BANG" end
+            return "GATE_DOI_TOA_DO"
+        end
+        local okt, why = U().NpcTalk(npc, nowMs, "qb_gate")
+        if not okt then return "GATE_MO_" .. tostring(why) end
     end
-    if r ~= "OPEN" then return "GATE_" .. r end
-    if ClickWhere(function(o) return string.find(o.text, "BHCS_090219_07", 1, true) or HasAny(U().GL(o.text), { "vào thành" }) end) then
+    if ClickWhere(IsEnterLine) then
         st.waitCityFrom = scene
+        st.waitCityAt = nowMs
+        st.gateFail = 0
         return "VAO_THANH"
     end
+    LogOptions("NPC bang không có dòng Vào thành")
     U().NpcClose()
+    st.gateFail = (st.gateFail or 0) + 1
+    if st.gateFail >= 4 then st.gateFail = 0 return "KHONG_VAO_DUOC_THANH_BANG" end
     return "GATE_KHONG_CO_DONG_VAO_THANH"
+end
+
+-- ---------------------------------------------------------------------------
+-- Chọn thành chính (Sandy 06/12): về bang / ra khỏi bang đều qua 1 trong 3 thành Lạc Dương, Tô Châu, Đại Lý,
+-- chọn thành ít bước nhất theo sơ đồ (đã gồm dịch trạm giữa 3 thành, trừ khi đang là thương nhân).
+-- ---------------------------------------------------------------------------
+local function Hops(a, b)
+    if a == b then return 0 end
+    local path = GAutoAdapter.FindPathBetweenMaps(a, b)
+    if not path then return nil end
+    return table.getn(path)
+end
+-- Thành gần nhất để VỀ bang từ scene đang đứng (hoà thì theo vùng HOME_OF)
+function ModQBang.NearestCity(scene)
+    local pref = ModQBang.HOME_OF[scene] or 0
+    local best, bh = pref, Hops(scene, pref) or 999
+    for c = 0, 2 do
+        local h = Hops(scene, c)
+        if h and h < bh then best, bh = c, h end
+    end
+    return best
+end
+-- Thành nên RA từ thành bang để tới scene đích nhanh nhất
+function ModQBang.CityToward(dest)
+    local pref = ModQBang.HOME_OF[dest] or 0
+    if dest == 0 or dest == 1 or dest == 2 then return dest end
+    local best, bh = pref, Hops(pref, dest) or 999
+    for c = 0, 2 do
+        local h = Hops(c, dest)
+        if h and h < bh then best, bh = c, h end
+    end
+    return best
+end
+
+-- ---------------------------------------------------------------------------
+-- RA KHỎI THÀNH BANG (sơ đồ Tiên nhân chỉ lộ không có thành bang nên MoveTo không tự ra được).
+-- 1) Phù tới thành chính hợp đích; 2) NPC ra thành: ModQBang.CITY_EXIT nếu đã biết, không thì thử NPC "Phạm Thuần..."
+-- rồi NPC gần điểm vào thành; bấm dòng có tên thành muốn tới (không có thì thành chính bất kỳ, hoặc mở menu
+-- "rời thành / trở về / dịch chuyển"). Không được thì ghi các dòng + NPC quanh rồi thử NPC khác; hết thì dừng.
+-- CHƯA xác nhận NPC ra thành của Kiếm Long (DEMO) - Sandy cho tên/toạ độ thì điền vào CITY_EXIT.
+-- ---------------------------------------------------------------------------
+-- Sandy 06/12: ở chữ Nha có Trịnh Vô Danh, dòng "Trở về thành thị" đưa tới các thành. (Thành môn phía nam có điểm
+-- dịch chuyển ra map ngoài - chưa dùng vì chưa biết ra map nào.) Toạ độ lấy từ danh sách NPC trong map.
+ModQBang.CITY_EXIT = { name = "Trịnh Vô Danh" }
+ModQBang.EXIT_NAME_KEYS = { "phạm thuần", "quản lý bang", "dịch chuyển", "truyền tống" }
+ModQBang.EXIT_OPT = { script = 805009, opt = 29 }  -- "Trở về thành thị" của Trịnh Vô Danh (#{BHCS_090226_10})
+ModQBang.EXIT_MENU_KEYS = { "trở về thành thị", "về thành thị", "rời thành", "ra khỏi", "rời khỏi thành", "trở về", "dịch chuyển", "truyền tống" }
+ModQBang.EXIT_NEVER_KEYS = { "giải tán", "rời bang", "thoát bang", "hủy", "thôi", "kết thúc" }
+
+local function ListNpcs()
+    local out = {}
+    if type(KL3D_ListNpcs) ~= "function" then return out end
+    local ok, s = pcall(KL3D_ListNpcs)
+    for sid, x2, y2, nm in string.gfind(tostring(ok and s or ""), "(%-?%d+),([%d%.]+),([%d%.]+),([^;]*)") do
+        if nm ~= "" then table.insert(out, { sid = tonumber(sid), x = tonumber(x2), y = tonumber(y2), name = nm }) end
+    end
+    return out
+end
+
+-- Danh sách NPC thử ra thành (đã xếp): CITY_EXIT, NPC tên khớp EXIT_NAME_KEYS, rồi NPC gần điểm vào thành (<= 25 ô)
+local function ExitCandidates()
+    local st = ModQBang.State
+    local out = {}
+    local ce = ModQBang.CITY_EXIT
+    if ce and ce.name then
+        local nm = U().ToGame(ce.name)
+        local a = (ce.x and ce) or NpcAnywhere(nm)
+        if a then table.insert(out, { name = nm, x = a.x, y = a.y }) end
+    end
+    local sp = st.citySpawn
+    local px, py = U().GetPos()
+    local ox, oy = (sp and sp.x) or px, (sp and sp.y) or py
+    local named, near = {}, {}
+    for _, n in ipairs(ListNpcs()) do
+        local d = U().Dist(n.x, n.y, ox, oy)
+        n.d = d
+        if HasAny(U().GL(n.name), ModQBang.EXIT_NAME_KEYS) then table.insert(named, n)
+        elseif d <= 25 then table.insert(near, n) end
+    end
+    table.sort(named, function(a, b) return a.d < b.d end)
+    table.sort(near, function(a, b) return a.d < b.d end)
+    for _, n in ipairs(named) do table.insert(out, n) end
+    for _, n in ipairs(near) do table.insert(out, n) end
+    return out
+end
+
+local function ExitCity(dest, nowMs)
+    local st = ModQBang.State
+    local scene = U().GetScene()
+    local want = ModQBang.CityToward(dest)
+    local E = st.exit
+    if not E or E.scene ~= scene or not E.since or nowMs < E.since or nowMs - E.since > 300000 then
+        E = { scene = scene, since = nowMs, ci = 1, tried = 0 }
+        st.exit = E
+    end
+    -- 1) Phù tới thành chính: thành muốn tới trước, rồi 2 thành kia
+    if GAutoAdapter.UsePhuTo then
+        local r = GAutoAdapter.UsePhuTo(want, nowMs)
+        for c = 0, 2 do if not r and c ~= want then r = GAutoAdapter.UsePhuTo(c, nowMs) end end
+        if r then return "PHU_" .. r end
+    end
+    -- 2) NPC ra thành
+    if E.clickAt then
+        if nowMs - E.clickAt < 10000 then
+            if nowMs - E.clickAt > 800 then Call("DoConfirm") end
+            return "CHO_RA_THANH"
+        end
+        E.clickAt = nil
+        E.ci = E.ci + 1
+    end
+    if not E.list then E.list = ExitCandidates() end
+    local c = E.list[E.ci]
+    if not c then
+        local lx, ly = U().GetPos()
+        LogNpcsNear("không tìm được NPC ra thành bang", math.floor(lx), math.floor(ly), 60)
+        st.exit = nil
+        st.exitStop = true   -- có thể đang chạy trong hàng đợi (trạng thái không lên tới Step): Step đọc cờ này để dừng
+        return "KHONG_RA_DUOC_THANH_BANG"
+    end
+    local wantName = U().GL(U().ToGame(GAutoAdapter.CITY_NAME[want] or ""))
+    if not U().NpcDialogOpen() then
+        local px, py = U().GetPos()
+        if U().Dist(px, py, c.x, c.y) > 3 then
+            local _, s = GAutoAdapter.MoveTo(c.x, c.y, scene, nowMs, 3)
+            if s ~= "ARRIVED" then return "DI_NPC_" .. tostring(s) end
+        end
+        local npc = U().NpcFind(c.name, c.x, c.y, 4)   -- NPC dịch chuyển: không cần xuống ngựa (Sandy 06/12)
+        if not npc then E.ci = E.ci + 1 return "KHONG_THAY_" .. tostring(c.name) end
+        E.openAt = nil
+        local okt, why = U().NpcTalk(npc, nowMs, "qb_exit")
+        if not okt and why ~= "OK" and why ~= "CHO" then
+            E.talkFail = (E.talkFail or 0) + 1
+            if E.talkFail >= 3 then E.talkFail = 0 E.ci = E.ci + 1 end
+        end
+        return "NOI_" .. tostring(why)
+    end
+    if not E.openAt then E.openAt = nowMs return "CHO_HOI_THOAI" end
+    if nowMs - E.openAt < 800 then return "CHO_HOI_THOAI" end
+    local opts = Options()
+    local function ok(o) return not HasAny(U().GL(o.text), ModQBang.EXIT_NEVER_KEYS) end
+    local pick = nil
+    for _, o in ipairs(opts) do
+        if ok(o) and wantName ~= "" and string.find(U().GL(o.text), wantName, 1, true) then pick = o break end
+    end
+    if not pick then
+        for _, o in ipairs(opts) do
+            local low = U().GL(o.text)
+            for k = 0, 2 do
+                local nm = U().GL(U().ToGame(GAutoAdapter.CITY_NAME[k]))
+                if not pick and ok(o) and string.find(low, nm, 1, true) then pick = o end
+            end
+        end
+    end
+    if pick then
+        ClickO(pick)
+        E.clickAt = nowMs
+        E.openAt = nil
+        Log("Q bang: ra thành bang qua NPC ", tostring(c.name) .. " (" .. math.floor(c.x) .. "," .. math.floor(c.y) .. "), dòng: " .. tostring(pick.text))
+        return "BAM_RA_THANH"
+    end
+    if (E.menu or 0) < 2 then
+        -- 06/12 23:28 log: dòng "Trở về thành thị" của Trịnh Vô Danh trong danh sách là mã chuỗi "#{BHCS_090226_10}"
+        -- (script 805009, lựa chọn 29), chưa đổi ra chữ => tìm theo mã này trước.
+        for _, o in ipairs(opts) do
+            if string.find(tostring(o.text), "BHCS_090226_10", 1, true)
+                or (tonumber(o.script) == ModQBang.EXIT_OPT.script and tonumber(o.opt) == ModQBang.EXIT_OPT.opt) then
+                ClickO(o)
+                E.menu = (E.menu or 0) + 1
+                E.openAt = nowMs
+                Log("Q bang: ra thành bang - mở menu Trở về thành thị (", tostring(o.script) .. "/" .. tostring(o.opt) .. ")")
+                return "MO_MENU"
+            end
+        end
+        -- theo thứ tự từ khoá ("trở về thành thị" trước), không bấm nhầm "Xây dựng thành thị"
+        for _, k in ipairs(ModQBang.EXIT_MENU_KEYS) do
+            for _, o in ipairs(opts) do
+                if ok(o) and HasAny(U().GL(o.text), { k }) then
+                    ClickO(o)
+                    E.menu = (E.menu or 0) + 1
+                    E.openAt = nowMs
+                    Log("Q bang: ra thành bang - mở menu: ", tostring(o.text))
+                    return "MO_MENU"
+                end
+            end
+        end
+    end
+    LogOptions("NPC " .. tostring(c.name) .. " không có dòng ra thành")
+    U().NpcClose()
+    E.menu = 0
+    E.ci = E.ci + 1
+    return "THU_NPC_KHAC"
+end
+
+-- Móc vào GAutoAdapter.MoveTo: đang ở thành bang mà đích ở map khác => ra thành trước (chỉ khi Q bang bật)
+GAutoAdapter.LeaveScene = function(p, destScene, nowMs)
+    if not (ModQBang.Config and ModQBang.Config.Enabled) then return nil end
+    if not InCity(p.SceneID) or InCity(destScene) then return nil end
+    return "RA_THANH_BANG_" .. ExitCity(destScene, nowMs)
 end
 
 -- ---------------------------------------------------------------------------
@@ -284,14 +622,24 @@ end
 local function TalkGiver(chu)
     return function(n)
         local nm = chu.npc and U().ToGame(chu.npc) or ""
-        if TalkAt(chu.x, chu.y, U().GetScene(), nm, n, "qb_" .. chu.id) == "OPEN" then return nil end
+        local r = TalkAt(chu.x, chu.y, U().GetScene(), nm, n, "qb_" .. chu.id)
+        if r == "OPEN" then return nil end
+        if r == "KHONG_THAY_NPC" then
+            -- Toạ độ NPC chữ là của iAuto/TLBB: Kiếm Long có thể khác => ghi NPC quanh đó rồi dừng, không lặp mãi
+            LogNpcsNear("không thấy NPC giao Q " .. chu.chu .. " (" .. chu.ten .. ")", chu.x, chu.y, 40)
+            ModQBang.State.noGiver = chu.id
+            return "STOP"
+        end
+        if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
         return "WAIT"
     end
 end
 -- Nói với NPC #R..#W tại INFOAIM (tên rỗng = NPC gần điểm nhất)
 local function TalkTarget(aim, target, key)
     return function(n)
-        if TalkAt(aim.x, aim.y, aim.scene, target or "", n, key, 8) == "OPEN" then return nil end
+        local r = TalkAt(aim.x, aim.y, aim.scene, target or "", n, key, 8)
+        if r == "OPEN" then return nil end
+        if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
         return "WAIT"
     end
 end
@@ -321,6 +669,89 @@ local function CountMiss(chu)
     return false
 end
 
+-- ---------------------------------------------------------------------------
+-- TRẢ Q DÙNG CHUNG cho mọi NPC Q bang (Sandy 06/12 22:52 "đã bấm vào NPC rồi => còn bước trả nhiệm vụ",
+-- "đồng bộ với tất cả các NPC q bang khác"). Bản cũ bấm mù: tên Q -> loại 1 -> Continue -> Complete, mỗi bước 1 s,
+-- không xem kết quả, không ghi log => mở hội thoại xong đứng yên. Nay là 1 bước nhiều nhịp:
+--   1) hộp mở: ghi các dòng, bấm dòng tên Q (ưu tiên loại 1/3/4, rồi loại 2/3/1 như iAuto Quốc Phòng);
+--   2) Continue(cont) rồi Complete(0); sổ vẫn còn Q xong => thử Complete(1), Complete(), DoConfirm, rồi bấm lại;
+--   3) Q biến khỏi sổ (hoặc hết cờ XONG) => trả xong, sang bước nhận Q mới. Quá ~25 s => ghi log để dò.
+-- Lần đầu ghi tên các hàm Quest* / Mission* của game và khung *_Env đang hiện để biết Kiếm Long dùng hàm nào.
+-- ---------------------------------------------------------------------------
+local function DiagQuestApi()
+    local st = ModQBang.State
+    if st.qapiLogged then return end
+    st.qapiLogged = true
+    local fn, env = {}, {}
+    for k, v in pairs(_G) do
+        if type(k) == "string" and (string.find(k, "Quest") or string.find(k, "Mission")) then
+            if type(v) == "function" then table.insert(fn, k)
+            elseif type(v) == "table" and string.find(k, "_Env$") and v.this then
+                local ok, vis = pcall(function() return v.this:IsVisible() end)
+                table.insert(env, k .. "=" .. (ok and (vis and "hien" or "an") or "?"))
+            end
+        end
+    end
+    Log("Q bang: ham tra Q cua game: ", table.concat(fn, ","))
+    Log("Q bang: khung Quest/Mission: ", table.concat(env, ","))
+end
+
+local function MissionStillDone(chu)
+    local m = MissionOf(chu, ReadMissions())
+    return m and m.done, m
+end
+
+local function TurnIn(chu)
+    return function(nowMs)
+        local st = ModQBang.State
+        local T = st.ti
+        if not T or T.chu ~= chu.id or T.q ~= st.q then
+            T = { chu = chu.id, q = st.q, ph = 0, at = nowMs, start = nowMs, n = 0 }
+            st.ti = T
+            DiagQuestApi()
+        end
+        local done, m = MissionStillDone(chu)
+        if not done then
+            Log("Q bang: TRA Q " .. chu.ten .. (m and " - so Q da het co XONG" or " - Q da roi khoi so") .. " => tra xong.")
+            st.ti = nil
+            return nil
+        end
+        if nowMs - T.start > 25000 then
+            LogOptions("tra Q " .. chu.ten .. " khong xong sau 25 s")
+            st.ti = nil
+            return nil   -- sang bước sau (đóng hộp); vòng sau Cycle thử lại, CountMiss không tính vì Q vẫn XONG
+        end
+        if nowMs - T.at < 1000 then return "WAIT" end
+        T.at = nowMs
+        local n = U().NpcDialogCount and U().NpcDialogCount() or 0
+        if T.ph == 0 then
+            if n <= 0 then
+                T.n = T.n + 1
+                if T.n > 5 then Log("Q bang: tra Q " .. chu.ten .. " - hop hoi thoai khong mo") st.ti = nil return nil end
+                return "WAIT"
+            end
+            LogOptions("tra Q " .. chu.ten)
+            local hit = ClickName(chu)
+            if not hit then hit = ClickKind(2) or ClickKind(3) or ClickKind(1) end
+            Log("Q bang: tra Q " .. chu.ten .. " - bam dong ten Q: " .. (hit and "co" or "KHONG THAY"))
+            T.ph = 1
+            return "WAIT"
+        end
+        if T.ph == 1 then Call("QuestFrameMissionContinue", chu.cont or 1) T.ph = 2 return "WAIT" end
+        if T.ph == 2 then Call("QuestFrameMissionComplete", 0) T.ph = 3 return "WAIT" end
+        if T.ph == 3 then Call("QuestFrameMissionComplete", 1) T.ph = 4 return "WAIT" end
+        if T.ph == 4 then Call("QuestFrameMissionComplete") if type(DoConfirm) == "function" then pcall(DoConfirm) end T.ph = 5 return "WAIT" end
+        -- vẫn chưa trả được: nói lại với NPC rồi làm lại từ đầu (tối đa trong 25 s)
+        Log("Q bang: tra Q " .. chu.ten .. " - chua xong, noi lai NPC")
+        U().NpcClose()
+        local npc = U().NpcFind(chu.npc and U().ToGame(chu.npc) or "", chu.x, chu.y, 8)
+        if npc then U().NpcTalk(npc, nowMs, "qb_ti_" .. chu.id) end
+        T.ph = 0
+        T.n = 0
+        return "WAIT"
+    end
+end
+
 -- iAuto Done/None: tên Q -> loại 1 -> Continue(cont) -> Complete(0) -> nói lại -> tên Q -> loại 1 (x2 Thương Nghiệp) -> Accept
 local function Cycle(chu, m, nowMs)
     KL3DUI.SetAutoTrain(false)
@@ -328,13 +759,21 @@ local function Cycle(chu, m, nowMs)
     if not m and CountMiss(chu) then return "HET_LUOT_CHU" end
     local function pick() ClickName(chu) end
     local function k1() ClickKind(1) end
-    local list = {
-        TalkGiver(chu), pick, k1,
-        function() Call("QuestFrameMissionContinue", chu.cont) end,
-        function() Call("QuestFrameMissionComplete", 0) end,
-        Close(),
-        TalkGiver(chu), pick, k1,
-    }
+    local list = { TalkGiver(chu) }
+    if m then
+        -- có Q XONG: trả bằng bước dùng chung (có kiểm tra sổ Q + log), rồi nói lại để nhận Q mới
+        table.insert(list, TurnIn(chu))
+        table.insert(list, Close())
+        table.insert(list, TalkGiver(chu))
+    end
+    table.insert(list, pick)
+    table.insert(list, function() LogOptions("sau khi bam dong Q " .. chu.ten) end)
+    table.insert(list, k1)
+    if not m then
+        -- không thấy Q trong sổ (có thể đọc sổ sai): vẫn thử Tiếp / Hoàn thành trước khi Nhận, vô hại nếu là trang nhận
+        table.insert(list, function() Call("QuestFrameMissionContinue", chu.cont or 1) end)
+        table.insert(list, function() Call("QuestFrameMissionComplete", 0) end)
+    end
     if chu.twice then table.insert(list, pick) table.insert(list, k1) end
     table.insert(list, function() Call("QuestFrameAcceptClicked") end)
     table.insert(list, Close())
@@ -388,6 +827,24 @@ end
 local function Fight(aim, nowMs)
     local st = ModQBang.State
     local sc = (aim.scene and aim.scene >= 0) and aim.scene or U().GetScene()
+    -- 06/12 Sandy "tới nơi chưa tự xuống ngựa để đánh quái": FightStep bật auto đánh ngay khi vào bán kính, bản cũ
+    -- chỉ xuống ngựa SAU đó (lúc game đã đánh) nên hay hỏng. Nay: vào bán kính mà đang cưỡi => tắt auto đánh, xuống
+    -- ngựa xong rồi mới cho FightStep bật đánh.
+    do
+        local px, py = U().GetPos()
+        local inside = U().GetScene() == sc and U().Dist(px, py, aim.x, aim.y) <= (tonumber(C.BanKinh) or 15)
+        if inside and U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
+            KL3DUI.SetAutoTrain(false)
+            local r = GAutoAdapter.Ride(false, nowMs)
+            st.fightDown = true
+            return "DANH_XUONG_NGUA_" .. tostring(r)
+        end
+        if not inside and st.fightDown then
+            -- rời bãi đánh (sang điểm khác / về trả Q): tắt auto đánh trước để gọi ngựa không bị ngắt
+            KL3DUI.SetAutoTrain(false)
+            st.fightDown = nil
+        end
+    end
     __KL3D_OUT = nil
     pcall(U().FightStep, true, tonumber(C.BanKinh) or 15, sc, aim.x, aim.y, nowMs)
     local out = tostring(__KL3D_OUT or "")
@@ -494,7 +951,12 @@ local function BuyHST(memo, nowMs)
     local h = ModQBang.HA_SINH_TAI
     KL3DUI.SetAutoTrain(false)
     Queue({
-        function(n) if TalkAt(h.x, h.y, h.scene, U().ToGame(h.name), n, "qb_hst") == "OPEN" then return nil end return "WAIT" end,
+        function(n)
+            local r = TalkAt(h.x, h.y, h.scene, U().ToGame(h.name), n, "qb_hst")
+            if r == "OPEN" then return nil end
+            if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
+            return "WAIT"
+        end,
         function() ClickWhere(function(o) return HasAny(U().GL(o.text), { "mua", "cửa hàng", "giao dịch" }) end) end,
         function()
             local got = BuyBooth(function(nm) return nm == want end)
@@ -657,16 +1119,7 @@ local function QuocPhong(chu, m, list, nowMs)
     if m and m.done then
         KL3DUI.SetAutoTrain(false)
         if not InCity(U().GetScene()) then return "VE_" .. GoCity(nowMs) end
-        Queue({
-            TalkGiver(chu),
-            function() ClickKind(2) end,
-            function() Call("QuestFrameMissionContinue", 1) end,
-            function() Call("QuestFrameMissionComplete", 1) end,
-            function() ClickKind(3) end,
-            function() Call("QuestFrameMissionContinue", 1) end,
-            function() Call("QuestFrameMissionComplete", 1) end,
-            Close(),
-        }, nowMs)
+        Queue({ TalkGiver(chu), TurnIn(chu), Close() }, nowMs)  -- trả Q dùng chung (06/12)
         st.qp = nil
         return "TRA"
     end
@@ -806,6 +1259,10 @@ function ModQBang.Step(nowMs)
     if string.find(s, "KET_LO_TRINH", 1, true) then
         local px, py = U().GetPos()
         s = Stop("KET_LO_TRINH tai map " .. tostring(U().GetScene()) .. " (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+    elseif string.find(s, "KHONG_RA_DUOC_THANH_BANG", 1, true) then
+        s = Stop("KHONG_RA_DUOC_THANH_BANG tai map " .. tostring(U().GetScene()) .. " - xem log NPC / dong hoi thoai, cho biet NPC ra thanh")
+    elseif string.find(s, "KHONG_VAO_DUOC_THANH_BANG", 1, true) then
+        s = Stop("KHONG_VAO_DUOC_THANH_BANG tai map " .. tostring(U().GetScene()) .. " - xem log dong hoi thoai / NPC")
     end
     local st = ModQBang.State
     local n = tonumber(nowMs) or 0
@@ -834,11 +1291,29 @@ StepInner = function(nowMs)
     local scene = U().GetScene()
     if st.waitCityFrom and scene ~= st.waitCityFrom and scene >= 0 then
         st.cityScene = scene
+        ModQBang.CITY_SCENES[scene] = true
         st.waitCityFrom = nil
+        local sx, sy = U().GetPos()
+        st.citySpawn = { x = sx, y = sy }
+        st.exit = nil
         Log("Q bang: đã vào thành bang (scene " .. scene .. ")")
     end
+    if InCity(scene) and not st.citySpawn then
+        local sx, sy = U().GetPos()
+        st.citySpawn = { x = sx, y = sy }
+    end
+    if not InCity(scene) then st.exit = nil end
 
+    if st.exitStop then
+        st.exitStop = nil
+        return Stop("KHONG_RA_DUOC_THANH_BANG tai map " .. tostring(scene) .. " - xem log NPC / dong hoi thoai, cho biet NPC ra thanh")
+    end
     if RunQueue(nowMs) then return "QB_THAO_TAC" end
+    if st.noGiver then
+        local id = st.noGiver
+        st.noGiver = nil
+        return Stop("KHONG_THAY_NPC_GIAO_Q_" .. id .. " (scene " .. tostring(scene) .. ") - xem log NPC quanh do")
+    end
 
     local chus = OrderedChu()
     if table.getn(chus) == 0 then return "QB_CHUA_CHON_CHU" end

@@ -349,6 +349,34 @@ end
 -- Kiếm Long: Player:GetPos() trả về tọa độ world (~1.6 lần tọa độ bản đồ nhỏ / AutoRunToTarget).
 -- Chia 1.6 để khớp hoàn toàn với tọa độ trên Minimap, AutoPaths, KhoangDuoc, ATAB và AutoRunToTarget.
 KL3DUI.COORD_SCALE = 1.6
+-- Hệ số toạ độ THÊM theo scene (06/12 23:03 Sandy: ở thành bang 295 "Nhạn môn 4" nhân vật đã đứng đúng chỗ Trịnh Vô
+-- Danh (game hiện 100,55, AutoRunToTarget(100,55) cũng chạy tới đúng đó) nhưng Player:GetPos()/1.6 = (166,91) =>
+-- ở map này đơn vị toạ độ của game = vị trí/1.6/1.66). Mọi toạ độ Auto dùng (GetPos, NpcFind, danh sách NPC, bọc)
+-- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
+-- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
+KL3DUI.SCENE_SCALE = KL3DUI.SCENE_SCALE or { [295] = 1.66 }
+KL3DUI.SceneScaleHook = KL3DUI.SceneScaleHook  -- function(scene) -> số hoặc nil (mod Q bang: thành bang)
+function KL3DUI.SceneScale(sc)
+    sc = sc or KL3DUI.GetScene()
+    local f = KL3DUI.SCENE_SCALE[sc]
+    if f then return f end
+    if KL3DUI.SceneScaleHook then
+        local ok, v = pcall(KL3DUI.SceneScaleHook, sc)
+        if ok and tonumber(v) and tonumber(v) > 0 then return tonumber(v) end
+    end
+    return 1
+end
+--- Vị trí Player:GetPos()/1.6 -> toạ độ game hiện ở map đang đứng. CHỈ dùng cho Player:GetPos: toạ độ NPC/bọc
+--- của Core đã đúng đơn vị game hiện (log 23:26: Core trả Trịnh Vô Danh ~ (100,55)).
+function KL3DUI.RawToMap(x, y)
+    local f = KL3DUI.SceneScale()
+    return (tonumber(x) or 0) / f, (tonumber(y) or 0) / f
+end
+function KL3DUI.MapToRaw(x, y)
+    local f = KL3DUI.SceneScale()
+    return (tonumber(x) or 0) * f, (tonumber(y) or 0) * f
+end
+
 function KL3DUI.GetPos()
     local x, y = 0, 0
     if Player and type(Player.GetPos) == "function" then
@@ -358,7 +386,7 @@ function KL3DUI.GetPos()
             y = (tonumber(b) or 0) / KL3DUI.COORD_SCALE
         end)
     end
-    return x, y
+    return KL3DUI.RawToMap(x, y)
 end
 
 function KL3DUI.GetScene()
@@ -1770,6 +1798,7 @@ end
 --- NPC tên `name` (VISCII, rỗng = mọi tên) gần (x, y) nhất trong bán kính r. Trả { sid, x, y, name } hoặc nil.
 function KL3DUI.NpcFind(name, x, y, r)
     if type(KL3D_FindNpc) ~= "function" then return nil end
+    -- 06/12 23:26 log: toạ độ NPC của Core ĐÃ là toạ độ game hiện (Trịnh Vô Danh = 100,55) => không đổi hệ số.
     local ok, res = pcall(KL3D_FindNpc, name or "", tostring(x or 0), tostring(y or 0), tostring(r or 4))
     local f = SplitPipe(ok and res and tostring(res) or "")
     if table.getn(f) < 3 then return nil end
@@ -1903,18 +1932,35 @@ function KL3DUI.MountButton()
     if aid < 0 then return nil, "CHUA_CO_KY_NANG" end
     local env = _G["CommonSkill_Env"]
     if type(env) ~= "table" then return nil, "KHONG_CO_KHUNG" end
-    for i = 1, 20 do
+    local seen = {}
+    for i = 1, 60 do   -- 06/12: ZzHàNhizZ "KHONG_THAY_NUT" khi chỉ xét 20 ô
         local w = env["CommonSkill_Skill" .. i]
         local id = -1
         if w then pcall(function() id = w:GetActionItem() end) end
         if id == aid then return w, "OK" end
+        if w then table.insert(seen, tostring(id)) end
     end
-    return nil, "KHONG_THAY_NUT"
+    -- Bảng kỹ năng chưa mở lần nào thì ô chưa gắn kỹ năng: ghi id để chẩn đoán (aid = id kỹ năng thú cưỡi)
+    return nil, "KHONG_THAY_NUT aid=" .. tostring(aid) .. " o=" .. table.concat(seen, ",")
 end
 
 --- Bấm kỹ năng thú cưỡi (lên nếu đang đi bộ, xuống nếu đang cưỡi).
 function KL3DUI.ToggleMount()
     local w, why = KL3DUI.MountButton()
+    if not w and string.sub(tostring(why), 1, 14) == "KHONG_THAY_NUT" then
+        -- 06/12 23:34 (Sandy "bước cuối về chưa lên ngựa"): ZzHàNhizZ chưa mở bảng kỹ năng chung nên không ô nào
+        -- gắn kỹ năng thú cưỡi => gắn tạm kỹ năng đó (id aid) vào 1 ô kỹ năng chung (hoặc nút hành động bất kỳ) rồi
+        -- bấm, như người chơi bấm. Cùng cách "nút gắn tạm" đã dùng cho vật phẩm.
+        local aid = MountActionId()
+        local env = _G["CommonSkill_Env"]
+        local tmp = type(env) == "table" and env["CommonSkill_Skill1"] or nil
+        if not tmp then tmp = GetAnyActionButton() end
+        if aid >= 0 and tmp then
+            local ok = pcall(function() tmp:SetActionItem(aid) tmp:DoAction() end)
+            if ok then return true, "OK_GAN_TAM" end
+        end
+        return false, tostring(why) .. "/GAN_TAM_LOI"
+    end
     if not w then return false, why end
     local ok = pcall(function() w:DoAction() end)
     if ok then return true, "OK" end

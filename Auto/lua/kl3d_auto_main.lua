@@ -25,8 +25,20 @@ function KL3DAuto.Step(nowMs)
     GAutoAdapter.Config.RideDist = 0
     -- Sơ đồ map Tiên nhân chỉ lộ (lua/kl_map_graph.lua): Q bang, Kỹ năng sống, Kỳ Cuộc, Trừng Ác, Sư Môn, Ác Tặc/Ác Bá; Thương nhân giữ dữ liệu GAuto
     GAutoAdapter.Config.UseKLGraph = false
+    -- Dịch trạm 3 thành + phù dịch chuyển: hiện chỉ Q bang (Sandy 06/12); thương nhân tự tắt trong GAutoAdapter
+    GAutoAdapter.Config.UseDichTram = false
+    GAutoAdapter.Config.UsePhu = false
+    GAutoAdapter.Config.UseXaPhu = false
+    GAutoAdapter.Config.GameRouteFallback = false
     if ModQBang and ModQBang.Config.Enabled then
         GAutoAdapter.Config.UseKLGraph = true
+        -- Sandy 06/12 22:49 "chạy trả nhiệm vụ thì cứ lên ngựa": Q bang gọi ngựa cho mọi quãng chạy > 8 ô (không chờ
+        -- ngưỡng "Ngựa khi xa" của Khai khoáng); chỉ xuống ngựa khi đánh quái
+        if rideDist > 0 or (ModQBang.Config.LuonCuoi ~= false) then rideDist = 8 end
+        GAutoAdapter.Config.UseDichTram = (ModQBang.Config.DichTram ~= false)
+        GAutoAdapter.Config.UsePhu = (ModQBang.Config.DungPhu ~= false)
+        GAutoAdapter.Config.UseXaPhu = (ModQBang.Config.XaPhu == true)
+        GAutoAdapter.Config.GameRouteFallback = (ModQBang.Config.DuongGame ~= false)
         GAutoAdapter.Config.RideDist = rideDist
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         status = ModQBang.Step(nowMs)
