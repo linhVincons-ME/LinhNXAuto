@@ -1200,3 +1200,161 @@ Kiểm tra:
 - Chưa chạy thật trên nhân vật nào.
 
 Build GUI OK, đã chép vào `bin\KL3DAuto.Gui.exe`. Cần tắt và mở lại Auto. Không đụng KL3DAuto.ini. Không commit.
+
+## 40. Q bang không đi nhận Q: sửa đường vào thành bang (06/12, Sandy "rà lại cảnh Q bang, hiện chưa đi nhận Q")
+
+Nguyên nhân (đọc trong game, 2 nhân vật đang mở; Q bang đang tắt):
+- Nhân vật chưa có Q bang thì module phải vào thành bang qua NPC bang. Bảng `GATE` dùng **toạ độ TLBB trước** (Lạc Dương 237,236; Tô Châu 322,264; Đại Lý 179,121). Trên Kiếm Long không có NPC bang ở đó.
+- Không thấy "Phạm Thuần Nhân", module lại nói với **NPC bất kỳ** trong 6 ô. Hộp mở nhưng không có dòng "Vào thành", nên nó đóng hộp và lặp lại mãi. Nó chỉ đổi sang toạ độ dự phòng khi hoàn toàn không có NPC nào, nên không bao giờ tới đúng NPC.
+- Tiên nhân chỉ lộ của Kiếm Long khớp bộ toạ độ "máy chủ loại 2" của iAuto (`Class106.cs:41819`): Lạc Dương (140,95) Phạm Thuần Nhân "Quản lý bang hội", Tô Châu (224,184) Phạm Thuần Tuý, Đại Lý (182,118) Phạm Thuần Lễ.
+
+Sửa `lua/modules/mod_q_bang.lua` (QB-3):
+- `GATE`: toạ độ Kiếm Long trước, TLBB làm dự phòng.
+- `GoCity`: chỉ nói với NPC đúng tên. Không thấy thì ghi NPC quanh điểm và đổi toạ độ. Hộp mở mà không có dòng vào thành thì ghi các dòng hội thoại. Thất bại 4 lần thì dừng `QB_DUNG_KHONG_VAO_DUOC_THANH_BANG` thay vì lặp mãi.
+- Map ngoài 3 thành: về thành gần theo vùng (`HOME_OF`: vùng Đại Lý 24–29 → Đại Lý, vùng Tô Châu 4, 30–33 → Tô Châu, còn lại → Lạc Dương).
+- Dòng vào thành nhận thêm: "về thành bang", "về bang", "đến thành bang", "dịch chuyển".
+- NPC giao Q của chữ (toạ độ iAuto) không thấy: ghi NPC trong 40 ô rồi dừng `QB_DUNG_KHONG_THAY_NPC_GIAO_Q_<chữ>`, thay vì chờ 60 s, đếm "nhận hụt" và bỏ chữ.
+- Hàng đợi: lúc đang chạy tới NPC không tính vào giới hạn chờ 60 s (giới hạn riêng 4 phút).
+
+Kiểm tra: biên dịch Lua trong game (`loadstring`) OK. **Chưa chạy thật**: toạ độ NPC 8 chữ trong thành bang và tên dòng "Vào thành" của Kiếm Long vẫn là dữ liệu iAuto; nếu sai thì log `Q bang: ... NPC quanh ...` / `... các dòng hội thoại ...` sẽ cho dữ liệu đúng để chỉnh.
+Cần tắt và mở lại Auto để nạp. Không đụng GUI, Core, KL3DAuto.ini.
+
+## 41. Q bang: đi tới toạ độ Q qua dịch trạm 3 thành, ra khỏi thành bang, dùng phù (06/12, Sandy "Q có tọa độ khi bấm vào sẽ tới tận nơi; về bang nhận trả Q đi qua 1 trong 3 thành, dùng NPC dịch trạm, trừ khi là thương nhân; ưu tiên dùng phù")
+
+Ví dụ Sandy: đang ở Lạc Dương, Q "Sơn Việt Tư Tế [120,71]" (Mai Lĩnh) → tìm tới NPC dịch trạm sang Tô Châu rồi chạy tiếp.
+
+Dữ liệu (Tiên nhân chỉ lộ, `bin\kl_map_graph_raw.txt`, chức danh "Ông chủ dịch trạm"):
+- Lạc Dương: Xa Truyền Nghĩa (120,196), Ngô Đức Xương (139,182)
+- Tô Châu: Xa Truyền An (240,158), Lý Thừa Phong (111,160). Bỏ Đặng Mậu (dịch trạm Thiết Tượng Phố).
+- Đại Lý: Xa Truyền Chí (250,103), Thôi Phùng Cửu (241,137)
+- Ông nào đi thành nào: **chưa xác nhận**, Auto tự thử (dưới đây).
+
+`lua/gauto_adapter.lua`:
+- `GAutoAdapter.DICH_TRAM`, `CITY_NAME`; `GetEdges` thêm 6 cạnh `dt` giữa 0/1/2 khi `Config.UseDichTram` và **không phải thương nhân** (`IsTrader()` = có Ngân phiếu 40002000 trong túi, đọc tối đa 1 lần/3 s). Cạnh `dt` đặt sau cổng Tiên nhân chỉ lộ: cùng số bước thì ưu tiên cổng.
+- `UseDichTram`: chạy tới ông gần nhất (hoặc ông lần trước đi được), xuống ngựa, nói chuyện, bấm dòng có tên thành đích (có thể qua 1–2 menu "dịch trạm / đi xe / vận chuyển…"), `DoConfirm`, chờ đổi map 10 s. Không có dòng → log các dòng hội thoại, thử ông kia; cả 2 hỏng → bỏ cạnh đó, BFS lại qua cổng. Đi được thì nhớ ông đó (`_dt.good`). Mở lại Auto thì thử lại cạnh từng hỏng.
+- `LeaveScene` (móc cho module): MoveTo khác map gọi trước khi tìm đường. Q bang dùng để ra khỏi thành bang.
+- Phù: bảng `GAutoAdapter.PHU` ({ name, to = scene | "BANG" }), **đang trống, chờ Sandy cho tên phù**. `TryPhu` dùng phù khi nó rút ngắn đường ≥ 2 bước; `UsePhuTo(to)` cho module gọi; dùng 12 s không đổi map thì bỏ phù đó 5 phút. Thương nhân không dùng phù.
+- Kiểm tra offline (lua5.1, sơ đồ thật): Lạc Dương→Mai Lĩnh = 0→1 (dịch trạm)→30→32→33 (trước: 6 cổng qua Tung Sơn, Thái Hồ); Tô Châu→Nhĩ Hải = 1→2 (dịch trạm)→24; Mai Lĩnh→Lạc Dương = 33→32→30→1→0 (dịch trạm).
+
+`lua/modules/mod_q_bang.lua` (QB-6):
+- `NearestCity`: về bang qua thành ít bước nhất (đã tính dịch trạm), thay cho bảng vùng `HOME_OF` (chỉ còn dùng khi hoà).
+- `CityToward` + `ExitCity`: ở thành bang mà Q ở map khác → ra thành chính gần đích nhất. Trước đây **không có bước ra thành bang** (sơ đồ không có thành bang nên MoveTo báo không có đường). Thứ tự: phù → NPC `ModQBang.CITY_EXIT` (chưa biết, để trống) → NPC tên "Phạm Thuần…/quản lý bang/dịch chuyển" → NPC gần điểm vào thành ≤ 25 ô. Bấm dòng có tên thành muốn tới, không có thì thành chính bất kỳ, hoặc mở menu "rời thành / trở về / dịch chuyển". Không ra được → dừng `QB_DUNG_KHONG_RA_DUOC_THANH_BANG` kèm log NPC + dòng hội thoại. **DEMO**: NPC ra thành của Kiếm Long chưa xác nhận.
+- `GoCity`: dùng phù `to = "BANG"` trước nếu có.
+- Bước trong hàng đợi đang đi liên map trả `MOVE` (trước trả `WAIT`, bị cắt sau 60 s); giới hạn chạy tới NPC nâng 4 → 12 phút.
+- Cấu hình: `C.DichTram`, `C.DungPhu` (mặc định bật; chưa có ô GUI).
+
+`lua/kl3d_auto_main.lua`: Q bang bật `UseDichTram`/`UsePhu` theo cấu hình; module khác tắt.
+
+Đường đi: hội thoại dịch trạm/ra thành dùng hàm game qua Lua (`Player:TalkToNpc`, `QuestFrameOptionClicked`) như các bước NPC khác của Q bang, vì Core chưa dò hàm C++ gửi lựa chọn hội thoại.
+Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, chưa chạy thật.** Lua tự nạp lại khi file đổi. Không đụng GUI, Core, KL3DAuto.ini. Không commit.
+
+### 41b. QB-7 theo trả lời của Sandy (06/12 21:55)
+- Dịch trạm đúng ông: Lạc Dương **Ngô Đức Xương** (139,182), Tô Châu **Lý Thừa Phong** (111,160), Đại Lý **Thôi Phùng Cửu** (241,137). Dòng "Thành Thị - X": chọn dòng ngắn nhất có tên thành, bỏ "Thiết Tượng Phô", "Cửu Châu Thương Hộ", "môn phái".
+- **Xa phu** (Xa Truyền Nghĩa / An / Chí: map xa, tốn tiền): tuỳ chọn `ModQBang.Config.XaPhu` (mặc định tắt, **chưa có ô GUI**). Bật thì ở thành chính, đường còn ≥ 3 bước, Auto đọc hội thoại xa phu 1 lần, dòng có tên map trong sơ đồ thành cạnh `xp` (đặt sau cổng và dịch trạm). Log "Xa phu ... di duoc map ... | cac dong: ..." để điền tay `GAutoAdapter.XA_PHU_DEST` nếu cần.
+- **Thương nhân**: ngoài Ngân phiếu, xem buff "Thương Nhân" (`Player:GetBuffNumber` / `GetBuffToolTipsByIndex` / `GetBuffIconNameByIndex`). Log khi vào/ra trạng thái. Chưa thử trong game xem buff đọc được không.
+- **Ra thành bang**: Trịnh Vô Danh (chữ Nha) → "Trở về thành thị" → thành gần đích nhất. Toạ độ lấy theo danh sách NPC trong map. Bấm menu theo thứ tự từ khoá để không bấm nhầm "Xây dựng thành thị". Trịnh Vô Danh cũng là NPC giao Q Xây Dựng / Nghiên Cứu (`npc` của 2 chữ này).
+- `TalkAt`: cùng map mà NPC đúng tên không ở toạ độ ghi sẵn thì tìm theo tên trong cả map rồi đi tới.
+- **Đường của game làm dự phòng** (`Config.GameRouteFallback`, Q bang bật qua `C.DuongGame`): lộ trình Auto kẹt (lần 4) hoặc không có đường thì gọi `AutoRunToTarget(x,y,scene)` của game (như bấm toạ độ Q); đổi map là quay lại lộ trình Auto; đứng yên ~13 s hoặc 5 phút cùng map thì thôi, báo `KET_LO_TRINH`.
+- Định Vị Phù: để sau (Sandy); bảng `PHU` vẫn trống.
+- `luac -p` OK; lộ trình offline như 41. Chưa chạy thật.
+
+### 41c. Sửa "tích Q bang không có gì xảy ra" (nghi) + NPC môn phái (06/12 22:04–22:22, Sandy)
+- Nghi nguyên nhân: QB-7 gọi `Player:GetBuffNumber/GetBuffToolTipsByIndex` mỗi nhịp (kiểm tra buff Thương Nhân), hàm chưa thử, có thể làm sập lệnh Lua. Bọc bằng file đánh dấu `%TEMP%\kl3d_buff_guard.txt` (B trước, X sau): lần nào sập thì tự tắt kiểm tra buff, chỉ xem Ngân phiếu. Chưa có log xác nhận.
+- Sửa lỗi: cạnh xa phu `xp` trước đây không được xử lý trong MoveTo (chỉ `dt`), nay dùng chung `UseDichTram`.
+- NPC vận chuyển 9 môn phái (Tiên nhân chỉ lộ; ảnh Ô Lão Đại có "Thành Thị - Đại Lý / Lạc Dương / Tô Châu"): cạnh `mp` môn phái → 3 thành. Chiều thành → môn phái: dịch trạm, menu "Đi đến các môn phái" rồi dòng có tên phái (`MON_PHAI[].short`, đoán: Thiếu Lâm, Cái Bang, Minh Giáo, Võ Đang, Thiên Long, Tiêu Dao, Nga My, Tinh Túc, Thiên Sơn); sai thì log các dòng và bỏ cạnh.
+- Ví dụ offline: Thiên Sơn → Mai Lĩnh = 17→1 (NPC phái)→30→32→33; Lạc Dương → Thiếu Lâm = 0→9 (dịch trạm); Nga My → Nhĩ Hải = 15→2→24.
+
+### 41d. Log 22:24 (Sandy "đọc file loidulieu để fix")
+- Q bang đã chạy (QB-7 nạp OK): Q Xây Dựng ở Mai Lĩnh (230,250); lộ trình Thiên Sơn →(Ô Lão Đại)→ Tô Châu → Tây Hồ → Võ Di → Mai Lĩnh đúng như thiết kế.
+- Lỗi 1: nhân vật đứng yên ở Thiên Sơn (150,200) khi chạy tới Ô Lão Đại (90,120), kẹt 3 lần (bản cũ 22:23 cũng kẹt đúng chỗ này khi đi cổng). Sửa `Detour`: kẹt lần 1 đi từng đoạn 15 ô thẳng về đích (trước: gửi lại cùng lệnh), lần 2–3 lệch trái/phải; áp cho cả đi trong map, tới cổng, tới NPC dịch trạm. Kẹt lần 4 tới NPC → bỏ cạnh, đi cổng; cổng cũng kẹt → thử đường của game.
+- Lỗi 2: log tên NPC/map bị vỡ chữ ("ÃỢ LÃặo...") vì ghi chữ UTF-8 thẳng vào log (GUI đọc VISCII). Thêm `GN()` đổi sang mã game cho mọi tên trong log của gauto_adapter.
+
+### 41e. Ngựa khi đánh Q (06/12 22:29, Sandy "tới nơi chưa tự xuống ngựa để đánh quái, đánh xong chạy tới điểm tiếp theo cũng không lên ngựa lại")
+- `mod_q_bang.lua` `Fight`: vào bán kính đánh mà đang cưỡi => tắt auto đánh, xuống ngựa, xong mới gọi FightStep (trước: FightStep bật auto đánh ngay rồi mới xuống ngựa, game đang đánh nên hay hỏng). Rời bãi thì tắt auto đánh.
+- `gauto_adapter.lua` `Ride(true)`: tắt auto đánh trước khi gọi ngựa; gọi hỏng 2 lần thì chỉ đi bộ 30 s (trước 2 phút).
+- Lên ngựa lại vẫn theo ô "Ngựa khi xa > 25" (cả 2 nhân vật đang bật): điểm tiếp theo cùng map gần hơn 25 ô thì đi bộ; khác map luôn gọi ngựa.
+
+### 41f. Log 22:25–22:32: không qua được NPC dịch trạm (Sandy "hiện không dịch chuyển qua các NPC được")
+- Tốt: Thiên Sơn kẹt 4 lần → bỏ Ô Lão Đại → cổng kẹt → **đường của game** đưa sang Tô Châu (22:25:49), rồi đi tiếp Tây Hồ → Võ Di → Mai Lĩnh, đánh Lưu Khấu, Q chuyển sang "Nhuế Phúc Tường" Lạc Dương; lộ trình về Tô Châu → dịch trạm Lý Thừa Phong (111,160) → Lạc Dương đúng.
+- Lỗi: tới Lý Thừa Phong thì "Xuong ngua => loi: khong bam duoc ky nang thu cuoi (KHONG_THAY_NUT)" ở ZzHàNhizZ, sau đó không có dòng hội thoại nào (không mở được hội thoại khi đang cưỡi). Lúc 22:28 tới bãi cũng không xuống ngựa được vì lỗi này.
+- Sửa:
+  - `kl3d_ui_helpers.lua` `MountButton`: tìm nút kỹ năng thú cưỡi trong 60 ô (trước 20).
+  - `gauto_adapter.lua` `Ride(false)`: không bấm được nút thì gỡ buff cưỡi (icon "Ride"/"ThaiIcons") bằng `Player:DispelBuffByIndex` như iAuto; gọi hàm buff có bảo vệ B/X (`%TEMP%\kl3d_buff_guard.txt`), sập 1 lần thì tự tắt.
+  - Log từng bước dịch trạm khi đổi ("Dich tram dt1>0: DT_MO_OK / DT_CHO_HOI_THOAI / ...") vì bước này chạy trong hàng đợi Q bang nên trước không thấy trên log.
+
+### 41g. Sandy 22:36: NPC dịch chuyển không cần xuống ngựa; chỉ ô Thương nhân mới bỏ qua dịch trạm
+- Bỏ bước xuống ngựa trước khi nói với NPC dịch trạm / xa phu / NPC môn phái (`UseDichTram`), NPC ra thành bang (`ExitCity`) và NPC vào thành bang (`GoCity`). NPC giao Q và bãi đánh vẫn xuống ngựa.
+- `IsTrader()` = chỉ khi tích ô Thương nhân (`ModThuongNhan.Config.Enabled`). Bỏ kiểm tra buff Thương Nhân và Ngân phiếu.
+
+### 41h. Log 22:36 (trước 41g): xuống ngựa ở Lý Thừa Phong xong MoveTo lại gọi ngựa ngay
+- Log: gỡ buff cưỡi OK ("RideHeader2_3") → "DT_MO_OK" (đã gửi nói chuyện) → 7 s sau "Len ngua" (MoveTo khác map luôn gọi ngựa trước) → hội thoại không mở. Lên ngựa của ZzHàNhizZ hỏng vì không có nút kỹ năng thú cưỡi (KHONG_THAY_NUT).
+- Sửa `MoveTo`: không gọi ngựa khi hội thoại NPC đang mở hoặc khi cách NPC dịch chuyển của bước kế ≤ 12 ô. `UseDichTram`: nói 4 lần mà hội thoại không mở thì ghi log (kèm sid NPC) và bỏ NPC đó.
+
+### 41i. Sandy 22:40 "có mở hội thoại, xong lại đóng" ở dịch trạm
+- Nguyên nhân: `TalkAt` (bước "nói với NPC Q" trong hàng đợi Q bang) coi BẤT KỲ hộp hội thoại nào đang mở là của NPC Q. Đi tới Nhuế Phúc Tường (Lạc Dương) qua dịch trạm Lý Thừa Phong: MoveTo mở hộp dịch trạm, nhịp sau hàng đợi tưởng là hộp của Nhuế Phúc Tường, bấm dòng Q rồi đóng hộp, lặp lại.
+- Sửa `mod_q_bang.lua` `TalkAt`: chỉ coi là "OPEN" khi đã đứng ở chỗ NPC Q; đang đi thì để MoveTo xử lý hộp dịch trạm.
+- `gauto_adapter.lua`: nạp lại thì xoá trạng thái log dịch trạm cũ để dòng "Dich tram ..." luôn được ghi.
+
+### 41j. Log 22:40–22:43: nói với Lý Thừa Phong 4 lần "không mở được hội thoại" (Sandy: hộp có mở rồi đóng; bấm tay thì đi luôn, không xác nhận)
+- Nguyên nhân: `NpcDialogOpen()` (xem khung Quest_Env) báo hộp chưa mở dù hộp đã hiện; Auto nói lại lần nữa => hộp đóng.
+- Sửa `UseDichTram`: đã nói thì chờ tối đa 8 s, không nói lại; trong lúc đó danh sách dòng của game có dòng là coi như hộp đang mở và đọc dòng (log "Dich tram: hop hoi thoai mo nhung khung Quest_Env bao an").
+- `GetEdges`: bỏ cổng NPC của dữ liệu GAuto (TLBB) ở 3 thành chính khi dùng sơ đồ Kiếm Long (log: sau khi bỏ dịch trạm Auto chạy tới "xa phu (318,224)" Tô Châu không có thật).
+
+### 41k. Sandy 22:49 "chạy trả nhiệm vụ thì cứ lên ngựa"
+- `kl3d_auto_main.lua`: Q bang gọi ngựa cho mọi quãng chạy > 8 ô (trước: theo ô "Ngựa khi xa > 25" của Khai khoáng). Tắt bằng `ModQBang.Config.LuonCuoi = false`.
+- `mod_q_bang.lua` `TalkAt`: nói với NPC nhận/trả Q không xuống ngựa nữa. Chỉ xuống ngựa khi đánh quái.
+- Lưu ý: 41i/41j trước đó chép vào máy bị dính bản cũ (công cụ chép đọc file quá sớm); đã chép lại 22:47 và kiểm tra kích thước file.
+
+### 41l. Q bang: bước trả Q dùng chung cho mọi NPC (06/12 22:5x)
+- Sandy: "đã bấm vào NPC rồi => còn bước trả nhiệm vụ", "đồng bộ với tất cả các NPC q bang khác".
+- Bản cũ trả Q bấm mù (tên Q -> loại 1 -> Continue -> Complete, mỗi bước 1 s, không kiểm tra, không log).
+- Mới: `TurnIn(chu)` trong mod_q_bang.lua, dùng cho cả Cycle (7 chữ) và Quốc Phòng:
+  ghi các dòng hội thoại, bấm dòng Q, Continue(cont), Complete(0), Complete(1), Complete(), DoConfirm;
+  xem sổ Q mỗi giây, Q hết cờ XONG / rời sổ => trả xong rồi nói lại để nhận Q mới; chưa được thì nói lại NPC, tối đa 25 s rồi ghi log.
+- Lần đầu ghi tên hàm Quest*/Mission* của game và khung *_Env đang hiện (để dò nếu Kiếm Long dùng hàm khác).
+- ClickName: ưu tiên dòng có "nhiệm vụ" (ảnh Trịnh Vô Danh: "Xây dựng nhiệm vụ" vs "Xây dựng thành thị"), bỏ dòng có "thành thị".
+- QB_VER = QB-8.
+
+### 41m. Đi trong cùng map khi kẹt: xoay vòng 6 cách + log (06/12 23:0x)
+- Log 22:58-23:01: thành bang 295 kẹt ở (166,91) -> Trịnh Vô Danh (100,55) 74 lần, đi vòng lần 1-3 cũng đứng yên => lệnh chạy không có tác dụng (nghi thành bang không nằm trong dữ liệu tìm đường liên map nên AutoRunToTarget(x,y,scene) bị bỏ qua).
+- gauto_adapter.lua MoveTo (cùng map): mỗi lần kẹt thử lần lượt (1) AutoRunToTarget(x,y) 2 tham số, (2) đoạn 15 ô 2 tham số, (3) đoạn 15 ô có scene, (4) chữ L (đích x, đang y), (5) chữ L (đang x, đích y), (6) lùi 10 ô; lặp lại.
+- Ghi log "thu cach k: AutoRunToTarget(...) => ok/loi" và có hộp hội thoại đang mở hay không (từ lần 2 thì đóng hộp).
+- Sau khi đã thử cách 1 thì các lệnh chạy sau tới cùng đích dùng 2 tham số.
+
+### 41n. Thành bang: đổi hệ số toạ độ (06/12 23:0x) - nguyên nhân thật của "tới nơi mà không bấm NPC"
+- Sandy 23:03: nhân vật ĐÃ đứng đúng chỗ Trịnh Vô Danh nhưng không bấm NPC. Log báo "kẹt tại (166,91) -> (100,55)": 166/100 = 91/55 ≈ 1.66.
+  Ở thành bang 295 (Nhạn môn 4) game hiện toạ độ và AutoRunToTarget dùng đơn vị = vị trí/1.6/1.66, còn Auto đọc vị trí/1.6 => tưởng chưa tới, không bao giờ nói chuyện NPC.
+- kl3d_ui_helpers.lua: KL3DUI.SCENE_SCALE / SceneScale / RawToMap / MapToRaw. GetPos, NpcFind (vào/ra), bọc (LootBoxStep) đổi theo hệ số map. Mặc định 1, scene 295 = 1.66.
+- mod_q_bang.lua: SceneScaleHook = 1.66 cho mọi scene thành bang (InCity) => đồng bộ mọi NPC chữ; NpcAnywhere / LogNpcsNear / ListNpcs đổi toạ độ Core theo hệ số.
+- gauto_adapter.lua MoveTo: kẹt lần 2+ mà vị trí/đích cùng tỉ lệ (lệch < 3%) thì tự học hệ số map đó, ghi log "Hoc he so toa do map ...".
+- Cách xoay vòng 6 kiểu chạy ở 41m vẫn giữ (chỉ dùng khi kẹt thật).
+
+### 41o. Q bang: ghi sổ Q + dòng hội thoại sau khi bấm dòng Q (06/12 23:1x)
+- Log 23:06 (sau 41n): hết "kẹt" (đã tới đúng chỗ Trịnh Vô Danh) nhưng trạng thái là QB_XayDung_NHAN = Auto KHÔNG thấy Q Xây dựng trong sổ, nên đi nhánh nhận Q chứ không trả Q.
+- ReadMissions: ghi "so Q (Num=.., doc duoc ..): idx:mã:XONG/-:tên | ..." mỗi khi sổ thay đổi, để biết tên/mã Q bang thật và đọc sổ có đúng không.
+- Cycle: sau khi bấm dòng Q ghi các dòng hội thoại; nhánh không thấy Q vẫn thử Tiếp / Hoàn thành trước khi Nhận.
+
+### 41p. Q bang: nhớ thành bang khi bật lại Auto (06/12 23:2x)
+- Log 23:19 (Sandy): sổ Q đọc đúng (8 Q, không có Q bang) => nhận Q là đúng, nhưng trạng thái QB_XayDung_VE_VE_THANH_NO_PATH.
+  Nguyên nhân: bật lại Auto thì State bị xoá mất cityScene => đứng trong thành bang 295 mà InCity() = false, nên đi "về thành" từ 295 (không có đường) và hệ số toạ độ 1.66 (41n) cũng không áp dụng => nhân vật đứng yên.
+- mod_q_bang.lua: ModQBang.CITY_SCENES (ngoài State, mặc định {295}), thêm scene mỗi lần vào thành; InCity nhận cả ID thành bang mình/bạn ở cấu hình Thương nhân.
+- Log nói chuyện NPC (tên, sid, toạ độ, kết quả); bỏ gọi DataPool:GetPlayerMission_Num() không tham số.
+
+### 41q. Q bang: không bấm mù dòng chức năng thành + log từng bước hàng đợi (06/12 23:2x)
+- Log 23:21: 23:21:19 đang ở thành bang 295 đi nhận Q, 15 s sau đã ở Lạc Dương (138,92). Nghi bước "bấm dòng loại 1" mù (iAuto/TLBB) trúng "Trở về thành thị" của Trịnh Vô Danh.
+- ClickKind / ClickAllKind / ClickAll bỏ qua dòng có "thành thị", "trở về", "rời khỏi", "rời bang", "giải tán", "cống hiến", "tin nhắn", "thương nghiệp", "thăng cấp".
+- RunQueue ghi "Q bang: buoc i/n=kết quả [di toi x,y map s trạng thái | o NPC x,y]" mỗi khi đổi, để biết đứng ở bước nào.
+
+### 41r. Sửa 41n: chỉ đổi hệ số cho vị trí nhân vật, không đổi toạ độ NPC của Core (06/12 23:2x)
+- Log 23:26: bước 1 chạy qua lại giữa (100,55) và (60,32). (60,32) = toạ độ Trịnh Vô Danh từ Core chia 1.66 => toạ độ NPC của Core (KL3D_FindNpc / KL3D_ListNpcs / bọc) ĐÃ đúng đơn vị game hiện; chỉ Player:GetPos() ở thành bang là lớn hơn 1.66 lần.
+- kl3d_ui_helpers.lua: NpcFind và LootBoxStep trả lại toạ độ Core như cũ; GetPos vẫn đổi hệ số. mod_q_bang.lua: NpcAnywhere / LogNpcsNear / ListNpcs dùng toạ độ Core như cũ.
+
+### 41s. Ra thành bang: dòng "Trở về thành thị" là mã chuỗi #{BHCS_090226_10} (06/12 23:3x)
+- Log 23:28: ĐÃ NHẬN được Q Xây dựng (600036, đi Đại Lý gặp Tiểu Thoa 248,172) - chạy tới, mở hội thoại, nhận Q đúng.
+  Nhưng ra thành bang báo "không có dòng ra thành": danh sách dòng của Trịnh Vô Danh trả "#{BHCS_090226_10}" (script 805009, lựa chọn 29) thay cho chữ "Trở về thành thị" => không khớp từ khoá, Auto dừng.
+- mod_q_bang.lua ExitCity: tìm dòng có mã BHCS_090226_10 hoặc script/lựa chọn 805009/29 (ModQBang.EXIT_OPT) trước, rồi mới tới từ khoá.
+
+### 41t. Lên ngựa khi bảng kỹ năng chung chưa gắn thú cưỡi (06/12 23:3x)
+- Sandy 23:34: Q Xây dựng đã HOÀN THÀNH (ảnh sổ Q), nhưng bước cuối về bang không lên ngựa.
+- Log cũ của ZzHàNhizZ luôn "Len ngua => loi ... KHONG_THAY_NUT aid=14504" => các ô CommonSkill_Skill chưa gắn kỹ năng thú cưỡi, Auto đi bộ.
+- kl3d_ui_helpers.lua ToggleMount: không có ô nào gắn thì gắn tạm kỹ năng thú cưỡi (aid) vào CommonSkill_Skill1 (hoặc nút hành động bất kỳ) rồi DoAction - cách "nút gắn tạm" đã dùng cho vật phẩm.
