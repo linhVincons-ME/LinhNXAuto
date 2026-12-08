@@ -1374,3 +1374,23 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - Công địa đổi điểm kiểu iAuto: 3 s không còn quái hoặc tối đa 60 s/điểm; giữa 60 s không có quái thì đánh lại 2 bên (Sandy chọn 07/12 00:23, đối chiếu iAuto Class106 method_10/423/424).
 - mod_q_bang.lua: PbMobsNear(x, y, r) đếm quái quanh điểm bằng KL3D_ListNpcs (Core, mọi CObject_PlayerNPC, không có cờ thù địch) trừ pet của mình (Pet:GetName) và ModQBang.PB_SKIP_NAMES. Mỗi lần đổi điểm ghi lý do (het quai 3s / qua 60s).
 - Thay 3 điểm (2 bên + giữa) bằng 5 điểm vòng của iAuto, bắt đầu từ điểm gần nhất (Sandy 00:27): (13,29) (32,34) (48,34) (32,20) (40,18), toạ độ minimap (GetPos đã chia hệ số scene 100 = 5, không nhân thêm), bán kính 15, hết vòng thì "quay lại điểm" đầu.
+
+### 41x. Công địa đứng yên + nghi crash, chữ Trường không ra thành, con lăn Q bang, log ra file (08/12 07:2x)
+- Log game 08/12 (Client.log / Fairy.log): game khởi động lại lúc 07:15:51 khi đang ở Công địa (tài nguyên "gongdi", PathLib scene 153, lưới 8x8 ô 8 = map 64 ô); vào lại vẫn ở Công địa và nhân vật đứng yên không đánh.
+- Nguyên nhân đứng yên: ID scene của phó bản là ô máy chủ cấp động (06/12 vào được 100, lần khác số khác) mà hệ số toạ độ 5 ghi cứng SCENE_SCALE[100] => vào ô khác thì GetPos đọc gấp 5 lần (VD (155,130)), luôn "ngoài bán kính", tắt auto đánh, đi mãi không tới. ID trùng một map thường trong sơ đồ (VD 112 Nha Môn) thì còn không nhận ra là phó bản.
+- Nghi crash: lúc kẹt, MoveTo thử AutoRunToTarget tới điểm lệch tính từ toạ độ sai, ra ngoài map (log 06/12: (155,26), (143,120) trong map 64 ô) => bộ tìm đường của game đọc ngoài lưới.
+- kl3d_ui_helpers.lua: bỏ SCENE_SCALE[100]; hệ số theo TÊN map (KL3DUI.SCALE_BY_NAME: "công địa"/"công trường" = 5); KL3DUI.SceneName(), KL3DUI.SetSceneScale(sc, f) nhớ kèm tên map, vào map khác cùng ID thì tự bỏ hệ số cũ.
+- gauto_adapter.lua: tự học hệ số dùng SetSceneScale; điểm đi vòng / thử khi kẹt kẹp trong biên map (NormalizeCoords + GetSceneSize).
+- mod_q_bang.lua: InInstance còn so tên map đang hiện với tên theo ID (GetCurrentSceneNameById, bỏ số cuối) và từ khoá Công địa; cache theo ID + tên. PB_POINT.XayDung.scale = 5: vào phó bản mà chưa có hệ số thì đặt cho scene đó; ghi log tên map / GetSceneSize / hệ số khi vào.
+- Log 07:21 (Sandy "chữ Trường không di chuyển"): Q Khuếch Trương 600024 đi Tô Châu (259,132), đứng ở chữ Trường (148,95) => KHONG_RA_DUOC_THANH_BANG vì CITY_EXIT chỉ có tên Trịnh Vô Danh, đứng xa nên không có ông trong danh sách đối tượng. Thêm toạ độ (100,55) vào ModQBang.CITY_EXIT: Auto chạy về chữ Nha rồi bấm "Trở về thành thị".
+- MainForm.cs: khung Q bang mở rộng dùng WheelScrollPanel (rê chuột vào thì nhận focus để con lăn cuộn khung; chiều cao co theo tab). Mỗi dòng log GUI ghi thêm ra bin\logs\Auto_yyyy-MM-dd.log (giữ 7 ngày) để crash vẫn còn log. Cần build lại (Build_Auto.bat); phần Lua tự nạp lại.
+
+### 41y. Q chữ Thương: vào phó bản + điểm đánh theo iAuto ở phó bản ID động (08/12 07:3x)
+- Sandy 07:29 "chữ Thương không vào phó bản; toạ độ, map theo chuẩn, toạ độ đánh quái theo iAuto, nhớ nhân hệ số". (Chưa có log của lần này.)
+- iAuto Class106.method_14 (Thương Nghiệp): Q "Thông báo ..." có INFOAIM => tới NPC #R..#W, bấm tên Q + loại 1; trong phó bản (TLBB scene 124) thì đánh, 2 s không có gì đánh thì đi (27,27).
+- mod_q_bang.lua:
+  - Thương "Thông báo": bấm thêm dòng loại 10 (dòng vào phó bản Kiếm Long, như "Vào công trường" 600039/1) và ghi log các dòng hội thoại của NPC đó.
+  - Bảng SPECIAL (ID scene TLBB 124-155) chỉ dùng khi đang ở phó bản (148-150... là map thường của Kiếm Long).
+  - PB_POINT thêm điểm iAuto: Thương (27,27), Công (34,24)/(30,27), Thư (31,21)/(31,41), Nghiên Cứu (49,48). Toạ độ minimap; GetPos đã chia hệ số.
+  - Phó bản chưa biết hệ số: đoán 1.66 / 5 / 8 theo GetSceneSize (hệ số nhỏ nhất đưa vị trí vào trong map), ghi log tên map / kích thước / hệ số; sai thì MoveTo tự học khi kẹt.
+- Sửa sót 41x: khối đặt hệ số khi vào phó bản (PB_POINT.scale) trước đó chưa vào file, nay đã có.

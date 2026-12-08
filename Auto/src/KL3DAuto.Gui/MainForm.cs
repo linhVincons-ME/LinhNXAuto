@@ -997,7 +997,9 @@ namespace KL3DAuto.Gui
             _cboxQBang.Parent.Controls.Add(btnQBExpand);
             _toolTip.SetToolTip(btnQBExpand, "Mở rộng / đóng cài đặt Q Bang hội (chọn chữ).");
 
-            _pnlQBDetail = new Panel { Location = new Point(2, 55), Size = new Size(396, 278), BackColor = Color.FromArgb(242, 255, 242), BorderStyle = BorderStyle.FixedSingle, Visible = false, AutoScroll = true };
+            // 08/12 (Sandy: mở rộng Q bang không lăn chuột xuống được): khung nhận focus khi rê chuột vào để con lăn cuộn
+            // khung (trước đó con lăn đi vào ô đang focus ở chỗ khác), và chiều cao co theo tab để thanh cuộn không bị cắt.
+            _pnlQBDetail = new WheelScrollPanel { Location = new Point(2, 55), Size = new Size(396, 278), BackColor = Color.FromArgb(242, 255, 242), BorderStyle = BorderStyle.FixedSingle, Visible = false, AutoScroll = true };
             // Danh sách chữ như menu "Q Bang" của iAuto: tick chữ cần làm, ▲▼ đổi thứ tự chạy (chữ trên làm trước, hết lượt thì sang chữ dưới).
             var grp = new GroupBox { Text = "Q Bang hội - chọn chữ, thứ tự chạy (theo iAuto)", Location = new Point(6, 4), Size = new Size(366, 22 + QBChuIds.Length * 23) };
             _grpQBChu = grp;
@@ -1050,7 +1052,13 @@ namespace KL3DAuto.Gui
             btnQBExpand.Click += (s, e) =>
             {
                 _pnlQBDetail.Visible = !_pnlQBDetail.Visible;
-                if (_pnlQBDetail.Visible) _pnlQBDetail.BringToFront();
+                if (_pnlQBDetail.Visible)
+                {
+                    int hMax = tab.ClientSize.Height - _pnlQBDetail.Top - 2;
+                    if (hMax > 80) _pnlQBDetail.Height = Math.Min(278, hMax);
+                    _pnlQBDetail.BringToFront();
+                    _pnlQBDetail.AutoScrollPosition = new Point(0, 0);
+                }
                 btnQBExpand.Text = _pnlQBDetail.Visible ? "-" : "+";
             };
             _pnlQBDetail.Controls.AddRange(new Control[] { grp, _cboxQBHuy600032, lblCity, _numQBCityScene, lblHint, btnScan, btnReset, btnClose });
@@ -1458,6 +1466,31 @@ namespace KL3DAuto.Gui
             if (_txtLog.TextLength > 12000)
                 _txtLog.Clear();
             _txtLog.AppendText((_txtLog.TextLength > 0 ? "\r\n" : "") + line);
+            WriteLogFile(line);
+        }
+
+        // 08/12: game crash thì log trên GUI (chỉ giữ 12000 ký tự, không lưu) mất hết => ghi thêm mỗi dòng ra
+        // bin\logs\Auto_yyyy-MM-dd.log (UTF-8), xoá file cũ hơn 7 ngày. Lỗi ghi file thì bỏ qua.
+        private string _logDir;
+        private bool _logCleaned;
+        private void WriteLogFile(string line)
+        {
+            try
+            {
+                if (_logDir == null)
+                {
+                    _logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+                    Directory.CreateDirectory(_logDir);
+                }
+                if (!_logCleaned)
+                {
+                    _logCleaned = true;
+                    foreach (var f in Directory.GetFiles(_logDir, "Auto_*.log"))
+                        if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f);
+                }
+                File.AppendAllText(Path.Combine(_logDir, "Auto_" + DateTime.Now.ToString("yyyy-MM-dd") + ".log"), line + "\r\n", Encoding.UTF8);
+            }
+            catch { }
         }
 
         private void ExportLogFile()
@@ -3966,6 +3999,52 @@ namespace KL3DAuto.Gui
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
+        }
+    }
+
+    /// <summary>
+    /// Khung cuộn nhận con lăn chuột (08/12): rê chuột vào thì lấy focus (khi Windows gửi con lăn cho ô đang focus,
+    /// không phải ô dưới chuột), con lăn trên ô con (trừ ô số / danh sách tự dùng con lăn) cũng cuộn khung.
+    /// </summary>
+    internal sealed class WheelScrollPanel : Panel
+    {
+        public WheelScrollPanel()
+        {
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = false;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            var f = FindForm();
+            Control act = f != null ? f.ActiveControl : null;
+            // không giật focus khỏi ô đang gõ / ô số trong chính khung
+            if (act == null || !Contains(act)) Focus();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            Focus();
+        }
+
+        protected override void OnControlAdded(ControlEventArgs e)
+        {
+            base.OnControlAdded(e);
+            Wire(e.Control);
+        }
+
+        private void Wire(Control c)
+        {
+            c.MouseEnter += (s, e) =>
+            {
+                var f = FindForm();
+                Control act = f != null ? f.ActiveControl : null;
+                if (act == null || !Contains(act)) Focus();
+            };
+            c.ControlAdded += (s, e) => Wire(e.Control);
+            foreach (Control k in c.Controls) Wire(k);
         }
     }
 }

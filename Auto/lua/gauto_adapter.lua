@@ -410,7 +410,8 @@ local function Detour(px, py, tx, ty, n)
         return px + dx / len * 15, py + dy / len * 15
     end
     local side = (math.mod(n, 2) == 0) and 1 or -1
-    return px + dx / len * 4 - dy / len * 6 * side, py + dy / len * 4 + dx / len * 6 * side
+    -- 08/12: điểm lệch kẹp trong biên map (không gửi lệnh chạy ra ngoài map)
+    return GAutoAdapter.NormalizeCoords(px + dx / len * 4 - dy / len * 6 * side, py + dy / len * 4 + dx / len * 6 * side)
 end
 
 local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
@@ -456,7 +457,7 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
                 local avg = (rx + ry) / 2
                 if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 8) or (avg > 0.12 and avg < 0.87)) then
                     local f = KL3DUI.SceneScale(p.SceneID) * avg
-                    KL3DUI.SCENE_SCALE[p.SceneID] = f
+                    if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, f) else KL3DUI.SCENE_SCALE[p.SceneID] = f end
                     GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
                         p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
                     mv.stuckCount = 0
@@ -473,6 +474,9 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
                 local len = math.sqrt(dx * dx + dy * dy)
                 if len > 0.5 then ax, ay = p.X - dx / len * 10, p.Y - dy / len * 10 end
             end
+            -- 08/12: kẹp trong biên map (GetSceneSize). Log 06/12 23:56 ở Công địa (map 64 ô) gọi AutoRunToTarget(155,26),
+            -- (143,120)... ngoài map => nghi làm game crash (bộ tìm đường PathLib lưới 8x8 của Công địa).
+            ax, ay = GAutoAdapter.NormalizeCoords(ax, ay)
             mv.lastCmd = nowMs
             local okc, err
             if withScene then okc, err = pcall(AutoRunToTarget, ax, ay, destScene)

@@ -458,7 +458,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Sandy 06/12: ở chữ Nha có Trịnh Vô Danh, dòng "Trở về thành thị" đưa tới các thành. (Thành môn phía nam có điểm
 -- dịch chuyển ra map ngoài - chưa dùng vì chưa biết ra map nào.) Toạ độ lấy từ danh sách NPC trong map.
-ModQBang.CITY_EXIT = { name = "Trịnh Vô Danh" }
+ModQBang.CITY_EXIT = { name = "Trịnh Vô Danh", x = 100, y = 55 }   -- 08/12: thêm toạ độ (Sandy xác nhận 06/12). Chỉ tên thì đứng xa (chữ Trường 148,95) không thấy ông trong danh sách đối tượng => KHONG_RA_DUOC_THANH_BANG
 ModQBang.EXIT_NAME_KEYS = { "phạm thuần", "quản lý bang", "dịch chuyển", "truyền tống" }
 ModQBang.EXIT_OPT = { script = 805009, opt = 29 }  -- "Trở về thành thị" của Trịnh Vô Danh (#{BHCS_090226_10})
 ModQBang.EXIT_MENU_KEYS = { "trở về thành thị", "về thành thị", "rời thành", "ra khỏi", "rời khỏi thành", "trở về", "dịch chuyển", "truyền tống" }
@@ -782,9 +782,10 @@ local function Cycle(chu, m, nowMs)
 end
 
 -- Lấy/Đem/Thư mật...: nói với NPC #R..#W, bấm tên Q, loại 1, (thêm mọi dòng loại trong kinds)
-local function TalkR(chu, memo, aim, nowMs, kinds, noName)
+local function TalkR(chu, memo, aim, nowMs, kinds, noName, logOpts)
     local target = Between(memo, "#R", "#W")
     local list = { TalkTarget(aim, target, "qb_r_" .. chu.id) }
+    if logOpts then table.insert(list, function() LogOptions("NPC " .. tostring(target or "") .. " (" .. chu.id .. ")") end) end
     if not noName then
         table.insert(list, function() ClickName(chu) end)
         table.insert(list, function() ClickKind(1) end)
@@ -1096,7 +1097,9 @@ H.ThuongNghiep = function(chu, m, memo, low, aim, list, nowMs)
     local soSach = BagFind(nil, U().ToGame("Sổ Sách"))
     if aim and StartsAny(low, { "thông báo" }) then
         if soSach then return "CO_SO_SACH" end
-        return TalkR(chu, memo, aim, nowMs)
+        -- 08/12 Sandy "chữ Thương không vào phó bản": iAuto (TLBB) chỉ bấm tên Q + loại 1; Kiếm Long dòng vào phó bản
+        -- là loại 10 (như "Vào công trường" của Công địa 600039/1) => bấm thêm loại 10, và ghi các dòng hội thoại.
+        return TalkR(chu, memo, aim, nowMs, { 10 }, false, true)
     end
     if aim and string.find(memo, U().ToGame("#YSổ Sách#W"), 1, true) then
         if soSach then return "CO_SO_SACH" end
@@ -1219,13 +1222,36 @@ end
 -- Q chưa xong => đánh quanh điểm vào (bán kính >= 30); Q xong => nói NPC gần nhất, bấm dòng rời/trở về.
 -- ---------------------------------------------------------------------------
 ModQBang.INST_CACHE = ModQBang.INST_CACHE or {}
+-- 08/12: ID phó bản là ô cấp động của máy chủ (06/12 Công địa = 100, lần khác có thể trùng ID một map thường trong
+-- sơ đồ, VD 112) => ngoài kiểm tra đường đi, so TÊN map game đang hiện (GetCurrentSceneName) với tên của ID đó trong
+-- sơ đồ: khác tên = đang ở phó bản. Tên map khớp từ khoá phó bản (Công địa...) cũng là phó bản. Cache theo ID + tên.
+ModQBang.INST_NAME_KEYS = { "công địa", "công trường" }
 local function InInstance(scene)
     if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) then return false end
-    local c = ModQBang.INST_CACHE[scene]
+    local nm = (U().SceneName and U().SceneName()) or ""
+    local key = tostring(scene) .. "|" .. nm
+    local c = ModQBang.INST_CACHE[key]
     if c == nil then
-        local ok, path = pcall(GAutoAdapter.FindPathBetweenMaps, scene, 0)
-        c = not (ok and path)
-        ModQBang.INST_CACHE[scene] = c
+        local low = U().GL(nm)
+        if low ~= "" and HasAny(low, ModQBang.INST_NAME_KEYS) then
+            c = true
+        else
+            -- tên tĩnh của ID (bảng scene của game) khác tên map đang hiện => ID là ô phó bản dùng lại
+            local byId = ""
+            if type(GetCurrentSceneNameById) == "function" then
+                pcall(function() byId = tostring(GetCurrentSceneNameById(scene) or "") end)
+            end
+            -- bỏ số cuối ("Nhạn môn 1" / "Nhạn môn 4" là cùng loại thành bang, không phải phó bản)
+            local function Base(s) return (string.gsub(U().GL(s), "[%s%d]+$", "")) end
+            if low ~= "" and byId ~= "" and Base(byId) ~= Base(nm) then
+                c = true
+                Log("Q bang: scene " .. scene .. " => phó bản, tên đang hiện / tên theo ID: ", nm .. " / " .. byId)
+            else
+                local ok, path = pcall(GAutoAdapter.FindPathBetweenMaps, scene, 0)
+                c = not (ok and path)
+            end
+        end
+        ModQBang.INST_CACHE[key] = c
     end
     return c
 end
@@ -1234,12 +1260,19 @@ end
 -- 15 s sau game tự đưa ra khỏi map)
 -- Sandy 23:55: đi lại giữa (13,28) và (48,31) là thấy hết quái
 -- Sandy 23:58: đánh 2 bên trước, xong ra chính giữa (31,26) chờ
--- (toạ độ minimap: KL3DUI.SCENE_SCALE[100] = 5 đã đổi GetPos sang đơn vị này)
+-- (toạ độ minimap: hệ số Công địa = 5 theo tên map / PB_POINT.scale, đã đổi GetPos sang đơn vị này - 08/12)
 -- 07/12 00:27 Sandy "thay 3 tọa độ thành 5 tọa độ kiểu iAuto, lưu ý tọa độ đã nhân hệ số": 5 điểm tuần tra của
 -- iAuto cho Công địa (resx [MAP] 153=13,29-32,34-48,34-32,20-40,18), đi vòng, bắt đầu từ điểm gần nhất. Toạ độ là
 -- đơn vị minimap; GetPos đã chia hệ số scene (SCENE_SCALE[100] = 5) nên dùng thẳng, không nhân thêm.
 -- Không còn điểm "giữa chờ": hết vòng thì quay lại điểm đầu (như iAuto method_424). rad = bán kính đánh / tới điểm.
-ModQBang.PB_POINT = { XayDung = { rad = 15, pts = { { x = 13, y = 29 }, { x = 32, y = 34 }, { x = 48, y = 34 }, { x = 32, y = 20 }, { x = 40, y = 18 } } } }
+ModQBang.PB_POINT = { XayDung = { rad = 15, scale = 5, pts = { { x = 13, y = 29 }, { x = 32, y = 34 }, { x = 48, y = 34 }, { x = 32, y = 20 }, { x = 40, y = 18 } } } }
+-- 08/12 Sandy "chữ Thương ... toạ độ đánh quái theo iAuto, nhớ nhân hệ số": điểm phó bản của iAuto (Class106: Thương
+-- Nghiệp method_14 đánh rồi đi (27,27); SPECIAL 125/127/151) cho mọi chữ, áp dụng ở phó bản bất kể ID. Toạ độ minimap như
+-- Công địa: GetPos đã chia hệ số scene (theo tên map / đoán theo GetSceneSize / tự học khi kẹt), không nhân thêm.
+ModQBang.PB_POINT.ThuongNghiep = { rad = 15, pts = { { x = 27, y = 27 } } }
+ModQBang.PB_POINT.CongTrinh = { rad = 15, pts = { { x = 34, y = 24 }, { x = 30, y = 27 } } }
+ModQBang.PB_POINT.KyThuat = { rad = 15, pts = { { x = 31, y = 21 }, { x = 31, y = 41 } } }
+ModQBang.PB_POINT.NghienCuu = { rad = 15, pts = { { x = 49, y = 48 } } }
 -- 07/12 00:23 Sandy chọn "2 bên rồi giữa, kiểu iAuto" (iAuto Class106 method_10/423/424: đánh quái gần, chỉ khi
 -- > 2 s không có gì để đánh mới đi điểm kế). Đổi điểm: 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s/điểm;
 -- ở giữa 60 s liền không có quái mà Q chưa xong => đánh lại 2 bên.
@@ -1274,6 +1307,31 @@ local function InstanceFight(chu, nowMs)
     local st = ModQBang.State
     local scene = U().GetScene()
     if not st.pb or st.pb.scene ~= scene then
+        -- 08/12: ID phó bản đổi theo lần vào => hệ số toạ độ không bám ID. Tên map chưa có trong KL3DUI.SCALE_BY_NAME
+        -- mà chữ này có cấu hình hệ số (Công địa = 5) thì đặt cho scene đang đứng (nhớ kèm tên, ra khỏi thì tự bỏ).
+        local cfg0 = ModQBang.PB_POINT[chu.id]
+        if cfg0 and cfg0.scale and U().SceneScale(scene) == 1 and U().SetSceneScale then
+            U().SetSceneScale(scene, cfg0.scale)
+        end
+        local w, h = -1, -1
+        if type(GetSceneSize) == "function" then pcall(function() w, h = GetSceneSize() end) end
+        Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
+        -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
+        -- Sai thì MoveTo vẫn tự học khi kẹt (tỉ lệ tới 8).
+        w, h = tonumber(w) or -1, tonumber(h) or -1
+        if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
+            local rx, ry = 0, 0
+            pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
+            if rx > w or ry > h then
+                for _, f in ipairs({ 1.66, 5, 8 }) do
+                    if rx / f <= w and ry / f <= h then
+                        U().SetSceneScale(scene, f)
+                        Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
+                        break
+                    end
+                end
+            end
+        end
         local px, py = U().GetPos()
         st.pb = { scene = scene, x = px, y = py, tried = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
@@ -1348,7 +1406,7 @@ local function InstanceFight(chu, nowMs)
                         tx, ty = cfg.wait.x, cfg.wait.y
                     else
                         P.pi = 1
-                        Log("Q bang: phó bản - quay lại điểm (" .. cfg.pts[1].x .. "," .. cfg.pts[1].y .. ") - " .. why)
+                        if n > 1 then Log("Q bang: phó bản - quay lại điểm (" .. cfg.pts[1].x .. "," .. cfg.pts[1].y .. ") - " .. why) end
                         tx, ty = cfg.pts[1].x, cfg.pts[1].y
                     end
                 end
@@ -1560,8 +1618,10 @@ StepInner = function(nowMs)
     end
 
     -- Phó bản riêng của Q
+    -- 08/12: ID scene ở bảng này là của iAuto (TLBB). Ở Kiếm Long 148-150... là map thường, và ID phó bản do máy chủ
+    -- cấp động => chỉ dùng khi đúng là đang trong phó bản; phó bản ID khác thì InstanceFight (PB_POINT) lo.
     local sp = ModQBang.SPECIAL[scene]
-    if sp and sp[chu.id] then return "QB_" .. chu.id .. "_" .. Special(chu, sp[chu.id], nowMs) end
+    if sp and sp[chu.id] and InInstance(scene) then return "QB_" .. chu.id .. "_" .. Special(chu, sp[chu.id], nowMs) end
 
     local m = MissionOf(chu, list)
     if m then

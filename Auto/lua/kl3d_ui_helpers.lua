@@ -355,12 +355,45 @@ KL3DUI.COORD_SCALE = 1.6
 -- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
 KL3DUI.SCENE_SCALE = KL3DUI.SCENE_SCALE or { [295] = 1.66 }
-KL3DUI.SCENE_SCALE[100] = KL3DUI.SCENE_SCALE[100] or 5   -- Công địa (phó bản Q Xây dựng): GetPos/1.6 = 5 x toạ độ minimap (log 06/12 23:56: đứng (31,26) đọc (155,130))
+-- 08/12: KHÔNG ghi cứng SCENE_SCALE[100] nữa. ID scene của phó bản (Công địa) là ô cấp động của máy chủ (06/12 vào
+-- được 100; 08/12 log game: tài nguyên "gongdi" scene 153, mỗi nhân vật / mỗi lần vào có thể khác) => hệ số 5 bám
+-- theo TÊN map (GetCurrentSceneName) thay cho ID. Hệ số tự học / đặt động ghi kèm tên map lúc đặt; vào map khác
+-- cùng ID (ô phó bản được dùng lại) thì bỏ hệ số cũ.
+KL3DUI.SCENE_SCALE[100] = nil
+KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 } }
+KL3DUI.SCENE_SCALE_NAME = KL3DUI.SCENE_SCALE_NAME or {}   -- scene -> tên map lúc đặt hệ số động
+function KL3DUI.SceneName()
+    local nm = ""
+    if type(GetCurrentSceneName) == "function" then
+        pcall(function() nm = tostring(GetCurrentSceneName() or "") end)
+    end
+    return nm
+end
+--- Đặt hệ số động cho scene đang đứng, nhớ tên map (ID phó bản dùng lại thì tự bỏ).
+function KL3DUI.SetSceneScale(sc, f)
+    KL3DUI.SCENE_SCALE[sc] = f
+    KL3DUI.SCENE_SCALE_NAME[sc] = KL3DUI.SceneName()
+end
 KL3DUI.SceneScaleHook = KL3DUI.SceneScaleHook  -- function(scene) -> số hoặc nil (mod Q bang: thành bang)
 function KL3DUI.SceneScale(sc)
-    sc = sc or KL3DUI.GetScene()
+    local cur = KL3DUI.GetScene()
+    sc = sc or cur
     local f = KL3DUI.SCENE_SCALE[sc]
+    local nmSet = KL3DUI.SCENE_SCALE_NAME[sc]
+    if f and nmSet and sc == cur and nmSet ~= KL3DUI.SceneName() then
+        KL3DUI.SCENE_SCALE[sc] = nil
+        KL3DUI.SCENE_SCALE_NAME[sc] = nil
+        f = nil
+    end
     if f then return f end
+    if sc == cur then
+        local low = GL(KL3DUI.SceneName())
+        if low ~= "" then
+            for _, e in ipairs(KL3DUI.SCALE_BY_NAME) do
+                if string.find(low, GL(ToGame(e.k)), 1, true) then return e.f end
+            end
+        end
+    end
     if KL3DUI.SceneScaleHook then
         local ok, v = pcall(KL3DUI.SceneScaleHook, sc)
         if ok and tonumber(v) and tonumber(v) > 0 then return tonumber(v) end
