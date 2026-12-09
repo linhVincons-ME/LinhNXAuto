@@ -583,9 +583,9 @@ local function ExitCity(dest, nowMs)
     if nowMs - E.openAt < 800 then return "CHO_HOI_THOAI" end
     local opts = Options()
     local function ok(o) return not HasAny(U().GL(o.text), ModQBang.EXIT_NEVER_KEYS) end
-    -- 09/12 log 18:15:45: Trịnh Vô Danh (805009/29) trả 3 thành: 805009/11 = Lạc Dương, 805009/27 (#{BHCS_090219_02}) = Tô Châu, 805009/28 (#{BHCS_090219_03}) = Đại Lý.
-    local wantOpt = (want == 0 and 11) or (want == 1 and 27) or (want == 2 and 28) or -1
-    local wantTag = (want == 1 and "BHCS_090219_02") or (want == 2 and "BHCS_090219_03") or ""
+    -- 09/12 log 18:35:48 xác minh thật: 805009/11 = Lạc Dương (0), 805009/28 (#{BHCS_090219_03}) = Tô Châu (1), 805009/27 (#{BHCS_090219_02}) = Đại Lý (2).
+    local wantOpt = (want == 0 and 11) or (want == 1 and 28) or (want == 2 and 27) or -1
+    local wantTag = (want == 1 and "BHCS_090219_03") or (want == 2 and "BHCS_090219_02") or ""
     local pick = nil
     for _, o in ipairs(opts) do
         if ok(o) and (
@@ -699,34 +699,36 @@ ExitBank = function(nowMs)
         U().NpcClose()
         return "DONG_NPC_SAI"
     end
-    local npcs = ListNpcs()
-    if st.bankNpcLogged ~= sc then
-        st.bankNpcLogged = sc
-        local parts = {}
-        for _, n in ipairs(npcs) do
-            table.insert(parts, tostring(n.name) .. "(" .. math.floor(n.x) .. "," .. math.floor(n.y) .. ")")
-        end
-        Log("Q bang: NPC trong Tiền Trang (map " .. tostring(sc) .. "): ", table.concat(parts, " | "))
-    end
-    local skip = (U().MyPetNames and U().MyPetNames()) or {}
-    local ttbLow = U().GL(U().ToGame(ModQBang.SHOP_TIM.npc))
-    local exitLow = U().GL(U().ToGame(ModQBang.SHOP_TIM.exitNpc or "Châu Hoa Vinh"))
     local spx = ModQBang.SHOP_TIM.exitX or (st.bankSpawn and st.bankSpawn.x) or 62
     local spy = ModQBang.SHOP_TIM.exitY or (st.bankSpawn and st.bankSpawn.y) or 62
+    -- Đã biết chính xác NPC thoát Tiền Trang là Châu Hoa Vinh tại (62, 62):
+    -- Khi đang đứng ở Tôn Tiến Bảo (65,40) cách 22 ô thì Châu Hoa Vinh chưa nằm trong AOI => chạy thẳng tới (62, 62) trước,
+    -- không bấm nhầm sang Tiền phu nhân / Mạc Tầm / Hổ Bảo Bảo!
+    local exitNpc = U().NpcFind(U().ToGame(ModQBang.SHOP_TIM.exitNpc or "Châu Hoa Vinh"), spx, spy, 20)
+    if exitNpc then
+        if U().Dist(px, py, exitNpc.x, exitNpc.y) > 4 then
+            GAutoAdapter.MoveTo(exitNpc.x, exitNpc.y, sc, nowMs, 3)
+            return "DI_CHAU_HOA_VINH"
+        end
+        st.bankExitNpc = exitNpc.sid
+        U().NpcTalk(exitNpc, nowMs, "qb_bank_exit")
+        return "NOI_CHAU_HOA_VINH"
+    end
+    if U().Dist(px, py, spx, spy) > 4 then
+        GAutoAdapter.MoveTo(spx, spy, sc, nowMs, 3)
+        return "DI_CHAU_HOA_VINH"
+    end
+    local npcs = ListNpcs()
+    local skip = (U().MyPetNames and U().MyPetNames()) or {}
+    local ttbLow = U().GL(U().ToGame(ModQBang.SHOP_TIM.npc))
     local pick, bestScore = nil, 1e9
     for _, n in ipairs(npcs) do
         local ln = U().GL(n.name or "")
         if not skip[n.name] and not st.bankBadExit[n.sid] and not string.find(ln, ttbLow, 1, true) then
-            local prio = 500
-            if string.find(ln, exitLow, 1, true) then prio = 0
-            elseif HasAny(ln, { "châu hoa vinh", "kim lục gia", "tiếp ứng", "lạc dương", "truyền tống", "cửa" }) then prio = 100 end
+            local prio = HasAny(ln, { "châu hoa vinh", "kim lục gia", "tiếp ứng", "lạc dương", "truyền tống", "cửa" }) and 0 or 500
             local score = prio + U().Dist(spx, spy, n.x, n.y)
             if score < bestScore then bestScore = score pick = n end
         end
-    end
-    if not pick and U().Dist(px, py, spx, spy) > 4 then
-        GAutoAdapter.MoveTo(spx, spy, sc, nowMs, 3)
-        return "DI_CHAU_HOA_VINH"
     end
     if pick then
         if U().Dist(px, py, pick.x, pick.y) > 4 then
