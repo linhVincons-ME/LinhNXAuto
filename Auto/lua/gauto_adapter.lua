@@ -63,7 +63,7 @@ function GAutoAdapter.GetPlayerInfo()
     end)
     pcall(function() info.Vigor = tonumber(Player:GetData("VIGOR")) or 0 end)
     pcall(function() info.Energy = tonumber(Player:GetData("ENERGY")) or 0 end)
-    pcall(function()
+    local okPos, errPos = pcall(function()
         local x, y
         if KL3DUI and KL3DUI.GetPos then
             x, y = KL3DUI.GetPos()
@@ -75,6 +75,10 @@ function GAutoAdapter.GetPlayerInfo()
         info.X = math.floor((tonumber(x) or 0) * 100 + 0.5) / 100
         info.Y = math.floor((tonumber(y) or 0) * 100 + 0.5) / 100
     end)
+    if not okPos and not GAutoAdapter._posErrLogged then
+        GAutoAdapter._posErrLogged = true
+        GAutoAdapter.Log("Loi GetPos trong GetPlayerInfo: " .. tostring(errPos))
+    end
     pcall(function() info.SceneID = tonumber(GetSceneID()) or -1 end)
     if type(GetCurrentSceneName) == "function" then
         pcall(function() info.SceneName = GetCurrentSceneName() or "" end)
@@ -383,6 +387,13 @@ local function IssueRun(x, y, scene, nowMs, force)
         pcall(KL3DUI.UseRunFastSkill, nowMs)
     end
     if type(AutoRunToTarget) == "function" then
+        -- Ở map phụ bản / thành bang (không nằm trong bản đồ thế giới KLMapGraph.Known hoặc SceneScale > 1),
+        -- AutoRunToTarget 3 tham số thường bị game bỏ qua => dùng 2 tham số ngay khi chạy cùng map.
+        local isSame = KL3DUI and KL3DUI.GetScene and KL3DUI.GetScene() == scene
+        local isInst = isSame and ((KL3DUI.SceneScale and KL3DUI.SceneScale(scene) > 1) or (KLMapGraph and KLMapGraph.Known and not KLMapGraph.Known[scene]))
+        if isInst then
+            return pcall(AutoRunToTarget, x, y)
+        end
         return pcall(AutoRunToTarget, x, y, scene)
     end
     return false
@@ -414,6 +425,94 @@ local function Detour(px, py, tx, ty, n)
     return GAutoAdapter.NormalizeCoords(px + dx / len * 4 - dy / len * 6 * side, py + dy / len * 4 + dx / len * 6 * side)
 end
 
+-- ---------------------------------------------------------------------------
+-- Mục 3B (09/12): Bảng điểm sửa kẹt (kiểu Settings/Point của iAuto) + tự học toạ độ cổng thật qua KL3D_ListTransports.
+--   * POINT_OVERRIDES[sceneId] = { { x = ..., y = ..., r = 4, toX = ..., toY = ..., note = "..." }, ... }
+--   * SnapTransport: khi tới gần cổng (<= 25 ô) hoặc kẹt tại cổng, dò CTripperObject_Transport thật từ Core
+--     trong bán kính 18 ô để chỉnh chính xác (gx, gy) và nhớ theo khóa "from>to" trong phiên chạy.
+-- ---------------------------------------------------------------------------
+GAutoAdapter.POINT_OVERRIDES = GAutoAdapter.POINT_OVERRIDES or {}
+GAutoAdapter._tpCache = GAutoAdapter._tpCache or { scene = -1, at = -999999, list = {} }
+GAutoAdapter._learnedGates = GAutoAdapter._learnedGates or {}
+GAutoAdapter._ovLogged = GAutoAdapter._ovLogged or {}
+
+function GAutoAdapter.AddPointOverride(sceneId, x, y, toX, toY, r, note)
+    local sc = tonumber(sceneId)
+    if not sc then return end
+    GAutoAdapter.POINT_OVERRIDES[sc] = GAutoAdapter.POINT_OVERRIDES[sc] or {}
+    table.insert(GAutoAdapter.POINT_OVERRIDES[sc], {
+        x = tonumber(x) or 0, y = tonumber(y) or 0,
+        r = tonumber(r) or 4,
+        toX = tonumber(toX) or 0, toY = tonumber(toY) or 0,
+        note = tostring(note or ""),
+    })
+end
+
+function GAutoAdapter.ResolvePointOverride(sceneId, x, y)
+    local list = GAutoAdapter.POINT_OVERRIDES[sceneId]
+    if not list then return x, y, nil end
+    for _, e in ipairs(list) do
+        if GAutoAdapter.Distance(x, y, e.x, e.y) <= (e.r or 4) then
+            local k = tostring(sceneId) .. ":" .. math.floor(x) .. "," .. math.floor(y)
+            if not GAutoAdapter._ovLogged[k] then
+                GAutoAdapter._ovLogged[k] = true
+                GAutoAdapter.Log(string.format("Diem sua ket map %d: (%d,%d) -> (%d,%d)%s",
+                    sceneId, math.floor(x), math.floor(y), math.floor(e.toX), math.floor(e.toY),
+                    (e.note and e.note ~= "") and (" (" .. e.note .. ")") or ""))
+            end
+            return e.toX, e.toY, e
+        end
+    end
+    return x, y, nil
+end
+
+function GAutoAdapter.ListTransports(sceneId, nowMs)
+    local tc = GAutoAdapter._tpCache
+    if tc.scene == sceneId and nowMs >= tc.at and (nowMs - tc.at) < 10000 then
+        return tc.list
+    end
+    local out = {}
+    if type(KL3D_ListTransports) == "function" then
+        local ok, raw = pcall(KL3D_ListTransports)
+        if ok and type(raw) == "string" and raw ~= "" then
+            local pos = 1
+            local n = string.len(raw)
+            while pos <= n do
+                local sep = string.find(raw, ";", pos, true)
+                local seg = sep and string.sub(raw, pos, sep - 1) or string.sub(raw, pos)
+                pos = sep and (sep + 1) or (n + 1)
+                local _, _, sid, sx, sy = string.find(seg, "^(%-?%d+),([%-%d%.]+),([%-%d%.]+)$")
+                if sid then
+                    table.insert(out, { sid = tonumber(sid), x = tonumber(sx) or 0, y = tonumber(sy) or 0 })
+                end
+            end
+        end
+    end
+    tc.scene = sceneId
+    tc.at = nowMs
+    tc.list = out
+    return out
+end
+
+function GAutoAdapter.SnapTransport(sceneId, toSceneId, gx, gy, maxDist, nowMs)
+    local hk = tostring(sceneId) .. ">" .. tostring(toSceneId)
+    local cached = GAutoAdapter._learnedGates[hk]
+    if cached then return cached.x, cached.y end
+    local list = GAutoAdapter.ListTransports(sceneId, nowMs)
+    local best, bd = nil, tonumber(maxDist) or 18
+    for _, t in ipairs(list) do
+        local d = GAutoAdapter.Distance(gx, gy, t.x, t.y)
+        if d < bd then bd = d best = t end
+    end
+    if best and bd > 1.0 then
+        GAutoAdapter._learnedGates[hk] = { x = best.x, y = best.y }
+        GAutoAdapter.Log(string.format("Hoc toa do cong that map %d->%s: (%d,%d) -> (%.1f,%.1f) [sid=%d]",
+            sceneId, tostring(toSceneId), math.floor(gx), math.floor(gy), best.x, best.y, best.sid))
+        return best.x, best.y
+    end
+    return gx, gy
+end
+
 local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
 
 --- Di chuyển tới (targetX, targetY) trên bản đồ targetSceneId. Gọi lặp lại mỗi chu kỳ.
@@ -430,7 +529,10 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     local destScene = tonumber(targetSceneId) or p.SceneID
     if destScene < 0 then destScene = p.SceneID end
     local nx, ny = tonumber(targetX) or 0, tonumber(targetY) or 0
-    if p.SceneID == destScene then nx, ny = GAutoAdapter.NormalizeCoords(nx, ny) end
+    if p.SceneID == destScene then
+        nx, ny = GAutoAdapter.ResolvePointOverride(destScene, nx, ny)
+        nx, ny = GAutoAdapter.NormalizeCoords(nx, ny)
+    end
     local destKey = destScene .. ":" .. math.floor(nx) .. ":" .. math.floor(ny)
     local mv = GAutoAdapter._mv
     local rideDist = tonumber(GAutoAdapter.Config.RideDist) or 0
@@ -563,6 +665,14 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     end
     local hop = path[1]
     local gx, gy = GAutoAdapter.NormalizeCoords(hop.gateposx, hop.gateposy)
+    local isPortalHop = (hop.gatetype ~= "npc" and hop.gatetype ~= "dt" and hop.gatetype ~= "xp" and hop.gatetype ~= "mp")
+    if isPortalHop then
+        gx, gy = GAutoAdapter.ResolvePointOverride(p.SceneID, gx, gy)
+        local hkSnap = tostring(p.SceneID) .. ">" .. tostring(hop.tomapid)
+        if GAutoAdapter._learnedGates[hkSnap] or GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= 25 or (mv.stuckCount or 0) >= 1 then
+            gx, gy = GAutoAdapter.SnapTransport(p.SceneID, hop.tomapid, gx, gy, 18, nowMs)
+        end
+    end
     local rk = p.SceneID .. ">" .. destScene
     if mv.routeKey ~= rk then
         mv.routeKey = rk

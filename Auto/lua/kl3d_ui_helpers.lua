@@ -286,13 +286,63 @@ local VLOW = {
     ["\221"]="\253",
     ["\255"]="\230"
 }
+-- Chuyển UTF-8 -> VISCII bằng vòng lặp thuần Lua (KHÔNG dùng callback string.gsub để tránh lỗi
+-- "error in error handling" trong LuaPlus 5.0.1 khi gọi bên trong pcall lồng nhau).
+local _toGameCache, _toGameN = {}, 0
 local function ToGame(s)
-    s = string.gsub(s or "", "[\192-\255][\128-\191]*", function(c) return U2V[c] or c end)
-    return s
+    s = s or ""
+    if s == "" then return "" end
+    local c = _toGameCache[s]
+    if c ~= nil then return c end
+    local n = string.len(s)
+    local out = {}
+    local i = 1
+    while i <= n do
+        local b = string.byte(s, i)
+        if b >= 192 then
+            local j = i + 1
+            while j <= n do
+                local b2 = string.byte(s, j)
+                if b2 < 128 or b2 >= 192 then break end
+                j = j + 1
+            end
+            local ch = string.sub(s, i, j - 1)
+            table.insert(out, U2V[ch] or ch)
+            i = j
+        else
+            table.insert(out, string.sub(s, i, i))
+            i = i + 1
+        end
+    end
+    local r = table.concat(out)
+    if n <= 128 then
+        if _toGameN >= 500 then _toGameCache = {} _toGameN = 0 end
+        _toGameCache[s] = r
+        _toGameN = _toGameN + 1
+    end
+    return r
 end
+local _glCache, _glN = {}, 0
 local function GL(s)
-    s = string.gsub(s or "", "[\1-\31\128-\255]", function(c) return VLOW[c] or c end)
-    return string.lower(s)
+    s = s or ""
+    if s == "" then return "" end
+    local c = _glCache[s]
+    if c ~= nil then return c end
+    local n = string.len(s)
+    local out = {}
+    local i = 1
+    while i <= n do
+        local ch = string.sub(s, i, i)
+        table.insert(out, VLOW[ch] or ch)
+        i = i + 1
+    end
+    local r = string.lower(table.concat(out))
+    if n <= 128 then
+        if _glN >= 500 then _glCache = {} _glN = 0 end
+        _glCache[s] = r
+        _glN = _glN + 1
+    end
+    return r
 end
 local function K(list)
     local out = {}
@@ -360,7 +410,8 @@ KL3DUI.SCENE_SCALE = KL3DUI.SCENE_SCALE or { [295] = 1.66 }
 -- theo TÊN map (GetCurrentSceneName) thay cho ID. Hệ số tự học / đặt động ghi kèm tên map lúc đặt; vào map khác
 -- cùng ID (ô phó bản được dùng lại) thì bỏ hệ số cũ.
 KL3DUI.SCENE_SCALE[100] = nil
-KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 } }
+KL3DUI.SCENE_SCALE[181] = KL3DUI.SCENE_SCALE[181] or 2.5   -- Tiền Trang Lạc Dương (xác minh từ log 09/12 17:51)
+KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 } }
 KL3DUI.SCENE_SCALE_NAME = KL3DUI.SCENE_SCALE_NAME or {}   -- scene -> tên map lúc đặt hệ số động
 function KL3DUI.SceneName()
     local nm = ""
@@ -845,7 +896,11 @@ end
 -- Khi chẩn đoán: ghi "B:tên" vào file trước khi gọi và "X:tên" sau khi gọi xong. Lần sau, tên nào có B mà
 -- không có X là hàm gây sập: ghi vào kl3d_hong.txt và từ đó luôn bỏ qua (cả khi chạy Auto).
 local G_bad, G_sf = nil, nil
-local function GuardDir() return KL3DUI.DumpDir or "D:\\DevV2\\Auto_Free\\Auto_free_mk_123456\\Auto\\bin\\" end
+local function GuardDir()
+    if KL3DUI.DumpDir and KL3DUI.DumpDir ~= "" then return KL3DUI.DumpDir end
+    local tmp = (os and os.getenv and (os.getenv("TEMP") or os.getenv("TMP"))) or "."
+    return tmp .. string.char(92)
+end
 local function GuardLoadBad()
     if G_bad then return end
     G_bad = {}
@@ -1041,7 +1096,7 @@ function KL3DUI.DebugTN()
                 local ok, code = pcall(string.dump, f)
                 if not ok then table.insert(dumped, nm .. ":" .. tostring(code)) end
                 if ok and code then
-                    local dir = KL3DUI.DumpDir or "D:\\DevV2\\Auto_Free\\Auto_free_mk_123456\\Auto\\bin\\"
+                    local dir = GuardDir()
                     local fh = io.open(dir .. "kl3d_dump_" .. nm .. ".luac", "wb") or io.open("kl3d_dump_" .. nm .. ".luac", "wb")
                     if fh then fh:write(code) fh:close() table.insert(dumped, nm) end
                 end
@@ -1708,7 +1763,7 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs)
     end
     if outside then
         KL3DUI.SetAutoTrain(false)
-        if Ready("lenbai", nowMs, 3000) then
+        if Ready("lenbai", nowMs, 1000) then
             Mark("lenbai", nowMs)
             local dest = trainMap >= 0 and trainMap or scene
             if GAutoAdapter and GAutoAdapter.MoveTo then
@@ -1901,6 +1956,19 @@ function KL3DUI.NpcClose()
     return false
 end
 
+--- Đóng cửa hàng NPC / Hiệu buôn an toàn bằng this:Hide() trên khung UI (KHÔNG gọi CloseShop vì ném C++ SEH 0xE06D7363!).
+function KL3DUI.ShopClose()
+    local closed = false
+    for _, nm in ipairs({ "Shop_Env", "NpcShop_Env", "CityShop_Env" }) do
+        local env = _G[nm]
+        if type(env) == "table" and env.this then
+            local ok = pcall(function() env.this:Hide() end)
+            if ok then closed = true end
+        end
+    end
+    return closed
+end
+
 --- Khung (Env) của game có đang hiện không: nil nếu không đọc được.
 local function EnvVisible(envName)
     local env = _G[envName]
@@ -1999,4 +2067,278 @@ function KL3DUI.ToggleMount()
     local ok = pcall(function() w:DoAction() end)
     if ok then return true, "OK" end
     return false, "ERR"
+end
+
+-- ---------------------------------------------------------------------------
+-- Mục 3C (09/12): Hàm dùng chung lọc pet an toàn + tìm quái + bọc 5 gói native Core.dll.
+-- QUAN TRỌNG: luôn giới hạn theo Pet:GetPet_Count() và dùng Pet:GetPetList_Appoint(i),
+-- KHÔNG BAO GIỜ gọi Pet:GetName(i) quá chỉ số (gây SEH -> rò nCcalls -> crash game).
+-- ---------------------------------------------------------------------------
+function KL3DUI.MyPetNames()
+    local skip = {}
+    local cnt = PetCount()
+    if cnt > 10 then cnt = 10 end
+    for i = 0, cnt - 1 do
+        pcall(function()
+            local nm = nil
+            if Pet and type(Pet.GetPetList_Appoint) == "function" then
+                nm = Pet:GetPetList_Appoint(i)
+            elseif type(GetPetList_Appoint) == "function" then
+                nm = GetPetList_Appoint(i)
+            end
+            if nm and nm ~= "" then skip[tostring(nm)] = true end
+        end)
+    end
+    return skip
+end
+
+function KL3DUI.ListNpcs()
+    local out = {}
+    if type(KL3D_ListNpcs) ~= "function" then return out end
+    local ok, raw = pcall(KL3D_ListNpcs)
+    if not ok or type(raw) ~= "string" or raw == "" then return out end
+    local pos, n = 1, string.len(raw)
+    while pos <= n do
+        local sep = string.find(raw, ";", pos, true)
+        local seg = sep and string.sub(raw, pos, sep - 1) or string.sub(raw, pos)
+        pos = sep and (sep + 1) or (n + 1)
+        local _, _, sid, sx, sy, nm = string.find(seg, "^(%-?%d+),([%-%d%.]+),([%-%d%.]+),(.*)$")
+        if sid then
+            table.insert(out, { sid = tonumber(sid), x = tonumber(sx) or 0, y = tonumber(sy) or 0, name = nm or "" })
+        end
+    end
+    return out
+end
+
+--- Tìm đối tượng CObject_PlayerNPC gần (x, y) nhất trong bán kính r, bỏ pet của mình và danh sách tên extraSkip (UTF-8).
+function KL3DUI.FindNearestMob(x, y, r, extraSkip)
+    local skip = KL3DUI.MyPetNames()
+    for _, s in ipairs(extraSkip or {}) do skip[ToGame(s)] = true end
+    local best, bd = nil, (tonumber(r) or 15) + 0.001
+    for _, n in ipairs(KL3DUI.ListNpcs()) do
+        if not skip[n.name] then
+            local d = KL3DUI.Dist(x, y, n.x, n.y)
+            if d < bd then bd = d best = n end
+        end
+    end
+    return best
+end
+
+local function IsCoreOk(ok, res)
+    return ok and type(res) == "string" and string.sub(res, 1, 2) == "OK"
+end
+
+function KL3DUI.MissionAbandon(scriptId)
+    if type(KL3D_MissionAbandon) ~= "function" or not scriptId or tonumber(scriptId) == nil then
+        return false, "NO_CORE", ""
+    end
+    local ok, res, st = pcall(KL3D_MissionAbandon, tostring(scriptId))
+    return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+function KL3DUI.EventRequest(npcCid, scriptId, exIndex, eventType)
+    if type(KL3D_EventRequest) ~= "function" then return false, "NO_CORE", "" end
+    local ok, res, st = pcall(KL3D_EventRequest, tostring(npcCid or -1), tostring(scriptId or 0),
+        exIndex ~= nil and tostring(exIndex) or "-1", eventType ~= nil and tostring(eventType) or "1")
+    return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+function KL3DUI.MissionAccept(npcCid, id1, id2)
+    if type(KL3D_MissionAccept) ~= "function" then return false, "NO_CORE", "" end
+    local ok, res, st = pcall(KL3D_MissionAccept, tostring(npcCid or -1), tostring(id1 or 0), tostring(id2 or 0))
+    return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+function KL3DUI.MissionContinue(npcCid, id1, id2)
+    if type(KL3D_MissionContinue) ~= "function" then return false, "NO_CORE", "" end
+    local ok, res, st = pcall(KL3D_MissionContinue, tostring(npcCid or -1), tostring(id1 or 0), tostring(id2 or 0))
+    return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+function KL3DUI.MissionSubmit(npcCid, id1, id2, radio)
+    if type(KL3D_MissionSubmit) ~= "function" then return false, "NO_CORE", "" end
+    local ok, res, st = pcall(KL3D_MissionSubmit, tostring(npcCid or -1), tostring(id1 or 0), tostring(id2 or 0),
+        radio ~= nil and tostring(radio) or "-1")
+    return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+-- ---------------------------------------------------------------------------
+-- Tự mua HP / MP / Thức ăn pet từ Shop Điểm Tặng -> Tiệm Tạp Hóa (09/12, Sandy):
+--   * HP         : "Kim Đan Hồ Lô" (5 Điểm Tặng)
+--   * MP         : "Ngọc Dịch Bảo Bình" (5 Điểm Tặng)
+--   * Thức ăn pet: "Trân Thú Tư Bổ Đan" (3 Điểm Tặng)
+-- Luôn so đúng TÊN món trong EnumAction(i, "boothitem"), ưu tiên mua bằng gói CGShopBuy (KL3D_ShopBuy),
+-- dự phòng ClickAction + xác nhận. Không mua khi đang chết, túi đầy hoặc đang mở hội thoại NPC.
+-- ---------------------------------------------------------------------------
+KL3DUI._zdBuy = KL3DUI._zdBuy or { cooldownUntil = 0, noPointAt = -999999, tries = 0, diagDone = false }
+
+local function CountBagByKeys(keysUtf8)
+    local gk = KL3DUI.K(keysUtf8)
+    local total = 0
+    local mx = BagMax()
+    for i = 0, mx - 1 do
+        local act = BagAction(i)
+        if act and ActionId(act) > 0 then
+            local nm = GL(BagItemName(act, i))
+            if nm ~= "" and MatchAny(nm, gk) then
+                local cnt = KL3DUI.ItemNum(act)
+                total = total + ((cnt > 0) and cnt or 1)
+            end
+        end
+    end
+    return total
+end
+
+local function GetZengDian()
+    local zd = -1
+    if Player and type(Player.GetData) == "function" then
+        pcall(function() zd = tonumber(Player:GetData("ZENGDIAN")) or -1 end)
+    end
+    return zd
+end
+
+local function HideYuanbaoShop()
+    local env = _G["YuanbaoShop_Env"]
+    if type(env) == "table" and env.this then
+        pcall(function() env.this:Hide() end)
+    end
+end
+
+local function OpenZengDianTapHoa()
+    -- 1. Mở khung Tiệm Thương Phẩm nếu chưa mở
+    if EnvVisible("YuanbaoShop_Env") ~= true then
+        if type(_G["MiniMap_YuanBaoFunc"]) == "function" then pcall(_G["MiniMap_YuanBaoFunc"])
+        elseif type(_G["YuanbaoShop_Open"]) == "function" then pcall(_G["YuanbaoShop_Open"])
+        elseif type(_G["PushEvent"]) == "function" then pcall(_G["PushEvent"], "TOGGLE_YUANBAOSHOP", 1) end
+        return false
+    end
+    -- 2. Chuyển sang tab "Shop Điểm Tặng" -> "Tiệm Tạp Hóa"
+    if type(_G["YuanbaoShop_ChangeTabIndex"]) == "function" then
+        -- thử các hàm đổi tab chuẩn của YuanbaoShop (tab Điểm Tặng thường là 8 hoặc 9)
+        if type(_G["YuanbaoShop_ZengDian_Click"]) == "function" then
+            pcall(_G["YuanbaoShop_ZengDian_Click"])
+        else
+            pcall(_G["YuanbaoShop_ChangeTabIndex"], 8)
+        end
+    end
+    if type(_G["YuanbaoShop_UpdateShop"]) == "function" then
+        pcall(_G["YuanbaoShop_UpdateShop"], 1)
+    elseif type(_G["YuanbaoShop_ShopButton_Clicked"]) == "function" then
+        pcall(_G["YuanbaoShop_ShopButton_Clicked"], 1)
+    end
+    return true
+end
+
+function KL3DUI.AutoBuyZengDian(hpMin, mpMin, buyPetFood, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local st = KL3DUI._zdBuy
+    if nowMs < (st.cooldownUntil or 0) then __KL3D_OUT = "WAIT" return __KL3D_OUT end
+    if KL3DUI.IsDead() or KL3DUI.NpcDialogOpen() then __KL3D_OUT = "BUSY" return __KL3D_OUT end
+    local used, maxSlot = KL3DUI.BagUsage()
+    if maxSlot > 0 and used >= maxSlot then __KL3D_OUT = "BUSY" return __KL3D_OUT end
+
+    local wantName, wantKeys, needPts = nil, nil, 0
+    if (tonumber(hpMin) or 0) > 0 then
+        local c = CountBagByKeys({ "kim đan hồ lô", "hồi huyết", "kim sang", "hồng dược", "hoạt huyết" })
+        if c < tonumber(hpMin) then
+            wantName = "Kim Đan Hồ Lô"
+            wantKeys = { "kim đan hồ lô" }
+            needPts = 5
+        end
+    end
+    if not wantName and (tonumber(mpMin) or 0) > 0 then
+        local c = CountBagByKeys({ "ngọc dịch bảo bình", "hồi khí", "tụ khí", "lam dược", "linh đan" })
+        if c < tonumber(mpMin) then
+            wantName = "Ngọc Dịch Bảo Bình"
+            wantKeys = { "ngọc dịch bảo bình" }
+            needPts = 5
+        end
+    end
+    if not wantName and buyPetFood then
+        local c = CountBagByKeys({ "trân thú tư bổ đan", "tư bổ đan", "thức ăn", "khẩu lương", "nhục", "đan dược" })
+        if c <= 0 then
+            wantName = "Trân Thú Tư Bổ Đan"
+            wantKeys = { "trân thú tư bổ đan", "tư bổ đan" }
+            needPts = 3
+        end
+    end
+    if not wantName then
+        st.tries = 0
+        __KL3D_OUT = "ENOUGH"
+        return __KL3D_OUT
+    end
+
+    local zd = GetZengDian()
+    if zd >= 0 and zd < needPts then
+        if nowMs - (st.noPointAt or -999999) > 300000 then
+            st.noPointAt = nowMs
+            __KL3D_OUT = "KHONG_DU_DIEM_TANG (" .. tostring(zd) .. "/" .. tostring(needPts) .. ")"
+        else
+            __KL3D_OUT = "WAIT"
+        end
+        return __KL3D_OUT
+    end
+
+    -- Quét món đang hiện trong boothitem xem đã thấy đúng món chưa
+    local gk = KL3DUI.K(wantKeys)
+    local foundIdx, foundAct = nil, nil
+    if EnvVisible("YuanbaoShop_Env") == true then
+        for i = 0, 29 do
+            local ok, act = pcall(EnumAction, i, "boothitem")
+            if not ok or act == nil then break end
+            if ActionId(act) > 0 then
+                local nm = ""
+                pcall(function() if act.GetName then nm = tostring(act:GetName() or "") end end)
+                if nm ~= "" and MatchAny(GL(nm), gk) then
+                    foundIdx, foundAct = i, act
+                    break
+                end
+            end
+        end
+    end
+
+    if foundIdx == nil then
+        st.tries = (st.tries or 0) + 1
+        OpenZengDianTapHoa()
+        if st.tries >= 4 then
+            st.tries = 0
+            st.cooldownUntil = nowMs + 60000
+            local diag = ""
+            if not st.diagDone then
+                st.diagDone = true
+                local fns = {}
+                for k, v in pairs(_G) do
+                    if type(k) == "string" and type(v) == "function" and string.find(k, "YuanbaoShop", 1, true) then
+                        table.insert(fns, k)
+                        if table.getn(fns) >= 12 then break end
+                    end
+                end
+                diag = " [fns: " .. table.concat(fns, ",") .. "]"
+            end
+            HideYuanbaoShop()
+            __KL3D_OUT = "CHUA_THAY_MON(" .. wantName .. ")" .. diag
+            return __KL3D_OUT
+        end
+        __KL3D_OUT = "WAIT"
+        return __KL3D_OUT
+    end
+
+    -- Đã thấy đúng món -> mua 1 cái bằng Core.dll CGShopBuy, dự phòng ClickAction
+    st.tries = 0
+    local okBuy, via = false, "UI"
+    if type(KL3D_ShopBuy) == "function" then
+        local okb, rb = pcall(KL3D_ShopBuy, tostring(foundIdx), "1")
+        if okb and type(rb) == "string" and string.sub(rb, 1, 2) == "OK" then
+            okBuy, via = true, "Core"
+        end
+    end
+    if not okBuy and foundAct then
+        okBuy = KL3DUI.ClickAction(foundAct, "Sub")
+        if type(_G["OnBuyConfrimed"]) == "function" then pcall(_G["OnBuyConfrimed"]) end
+        if type(_G["DoConfirm"]) == "function" then pcall(_G["DoConfirm"]) end
+    end
+    HideYuanbaoShop()
+    st.cooldownUntil = nowMs + 12000
+    __KL3D_OUT = (okBuy and "MUA_OK: " or "MUA_LOI: ") .. wantName .. " (" .. via .. ", slot=" .. tostring(foundIdx) .. ")"
+    return __KL3D_OUT
 end

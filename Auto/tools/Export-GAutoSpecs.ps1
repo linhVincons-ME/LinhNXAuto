@@ -4,14 +4,38 @@
     để sử dụng trực tiếp trong KL3D-Auto.
 #>
 param(
-    [string]$DbPath = "D:\DevV2\Auto_Free\Auto_free_mk_123456\GAuto_Auto_Full\TLBB.db",
-    [string]$SqliteDllDir = "D:\DevV2\Auto_Free\Auto_free_mk_123456\GAuto_Auto_Full",
-    [string]$OutLuaPath = "D:\DevV2\Auto_Free\Auto_free_mk_123456\Auto\lua\gauto_specs_data.lua"
+    [string]$DbPath = "",
+    [string]$SqliteDllDir = "",
+    [string]$OutLuaPath = ""
 )
 
 $ErrorActionPreference = "Stop"
 
-if (-not (Test-Path $DbPath)) { throw "Không tìm thấy TLBB.db tại: $DbPath" }
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$ParentRoot = Split-Path -Parent $ProjectRoot
+
+if ([string]::IsNullOrWhiteSpace($OutLuaPath)) {
+    $OutLuaPath = Join-Path $ProjectRoot "lua\gauto_specs_data.lua"
+}
+
+if ([string]::IsNullOrWhiteSpace($DbPath)) {
+    $dbCandidates = @(
+        (Join-Path $ProjectRoot "TLBB.db"),
+        (Join-Path $ProjectRoot "GAuto_Auto_Full\TLBB.db"),
+        (Join-Path $ParentRoot "GAuto_Auto_Full\TLBB.db")
+    )
+    foreach ($c in $dbCandidates) {
+        if (Test-Path $c) { $DbPath = $c; break }
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($SqliteDllDir) -and -not [string]::IsNullOrWhiteSpace($DbPath)) {
+    $SqliteDllDir = Split-Path -Parent $DbPath
+}
+
+if ([string]::IsNullOrWhiteSpace($DbPath) -or -not (Test-Path $DbPath)) {
+    throw "Không tìm thấy TLBB.db. Hãy truyền tham số -DbPath <đường_dẫn_TLBB.db> (và -SqliteDllDir nếu khác thư mục)."
+}
 
 # Nạp System.Data.SQLite.dll (x86) có sẵn trong GAuto_Auto_Full
 Add-Type -Path (Join-Path $SqliteDllDir "System.Data.SQLite.dll")

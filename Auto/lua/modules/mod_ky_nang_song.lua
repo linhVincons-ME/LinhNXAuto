@@ -297,37 +297,14 @@ local function NowSec()
     return t or 0
 end
 
--- iAuto: xuống ngựa bằng cách gỡ buff cưỡi ngựa (tên biểu tượng có "Ride"). Trả true nếu vừa gỡ.
-local RIDE_KEYS = { "ride", "thaiicons", "horse", "mount" }
+-- Xuống ngựa an toàn qua GAutoAdapter.Ride(false) (thử bấm kỹ năng thú cưỡi rồi dự phòng DispelRide có BuffGuarded).
 local function Dismount(nowMs)
-    -- Cách chính: bấm lại kỹ năng thú cưỡi (xuống tức thì). Trả true khi vừa ra lệnh / đang chờ xuống.
-    if KL3DUI and KL3DUI.IsMounted and GAutoAdapter.Ride then
+    if KL3DUI and KL3DUI.IsMounted and GAutoAdapter and GAutoAdapter.Ride then
         if not KL3DUI.IsMounted() then return false end
         if GAutoAdapter.Ride(false, nowMs or 0) == "CASTING" then return true end
-        if not KL3DUI.IsMounted() then return false end
+        return false
     end
-    local done = false
-    pcall(function()
-        local n = Player:GetBuffNumber() or 0
-        local i = 0
-        while i < n do
-            local nm = string.lower(tostring(Player:GetBuffIconNameByIndex(i) or ""))
-            for _, k in ipairs(RIDE_KEYS) do
-                if string.find(nm, k, 1, true) then
-                    Player:DispelBuffByIndex(i)
-                    done = true
-                    if not ModKyNangSong._rideLogged then
-                        ModKyNangSong._rideLogged = true
-                        GAutoAdapter.Log("Khai khoang: xuong ngua truoc khi cham (go buff " .. nm .. ").")
-                    end
-                    break
-                end
-            end
-            if done then break end
-            i = i + 1
-        end
-    end)
-    return done
+    return false
 end
 
 -- Đã học kỹ năng sống chưa (EnumAction 'life', GetDefineID: 7 = Khai khoáng, 8 = Hái dược).

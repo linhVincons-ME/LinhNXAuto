@@ -1394,3 +1394,202 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - PB_POINT thêm điểm iAuto: Thương (27,27), Công (34,24)/(30,27), Thư (31,21)/(31,41), Nghiên Cứu (49,48). Toạ độ minimap; GetPos đã chia hệ số.
   - Phó bản chưa biết hệ số: đoán 1.66 / 5 / 8 theo GetSceneSize (hệ số nhỏ nhất đưa vị trí vào trong map), ghi log tên map / kích thước / hệ số; sai thì MoveTo tự học khi kẹt.
 - Sửa sót 41x: khối đặt hệ số khi vào phó bản (PB_POINT.scale) trước đó chưa vào file, nay đã có.
+
+### 42. Chuyển sang `Auto_V2` di động hoàn toàn + Củng cố nền tảng Mục 1 (09/12/2026)
+- **Bỏ toàn bộ đường dẫn cố định (di động sang thư mục/máy khác):**
+  - `lua/kl3d_ui_helpers.lua`: `GuardDir()` bỏ đường dẫn cứng `D:\DevV2\Auto_Free\...`, dùng `KL3DUI.DumpDir` (GUI tự truyền theo `AppDomain.CurrentDomain.BaseDirectory`), dự phòng `%TEMP%` bằng `string.char(92)`.
+  - `src/KL3DAuto.Gui/MainForm.cs`: bỏ fallback cứng `Auto_Free` trong `FindLuaDir()`; truyền `KL3DUI.DumpDir` vào Lua sau khi nạp `kl3d_ui_helpers.lua`.
+  - `Build_Auto.bat`: dùng `%SystemRoot%` cho `csc.exe` và tự dò `vcvars32.bat` qua `vswhere.exe` + quét VS 2022/2019/2017.
+  - `tools/Export-GAutoSpecs.ps1`: tự dò `TLBB.db` và xuất `lua\gauto_specs_data.lua` theo `$PSScriptRoot`.
+  - `tools/ExtractKLR1.cpp`: bỏ đường dẫn cứng game/Downloads, nhận tham số `<thu_muc_game> [thu_muc_xuat]` hoặc biến `KL3D_GAME_DIR`.
+  - Khởi tạo git (`main`) kèm `.gitignore` bảo vệ `KL3DAuto.accounts*`, `bin/KL3DAuto.ini*`, `bin/logs/`, file tạm/build.
+- **Mục 1 — Củng cố nền tảng `Core.dll`, `KL3DMemory.cs` và lõi Lua:**
+  - `src/KL3DAuto.Core/dllmain.cpp`:
+    - `InitThread`: ưu tiên `FindWindowExA("WuXiaShiJie WndClass")` lọc đúng `myPid` trước, chỉ dự phòng đọc `RVA_MAIN_HWND` qua `SafeReadDword` (có SEH) + kiểm tra `wpid == myPid` để tránh lệch/crash khi game cập nhật.
+    - `TalkNpcSafe` (`KL3D_TalkNpc`): sửa lỗi mục 15 (gửi nhầm Client ID từ `+0x58` thay vì Server ID) bằng cách tra ngược Server ID của đối tượng trong bảng `+0x60` (`VisitFindKeyByObj`), không thấy thì trả `"NO_SVRID"`.
+  - `src/KL3DAuto.Bridge/KL3DMemory.cs`: đổi biến kiểm tra con trỏ heap khi dò RTTI từ `int` sang `uint` để không bỏ sót địa chỉ `>= 0x80000000` (`/LARGEADDRESSAWARE`).
+  - `lua/kl3d_auto_main.lua`: đặt lại `GAutoAdapter.Config.StuckTimeoutMs = 4500` đầu mỗi tick (tránh rò rỉ mức 2500ms từ Thương nhân sang module khác).
+  - `lua/modules/mod_ky_nang_song.lua`: bỏ đoạn gọi thẳng `Player:GetBuffNumber`/`DispelBuffByIndex` không có bảo vệ trong `Dismount()`, chuyển hẳn sang `GAutoAdapter.Ride(false)` (đã có `BuffGuarded`).
+- **Kiểm tra:** `Build_Auto.bat` biên dịch thành công 3/3 (`Core.dll`, `Bridge.exe`, `Gui.exe`); kiểm tra tĩnh Lua 5.0.1 đạt 0 lỗi.
+
+### 42b. Sửa lỗi không đánh quái / không xuống ngựa ở Công địa & Thị tập (09/12/2026)
+- **Nguyên nhân từ log thực tế (`Auto_2026-12-09.log` 15:10, 15:16, 15:20, 15:23):**
+  1. **Công địa (`scene 37/93`):** `InstanceFight` & `Fight` gọi `GAutoAdapter.Ride(false)` rồi trả về luôn mà không kiểm `== "CASTING"` (dễ kẹt `PB_XUONG_NGUA_READY` hoặc bỏ rơi `castUntil`); `IssueRun` gọi `AutoRunToTarget(x,y,scene)` 3 tham số bị game bỏ qua ở map phụ bản (phải chờ chống kẹt > 6s vì `FightStep` kìm `lenbai` 3s); `Fight` dùng `NpcFind("", aim.x, aim.y, 6)` không lọc Pet của mình (log 14:59:33 bấm nhầm `Thái Cổ Long Hồn Bảo Bảo`).
+  2. **Thị tập (`scene 70`, Q `600036` sinh Q con `600037`):** dòng `1641` có điều kiện `and not (aim0 and aim0.scene ~= scene)`. Vì Q chính `600036` vẫn giữ `_INFOAIM128,98,0` (Lạc Dương map 0), Auto bỏ qua `InstanceFight`, cố chạy về map 0 dẫn đến lên ngựa (`LEN_NGUA`) và kẹt `KET_LO_TRINH`.
+  3. `MainForm.cs` bọc `pcall(KL3DAuto.Step, now)` không bắt lỗi nên nuốt im lỗi Lua nếu phát sinh.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`:
+    - Bỏ `and not (aim0 and aim0.scene ~= scene)` khi `InInstance(scene)` đúng; nhận diện Q con `600037` xong để chuyển `LeaveInstance`.
+    - `InstanceFight` & `Fight`: chỉ chờ khi `GAutoAdapter.Ride(false) == "CASTING"`, đã xuống ngựa thì gọi chốt `Ride(false)` để xóa `castUntil` ngay.
+    - Thêm `FindNearestMob(x, y, r)` (dùng `ListNpcs()`, loại `Pet:GetName(0..9)` + `PB_SKIP_NAMES`), dùng trong `Fight` với bán kính `C.BanKinh` thay cho `NpcFind(..., 6)`.
+    - Để khối đoán hệ số theo `GetSceneSize` tự chọn `1 / 1.66 / 5 / 8` cho phó bản chưa có trong `SCALE_BY_NAME` (như Thị tập), đồng thời log số quái dò thấy khi vào phó bản.
+  - `lua/gauto_adapter.lua`: trong `IssueRun`, khi chạy cùng map ở phụ bản/thành bang (`SceneScale > 1` hoặc ngoài `KLMapGraph.Known`) gọi thẳng `AutoRunToTarget(x, y)` 2 tham số.
+  - `lua/kl3d_ui_helpers.lua`: giảm kìm `lenbai` trong `FightStep` từ `3000ms` xuống `1000ms`.
+  - `src/KL3DAuto.Gui/MainForm.cs`: bắt `ok, err` từ `pcall(KL3DAuto.Step)` và ghi log `LUA_ERR:...` (cần mở lại Auto sau khi build mới để áp dụng phần C#; phần Lua đã tự hot-reload).
+
+### 42c. Mục 2 — Đưa 4 tùy chọn di chuyển Q Bang hội lên GUI (09/12/2026)
+- `src/KL3DAuto.Gui/MainForm.cs`:
+  - Thêm 4 ô vào **CUỐI** `_pnlQBDetail` (tuân thủ Quy tắc 5, không lệch thứ tự `.ini` v1; tự lưu theo nhân vật qua `ui.cboxQBDichTram`, `ui.cboxQBDungPhu`, `ui.cboxQBXaPhu`, `ui.cboxQBLuonCuoi`):
+    - `Dịch trạm 3 thành` (mặc định bật)
+    - `Luôn cưỡi ngựa (>8 ô)` (mặc định bật)
+    - `Dùng phù dịch chuyển` (mặc định bật)
+    - `Dùng Xa phu (tốn tiền)` (mặc định tắt)
+  - Nối đầy đủ qua `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict` (mặc định giữ đúng hành vi cũ cho hồ sơ `.ini` chưa có khóa) và `BuildModuleConfigLua` (`ModQBang.Config.DichTram/DungPhu/XaPhu/LuonCuoi`).
+- `lua/kl3d_auto_main.lua`: sửa điều kiện `LuonCuoi` để khi người dùng bỏ tích "Luôn cưỡi ngựa" trên Q bang thì `rideDist = 0` thật sự (không bị kéo lại thành 8 bởi ô ngựa của Khai khoáng).
+- `lua/modules/mod_q_bang.lua`: khai báo mặc định `if C.LuonCuoi == nil then C.LuonCuoi = true end`.
+- **Kiểm tra:** `csc.exe` (x86) biên dịch 0 lỗi (GUI đang mở PID 8244 nên cần đóng Auto rồi chạy `Build_Auto.bat` để cập nhật `KL3DAuto.Gui.exe`); kiểm tra tĩnh Lua 5.0.1 đạt 0 lỗi.
+
+### 42d. Mục 3A — Bổ sung `KL3D_ShopBuy` (`CGShopBuy`) bằng RTTI & mẫu byte trong `Core.dll` (09/12/2026)
+- `src/KL3DAuto.Core/dllmain.cpp`:
+  - Thêm hàm Lua native `KL3D_ShopBuy(slot [, count])` (trả `"OK|npc|serial|slot|count" | "NO_SHOP" | "BADARG" | "OFF" | "ERR"`, kèm trạng thái dò).
+  - Tuân thủ Quy tắc 1 & 2 (`CLAUDE.md`): dựng đối tượng `CGShopBuy` của chính game (size `0x1C`, dùng `CDataPool` / `CNetManager` / `ctor` / `SendPacket` / `dtor` đã kiểm ở `SellInit`), xác minh độc lập 7 lớp trước khi chạy: RTTI `.?AVCGShopBuy@Packets@@`, `GetPacketID == 0x87`, `GetPacketSize == 0x12` (18 byte), và 5 mẫu byte ghi trường trong `CGShopBuy::Write` (`+0x08` slot, `+0x09` serial, `+0x0C` npcId, `+0x10` 8B guid, `+0x18` count). Sai bất kỳ kiểm tra nào -> tự tắt (`TAT: ...`).
+- **Kiểm tra:** MSVC x86 `/W3 /O2 /LD /MT` đạt **0 lỗi, 0 cảnh báo**; đối chiếu trực tiếp trên `KL3DClient.exe` (08/12/2026) khớp 100% (`vt=0x607088`, `Write=0x5a59f0`, 5 mẫu byte tại `+10/+21/+34/+47/+60`). Cần đóng game + chạy `Build_Auto.bat` để nạp bản `KL3DAuto.Core.dll` mới.
+
+### 42e. Mục 3A-2 — Nối `KL3D_ShopBuy` vào Q bang + Bổ sung `KL3D_EventRequest` (`CGEventRequest`) trong `Core.dll` (09/12/2026)
+- `lua/modules/mod_q_bang.lua`:
+  - `BuyBooth(matchFn)` (dùng chung cho Hà Sinh Tài và Thương hội): ưu tiên gọi `KL3D_ShopBuy(tostring(i), "1")` qua `Core.dll` (Quy tắc 1 & 2), nếu chưa có hàm / trả `OFF` / `NO_SHOP` thì dự phòng sang `U().ClickAction(act, "Sub")`.
+- `src/KL3DAuto.Core/dllmain.cpp`:
+  - Thêm hàm Lua native `KL3D_EventRequest(npcCid, scriptId [, exIndex, eventType])` dựng đối tượng gói `CGEventRequest` của chính game và gửi qua `CNetManager::SendPacket`:
+    - Tra ngược `npcServerId` thật từ bảng `+0x60` theo `npcCid` (`+0x58`), trả `"NO_SVRID"` nếu không thấy.
+    - 6 lớp kiểm tra an toàn trước khi dùng: `SellInit()`, RTTI `.?AVCGEventRequest@Packets@@`, `GetPacketID == 0x48`, `GetPacketSize == 0x10` (16 byte), và 4 mẫu byte ghi 4 trường DWORD trong `CGEventRequest::Write` (`+0x08` scriptId, `+0x0C` eventType, `+0x10` npcServerId, `+0x14` exIndex).
+    - Bọc SEH `__try/__except`, sai kiểm tra thì tự tắt (`TAT: ...`).
+- **Kiểm tra:** MSVC x86 `/W3 /O2 /LD /MT` đạt **0 lỗi, 0 cảnh báo**; đối chiếu trực tiếp trên `KL3DClient.exe` khớp 100% (`vt=0x5f9e38`, `Write=0x59dde0`, 4 mẫu byte tại `+10/+21/+34/+47`); Lua 5.0.1 đạt 0 lỗi.
+
+### 42f. Sửa triệt để lỗi `error in error handling` & `Ket tai (0,0)` trong `ToGame` / `GL` (09/12/2026)
+- **Nguyên nhân gốc (xác minh từ log `Auto_2026-12-09.log` 16:03:08):**
+  - `Q bang: lỗi thao tác buoc 1 [TG_ToGame] error in error handling` — xảy ra ngay tại `U().ToGame(chu.npc)` bên trong `pcall` lồng nhau (`pcall(KL3DAuto.Step)` -> `pcall(f, nowMs)` -> `string.gsub(..., function)`).
+  - Trong LuaPlus 5.0.1 của `KL3DClient.exe`, callback C→Lua của `string.gsub(..., function)` bên trong `pcall` lồng nhau làm hỏng luôn `ToGame` và `GL` (kéo theo `KL3DUI.GetPos()` -> `SceneScale()` -> `GL(ToGame(...))` lỗi, gây `Ket tai (0,0)` và `LENBAI_ERR`).
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`: viết lại hoàn toàn `ToGame(s)` và `GL(s)` bằng vòng lặp thuần Lua (`string.byte`/`string.sub`/`table.concat`) kèm cache 500 mục, **loại bỏ 100% callback `string.gsub(..., function)`** trong toàn bộ codebase.
+  - `lua/modules/mod_q_bang.lua`: giữ thẻ định vị `qStep` và giới hạn chống spam log lỗi (3s/lần) trong `RunQueue`.
+  - `lua/gauto_adapter.lua`: ghi log nếu `GetPos()` gặp lỗi trong `GetPlayerInfo()`.
+
+### 42g. Sửa triệt để lỗi CRASH GAME (`C stack overflow` do `Pet:GetName(i)`) + Báo lỗi SEH + Hoàn tất Mục 3A-3 (09/12/2026)
+- **Nguyên nhân gốc crash game & không đánh quái trong Công địa (xác minh từ log `Auto_2026-12-09.log` 16:07:51–16:09:27):**
+  - Trong `lua/modules/mod_q_bang.lua`, cả `PbMobsNear` (dòng 1334) và `FindNearestMob` (dòng 853) đều chạy vòng lặp `for i = 0, 9 do Pet:GetName(i)` **không giới hạn theo `Pet:GetPet_Count()`**.
+  - Khi gọi `Pet:GetName(i)` cho ô pet trống (`i >= Pet:GetPet_Count()`), C++ của `KL3DClient.exe` đọc con trỏ `NULL` phát sinh **ngoại lệ SEH (`Access Violation`)**.
+  - `ExecuteSharedLua` trong `KL3DAuto.Core.dll` bắt SEH (`__except`) nên game không sập ngay ở nhịp đầu, nhưng:
+    1. Ngắt ngang `KL3DAuto.Step` **trước khi chạy `Fight()` / `AutoHit(1)`** -> nhân vật xuống ngựa xong đứng yên không đánh quái trong Công địa (log thiếu hẳn dòng `vào phó bản scene ... quái dò thấy=...` ở 16:07:51).
+    2. Nhảy khỏi `lua_pcall` qua Windows SEH **không giảm bộ đếm `L->nCcalls`** của Lua 5.0.1. Mỗi nhịp (~540ms) rò `+2..+3` vào `L->nCcalls`; sau ~37 giây (16:07:52 → 16:08:29) chạm ngưỡng `LUAI_MAXCCALLS (200)`, gây bão `Lỗi Lua Step: C stack overflow` rồi **crash `KL3DClient.exe`** lúc 16:09:27 (`PID=25768`).
+- **Sửa lỗi crash & không đánh quái:**
+  - `lua/modules/mod_q_bang.lua`:
+    - Thay thế hoàn toàn 2 vòng lặp `Pet:GetName(i)` bằng hàm dùng chung `BuildMobSkipSet()`: giới hạn chặt `0 .. math.min(Pet:GetPet_Count(), 10) - 1` và dùng `Pet:GetPetList_Appoint(i)` (API đã chứng minh an toàn ở `kl3d_ui_helpers.lua:868`).
+    - Tự động thêm NPC thân thiện `"KiếmKhách Bang Chúng"` (đứng cạnh nhân vật trong Công địa) vào `ModQBang.PB_SKIP_NAMES` để không nhắm nhầm NPC thân thiện khi đánh quái.
+  - `src/KL3DAuto.Core/dllmain.cpp`:
+    - `ExecuteSharedLua`: ghi `"SEH_ERR:0x%08lX"` vào `RESULT_OFFSET` khi `__except` bắt ngoại lệ C++ thay vì nuốt im lặng.
+  - `src/KL3DAuto.Gui/MainForm.cs`:
+    - Ghi log `CANH BAO C++ SEH trong Lua Step: ...` ngay lập tức nếu nhận `SEH_ERR:` từ Core.
+- **Hoàn tất Mục 3A-3 (4 gói nhiệm vụ native trong `KL3DAuto.Core.dll`):**
+  - Thêm `KL3D_MissionAbandon` (`CGMissionAbandon`, ID `0xB3`, 4B), `KL3D_MissionAccept` (`CGMissionAccept`, ID `0x264`, 12B), `KL3D_MissionContinue` (`CGMissionContinue`, ID `0x35`, 12B), `KL3D_MissionSubmit` (`CGMissionSubmit`, ID `0x102`, 16B) kèm kiểm tra RTTI + PacketID + PacketSize + mẫu byte `Write`.
+  - Sửa `CodeReturnsConst(void* fn, BYTE value)` → `DWORD value` để không cắt cụt PacketID > 255 (`0x264`, `0x102`).
+- **Kiểm tra:**
+  - MSVC x86 `/W3 /O2 /LD /MT`: biên dịch trực tiếp vào `bin\KL3DAuto.Core.dll` đạt **0 lỗi, 0 cảnh báo**.
+  - Đối chiếu byte trên `KL3DClient.exe` (08/12/2026): **4/4 gói Mission khớp 100%** (`vt=0x5FE9C0 / 0x5FE930 / 0x5FE954 / 0x5FE978`).
+  - `csc.exe` (x86) kiểm tra `KL3DAuto.Gui.exe`: **0 lỗi** (GUI đang mở nên cần đóng Auto rồi chạy `Build_Auto.bat` nếu muốn nạp thêm log `SEH_ERR` ở GUI; còn bản sửa Lua `mod_q_bang.lua` đã **tự hot-reload ngay trong 3 giây**, và `KL3DAuto.Core.dll` mới sẽ có hiệu lực cho các cửa sổ game mở mới).
+  - Kiểm tra tĩnh Lua 5.0.1 trên `mod_q_bang.lua`: **0 lỗi**.
+
+### 42h. Mục 3B — Gộp `mod_trung_ac.lua` dùng chung `KLQuest` + Tự học tọa độ cổng `KL3D_ListTransports` & bảng điểm tránh kẹt `POINT_OVERRIDES` (09/12/2026)
+- `lua/modules/kl_quest.lua`:
+  - Sửa `KLQuest.Fight`: khi đang cưỡi ngựa và tới bãi đánh (`out == "TRAIN"`), chỉ dừng chờ khi `GAutoAdapter.Ride(false, nowMs) == "CASTING"` (không kẹt vòng lặp nếu `Ride(false)` trả `"READY"`), đồng bộ cho cả 7 module nhiệm vụ dùng `KLQuest`.
+- `lua/modules/mod_trung_ac.lua` (`TA-2 KLQuest`):
+  - Viết gọn từ 277 dòng xuống 132 dòng bằng cách dùng chung toàn bộ hàm của `KLQuest` (`ReadMissions`, `Snapshot`, `NewMission`, `ById`, `ParseAim`, `Queue`, `RunQueue`, `TalkAt`, `OptionsText`, `ClickQuest`, `Fight`, `HasKey`, `Call`, `Log`).
+- `src/KL3DAuto.Gui/MainForm.cs`:
+  - Đặt `modules\kl_quest.lua` nạp ngay trước `modules\mod_trung_ac.lua` trong danh sách bootstrap Lua.
+- `lua/gauto_adapter.lua`:
+  - Thêm bảng điểm tránh kẹt kiểu `Settings/Point` của iAuto: `GAutoAdapter.POINT_OVERRIDES`, `AddPointOverride(sceneId, x, y, toX, toY, r, note)`, `ResolvePointOverride(sceneId, x, y)` — áp dụng tự động cho cả đích cùng map lẫn cổng liên map, ghi log 1 lần khi chuyển hướng.
+  - Thêm tự học tọa độ cổng thật qua `Core.dll`: `GAutoAdapter.ListTransports(sceneId, nowMs)` (cache 10 giây/map) và `GAutoAdapter.SnapTransport(sceneId, toSceneId, gx, gy, maxDist, nowMs)` — khi tới gần cổng (`<= 25` ô) hoặc kẹt tại cổng, tự dò `CTripperObject_Transport` thật trong bán kính 18 ô, cập nhật tọa độ chính xác, ghi cache theo cặp `from>to` và ghi log `Hoc toa do cong that map ...`.
+- **Kiểm tra:** Kiểm tra tĩnh Lua 5.0.1 cả 3 file (`kl_quest.lua`, `mod_trung_ac.lua`, `gauto_adapter.lua`) đạt **0 lỗi**; `csc.exe` kiểm tra `KL3DAuto.Gui.exe` đạt **0 lỗi**. Bản sửa Lua tự hot-reload ngay trong 3 giây.
+
+### 42i. Mục 3C — Bọc 5 gói native `Core.dll` + Lọc pet/tìm quái dùng chung + Nối `CGMissionAbandon` vào Q bang & `KLQuest` (09/12/2026)
+- `lua/kl3d_ui_helpers.lua`:
+  - Thêm `KL3DUI.MyPetNames()`, `KL3DUI.ListNpcs()`, `KL3DUI.FindNearestMob(x, y, r, extraSkip)` dùng chung toàn dự án (giới hạn chặt theo `Pet:GetPet_Count()` + `Pet:GetPetList_Appoint(i)`, loại bỏ nguy cơ crash SEH và tránh bấm nhầm pet).
+  - Thêm 5 hàm bọc chuẩn cho gói native trong `Core.dll`: `KL3DUI.MissionAbandon`, `KL3DUI.EventRequest`, `KL3DUI.MissionAccept`, `KL3DUI.MissionContinue`, `KL3DUI.MissionSubmit` (trả `ok, res, status`).
+- `lua/modules/mod_q_bang.lua`:
+  - `Abandon(...)`: ưu tiên gọi `KL3DUI.MissionAbandon(m.id)` (`CGMissionAbandon` qua `Core.dll`, hủy trực tiếp không cần hộp xác nhận), chỉ dự phòng sang `DataPool:Mission_Abnegate_Popup` + `MessageBox_Self_OK_Clicked` nếu Core chưa sẵn sàng.
+  - `BuildMobSkipSet()` gọi dùng chung `KL3DUI.MyPetNames()`.
+- `lua/modules/kl_quest.lua`:
+  - Thêm `KLQuest.Abandon(m)` (ưu tiên `Core.dll`, dự phòng UI).
+  - `KLQuest.Fight`: khi không thấy mục tiêu theo tên `#R..#W`, ưu tiên dùng `KL3DUI.FindNearestMob` (bỏ qua pet của mình) trước khi dự phòng `NpcFind("", ...)` — áp dụng đồng thời cho cả 7 module nhiệm vụ.
+- **Kiểm tra:** Quét tĩnh Lua 5.0.1 toàn bộ 18 tệp `.lua` trong `lua/` và `lua/modules/` đạt **18/18 PASS (0 lỗi, 0 `Pet:GetName`, 0 `gsub(..., function)`)**.
+
+### 42j. Sửa lỗi đứng yên trong Thị tập (`scene 65`) do hàng đợi `st.q` cũ chạy tranh `InstanceFight` (09/12/2026)
+- **Nguyên nhân (từ log `Auto_2026-12-09.log` 17:17:20–17:17:36):**
+  - Sau khi nói xong với `Vương Thẩm Chi` ở Tô Châu (map 1), trong 1 giây chờ server chuyển vào **Thị tập (`scene 65`)**, `ModQBang.Step` kịp xếp hàng đợi mới `TalkR(106,109, map 1)`.
+  - Khi đã sang `scene 65`, `RunQueue(nowMs)` chạy trước nhánh `InInstance(scene)` nên cứ cố tìm đường từ map 65 về map 1 (`KET_LO_TRINH_KHONG_CO_DUONG`), không bao giờ xuống ngựa và đánh quái.
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - `Queue()` lưu lại `st.qScene = U().GetScene()`.
+  - Trong `ModQBang.Step`, ngay trước `RunQueue(nowMs)`: nếu `st.q` đang chạy mà `InInstance(scene)` đúng và `not InInstance(st.qScene)` (vừa dịch chuyển từ map ngoài vào phó bản), lập tức hủy `st.q = nil` và ghi log để rơi thẳng vào `InstanceFight` (xuống ngựa + đánh quái).
+  - Đồng bộ bản sửa sang cả worktree `v2` (`Auto_free_mk_123456_v2\Auto\lua\modules\mod_q_bang.lua`).
+
+### 42k. Rà soát & cân đối toàn bộ giao diện GUI (hết co, hết lệch cuộn, hết thanh cuộn ngang khi bấm `+`/`-`) (09/12/2026)
+- `src/KL3DAuto.Gui/MainForm.cs` (giữ nguyên toàn bộ tên biến & thứ tự control — tuân thủ Quy tắc 5):
+  - **Nới rộng nhẹ cửa sổ chính `+24px` (`418` → `442`, khung nội dung `408/410` → `434`)**: giúp vùng khả dụng trong mọi `TabPage` (kể cả khi thanh cuộn dọc ~17px xuất hiện) đạt `~409px`, lớn hơn mọi `GroupBox` (`398px`) → **loại bỏ hoàn toàn thanh cuộn ngang và tình trạng cắt mép phải** ở `Tiện ích`, `Q Bang`, `Kỹ năng sống`.
+  - **Cân đối thanh tiêu đề nhân vật**: `_btnCopyCfg` rộng `106px` (hiện đủ chữ `"Chép cấu hình từ…"` không bị cắt), `_lblEditing` rộng `276px`, `_btnCollapseToggle` tại `x=418`; `RelayoutForm()` bọc `SuspendLayout`/`ResumeLayout(true)` và đồng bộ luôn `_lblEditing.Top` + `_btnCopyCfg.Top` khi thu gọn khung tài khoản (`Ctrl+Shift+G`).
+  - **Sửa `TiGroup` & `TiRelayout()` (tab `Tiện ích`)**:
+    - Bọc `SuspendLayout`/`ResumeLayout(true)`, tính đúng `AutoScrollPosition.Y` khi đang cuộn xuống mà bấm `+`/`-` (không còn nhảy/chồng GroupBox).
+    - Đặt `AutoScrollMinSize = new Size(0, y + 6)` (chiều rộng `0` để không bao giờ sinh thanh cuộn ngang).
+    - Nâng chiều cao thu gọn `19` → `22px`, nút `+`/`-` tại `(4, 0)` cỡ `18×18`, đồng thời ẩn các control con bên trong khi thu gọn (chỉ giữ tiêu đề + `_cboxAutoChat`/`_lblNextChat` ở khung chat).
+  - **Cân đối `_pnlKnsDetail` & `_pnlQBDetail` (tab `Nhiệm vụ`)**: dùng chung `WheelScrollPanel` rộng `418px`, `AutoScrollMinSize` chiều rộng `0`, tự đóng khung kia khi mở chéo, nút `+` căn đều tại `x=396`, hàng nhiệm vụ rộng `420px`.
+- **Kiểm tra:** Biên dịch sạch `KL3DAuto.Gui.exe` trong worktree `v2` (`Auto_free_mk_123456_v2\Auto\bin\KL3DAuto.Gui.exe`) đạt **0 lỗi**.
+
+### 42l. Mở khóa tự mua HP / MP / Thức ăn pet tại chỗ từ Shop Điểm Tặng (`Tiệm Tạp Hóa`) (09/12/2026)
+- `lua/kl3d_ui_helpers.lua`:
+  - Thêm `KL3DUI.AutoBuyZengDian(hpMin, mpMin, buyPetFood, nowMs)`: đếm số lượng trong túi (mặc định mua `Kim Đan Hồ Lô` 5 ĐT, `Ngọc Dịch Bảo Bình` 5 ĐT, `Trân Thú Tư Bổ Đan` 3 ĐT), kiểm tra `Player:GetData("ZENGDIAN")`, mở `YuanbaoShop` → tab `Shop Điểm Tặng` → `Tiệm Tạp Hóa`, so đúng **tên món** trong `EnumAction(i, "boothitem")` rồi mua 1 cái bằng gói native `KL3D_ShopBuy` (`CGShopBuy`, dự phòng `ClickAction` + `OnBuyConfrimed`/`DoConfirm`), sau đó đóng shop. Không mua khi chết, túi đầy hoặc đang mở hội thoại NPC.
+- `src/KL3DAuto.Gui/MainForm.cs`:
+  - Mở khóa 5 control trong nhóm **Về thành** (`_cboxBuyHpMp`, `_numBuyHpMin`, `_numBuyMpMin`, `_cboxBuyPetFood`, `_cboBuyPetFood`, giữ nguyên thứ tự ô — Quy tắc 5), nối vào `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict` và gọi định kỳ trong `TickCore` (nhịp `% 35 == 7`).
+- **Kiểm tra:** Kiểm tra tĩnh Lua 5.0.1 `PASS`; biên dịch 3/3 trong worktree `v2` (`Auto_free_mk_123456_v2\Auto\bin`) đạt **0 lỗi**.
+
+### 42m. Q Bang mua nguyên liệu: lộ trình Tiền Trang Lạc Dương (`Kim Lục Gia`) → `Tôn Tiến Bảo` (`Thương điếm nguyên liệu`) → thoát Tiền Trang (09/12/2026)
+- `lua/modules/mod_q_bang.lua`:
+  - Thêm `ModQBang.BANK_SCENES`, `InBank(scene)` và loại `InBank(scene)` khỏi `InInstance(scene)` để vào Tiền Trang không bị nhầm là phó bản đánh quái (`InstanceFight`).
+  - Cập nhật `ModQBang.SHOP_TIM` sang dữ liệu Kiếm Long thật: vào Tiền Trang qua **`Kim Lục Gia` (`205, 172` Lạc Dương `scene 0`)**, tìm **`Tôn Tiến Bảo`** theo tên trong bán kính rộng.
+  - Cập nhật `Tim()`:
+    1. Chưa ở Tiền Trang → tự ra thành bang (nếu cần), về Lạc Dương `(205, 172)` gặp `Kim Lục Gia`, bấm dòng vào Tiền Trang và tự ghi nhớ `sceneId` Tiền Trang.
+    2. Trong Tiền Trang → nói với `Tôn Tiến Bảo`, bấm **`"Thương điếm nguyên liệu"`** (dự phòng `script 181000/4`), lật `1..11` trang cửa hàng, khớp đúng tên vật phẩm trong mô tả Q và mua 1 cái qua gói native `KL3D_ShopBuy` (dự phòng `ClickAction`).
+  - Thêm `ExitBank(nowMs)` móc vào `GAutoAdapter.LeaveScene`: mua xong khi đi về Lạc Dương/Thành Bang tự đi cổng thoát (`KL3D_ListTransports`) hoặc NPC ra ngoài.
+- **Kiểm tra:** Kiểm tra tĩnh Lua 5.0.1 `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42n. Sửa lỗi `VE_THANH_NO_PATH` khi rời Tiền Trang (`map 181`) & chống mua lặp 2 lần ở Tôn Tiến Bảo (09/12/2026)
+- **Nguyên nhân (từ log `Auto_2026-12-09.log` 17:51:55–17:52:12):**
+  - `GoCity()` gọi `GAutoAdapter.GoToMap(home)` từ Tiền Trang (`map 181`), nhưng `GoToMap` không chạy `LeaveScene` nên trả `NO_PATH` ngay (`QB_CongTrinh_VE_VE_THANH_NO_PATH`).
+  - Ngay sau khi mua `Phá Tổn Song Côn` (trang 3), server mất ~0,5 giây để cập nhật Q sang `XONG`, khiến `Tim()` chạy thêm 1 vòng và mua thành 2 cái.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`:
+    - `ModQBang.BANK_SCENES[181] = true` (xác minh Tiền Trang Lạc Dương = `map 181`).
+    - Đầu `GoCity()`: nếu `InBank(scene)` đúng thì gọi thẳng `ExitBank(nowMs)` đi cổng thoát về Lạc Dương trước rồi mới vào thành bang.
+    - `Tim()`: ghi `st.timBoughtAt` / `st.timBoughtMemo` khi mua xong và chờ 4 giây (`CHO_CAP_NHAT_Q`) để không bao giờ mua lặp 2 cái.
+  - `lua/kl3d_ui_helpers.lua`: thêm sẵn `KL3DUI.SCENE_SCALE[181] = 2.5` và `{ k = "tiền trang", f = 2.5 }` (đo từ log 17:51:38) để không cần kẹt 2 lần tự học hệ số trong Tiền Trang.
+- **Kiểm tra:** Kiểm tra tĩnh Lua 5.0.1 cả 2 file `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42o. Sửa treo bước thoát Tiền Trang (`map 181`) khi `ExitBank` bấm nhầm vào `Tôn Tiến Bảo` (09/12/2026)
+- **Nguyên nhân (log `Auto_2026-12-09.log` 17:58:05):** Tiền Trang `map 181` không có cổng `CTripperObject_Transport`, nên `ExitBank` rơi về `NpcFind("", px, py, 25)` và mở lại đúng `Tôn Tiến Bảo` đang đứng cạnh nhân vật → lặp vô hạn ở `QB_CongTrinh_VE_RA_TIEN_TRANG_NOI_NPC_RA`.
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - Lưu tọa độ cửa vào `st.bankSpawn` khi vừa vào Tiền Trang.
+  - `ExitBank()`: bỏ qua `Tôn Tiến Bảo`, bỏ qua pet của mình (`KL3DUI.MyPetNames()`), ghi danh sách đen `st.bankBadExit[sid]` nếu NPC nào mở ra không có dòng rời Tiền Trang; ưu tiên NPC cửa ra (`Kim Lục Gia / Tiếp ứng / Lạc Dương / Truyền tống / Cửa`) hoặc NPC gần `bankSpawn` nhất; tự ghi log toàn bộ danh sách NPC + tọa độ trong Tiền Trang `map 181` 1 lần để đối chiếu.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi), đã kiểm tra lexical scope (`ListNpcs`, `KL3DUI.MyPetNames`) và đồng bộ sang worktree `v2`.
+
+### 42p. Gắn cố định NPC thoát Tiền Trang `Châu Hoa Vinh (62, 62)` → `Trở về Lạc Dương` (09/12/2026)
+- `lua/modules/mod_q_bang.lua`: cập nhật `ModQBang.SHOP_TIM` (`exitNpc = "Châu Hoa Vinh"`, `exitX = 62`, `exitY = 62`) và ưu tiên tuyệt đối `Châu Hoa Vinh` trong `ExitBank()` (đi thẳng tới `(62, 62)` bấm `"Trở về Lạc Dương"`). Đồng bộ sang worktree `v2`.
+
+### 42q. Sửa `QB_CongTrinh_KHONG_RO_DANG` cho Q mua đồ có sẵn NPC `INFOAIM` (`BuyAtAim`) + log chẩn đoán dòng ra thành bang (09/12/2026)
+- **Nguyên nhân (log `18:12:03`):** Q Công Trình `600003` dạng `"Tìm #YHàn Thiết Khoáng Thạch#W (Có thể đến chỗ #GTô Châu Thành-Chợ Đông-#RChúc Tam Niệm#W#{_INFOAIM237,168,1,Chúc Tam Niệm} để mua)"` vừa bắt đầu bằng `"Tìm"` vừa có `aim` nên lọt khỏi điều kiện `and not aim` của `Tim()` và rơi vào `KHONG_RO_DANG`.
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - Thêm `BuyAtAim(rawMemo, aim, nowMs)` và nối vào cả 7 chữ (`XayDung`, `NghienCuu`, `CongTrinh`, `PhatTrien`, `KhuyechTruong`, `KyThuat`, `ThuongNghiep`): tách tên món `#Y..#` và NPC `#R..#W`, chạy tới `aim`, mở shop, mua đúng 1 cái qua `BuyBooth` (`KL3D_ShopBuy`), chờ 4 giây chống mua lặp rồi về trả Q.
+  - Trong `ExitCity()`: nếu muốn ra Đại Lý / Tô Châu mà không thấy dòng khớp tên thành trong menu `Trịnh Vô Danh`, ghi log toàn bộ các dòng hội thoại để kiểm tra cách ra thẳng Đại Lý/Tô Châu không vòng qua Lạc Dương.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42r. Ra thẳng Tô Châu (`805009/27`) / Đại Lý (`805009/28`) từ Thành Bang + Hỗ trợ NPC mở thẳng shop (`Chúc Tam Niệm`) (09/12/2026)
+- **Nguyên nhân (log `18:15:45` & `18:16:26`):**
+  - Menu `Trịnh Vô Danh (805009/29)` trả 3 thành: `805009/11` (*Quay về Lạc Dương*), `805009/27` (`#{BHCS_090219_02}` = **Tô Châu**) và `805009/28` (`#{BHCS_090219_03}` = **Đại Lý**). Do 2 thành sau còn ở dạng mã chuỗi chưa dịch, `ExitCity` không khớp chữ và luôn rơi về Lạc Dương → tốn thời gian đi dịch trạm vòng.
+  - `Chúc Tam Niệm` (Tô Châu `237, 168`) mở thẳng cửa hàng (`boothitem`) không qua `Quest_Env` nên `TalkAt` chờ `NpcDialogOpen()` mãi.
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - `ExitCity`: khớp trực tiếp theo `(script=805009, opt=11/27/28)` và thẻ `BHCS_090219_02` / `BHCS_090219_03` → từ thành bang ra **thẳng Đại Lý** (đi Thạch Lâm/Nhĩ Hải...) hoặc **thẳng Tô Châu** (đi Tây Hồ/Võ Di/Mai Lĩnh...), không vòng qua Lạc Dương nữa!
+  - Thêm `BoothOpen()` trong `BuyAtAim`: nhận ngay khi shop `boothitem` mở thẳng, bỏ qua bước bấm dòng hội thoại, mua đúng 1 cái qua `KL3D_ShopBuy` rồi gọi `CloseShop()` + `NpcClose()`.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42s. Sửa triệt để ngoại lệ C++ SEH `0xE06D7363` do gọi `CloseShop()` (09/12/2026)
+- **Nguyên nhân (bắt trực tiếp nhờ `SEH_ERR` ở log `18:18:38`–`18:19:06`):** sau khi `BuyAtAim` mua thành công `Hàn Thiết Khoáng Thạch`, bước `4/4` gọi `U().Fn("CloseShop")` (trúng `PlayerShop:CloseShop` / `NpcShop:CloseShop` không tham số) khiến `KL3DClient.exe` ném ngoại lệ C++ `0xE06D7363` lặp liên tục mỗi nhịp.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`: thêm `KL3DUI.ShopClose()` ẩn khung `Shop_Env` / `NpcShop_Env` / `CityShop_Env` bằng `env.this:Hide()` (cùng cách an toàn tuyệt đối như `KL3DUI.NpcClose()`).
+  - `lua/modules/mod_q_bang.lua` và `lua/modules/mod_thuong_nhan.lua`: loại bỏ 100% lời gọi `CloseShop()`, thay bằng `KL3DUI.ShopClose()`.
+- **Kiểm tra:** Lua 5.0.1 `PASS` cả 3 file (0 lỗi, 0 `CloseShop`); đã đồng bộ sang worktree `v2`.

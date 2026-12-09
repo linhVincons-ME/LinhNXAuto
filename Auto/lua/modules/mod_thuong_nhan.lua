@@ -509,9 +509,8 @@ function ModThuongNhan.Step(nowMs)
             return "TN_MUA " .. tostring(it and it.name or "")
         end
         st.noGain = 0
-        -- Không còn gì để mua/bán: đóng shop và đổi chiều
-        local cs = U().Fn("CloseShop")
-        if cs then pcall(cs) end
+        -- Không còn gì để mua/bán: đóng shop an toàn (this:Hide) và đổi chiều
+        if U().ShopClose then U().ShopClose() end
         st.tradedAt = scene
         st.sellRounds = 0
         st.mode = (scene == home) and "GO" or "BACK"

@@ -642,11 +642,13 @@ namespace KL3DAuto.Bridge
                         var data = new byte[vsz];
                         int rd;
                         if (!ReadProcessMemory(_processHandle, new IntPtr(b + va), data, vsz, out rd) || rd < 4) continue;
+                        uint ub = unchecked((uint)b);
+                        uint uEnd = ub + (uint)_image.Length;
                         for (int off = 0; off + 4 <= rd; off += 4)
                         {
-                            int v = BitConverter.ToInt32(data, off);
-                            if (v < 0x10000 || (v & 3) != 0 || (v >= b && v < b + _image.Length)) continue;
-                            if (ReadInt32(new IntPtr(v)) != _vtObjMgr) continue;
+                            uint v = BitConverter.ToUInt32(data, off);
+                            if (v < 0x10000u || (v & 3u) != 0u || (v >= ub && v < uEnd)) continue;
+                            if (ReadInt32(new IntPtr(unchecked((int)v))) != _vtObjMgr) continue;
                             int score = Math.Abs(va + off - RVA_OBJECT_MANAGER);
                             if (score < bestScore) { bestScore = score; best = b + va + off; }
                         }

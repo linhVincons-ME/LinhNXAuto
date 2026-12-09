@@ -93,7 +93,7 @@ namespace KL3DAuto.Gui
         private Panel _pnlQBDetail;
         // QB-2 (05/12): thứ tự chạy các chữ như danh sách iAuto + 2 ô hủy của iAuto + tự mua
         private TextBox _txtQBOrder;
-        private CheckBox _cboxQBHuyNguyenLieu, _cboxQBTuMua;
+        private CheckBox _cboxQBHuyNguyenLieu, _cboxQBTuMua, _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi;
         private GroupBox _grpQBChu;
         // Ẩn / hiện game: phím tắt Ctrl+PageDown (như iAuto) + nháy đúp dòng nhân vật
         private bool _lvDblClickGuard;
@@ -115,6 +115,9 @@ namespace KL3DAuto.Gui
 
         // Tab Tiện ích
         private CheckBox _cboxAutoChat, _cboxThoatXacSau;
+        private CheckBox _cboxBuyHpMp, _cboxBuyPetFood;
+        private NumericUpDown _numBuyHpMin, _numBuyMpMin;
+        private ComboBox _cboBuyPetFood;
         private RadioButton _rdioChetTreo, _rdioChetOut, _rdioChetLenBai;
         private NumericUpDown _numThoatXacSec;
         private TextBox _txtGameDir;
@@ -307,7 +310,7 @@ namespace KL3DAuto.Gui
             _lvChars = new ListView
             {
                 Location = new Point(4, 26),
-                Size = new Size(408, 126),
+                Size = new Size(434, 126),
                 View = View.Details,
                 FullRowSelect = true,
                 MultiSelect = true,
@@ -369,7 +372,7 @@ namespace KL3DAuto.Gui
             };
             _toolTip.SetToolTip(_btnQuickToggle, "Mở rộng / ẩn bảng điều khiển nhanh (1:1, Gom, Mời đội, Bật/Tắt nhanh Nhặt/Pet/Theo/Skills).");
 
-            _btnCollapseToggle = new Button { Text = "-", Location = new Point(392, 154), Size = new Size(20, 20), FlatStyle = FlatStyle.Flat };
+            _btnCollapseToggle = new Button { Text = "-", Location = new Point(418, 154), Size = new Size(20, 20), FlatStyle = FlatStyle.Flat };
             _btnCollapseToggle.Click += (s, e) => ToggleCompactMode();
             _toolTip.SetToolTip(_btnCollapseToggle, "Thu gọn / mở rộng toàn bộ các tab cài đặt bên dưới.");
 
@@ -382,7 +385,7 @@ namespace KL3DAuto.Gui
             _pnlQuickBar = new Panel
             {
                 Location = new Point(4, 178),
-                Size = new Size(408, 92),
+                Size = new Size(434, 92),
                 BackColor = Color.FromArgb(255, 250, 210),
                 BorderStyle = BorderStyle.FixedSingle,
                 Visible = false
@@ -476,7 +479,7 @@ namespace KL3DAuto.Gui
             _tabMain = new TabControl
             {
                 Location = new Point(4, 177),
-                Size = new Size(410, 368)
+                Size = new Size(434, 368)
             };
 
             _tabMain.TabPages.Add(BuildTabTongHop());
@@ -821,7 +824,7 @@ namespace KL3DAuto.Gui
 
             int y = 30;
             _cboxKhoangDuoc = AddQuestRow(tab, ref y, false, "Khoáng + Dược", 24, out _cboxNhatTuyet, "Nhặt tuyết", 140, out _cboxDungIm, "Đứng im", 225, out _cboxTrongTrot, "Trồng Trọt", 295);
-            var btnKnsExpand = new Button { Text = "+", Location = new Point(372, 2), Size = new Size(20, 18), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(200, 230, 201), Font = new Font("Tahoma", 7.5f, FontStyle.Bold) };
+            var btnKnsExpand = new Button { Text = "+", Location = new Point(396, 2), Size = new Size(20, 18), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(200, 230, 201), Font = new Font("Tahoma", 7.5f, FontStyle.Bold) };
             _cboxTrongTrot.Parent.Controls.Add(btnKnsExpand);
             _toolTip.SetToolTip(btnKnsExpand, "Mở rộng / đóng cài đặt Kỹ năng sống (Khai khoáng, Hái dược, Trồng trọt 2 NPC Người Rơm).");
 
@@ -878,13 +881,14 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(_cboxKyCuoc, "(demo) Trân Long Kỳ Cuộc: tới Người tiếp dẫn kỳ cuộc gần nhất (Lạc Dương / Tô Châu / Đại Lý), bấm dòng vào scene 44, trong đó bật auto đánh.\nKhông vào được (chưa tới giờ / cần tổ đội) hoặc bị đưa ra ngoài thì dừng và ghi log.");
 
             // Panel mở rộng Kỹ năng sống (Khai khoáng, Hái dược, Trồng trọt) theo GAuto/GAutoFree
-            _pnlKnsDetail = new Panel
+            _pnlKnsDetail = new WheelScrollPanel
             {
                 Location = new Point(2, 55),
-                Size = new Size(396, 278),
+                Size = new Size(418, 280),
                 BackColor = Color.FromArgb(242, 249, 255),
                 BorderStyle = BorderStyle.FixedSingle,
-                Visible = false
+                Visible = false,
+                AutoScroll = true
             };
 
             var grpKK = new GroupBox { Text = "Khai khoáng & Hái dược (GAuto)", Location = new Point(6, 4), Size = new Size(382, 74) };
@@ -968,7 +972,14 @@ namespace KL3DAuto.Gui
             btnKnsExpand.Click += (s, e) =>
             {
                 _pnlKnsDetail.Visible = !_pnlKnsDetail.Visible;
-                if (_pnlKnsDetail.Visible) _pnlKnsDetail.BringToFront();
+                if (_pnlKnsDetail.Visible)
+                {
+                    if (_pnlQBDetail != null) _pnlQBDetail.Visible = false;
+                    int hMax = tab.ClientSize.Height - _pnlKnsDetail.Top - 4;
+                    if (hMax > 100) _pnlKnsDetail.Height = Math.Min(280, hMax);
+                    _pnlKnsDetail.AutoScrollPosition = new Point(0, 0);
+                    _pnlKnsDetail.BringToFront();
+                }
                 btnKnsExpand.Text = _pnlKnsDetail.Visible ? "-" : "+";
             };
             var btnDoBoc = new Button { Text = "Dò bọc quanh đây", Location = new Point(6, 248), Size = new Size(120, 24), BackColor = Color.FromArgb(255, 243, 205), FlatStyle = FlatStyle.Flat };
@@ -993,15 +1004,15 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(_cboxQBang, "Nhiệm vụ Bang hội theo 8 chữ, làm từng Q theo iAuto (QB-2): vào thành bang qua NPC bang ở Lạc Dương / Tô Châu / Đại Lý,\n" +
                 "nhận - làm - trả từng chữ đã chọn (bấm + để chọn chữ). Đánh quái dùng cấu hình đánh hiện tại. Chết / hết lượt thì tự bỏ tích.\n" +
                 "1 nhân vật 1 lúc, cài riêng từng nhân vật, đi một mình. Toạ độ NPC & lời thoại lấy theo iAuto (TLBB) nên có thể lệch trên Kiếm Long.");
-            var btnQBExpand = new Button { Text = "+", Location = new Point(372, 2), Size = new Size(20, 18), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(200, 230, 201), Font = new Font("Tahoma", 7.5f, FontStyle.Bold) };
+            var btnQBExpand = new Button { Text = "+", Location = new Point(396, 2), Size = new Size(20, 18), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(200, 230, 201), Font = new Font("Tahoma", 7.5f, FontStyle.Bold) };
             _cboxQBang.Parent.Controls.Add(btnQBExpand);
             _toolTip.SetToolTip(btnQBExpand, "Mở rộng / đóng cài đặt Q Bang hội (chọn chữ).");
 
             // 08/12 (Sandy: mở rộng Q bang không lăn chuột xuống được): khung nhận focus khi rê chuột vào để con lăn cuộn
             // khung (trước đó con lăn đi vào ô đang focus ở chỗ khác), và chiều cao co theo tab để thanh cuộn không bị cắt.
-            _pnlQBDetail = new WheelScrollPanel { Location = new Point(2, 55), Size = new Size(396, 278), BackColor = Color.FromArgb(242, 255, 242), BorderStyle = BorderStyle.FixedSingle, Visible = false, AutoScroll = true };
+            _pnlQBDetail = new WheelScrollPanel { Location = new Point(2, 55), Size = new Size(418, 280), BackColor = Color.FromArgb(242, 255, 242), BorderStyle = BorderStyle.FixedSingle, Visible = false, AutoScroll = true };
             // Danh sách chữ như menu "Q Bang" của iAuto: tick chữ cần làm, ▲▼ đổi thứ tự chạy (chữ trên làm trước, hết lượt thì sang chữ dưới).
-            var grp = new GroupBox { Text = "Q Bang hội - chọn chữ, thứ tự chạy (theo iAuto)", Location = new Point(6, 4), Size = new Size(366, 22 + QBChuIds.Length * 23) };
+            var grp = new GroupBox { Text = "Q Bang hội - chọn chữ, thứ tự chạy (theo iAuto)", Location = new Point(6, 4), Size = new Size(384, 22 + QBChuIds.Length * 23) };
             _grpQBChu = grp;
             _cboxQBChu = new CheckBox[QBChuIds.Length];
             for (int i = 0; i < QBChuIds.Length; i++)
@@ -1026,15 +1037,15 @@ namespace KL3DAuto.Gui
             int yb = grp.Bottom + 4;
             _cboxQBHuy600032 = new CheckBox { Text = "Hủy Q Binh Môn Phái (600032)", Location = new Point(8, yb), AutoSize = true };
             _toolTip.SetToolTip(_cboxQBHuy600032, "Như iAuto: gặp Q Quốc Phòng 600032 thì hủy để nhận Q khác (hủy luôn Q thất bại).");
-            var lblCity = new Label { Text = "Scene thành bang (-1 = tự học):", Location = new Point(8, yb + 76), AutoSize = true };
-            _numQBCityScene = new NumericUpDown { Location = new Point(196, yb + 73), Width = 60, Minimum = -1, Maximum = 9999, Value = -1, BackColor = Color.FromArgb(215, 232, 248) };
+            var lblCity = new Label { Text = "Scene thành bang (-1 = tự học):", Location = new Point(8, yb + 124), AutoSize = true };
+            _numQBCityScene = new NumericUpDown { Location = new Point(196, yb + 121), Width = 60, Minimum = -1, Maximum = 9999, Value = -1, BackColor = Color.FromArgb(215, 232, 248) };
             _toolTip.SetToolTip(_numQBCityScene, "-1: tự ghi nhớ scene sau khi bấm \"Vào thành\" ở NPC bang (và chấp nhận dải 501-545 như iAuto).\nĐiền số nếu thành bang Kiếm Long khác.");
             var lblHint = new Label
             {
                 Text = "Toạ độ NPC, scene phó bản Q lấy theo iAuto (TLBB): có thể lệch trên Kiếm Long.\nXem log \"Q bang: ...\" để biết đang ở bước nào.",
-                Location = new Point(8, yb + 100), Size = new Size(366, 30), ForeColor = Color.DimGray
+                Location = new Point(8, yb + 148), Size = new Size(366, 30), ForeColor = Color.DimGray
             };
-            int yBtn = yb + 134;
+            int yBtn = yb + 182;
             var btnScan = new Button { Text = "Xem Q bang", Location = new Point(6, yBtn), Size = new Size(90, 24), BackColor = Color.FromArgb(255, 243, 205), FlatStyle = FlatStyle.Flat };
             btnScan.Click += (s, e) =>
             {
@@ -1054,8 +1065,10 @@ namespace KL3DAuto.Gui
                 _pnlQBDetail.Visible = !_pnlQBDetail.Visible;
                 if (_pnlQBDetail.Visible)
                 {
-                    int hMax = tab.ClientSize.Height - _pnlQBDetail.Top - 2;
-                    if (hMax > 80) _pnlQBDetail.Height = Math.Min(278, hMax);
+                    if (_pnlKnsDetail != null) _pnlKnsDetail.Visible = false;
+                    int hMax = tab.ClientSize.Height - _pnlQBDetail.Top - 4;
+                    if (hMax > 100) _pnlQBDetail.Height = Math.Min(280, hMax);
+                    _pnlQBDetail.AutoScrollMinSize = new Size(0, yBtn + 34);
                     _pnlQBDetail.BringToFront();
                     _pnlQBDetail.AutoScrollPosition = new Point(0, 0);
                 }
@@ -1070,12 +1083,22 @@ namespace KL3DAuto.Gui
             _txtQBOrder = new TextBox { Visible = false, Text = string.Join(",", QBChuIds) };
             _txtQBOrder.TextChanged += (s, e) => LayoutQBChu();
             _pnlQBDetail.Controls.AddRange(new Control[] { _cboxQBHuyNguyenLieu, _cboxQBTuMua, _txtQBOrder });
+            // 4 tùy chọn di chuyển Q bang — thêm vào CUỐI _pnlQBDetail (quy tắc 5)
+            _cboxQBDichTram = new CheckBox { Text = "Dịch trạm 3 thành", Checked = true, Location = new Point(8, yb + 72), AutoSize = true };
+            _toolTip.SetToolTip(_cboxQBDichTram, "Dùng NPC dịch trạm Lạc Dương (Ngô Đức Xương), Tô Châu (Lý Thừa Phong), Đại Lý (Thôi Phùng Cửu) để rút ngắn đường. Tự tắt khi đang chạy Thương nhân.");
+            _cboxQBLuonCuoi = new CheckBox { Text = "Luôn cưỡi ngựa (>8 ô)", Checked = true, Location = new Point(196, yb + 72), AutoSize = true };
+            _toolTip.SetToolTip(_cboxQBLuonCuoi, "Tự lên ngựa khi chạy Q bang xa hơn 8 ô; tự xuống ngựa khi đánh quái. Bỏ tích để đi bộ.");
+            _cboxQBDungPhu = new CheckBox { Text = "Dùng phù dịch chuyển", Checked = true, Location = new Point(8, yb + 96), AutoSize = true };
+            _toolTip.SetToolTip(_cboxQBDungPhu, "Dùng phù dịch chuyển trong túi (nếu đã cấu hình bảng GAutoAdapter.PHU) khi rút ngắn ít nhất 2 chặng.");
+            _cboxQBXaPhu = new CheckBox { Text = "Dùng Xa phu (tốn tiền)", Checked = false, Location = new Point(196, yb + 96), AutoSize = true };
+            _toolTip.SetToolTip(_cboxQBXaPhu, "Cho phép nói chuyện với Xa phu đi map xa (tốn bạc). Mặc định tắt.");
+            _pnlQBDetail.Controls.AddRange(new Control[] { _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi });
             tab.Controls.Add(_pnlQBDetail);
         }
 
         private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1)
         {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(396, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
+            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
             var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
             p.Controls.Add(c1);
             tab.Controls.Add(p);
@@ -1085,7 +1108,7 @@ namespace KL3DAuto.Gui
 
         private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2)
         {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(396, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
+            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
             var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
             c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
             p.Controls.AddRange(new Control[] { c1, c2 });
@@ -1096,7 +1119,7 @@ namespace KL3DAuto.Gui
 
         private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2, out CheckBox c3, string t3, int x3)
         {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(396, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
+            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
             var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
             c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
             c3 = new CheckBox { Text = t3, Location = new Point(x3, 3), AutoSize = true };
@@ -1108,7 +1131,7 @@ namespace KL3DAuto.Gui
 
         private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2, out CheckBox c3, string t3, int x3, out CheckBox c4, string t4, int x4)
         {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(396, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
+            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
             var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
             c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
             c3 = new CheckBox { Text = t3, Location = new Point(x3, 3), AutoSize = true };
@@ -1128,32 +1151,49 @@ namespace KL3DAuto.Gui
         private readonly List<GroupBox> _tiGroups = new List<GroupBox>();
         private readonly Dictionary<GroupBox, int> _tiGroupH = new Dictionary<GroupBox, int>();
         private readonly Dictionary<GroupBox, bool> _tiGroupOpen = new Dictionary<GroupBox, bool>();
+        private readonly Dictionary<GroupBox, Button> _tiGroupBtn = new Dictionary<GroupBox, Button>();
         private TabPage _tabTienIch;
         private DateTime? _shutdownAt;
         private Button _btnShutdown;
 
         private GroupBox TiGroup(string title, int openH, bool collapsible, bool open)
         {
-            var g = new GroupBox { Text = (collapsible ? "     " : "") + title, Width = 392, Height = open ? openH : 19 };
+            var g = new GroupBox { Text = (collapsible ? "      " : "") + title, Width = 398, Height = open ? openH : 22 };
             _tiGroups.Add(g); _tiGroupH[g] = openH; _tiGroupOpen[g] = open || !collapsible;
             if (collapsible)
             {
-                var b = new Button { Text = open ? "-" : "+", Location = new Point(3, -3), Size = new Size(19, 19), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7f, FontStyle.Bold), Padding = Padding.Empty };
+                var b = new Button { Text = open ? "-" : "+", Location = new Point(4, 0), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7f, FontStyle.Bold), Padding = Padding.Empty };
                 b.FlatAppearance.BorderSize = 1;
                 b.Click += (s, e) => { _tiGroupOpen[g] = !_tiGroupOpen[g]; b.Text = _tiGroupOpen[g] ? "-" : "+"; TiRelayout(); };
                 g.Controls.Add(b);
+                _tiGroupBtn[g] = b;
             }
             return g;
         }
 
         private void TiRelayout()
         {
-            int y = 3;
+            if (_tabTienIch != null) _tabTienIch.SuspendLayout();
+            int scrollY = (_tabTienIch != null) ? _tabTienIch.AutoScrollPosition.Y : 0;
+            int y = 4;
             foreach (var g in _tiGroups)
             {
-                g.Location = new Point(3, y);
-                g.Height = _tiGroupOpen[g] ? _tiGroupH[g] : 19;
-                y += g.Height + 2;
+                bool isOpen = _tiGroupOpen[g];
+                Button toggleBtn;
+                _tiGroupBtn.TryGetValue(g, out toggleBtn);
+                g.Location = new Point(4, y + scrollY);
+                g.Height = isOpen ? _tiGroupH[g] : 22;
+                foreach (Control c in g.Controls)
+                {
+                    if (c == toggleBtn || c == _cboxAutoChat || c == _lblNextChat) continue;
+                    c.Visible = isOpen;
+                }
+                y += g.Height + 3;
+            }
+            if (_tabTienIch != null)
+            {
+                _tabTienIch.AutoScrollMinSize = new Size(0, y + 6);
+                _tabTienIch.ResumeLayout(true);
             }
         }
 
@@ -1171,10 +1211,10 @@ namespace KL3DAuto.Gui
             var tt = _toolTip;
             const string CHUA = "Chưa hỗ trợ trên Kiếm Long: ";
             // ---------------- Tự rao chat ----------------
-            var gChat = TiGroup("", 136, true, false);
-            _cboxAutoChat = new CheckBox { Text = "Tự rao chat", Location = new Point(25, -1), AutoSize = true };
-            _lblNextChat = new Label { Text = "", Location = new Point(300, 1), AutoSize = true };
-            _txtChatMsg = new TextBox { Location = new Point(3, 16), Size = new Size(386, 65), Multiline = true, ScrollBars = ScrollBars.Vertical, BackColor = Color.FromArgb(215, 232, 248) };
+            var gChat = TiGroup("", 138, true, false);
+            _cboxAutoChat = new CheckBox { Text = "Tự rao chat", Location = new Point(26, 1), AutoSize = true };
+            _lblNextChat = new Label { Text = "", Location = new Point(306, 2), AutoSize = true };
+            _txtChatMsg = new TextBox { Location = new Point(6, 21), Size = new Size(386, 62), Multiline = true, ScrollBars = ScrollBars.Vertical, BackColor = Color.FromArgb(215, 232, 248) };
             tt.SetToolTip(_txtChatMsg, "Nội dung tự rao. Nhiều dòng sẽ được nối thành một câu khi gửi.");
             var cboxSaved = Off(new CheckBox { Text = "Nội dung lưu", Location = new Point(150, 87), AutoSize = true }, tt, "GAutoFree cũng khoá ô này.");
             _lbChatTimes = new Label { Text = "Đã rao 0 lần", Location = new Point(300, 89), AutoSize = true };
@@ -1247,24 +1287,30 @@ namespace KL3DAuto.Gui
             btnSpReset.Click += (s, e) => { var a = ActiveAccount; if (a != null) { a.TrainResetAt = DateTime.Now; a.ExpGainReset = 0; a.ExpBaseTick = 0; a.ExpPerHour = 0; } };
             gSpeed.Controls.AddRange(new Control[] { _lblTrainSpeed3, _lblTrainSpeed4, _lblTrainSpeed, _lblTrainSpeed2, _cboTrainExpMode, btnSpReset });
 
-            // ---------------- Về thành ----------------
+            // ---------------- Về thành / Mua Shop Điểm Tặng ----------------
             var gHome = TiGroup("Về thành", 68, true, false);
-            var cbHp = Off(new CheckBox { Text = "HP <", Location = new Point(6, 19), AutoSize = true }, tt, CHUA + "chưa có chức năng mua thuốc ở NPC (tab Vật phẩm > Mua đồ cũng đang khoá).");
-            var nHp = Off(new NumericUpDown { Location = new Point(56, 19), Width = 38 }, tt, CHUA + "như HP <.");
+            const string ZD_TIP = "Mua thẳng tại chỗ từ Shop Điểm Tặng -> Tiệm Tạp Hóa (Kim Đan Hồ Lô 5 ĐT, Ngọc Dịch Bảo Bình 5 ĐT, Trân Thú Tư Bổ Đan 3 ĐT) qua gói CGShopBuy.";
+            _cboxBuyHpMp = new CheckBox { Text = "HP <", Location = new Point(6, 19), AutoSize = true };
+            tt.SetToolTip(_cboxBuyHpMp, ZD_TIP + "\nTích để tự mua khi số bình HP/MP trong túi ít hơn mức đặt.");
+            _numBuyHpMin = new NumericUpDown { Location = new Point(56, 19), Width = 38, Minimum = 0, Maximum = 99, Value = 1, BackColor = Color.FromArgb(215, 232, 248) };
+            tt.SetToolTip(_numBuyHpMin, "Mua thêm Kim Đan Hồ Lô (5 Điểm Tặng) khi túi còn ít hơn số này (0 = không mua HP).");
             var lblMp = new Label { Text = "MP <", Location = new Point(104, 21), AutoSize = true };
-            var nMp = Off(new NumericUpDown { Location = new Point(138, 19), Width = 38 }, tt, CHUA + "như HP <.");
+            _numBuyMpMin = new NumericUpDown { Location = new Point(138, 19), Width = 38, Minimum = 0, Maximum = 99, Value = 1, BackColor = Color.FromArgb(215, 232, 248) };
+            tt.SetToolTip(_numBuyMpMin, "Mua thêm Ngọc Dịch Bảo Bình (5 Điểm Tặng) khi túi còn ít hơn số này (0 = không mua MP).");
             var lblThanh = new Label { Text = "Thành", Location = new Point(190, 23), AutoSize = true };
             _cboThanhQuayVe = new ComboBox { Location = new Point(232, 19), Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
             _cboThanhQuayVe.Items.AddRange(new object[] { "Lạc Dương", "Tô Châu", "Đại Lý" });
             _cboThanhQuayVe.SelectedIndex = 0;
             tt.SetToolTip(_cboThanhQuayVe, "Thành quay về khi đầy túi (Vật phẩm > Đầy túi về thành). GAutoFree có thêm Lâu Lan / Phụng Minh Trấn / Thúc Hà Cổ Trấn: Kiếm Long chưa mở nên bỏ.");
-            var cbHetTA = Off(new CheckBox { Text = "Khi hết", Location = new Point(6, 42), AutoSize = true }, tt, CHUA + "chưa có chức năng mua thức ăn pet.");
-            var cboFood = Off(new ComboBox { Location = new Point(70, 41), Width = 84, DropDownStyle = ComboBoxStyle.DropDownList }, tt, CHUA + "như Khi hết.");
-            ((ComboBox)cboFood).Items.AddRange(new object[] { "Thức ăn pet", "Đan Dược", "Thịt", "Cỏ", "Côn Trùng", "Ngũ Cốc" });
-            ((ComboBox)cboFood).SelectedIndex = 0;
+            _cboxBuyPetFood = new CheckBox { Text = "Khi hết", Location = new Point(6, 42), AutoSize = true };
+            tt.SetToolTip(_cboxBuyPetFood, ZD_TIP + "\nTích để tự mua Trân Thú Tư Bổ Đan (3 Điểm Tặng) khi hết thức ăn pet trong túi.");
+            _cboBuyPetFood = new ComboBox { Location = new Point(70, 41), Width = 84, DropDownStyle = ComboBoxStyle.DropDownList };
+            _cboBuyPetFood.Items.AddRange(new object[] { "Thức ăn pet", "Đan Dược", "Thịt", "Cỏ", "Côn Trùng", "Ngũ Cốc" });
+            _cboBuyPetFood.SelectedIndex = 0;
+            tt.SetToolTip(_cboBuyPetFood, "Mặc định mua Trân Thú Tư Bổ Đan (3 Điểm Tặng) tại Shop Điểm Tặng.");
             var cbBNM = Off(new CheckBox { Text = "Bóng nhiều màu", Location = new Point(166, 42), AutoSize = true }, tt, CHUA + "chưa xác định vật phẩm trên Kiếm Long.");
             var cbDuY = Off(new CheckBox { Text = "Hồi phục", Location = new Point(280, 42), AutoSize = true }, tt, CHUA + "chưa có chức năng hồi phục ở NPC Giang hồ du y.");
-            gHome.Controls.AddRange(new Control[] { cbHp, nHp, lblMp, nMp, lblThanh, _cboThanhQuayVe, cbHetTA, cboFood, cbBNM, cbDuY });
+            gHome.Controls.AddRange(new Control[] { _cboxBuyHpMp, _numBuyHpMin, lblMp, _numBuyMpMin, lblThanh, _cboThanhQuayVe, _cboxBuyPetFood, _cboBuyPetFood, cbBNM, cbDuY });
 
             // ---------------- Hỗ trợ tổ đội ----------------
             var gTeam = TiGroup("Hỗ trợ tổ đội", 68, true, false);
@@ -1406,7 +1452,7 @@ namespace KL3DAuto.Gui
             _txtLog = new TextBox
             {
                 Location = new Point(4, 548),
-                Size = new Size(408, 76),
+                Size = new Size(434, 76),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -1421,12 +1467,15 @@ namespace KL3DAuto.Gui
 
         private void RelayoutForm()
         {
+            SuspendLayout();
             // Thu khung tài khoản (Ctrl+Shift+G): danh sách nhân vật chỉ còn tiêu đề + 1 dòng.
             int listH = _accFrameCollapsed ? 40 : 126;
             if (_lvChars != null) _lvChars.Height = listH;
             int btnY = 26 + listH + 2;
             if (_btnQuickToggle != null) _btnQuickToggle.Top = btnY;
             if (_btnCollapseToggle != null) _btnCollapseToggle.Top = btnY;
+            if (_lblEditing != null) _lblEditing.Top = btnY + 3;
+            if (_btnCopyCfg != null) _btnCopyCfg.Top = btnY;
             int y = btnY + 24;
             if (_pnlQuickBar != null)
             {
@@ -1456,7 +1505,8 @@ namespace KL3DAuto.Gui
                 }
             }
             int statusH = (_statusStrip != null && _statusStrip.Height > 0) ? _statusStrip.Height : 22;
-            ClientSize = new Size(418, y + statusH);
+            ClientSize = new Size(442, y + statusH);
+            ResumeLayout(true);
         }
 
         private void AppendLog(string message)
@@ -1535,7 +1585,7 @@ namespace KL3DAuto.Gui
             _selectedPid = 0;
         }
 
-        /// <summary>Tìm thư mục lua của Auto (bỏ đường dẫn cứng D:\DevV2\... chỉ đúng trên 1 máy).</summary>
+        /// <summary>Tìm thư mục lua của Auto theo vị trí tương đối với thư mục chạy.</summary>
         private string FindLuaDir()
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -1543,9 +1593,9 @@ namespace KL3DAuto.Gui
             {
                 Path.Combine(baseDir, @"..\lua"),
                 Path.Combine(baseDir, "lua"),
+                Path.Combine(baseDir, @"..\..\lua"),
                 Path.Combine(baseDir, @"..\..\..\lua"),
-                Path.Combine(_txtGameDir != null ? _txtGameDir.Text.Trim() : "", @"BinRelease\AutoLua"),
-                @"D:\DevV2\Auto_Free\Auto_free_mk_123456\Auto\lua"
+                Path.Combine(_txtGameDir != null ? _txtGameDir.Text.Trim() : "", @"BinRelease\AutoLua")
             };
             foreach (string c in candidates)
             {
@@ -1587,6 +1637,12 @@ namespace KL3DAuto.Gui
             string chk = acc.Mem.QueryLua("__KL3D_OUT = (KL3DUI and KL3DUI.FightStep and KL3DUI.Version and 'OK') or ('FAIL ' .. tostring(__KL3D_LOADERR))");
             string ver = acc.Mem.QueryLua("__KL3D_OUT = tostring(KL3DUI and KL3DUI.Version)");
             acc.UiHelperBootstrapped = (chk == "OK");
+            if (acc.UiHelperBootstrapped)
+            {
+                string dumpDir = AppDomain.CurrentDomain.BaseDirectory;
+                if (!dumpDir.EndsWith("\\")) dumpDir += "\\";
+                acc.Mem.ExecuteLua("if KL3DUI then KL3DUI.DumpDir = " + LuaStr(dumpDir) + " end");
+            }
             acc.LuaStamp = LuaDirStamp();
             AppendLog(acc.UiHelperBootstrapped
                 ? string.Format("[PID {0}] Đã nạp KL3DUI bản {1} vào game.", acc.Pid, ver)
@@ -1609,7 +1665,7 @@ namespace KL3DAuto.Gui
             string[] files =
             {
                 "gauto_specs_data.lua", "kl_map_graph.lua", "gauto_adapter.lua",
-                @"modules\mod_thuong_nhan.lua", @"modules\mod_ky_nang_song.lua", @"modules\mod_ac_tac_ac_ba.lua", @"modules\mod_q_bang.lua", @"modules\mod_trung_ac.lua", @"modules\kl_quest.lua", @"modules\mod_su_mon.lua", @"modules\mod_ky_cuoc.lua", @"modules\mod_linh_thu.lua", @"modules\mod_cau_phuc.lua", @"modules\mod_q12_to_chau.lua", @"modules\mod_tang_bao_do.lua", @"modules\mod_chinh_tuyen.lua",
+                @"modules\mod_thuong_nhan.lua", @"modules\mod_ky_nang_song.lua", @"modules\mod_ac_tac_ac_ba.lua", @"modules\mod_q_bang.lua", @"modules\kl_quest.lua", @"modules\mod_trung_ac.lua", @"modules\mod_su_mon.lua", @"modules\mod_ky_cuoc.lua", @"modules\mod_linh_thu.lua", @"modules\mod_cau_phuc.lua", @"modules\mod_q12_to_chau.lua", @"modules\mod_tang_bao_do.lua", @"modules\mod_chinh_tuyen.lua",
                 "kl3d_auto_main.lua"
             };
             foreach (string f in files)
@@ -2020,8 +2076,8 @@ namespace KL3DAuto.Gui
 
         private void BuildEditingBar()
         {
-            _lblEditing = new Label { Location = new Point(28, 157), Size = new Size(262, 16), AutoEllipsis = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold), ForeColor = Color.DimGray, Text = "Chưa có nhân vật" };
-            _btnCopyCfg = new Button { Text = "Chép cấu hình từ…", Location = new Point(292, 154), Size = new Size(98, 20), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f), BackColor = Color.FromArgb(225, 240, 255) };
+            _lblEditing = new Label { Location = new Point(28, 157), Size = new Size(276, 16), AutoEllipsis = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold), ForeColor = Color.DimGray, Text = "Chưa có nhân vật" };
+            _btnCopyCfg = new Button { Text = "Chép cấu hình từ…", Location = new Point(308, 154), Size = new Size(106, 20), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f), BackColor = Color.FromArgb(225, 240, 255) };
             _toolTip.SetToolTip(_btnCopyCfg, "Chép toàn bộ cấu hình của một nhân vật khác vào (các) nhân vật đang chọn.");
             _btnCopyCfg.Click += (s, e) => ShowCopyMenu();
             Controls.Add(_lblEditing);
@@ -2620,11 +2676,11 @@ namespace KL3DAuto.Gui
             public int KDNguaDist = 25;
             public string TTPlantName = "Lúa mì", TTNpc1Name = "", TTNpc2Name = "";
             public bool TTEarly, TTHarvest;
-            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh;
-            public int ChatChannel = 1, UpLevel = 89, VeThanhCity;
+            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood;
+            public int ChatChannel = 1, UpLevel = 89, VeThanhCity, BuyHpMin = 1, BuyMpMin = 1;
             public int ChatSec, DeathMode, ThoatXacSec;
             public string ChatMsg = "";
-            public bool QBang, QBHuy600032, QBHuyNguyenLieu, QBTuMua = true;
+            public bool QBang, QBHuy600032, QBHuyNguyenLieu, QBTuMua = true, QBDichTram = true, QBDungPhu = true, QBXaPhu, QBLuonCuoi = true;
             public bool[] QBChu = new bool[8];
             public string QBOrder = "";
             public int QBCityScene = -1;
@@ -2723,6 +2779,10 @@ namespace KL3DAuto.Gui
                 QBChu = QBChuFrom(null),
                 QBHuyNguyenLieu = _cboxQBHuyNguyenLieu.Checked,
                 QBTuMua = _cboxQBTuMua.Checked,
+                QBDichTram = _cboxQBDichTram.Checked,
+                QBDungPhu = _cboxQBDungPhu.Checked,
+                QBXaPhu = _cboxQBXaPhu.Checked,
+                QBLuonCuoi = _cboxQBLuonCuoi.Checked,
                 QBOrder = _txtQBOrder.Text,
                 KDNguaDist = (int)_numKDNguaDist.Value,
                 TTMapId = ParseMapComboId(_cboTTMap.Text, -1),
@@ -2741,6 +2801,10 @@ namespace KL3DAuto.Gui
                 UpLevel = (int)_numUpLevel.Value,
                 ChayNhanh = _cboxChayNhanh.Checked,
                 VeThanhCity = _cboThanhQuayVe.SelectedIndex < 0 ? 0 : _cboThanhQuayVe.SelectedIndex,
+                BuyHpMp = _cboxBuyHpMp.Checked,
+                BuyHpMin = (int)_numBuyHpMin.Value,
+                BuyMpMin = (int)_numBuyMpMin.Value,
+                BuyPetFood = _cboxBuyPetFood.Checked,
                 ChatSec = (int)_numChatSec.Value,
                 ChatMsg = _txtChatMsg.Text.Trim(),
                 DeathMode = _rdioChetOut.Checked ? 1 : (_rdioChetLenBai.Checked ? 2 : 0),
@@ -2908,6 +2972,10 @@ namespace KL3DAuto.Gui
                 QBChu = QBChuFrom(map),
                 QBHuyNguyenLieu = GetB(map, _cboxQBHuyNguyenLieu),
                 QBTuMua = GetB(map, _cboxQBTuMua, true),
+                QBDichTram = GetB(map, _cboxQBDichTram, true),
+                QBDungPhu = GetB(map, _cboxQBDungPhu, true),
+                QBXaPhu = GetB(map, _cboxQBXaPhu, false),
+                QBLuonCuoi = GetB(map, _cboxQBLuonCuoi, true),
                 QBOrder = GetS(map, _txtQBOrder, ""),
                 KDNguaDist = GetI(map, _numKDNguaDist, 25),
                 TTMapId = ParseMapComboId(GetS(map, _cboTTMap), -1),
@@ -2926,6 +2994,10 @@ namespace KL3DAuto.Gui
                 UpLevel = GetI(map, _numUpLevel, 89),
                 ChayNhanh = GetB(map, _cboxChayNhanh),
                 VeThanhCity = ComboIdx(GetS(map, _cboThanhQuayVe), _cboThanhQuayVe, 0),
+                BuyHpMp = GetB(map, _cboxBuyHpMp, false),
+                BuyHpMin = GetI(map, _numBuyHpMin, 1),
+                BuyMpMin = GetI(map, _numBuyMpMin, 1),
+                BuyPetFood = GetB(map, _cboxBuyPetFood, false),
                 ChatSec = GetI(map, _numChatSec, 180),
                 ChatMsg = GetS(map, _txtChatMsg).Trim(),
                 DeathMode = GetB(map, _rdioChetOut) ? 1 : (GetB(map, _rdioChetLenBai, true) ? 2 : 0),
@@ -3284,6 +3356,21 @@ namespace KL3DAuto.Gui
             if (cfg.DanhSachBan && (_tickCount % 17 == 0))
                 acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.SellItems then pcall(KL3DUI.SellItems, {0}) end", LuaStr(cfg.SellList)));
 
+            // 7b. Tự mua HP / MP / Thức ăn pet từ Shop Điểm Tặng -> Tiệm Tạp Hóa khi thiếu
+            if ((cfg.BuyHpMp || cfg.BuyPetFood) && !acc.IsDead && !(acc.BagMax > 0 && acc.BagUsed >= acc.BagMax) && (_tickCount % 35 == 7))
+            {
+                int hpMin = cfg.BuyHpMp ? cfg.BuyHpMin : 0;
+                int mpMin = cfg.BuyHpMp ? cfg.BuyMpMin : 0;
+                if (hpMin > 0 || mpMin > 0 || cfg.BuyPetFood)
+                {
+                    string br = acc.Mem.QueryLua(string.Format(
+                        "if KL3DUI and KL3DUI.AutoBuyZengDian then pcall(KL3DUI.AutoBuyZengDian, {0}, {1}, {2}, {3}) end",
+                        hpMin, mpMin, B(cfg.BuyPetFood), now));
+                    if (!string.IsNullOrEmpty(br) && br != "ENOUGH" && br != "WAIT" && br != "BUSY")
+                        AppendLog("[" + acc.CharName + "] Shop Điểm Tặng: " + br);
+                }
+            }
+
             // 8. Túi đầy
             bool bagFull = acc.BagMax > 0 && acc.BagUsed >= acc.BagMax;
             if (bagFull && !acc.BagFullLogged)
@@ -3318,7 +3405,9 @@ namespace KL3DAuto.Gui
                 // 04/12: mỗi 3 nhịp (~0,5 s) thay vì 5 (~0,9 s) để module phản ứng nhanh khi tới điểm / thu xong bọc.
                 if (_tickCount % 3 == 0 && acc.LuaBootstrapped)
                 {
-                    string st = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.Step then pcall(KL3DAuto.Step, {0}) end", now));
+                    string st = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.Step then local ok, err = pcall(KL3DAuto.Step, {0}); if not ok then __KL3D_OUT = 'LUA_ERR:' .. tostring(err) end end", now));
+                    if (st != null && st.StartsWith("LUA_ERR:")) AppendLog("[" + acc.CharName + "] Lỗi Lua Step: " + st.Substring(8));
+                    else if (st != null && st.StartsWith("SEH_ERR:")) AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH trong Lua Step: " + st.Substring(8));
                     if (!string.IsNullOrEmpty(st)) acc.ModuleStatus = st;
                     if (st != null && st.StartsWith("QB_DUNG")) StopQBang(acc, st);
                     if (st != null && st.StartsWith("TA_DUNG")) StopQuestBox(acc, _cboxTrungAc, "ModTrungAc", "Trừng Ác", st);
@@ -3510,6 +3599,10 @@ namespace KL3DAuto.Gui
             sb.Append("; c.CityScene = ").Append(cfg.QBCityScene.ToString(System.Globalization.CultureInfo.InvariantCulture));
             sb.Append("; c.HuyNguyenLieu = ").Append(B(cfg.QBHuyNguyenLieu));
             sb.Append("; c.TuMua = ").Append(B(cfg.QBTuMua));
+            sb.Append("; c.DichTram = ").Append(B(cfg.QBDichTram));
+            sb.Append("; c.DungPhu = ").Append(B(cfg.QBDungPhu));
+            sb.Append("; c.XaPhu = ").Append(B(cfg.QBXaPhu));
+            sb.Append("; c.LuonCuoi = ").Append(B(cfg.QBLuonCuoi));
             // Q đánh quái dùng bán kính đánh của nhân vật (tab Đánh quái); 0 = mặc định 15 ô
             sb.Append("; c.BanKinh = ").Append(cfg.BanKinhVal > 0 ? cfg.BanKinhVal : 15);
             sb.Append("; c.Order = {");

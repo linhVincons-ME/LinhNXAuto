@@ -3,8 +3,29 @@ chcp 65001 >nul
 title Build KL3D-Auto
 cd /d "%~dp0"
 
-set CSC=C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe
-set VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars32.bat
+set "CSC=%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+if not defined VCVARS set "VCVARS="
+
+if not exist "%VCVARS%" (
+    for %%W in ("%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" "%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe") do (
+        if not defined VCVARS if exist %%~W (
+            for /f "usebackq delims=" %%I in (`%%~W -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2^>nul`) do (
+                if exist "%%I\VC\Auxiliary\Build\vcvars32.bat" set "VCVARS=%%I\VC\Auxiliary\Build\vcvars32.bat"
+            )
+        )
+    )
+)
+if not exist "%VCVARS%" (
+    for %%R in ("%ProgramFiles%" "%ProgramFiles(x86)%") do (
+        for %%Y in (2022 2019 2017) do (
+            for %%E in (BuildTools Community Professional Enterprise) do (
+                if not exist "%VCVARS%" if exist "%%~R\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars32.bat" (
+                    set "VCVARS=%%~R\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars32.bat"
+                )
+            )
+        )
+    )
+)
 
 if not exist "%CSC%" (
     echo [LOI] Khong tim thay csc.exe tai %CSC%

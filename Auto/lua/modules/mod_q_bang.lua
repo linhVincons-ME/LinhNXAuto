@@ -26,6 +26,7 @@ C.CityScene = C.CityScene or -1  -- -1 = tự học khi vào thành
 if C.DichTram == nil then C.DichTram = true end  -- dùng dịch trạm Lạc Dương/Tô Châu/Đại Lý (tự tắt khi là thương nhân)
 if C.DungPhu == nil then C.DungPhu = true end    -- dùng phù dịch chuyển khi có (bảng GAutoAdapter.PHU)
 if C.XaPhu == nil then C.XaPhu = false end       -- dùng xa phu (map xa, tốn tiền) - Sandy 06/12 "thêm option"
+if C.LuonCuoi == nil then C.LuonCuoi = true end  -- luôn lên ngựa khi chạy Q bang xa > 8 ô (chỉ xuống khi đánh quái)
 if C.DuongGame == nil then C.DuongGame = true end -- lộ trình Auto kẹt thì thử đường của game
 ModQBang.QB_VER = "QB-8 tra Q dung chung + log (06/12)"
 
@@ -73,8 +74,14 @@ ModQBang.GATE = {
 -- còn lại -> Lạc Dương. (Theo sơ đồ Tiên nhân chỉ lộ: 1 Tô Châu -> 30 Tây Hồ -> 32 Võ Di -> 33 Mai Lĩnh.)
 ModQBang.HOME_OF = { [24] = 2, [25] = 2, [26] = 2, [27] = 2, [28] = 2, [29] = 2,
                      [4] = 1, [30] = 1, [31] = 1, [32] = 1, [33] = 1 }
--- Thương hội (dạng "Tìm"): iAuto (65,40) scene 224, NPC đứng trong 3 ô, dòng (181000, 4), lật 11 trang
-ModQBang.SHOP_TIM = { x = 65, y = 40, scene = 224, script = 181000, opt = 4, pages = 11 }
+-- Thương hội / Tiền Trang Lạc Dương (dạng "Tìm"): vào qua Kim Lục Gia (205,172) Lạc Dương -> Tôn Tiến Bảo -> "Thương điếm nguyên liệu" (181000/4), lật 11 trang
+ModQBang.BANK_SCENES = ModQBang.BANK_SCENES or {}
+ModQBang.BANK_SCENES[181] = true   -- Tiền Trang Lạc Dương (xác minh từ log 09/12 17:51)
+ModQBang.SHOP_TIM = {
+    entryScene = 0, entryX = 205, entryY = 172, entryNpc = "Kim Lục Gia",
+    npc = "Tôn Tiến Bảo", x = 65, y = 40, script = 181000, opt = 4, pages = 11,
+    exitNpc = "Châu Hoa Vinh", exitX = 62, exitY = 62,
+}
 ModQBang.HA_SINH_TAI = { x = 95, y = 152, scene = 0, name = "Hà Sinh Tài" }
 -- Khuếch Trương: có INFOAIM ở các scene này thì nói với NPC #R..#W, bấm dòng loại 10 (iAuto method_136)
 ModQBang.KT_TALK_SCENES = { [9] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true, [15] = true,
@@ -219,6 +226,7 @@ local function Queue(list, nowMs)
     st.qAt = nowMs
     st.qWait = 0
     st.qMove = 0
+    st.qScene = U().GetScene()
 end
 local function RunQueue(nowMs)
     local st = ModQBang.State
@@ -227,7 +235,14 @@ local function RunQueue(nowMs)
     local f = st.q[st.qi]
     if not f then st.q = nil return false end
     local okc, wait = pcall(f, nowMs)
-    if not okc then Log("Q bang: lỗi thao tác ", tostring(wait)) st.q = nil return false end
+    if not okc then
+        if not st.qErrAt or nowMs - st.qErrAt >= 3000 then
+            st.qErrAt = nowMs
+            Log("Q bang: lỗi thao tác buoc " .. tostring(st.qi) .. " [" .. tostring(st.qStep or "?") .. "] ", tostring(wait))
+        end
+        st.q = nil
+        return false
+    end
     -- 06/12 23:23: ghi mỗi khi bước hàng đợi / kết quả đổi (trước đây im lặng, không biết đứng ở bước nào)
     local tag = tostring(st.qi) .. "/" .. tostring(table.getn(st.q)) .. "=" .. tostring(wait or "xong") .. (st.qTalk and (" " .. st.qTalk) or "")
     if tag ~= st.qLogTag then
@@ -307,27 +322,34 @@ local function NpcAnywhere(nameGame)
 end
 
 local function TalkAt(x, y, scene, name, nowMs, key, near)
-    -- 06/12 22:40 Sandy "có mở hội thoại, xong lại đóng": bản cũ thấy hộp hội thoại nào đang mở cũng coi là của NPC
-    -- Q, nên hộp của NPC dịch trạm (MoveTo vừa mở trên đường đi) bị hàng đợi bấm dòng Q rồi ĐÓNG. Nay chỉ coi là
-    -- "OPEN" khi đã đứng ở chỗ NPC Q; còn đang đi thì để MoveTo xử lý hộp dịch trạm.
+    local st0 = ModQBang.State
+    st0.qStep = "GetPos"
     local px, py = U().GetPos()
+    st0.qStep = "GetScene"
     local cur = U().GetScene()
     -- Toạ độ NPC (nhiều chỗ là dữ liệu iAuto/TLBB) lệch: cùng map mà thấy NPC đúng tên ở chỗ khác thì đi tới đó
+    st0.qStep = "NpcFind1"
     if cur == scene and name and name ~= "" and not U().NpcFind(name, x, y, 8) then
+        st0.qStep = "NpcAnywhere"
         local a = NpcAnywhere(name)
         if a then x, y = a.x, a.y end
     end
+    st0.qStep = "Dist"
     if cur ~= scene or U().Dist(px, py, x, y) > (near or 4) then
+        st0.qStep = "MoveTo"
         local _, st = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3)
         ModQBang.State.qTalk = "di toi " .. math.floor(x) .. "," .. math.floor(y) .. " map " .. tostring(scene) .. " " .. tostring(st)
         if st ~= "ARRIVED" then return "DI_" .. tostring(st) end
     end
     ModQBang.State.qTalk = "o NPC " .. math.floor(x) .. "," .. math.floor(y)
+    st0.qStep = "NpcDialogOpen"
     if U().NpcDialogOpen() then return "OPEN" end
     -- Sandy 06/12: nói chuyện NPC (nhận/trả Q) KHÔNG xuống ngựa; chỉ xuống ngựa khi đánh quái
+    st0.qStep = "NpcFind2"
     local npc = U().NpcFind(name or "", x, y, 8)
     if not npc and name and name ~= "" then npc = U().NpcFind("", x, y, 6) end
     if not npc then return "KHONG_THAY_NPC" end
+    st0.qStep = "NpcTalk"
     local okt, why = U().NpcTalk(npc, nowMs, key)
     if okt then return "OPEN" end
     -- 06/12 23:08: đứng ở NPC mà im lặng => ghi mỗi lần gửi lệnh nói chuyện (không ghi khi chỉ đang chờ)
@@ -365,9 +387,15 @@ local function IsEnterLine(o)
     if string.find(o.text, "BHCS_090219_07", 1, true) then return true end
     return HasAny(U().GL(o.text), { "vào thành", "về thành bang", "về bang", "thành thị bang", "đến thành bang", "dịch chuyển" })
 end
+local InBank, ExitBank
+
 local function GoCity(nowMs)
     local st = ModQBang.State
     local scene = U().GetScene()
+    -- Đang ở Tiền Trang Lạc Dương (map 181): ra khỏi Tiền Trang về Lạc Dương trước rồi mới vào thành bang
+    if InBank and InBank(scene) then
+        return "RA_TIEN_TRANG_" .. ExitBank(nowMs)
+    end
     -- Phù về thành bang (nếu có trong bảng PHU với to = "BANG") dùng trước
     local ph = GAutoAdapter.UsePhuTo and GAutoAdapter.UsePhuTo("BANG", nowMs)
     if ph then
@@ -555,9 +583,19 @@ local function ExitCity(dest, nowMs)
     if nowMs - E.openAt < 800 then return "CHO_HOI_THOAI" end
     local opts = Options()
     local function ok(o) return not HasAny(U().GL(o.text), ModQBang.EXIT_NEVER_KEYS) end
+    -- 09/12 log 18:15:45: Trịnh Vô Danh (805009/29) trả 3 thành: 805009/11 = Lạc Dương, 805009/27 (#{BHCS_090219_02}) = Tô Châu, 805009/28 (#{BHCS_090219_03}) = Đại Lý.
+    local wantOpt = (want == 0 and 11) or (want == 1 and 27) or (want == 2 and 28) or -1
+    local wantTag = (want == 1 and "BHCS_090219_02") or (want == 2 and "BHCS_090219_03") or ""
     local pick = nil
     for _, o in ipairs(opts) do
-        if ok(o) and wantName ~= "" and string.find(U().GL(o.text), wantName, 1, true) then pick = o break end
+        if ok(o) and (
+            (tonumber(o.script) == 805009 and tonumber(o.opt) == wantOpt)
+            or (wantTag ~= "" and string.find(tostring(o.text), wantTag, 1, true))
+            or (wantName ~= "" and string.find(U().GL(o.text), wantName, 1, true))
+        ) then
+            pick = o
+            break
+        end
     end
     if not pick then
         for _, o in ipairs(opts) do
@@ -572,7 +610,7 @@ local function ExitCity(dest, nowMs)
         ClickO(pick)
         E.clickAt = nowMs
         E.openAt = nil
-        Log("Q bang: ra thành bang qua NPC ", tostring(c.name) .. " (" .. math.floor(c.x) .. "," .. math.floor(c.y) .. "), dòng: " .. tostring(pick.text))
+        Log("Q bang: ra thành bang qua NPC ", tostring(c.name) .. " (" .. math.floor(c.x) .. "," .. math.floor(c.y) .. "), thành đích=" .. tostring(GAutoAdapter.CITY_NAME[want] or want) .. ", dòng: " .. tostring(pick.text))
         return "BAM_RA_THANH"
     end
     if (E.menu or 0) < 2 then
@@ -608,9 +646,106 @@ local function ExitCity(dest, nowMs)
     return "THU_NPC_KHAC"
 end
 
--- Móc vào GAutoAdapter.MoveTo: đang ở thành bang mà đích ở map khác => ra thành trước (chỉ khi Q bang bật)
+-- Đang ở Tiền Trang Lạc Dương? (nhớ scene sau khi vào qua Kim Lục Gia, hoặc tên map có "tiền trang")
+InBank = function(scene)
+    if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) then return false end
+    if ModQBang.BANK_SCENES[scene] then return true end
+    local nm = (U().SceneName and U().SceneName()) or ""
+    if nm ~= "" and HasAny(U().GL(nm), { "tiền trang", "tien trang" }) then
+        ModQBang.BANK_SCENES[scene] = true
+        return true
+    end
+    return false
+end
+
+-- Rời Tiền Trang về Lạc Dương: ưu tiên cổng thoát (KL3D_ListTransports), nếu không có cổng thì tìm NPC cửa ra
+-- (bỏ qua Tôn Tiến Bảo, pet của mình và các NPC đã thử mà không có dòng rời Tiền Trang).
+ExitBank = function(nowMs)
+    local st = ModQBang.State
+    local sc = U().GetScene()
+    local px, py = U().GetPos()
+    st.bankBadExit = st.bankBadExit or {}
+    if GAutoAdapter.ListTransports then
+        local tps = GAutoAdapter.ListTransports(sc, nowMs)
+        local best, bd = nil, 1e9
+        for _, t in ipairs(tps) do
+            local d = U().Dist(px, py, t.x, t.y)
+            if d < bd then bd = d best = t end
+        end
+        if best then
+            if st.bankExitLog ~= sc then
+                st.bankExitLog = sc
+                Log(string.format("Q bang: rời Tiền Trang (map %d) qua cổng (%.0f,%.0f)", sc, best.x, best.y))
+            end
+            GAutoAdapter.MoveTo(best.x, best.y, sc, nowMs, 1)
+            return "DI_CONG_RA"
+        end
+    end
+    if U().NpcDialogOpen() then
+        local hit = ClickWhere(function(o)
+            local lt = U().GL(o.text)
+            if HasAny(lt, { "nguyên liệu", "kim nguyên bảo", "knb" }) then return false end
+            return HasAny(lt, { "lạc dương", "rời khỏi", "ra ngoài", "trở về", "quay về", "rời tiền trang", "ra khỏi" })
+        end)
+        if hit then
+            Log("Q bang: thoát Tiền Trang - bấm dòng: ", hit.text)
+            return "BAM_RA"
+        end
+        if st.bankExitNpc then
+            st.bankBadExit[st.bankExitNpc] = true
+            LogOptions("NPC trong Tiền Trang không có dòng ra (sid " .. tostring(st.bankExitNpc) .. ")")
+            st.bankExitNpc = nil
+        end
+        U().NpcClose()
+        return "DONG_NPC_SAI"
+    end
+    local npcs = ListNpcs()
+    if st.bankNpcLogged ~= sc then
+        st.bankNpcLogged = sc
+        local parts = {}
+        for _, n in ipairs(npcs) do
+            table.insert(parts, tostring(n.name) .. "(" .. math.floor(n.x) .. "," .. math.floor(n.y) .. ")")
+        end
+        Log("Q bang: NPC trong Tiền Trang (map " .. tostring(sc) .. "): ", table.concat(parts, " | "))
+    end
+    local skip = (U().MyPetNames and U().MyPetNames()) or {}
+    local ttbLow = U().GL(U().ToGame(ModQBang.SHOP_TIM.npc))
+    local exitLow = U().GL(U().ToGame(ModQBang.SHOP_TIM.exitNpc or "Châu Hoa Vinh"))
+    local spx = ModQBang.SHOP_TIM.exitX or (st.bankSpawn and st.bankSpawn.x) or 62
+    local spy = ModQBang.SHOP_TIM.exitY or (st.bankSpawn and st.bankSpawn.y) or 62
+    local pick, bestScore = nil, 1e9
+    for _, n in ipairs(npcs) do
+        local ln = U().GL(n.name or "")
+        if not skip[n.name] and not st.bankBadExit[n.sid] and not string.find(ln, ttbLow, 1, true) then
+            local prio = 500
+            if string.find(ln, exitLow, 1, true) then prio = 0
+            elseif HasAny(ln, { "châu hoa vinh", "kim lục gia", "tiếp ứng", "lạc dương", "truyền tống", "cửa" }) then prio = 100 end
+            local score = prio + U().Dist(spx, spy, n.x, n.y)
+            if score < bestScore then bestScore = score pick = n end
+        end
+    end
+    if not pick and U().Dist(px, py, spx, spy) > 4 then
+        GAutoAdapter.MoveTo(spx, spy, sc, nowMs, 3)
+        return "DI_CHAU_HOA_VINH"
+    end
+    if pick then
+        if U().Dist(px, py, pick.x, pick.y) > 4 then
+            GAutoAdapter.MoveTo(pick.x, pick.y, sc, nowMs, 3)
+            return "DI_NPC_RA"
+        end
+        st.bankExitNpc = pick.sid
+        U().NpcTalk(pick, nowMs, "qb_bank_exit")
+        return "NOI_NPC_RA"
+    end
+    return "KHONG_THAY_NPC_RA"
+end
+
+-- Móc vào GAutoAdapter.MoveTo: đang ở thành bang hoặc Tiền Trang mà đích ở map khác => ra trước (chỉ khi Q bang bật)
 GAutoAdapter.LeaveScene = function(p, destScene, nowMs)
     if not (ModQBang.Config and ModQBang.Config.Enabled) then return nil end
+    if InBank(p.SceneID) and not InBank(destScene) then
+        return "RA_TIEN_TRANG_" .. ExitBank(nowMs)
+    end
     if not InCity(p.SceneID) or InCity(destScene) then return nil end
     return "RA_THANH_BANG_" .. ExitCity(destScene, nowMs)
 end
@@ -621,8 +756,13 @@ end
 -- Mở hội thoại NPC giao Q của chữ (trong thành bang; QP ở Võ Đại Uy; Thương Nghiệp ở Mộc Dịch)
 local function TalkGiver(chu)
     return function(n)
+        local st0 = ModQBang.State
+        st0.qStep = "TG_ToGame"
         local nm = chu.npc and U().ToGame(chu.npc) or ""
-        local r = TalkAt(chu.x, chu.y, U().GetScene(), nm, n, "qb_" .. chu.id)
+        st0.qStep = "TG_Scene"
+        local sc = U().GetScene()
+        st0.qStep = "TG_TalkAt"
+        local r = TalkAt(chu.x, chu.y, sc, nm, n, "qb_" .. chu.id)
         if r == "OPEN" then return nil end
         if r == "KHONG_THAY_NPC" then
             -- Toạ độ NPC chữ là của iAuto/TLBB: Kiếm Long có thể khác => ghi NPC quanh đó rồi dừng, không lặp mãi
@@ -825,12 +965,32 @@ local function UseTool(icon, nowMs)
     return true
 end
 
+-- Bảng tên cần bỏ khi quét quái quanh điểm (pet của mình + NPC thân thiện trong PB_SKIP_NAMES).
+-- QUAN TRỌNG: KHÔNG gọi Pet:GetName(i) quá Pet:GetPet_Count() vì C++ của game đọc con trỏ NULL (SEH) -> rò nCcalls -> C stack overflow -> crash game!
+local function BuildMobSkipSet()
+    local skip = (U().MyPetNames and U().MyPetNames()) or {}
+    for _, s in ipairs(ModQBang.PB_SKIP_NAMES or {}) do skip[U().ToGame(s)] = true end
+    return skip
+end
+
+-- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình và PB_SKIP_NAMES.
+local function FindNearestMob(x, y, r)
+    local skip = BuildMobSkipSet()
+    local best, bd = nil, (tonumber(r) or 15) + 0.001
+    for _, n in ipairs(ListNpcs()) do
+        if not skip[n.name] then
+            local d = U().Dist(x, y, n.x, n.y)
+            if d < bd then bd = d best = n end
+        end
+    end
+    return best
+end
+
 local function Fight(aim, nowMs)
     local st = ModQBang.State
     local sc = (aim.scene and aim.scene >= 0) and aim.scene or U().GetScene()
-    -- 06/12 Sandy "tới nơi chưa tự xuống ngựa để đánh quái": FightStep bật auto đánh ngay khi vào bán kính, bản cũ
-    -- chỉ xuống ngựa SAU đó (lúc game đã đánh) nên hay hỏng. Nay: vào bán kính mà đang cưỡi => tắt auto đánh, xuống
-    -- ngựa xong rồi mới cho FightStep bật đánh.
+    -- 06/12 Sandy "tới nơi chưa tự xuống ngựa để đánh quái": vào bán kính mà đang cưỡi => tắt auto đánh, xuống ngựa.
+    -- Chỉ dừng chờ khi Ride(false) trả "CASTING"; nếu trả "READY" (hết chờ / không gỡ được) thì vẫn đánh tiếp, không kẹt.
     do
         local px, py = U().GetPos()
         local inside = U().GetScene() == sc and U().Dist(px, py, aim.x, aim.y) <= (tonumber(C.BanKinh) or 15)
@@ -838,7 +998,7 @@ local function Fight(aim, nowMs)
             KL3DUI.SetAutoTrain(false)
             local r = GAutoAdapter.Ride(false, nowMs)
             st.fightDown = true
-            return "DANH_XUONG_NGUA_" .. tostring(r)
+            if r == "CASTING" then return "DANH_XUONG_NGUA_CASTING" end
         end
         if not inside and st.fightDown then
             -- rời bãi đánh (sang điểm khác / về trả Q): tắt auto đánh trước để gọi ngựa không bị ngắt
@@ -847,21 +1007,21 @@ local function Fight(aim, nowMs)
         end
     end
     __KL3D_OUT = nil
-    pcall(U().FightStep, true, tonumber(C.BanKinh) or 15, sc, aim.x, aim.y, nowMs)
+    local bk = tonumber(C.BanKinh) or 15
+    pcall(U().FightStep, true, bk, sc, aim.x, aim.y, nowMs)
     local out = tostring(__KL3D_OUT or "")
     if out == "TRAIN" and U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
-        -- tới bãi Q: xuống ngựa rồi mới đánh
         KL3DUI.SetAutoTrain(false)
-        GAutoAdapter.Ride(false, nowMs)
-        return "DANH_XUONG_NGUA"
+        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "DANH_XUONG_NGUA" end
     end
     if out == "TRAIN" then
-        -- Đã tới bãi: quái Q (VD "Sơn Việt Tư Tế") là CObject_PlayerNPC đứng ở điểm INFOAIM.
-        -- Bấm vào nó bằng hàm của game Player:TalkToNpc (= cú bấm chuột: quái thì đánh, NPC thì nói)
-        -- để auto đánh đúng mục tiêu, không chỉ quái gần nhất; nhặt bọc bằng PlayerPackage:PickAllItem.
-        if not st.fightAt or nowMs - st.fightAt >= 3000 then
+        -- Đã tới bãi: tìm quái thật gần nhất trong bán kính đánh (bỏ pet của mình + PB_SKIP_NAMES),
+        -- bấm Player:TalkToNpc để đánh đúng mục tiêu; dự phòng NpcFind nếu Core không có ListNpcs.
+        if not st.fightAt or nowMs - st.fightAt >= 2000 then
             st.fightAt = nowMs
-            local npc = U().NpcFind("", aim.x, aim.y, 6)
+            local px, py = U().GetPos()
+            local npc = FindNearestMob(px, py, bk) or FindNearestMob(aim.x, aim.y, bk)
+            if not npc then npc = U().NpcFind("", aim.x, aim.y, 6) end
             if npc and Player and Player.TalkToNpc then
                 pcall(function() Player:TalkToNpc(npc.sid) end)
                 out = out .. "_" .. tostring(npc.name or "")
@@ -913,22 +1073,29 @@ local function Stop(why)
     return "QB_DUNG_" .. why
 end
 
--- Hủy Q (iAuto Class512.method_40/41): Q khớp pred hoặc Q thất bại (biến 0 = 2), rồi bấm OK hộp xác nhận
+-- Hủy Q: ưu tiên gói CGMissionAbandon qua Core.dll (không cần hộp xác nhận), dự phòng UI Mission_Abnegate_Popup.
 local function Abandon(list, pred, why)
     local n = 0
+    local usedUi = false
     for _, m in ipairs(list) do
         if m.fail or pred(m) then
-            pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
+            local okCore = false
+            if m.id and m.id > 0 and U().MissionAbandon then
+                okCore = U().MissionAbandon(m.id)
+            end
+            if not okCore then
+                pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
+                usedUi = true
+            end
             n = n + 1
-            Log("Q bang: hủy Q (" .. why .. "): ", m.name)
+            Log("Q bang: hủy Q (" .. why .. (okCore and ", Core" or ", UI") .. "): ", m.name)
         end
     end
-    -- iAuto bấm OK ở hộp MessageBox_Self; Kiếm Long chưa dò tên hộp => thử hàm toàn cục nếu có
-    Call("MessageBox_Self_OK_Clicked")
+    if usedUi then Call("MessageBox_Self_OK_Clicked") end
     return n
 end
 
--- Mua ở shop NPC đang mở (EnumAction(i, "boothitem")): món thoả matchFn
+-- Mua ở shop NPC đang mở (EnumAction(i, "boothitem")): ưu tiên gói CGShopBuy qua Core.dll, dự phòng UI ClickAction.
 local function BuyBooth(matchFn)
     for i = 0, 59 do
         local ok, act = pcall(EnumAction, i, "boothitem")
@@ -937,11 +1104,76 @@ local function BuyBooth(matchFn)
             local nm = ""
             pcall(function() nm = tostring(act:GetName() or "") end)
             if nm ~= "" and matchFn(nm) then
+                if type(KL3D_ShopBuy) == "function" then
+                    local okb, rb = pcall(KL3D_ShopBuy, tostring(i), "1")
+                    if okb and type(rb) == "string" and string.sub(rb, 1, 2) == "OK" then return nm end
+                end
                 if U().ClickAction(act, "Sub") then return nm end
             end
         end
     end
     return nil
+end
+
+-- Kiểm tra cửa hàng NPC (boothitem) đã mở chưa (nhiều NPC bán đồ như Chúc Tam Niệm mở thẳng shop không qua hộp thoại Quest_Env).
+local function BoothOpen()
+    if type(EnumAction) == "function" then
+        local ok, act = pcall(EnumAction, 0, "boothitem")
+        if ok and act ~= nil and U().ActionId(act) > 0 then return true end
+    end
+    local f = U().Fn and U().Fn("IsNpcShopOpen")
+    if f then
+        local ok, v = pcall(f)
+        if ok and (v == true or v == 1) then return true end
+    end
+    return false
+end
+
+-- Mua món #Y..# ở NPC có sẵn tọa độ INFOAIM trong mô tả Q (VD: "Tìm #YHàn Thiết Khoáng Thạch#W ... #RChúc Tam Niệm#W #{_INFOAIM237,168,1,Chúc Tam Niệm} để mua")
+local function BuyAtAim(rawMemo, aim, nowMs)
+    local want = Between(rawMemo, "#Y", "#")
+    if not C.TuMua then return Stop("CAN_MUA_NPC(" .. tostring(want) .. ")") end
+    if not want or want == "" then return "MUA_AIM_KHONG_DOC_DUOC_TEN_MON" end
+    local st = ModQBang.State
+    if st.timBoughtAt and st.timBoughtMemo == rawMemo and nowMs >= st.timBoughtAt and nowMs - st.timBoughtAt < 4000 then
+        return "CHO_CAP_NHAT_Q"
+    end
+    local npcName = Between(rawMemo, "#R", "#W") or ""
+    KL3DUI.SetAutoTrain(false)
+    Queue({
+        function(n)
+            if BoothOpen() then return nil end
+            local r = TalkAt(aim.x, aim.y, aim.scene, npcName, n, "qb_buy_aim", 4)
+            if r == "OPEN" or BoothOpen() then return nil end
+            if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
+            return "WAIT"
+        end,
+        function()
+            if BoothOpen() then return nil end
+            LogOptions("NPC mua đồ Q")
+            local hit = ClickWhere(function(o)
+                return HasAny(U().GL(o.text), { "mua", "cửa hàng", "giao dịch", "thương điếm", "tạp hóa", "bán", "nguyên liệu" })
+            end)
+            if not hit then ClickWhere(function(o) return o.kind == "id" end) end
+        end,
+        function(n)
+            local got = BuyBooth(function(nm)
+                return nm == want or string.find(nm, want, 1, true) ~= nil or string.find(want, nm, 1, true) ~= nil
+            end)
+            if got then
+                ModQBang.State.timBoughtAt = n
+                ModQBang.State.timBoughtMemo = rawMemo
+                Log("Q bang: đã mua đồ Q: ", got)
+            else
+                Log("Q bang: NPC không thấy món cần mua: ", want)
+            end
+        end,
+        function()
+            if U().ShopClose then U().ShopClose() end
+            U().NpcClose()
+        end,
+    }, nowMs)
+    return "MUA_NPC_AIM"
 end
 
 -- Hà Sinh Tài (Lạc Dương 95,152): mua món #Y..# (iAuto: đúng tên)
@@ -968,31 +1200,114 @@ local function BuyHST(memo, nowMs)
     return "HST_MUA"
 end
 
--- Tìm / Đáp đúng: hủy Q (ô "Hủy Q Bang Nguyên Liệu") hoặc lật 11 trang Thương hội tìm món có tên trong Q rồi mua
+-- Tìm / Đáp đúng: hủy Q (ô "Hủy Q Bang Nguyên Liệu") hoặc vào Tiền Trang Lạc Dương qua Kim Lục Gia (205,172)
+-- rồi nói với Tôn Tiến Bảo -> "Thương điếm nguyên liệu" (181000/4), lật 11 trang mua món có tên trong Q (KL3D_ShopBuy).
+local function TalkTonTienBao(nowMs)
+    local s = ModQBang.SHOP_TIM
+    local sc = U().GetScene()
+    if U().NpcDialogOpen() then return "OPEN" end
+    local px, py = U().GetPos()
+    local npc = U().NpcFind(U().ToGame(s.npc), px, py, 120)
+    if not npc then npc = U().NpcFind(U().ToGame(s.npc), s.x, s.y, 40) end
+    if not npc then npc = U().NpcFind("", s.x, s.y, 12) end
+    if not npc then
+        local _, mv = GAutoAdapter.MoveTo(s.x, s.y, sc, nowMs, 3)
+        return "DI_" .. tostring(mv)
+    end
+    if U().Dist(px, py, npc.x, npc.y) > 4 then
+        local _, mv = GAutoAdapter.MoveTo(npc.x, npc.y, sc, nowMs, 3)
+        return "DI_" .. tostring(mv)
+    end
+    local okt, why = U().NpcTalk(npc, nowMs, "qb_tim")
+    if okt then return "OPEN" end
+    return "NOI_" .. tostring(why)
+end
+
 local function Tim(chu, m, list, nowMs)
     if C.HuyNguyenLieu then
         Abandon(list, function(x) return x.idx == m.idx end, "nguyên liệu")
         return "HUY_Q_NGUYEN_LIEU"
     end
     if not C.TuMua then return Stop("TIM_MUA_THUONG_HOI_LAM_TAY") end
+    local st = ModQBang.State
+    -- Vừa mua xong: chờ tối đa 4 s để server cập nhật trạng thái XONG cho Q, tránh mua lặp 2 lần
+    if st.timBoughtAt and st.timBoughtMemo == m.memo and nowMs >= st.timBoughtAt and nowMs - st.timBoughtAt < 4000 then
+        return "CHO_CAP_NHAT_Q"
+    end
     local s = ModQBang.SHOP_TIM
+    local sc = U().GetScene()
+    KL3DUI.SetAutoTrain(false)
+    -- Bước 1: Chưa ở Tiền Trang -> về Lạc Dương (205,172) gặp Kim Lục Gia để vào Tiền Trang
+    if not InBank(sc) then
+        local enterAt = nil
+        local fromSc = sc
+        Queue({
+            function(n)
+                if InBank(U().GetScene()) then return nil end
+                local r = TalkAt(s.entryX, s.entryY, s.entryScene, s.entryNpc, n, "qb_bank_in", 4)
+                if r == "OPEN" then return nil end
+                if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
+                return "WAIT"
+            end,
+            function()
+                if InBank(U().GetScene()) then return nil end
+                LogOptions("Kim Lục Gia (vào Tiền Trang)")
+                local hit = ClickWhere(function(o) return HasAny(U().GL(o.text), { "tiền trang", "vào", "tiến vào", "đi vào" }) end)
+                if not hit then hit = ClickWhere(function(o) return o.kind == "id" end) end
+                if not hit then Log("Q bang: Kim Lục Gia không có dòng vào Tiền Trang.") U().NpcClose() return "STOP" end
+                enterAt = nil
+                fromSc = U().GetScene()
+            end,
+            function(n)
+                local cur = U().GetScene()
+                if cur ~= fromSc and cur >= 0 and cur ~= 0 and cur ~= 1 and cur ~= 2 and not InCity(cur) then
+                    ModQBang.BANK_SCENES[cur] = true
+                    local bx, by = U().GetPos()
+                    ModQBang.State.bankSpawn = { x = bx, y = by }
+                    ModQBang.State.bankBadExit = {}
+                    Log(string.format("Q bang: đã vào Tiền Trang (scene %d) tại (%.0f,%.0f)", cur, bx, by))
+                    return nil
+                end
+                if not enterAt then enterAt = n end
+                if n - enterAt > 8000 then Log("Q bang: chờ vào Tiền Trang quá 8s.") return "STOP" end
+                return "WAIT"
+            end,
+        }, nowMs)
+        return "VAO_TIEN_TRANG"
+    end
+    -- Bước 2: Đã ở Tiền Trang -> nói với Tôn Tiến Bảo, bấm "Thương điếm nguyên liệu", lật 11 trang mua đúng món
     local memo = m.memo
     local steps = {}
-    KL3DUI.SetAutoTrain(false)
+    local loggedTtb = false
     for page = 1, s.pages do
         local pg = page
-        table.insert(steps, function(n) if TalkAt(s.x, s.y, s.scene, "", n, "qb_tim", 3) == "OPEN" then return nil end return "WAIT" end)
-        table.insert(steps, function() ClickScript(s.script, s.opt) end)
-        table.insert(steps, function() local o = Options()[pg + 1] if o then ClickO(o) end end)
+        table.insert(steps, function(n)
+            local r = TalkTonTienBao(n)
+            if r == "OPEN" then return nil end
+            if string.sub(r, 1, 3) == "DI_" then return "MOVE" end
+            return "WAIT"
+        end)
         table.insert(steps, function()
+            if not loggedTtb then loggedTtb = true LogOptions("Tôn Tiến Bảo") end
+            local hit = ClickWhere(function(o) return HasAny(U().GL(o.text), { "thương điếm nguyên liệu", "nguyên liệu", "thương điếm" }) end)
+            if not hit then ClickScript(s.script, s.opt) end
+        end)
+        table.insert(steps, function() local o = Options()[pg + 1] if o then ClickO(o) end end)
+        table.insert(steps, function(n)
             local got = BuyBooth(function(nm) return string.find(memo, nm, 1, true) ~= nil end)
-            if got then Log("Q bang: đã mua ở Thương hội (trang " .. pg .. "): ", got) U().NpcClose() return "STOP" end
+            if got then
+                ModQBang.State.timBoughtAt = n
+                ModQBang.State.timBoughtMemo = memo
+                Log("Q bang: đã mua ở Tôn Tiến Bảo (trang " .. pg .. "): ", got)
+                U().NpcClose()
+                return "STOP"
+            end
         end)
         table.insert(steps, Close())
     end
-    table.insert(steps, function() Log("Q bang: Thương hội không có món của Q: ", Clean(memo)) end)
+    table.insert(steps, function() Log("Q bang: Tôn Tiến Bảo không có món của Q: ", Clean(memo)) end)
     Queue(steps, nowMs)
-    return "TIM_THUONG_HOI"
+    return "TIM_TON_TIEN_BAO"
 end
 
 -- ---------------------------------------------------------------------------
@@ -1009,6 +1324,7 @@ end
 
 -- Nha - Xây Dựng (method_10)
 H.XayDung = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if aim and (HasAny(low, { "thư mật" }) or StartsAny(low, { "đi đến", "mật tín", "đến" })) then
         return TalkR(chu, memo, aim, nowMs, { 10 })
     end
@@ -1021,6 +1337,7 @@ end
 
 -- Nha - Nghiên Cứu (method_9)
 H.NghienCuu = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if StartsAny(low, { "tìm" }) and not aim then return Tim(chu, m, list, nowMs) end
     if StartsAny(low, { "tìm" }) and aim then
         if UseTool("TaskTools7_11", nowMs) then return "DUNG_TaskTools7_11" end
@@ -1052,6 +1369,7 @@ end
 
 -- Công - Công Trình (method_8)
 H.CongTrinh = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if aim and StartsAny(low, { "lấy", "đem" }) then return TalkR(chu, memo, aim, nowMs) end
     if aim and StartsAny(low, { "từ" }) then return Fight(aim, nowMs) end
     if HasAny(low, { "diệt" }) and HasAny(low, { "tất cả" }) then return GiverAll(chu, nowMs, "DIET_TAT_CA_VE_NPC", true) end
@@ -1062,6 +1380,7 @@ end
 
 -- Lật - Phát Triển (method_11)
 H.PhatTrien = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if aim and StartsAny(low, { "lấy", "đem" }) then return TalkR(chu, memo, aim, nowMs) end
     if aim and StartsAny(low, { "từ" }) then return Fight(aim, nowMs) end
     if HasAny(low, { "hộ tống", "bảo hộ" }) then return GiverAll(chu, nowMs, "HO_TONG", true) end
@@ -1072,6 +1391,7 @@ end
 
 -- Trường - Khuếch Trương (method_12)
 H.KhuyechTruong = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if aim and StartsAny(low, { "lấy", "sau đó" }) then return TalkR(chu, memo, aim, nowMs) end
     if aim and ModQBang.KT_TALK_SCENES[aim.scene] then return TalkR(chu, memo, aim, nowMs, { 10 }, true) end
     if aim and StartsAny(low, { "từ" }) then return Fight(aim, nowMs) end
@@ -1083,6 +1403,7 @@ end
 
 -- Thư - Kỹ Thuật (method_13)
 H.KyThuat = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if aim and StartsAny(low, { "lấy", "đem" }) then return TalkR(chu, memo, aim, nowMs) end
     if aim and StartsAny(low, { "từ" }) then return Fight(aim, nowMs) end
     if HasAny(low, { "tiêu diệt tất cả", "thư các" }) then return GiverAll(chu, nowMs, "DIET_TAT_CA_VE_NPC", true) end
@@ -1093,6 +1414,7 @@ end
 
 -- Thương - Thương Nghiệp (method_14)
 H.ThuongNghiep = function(chu, m, memo, low, aim, list, nowMs)
+    if aim and StartsAny(low, { "tìm" }) and HasAny(low, { "để mua", "mua" }) then return BuyAtAim(m.memo, aim, nowMs) end
     if string.find(memo, "95,152", 1, true) then return BuyHST(memo, nowMs) end
     local soSach = BagFind(nil, U().ToGame("Sổ Sách"))
     if aim and StartsAny(low, { "thông báo" }) then
@@ -1227,7 +1549,7 @@ ModQBang.INST_CACHE = ModQBang.INST_CACHE or {}
 -- sơ đồ: khác tên = đang ở phó bản. Tên map khớp từ khoá phó bản (Công địa...) cũng là phó bản. Cache theo ID + tên.
 ModQBang.INST_NAME_KEYS = { "công địa", "công trường" }
 local function InInstance(scene)
-    if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) then return false end
+    if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) or InBank(scene) then return false end
     local nm = (U().SceneName and U().SceneName()) or ""
     local key = tostring(scene) .. "|" .. nm
     local c = ModQBang.INST_CACHE[key]
@@ -1280,19 +1602,15 @@ ModQBang.PB_IDLE_MS = 3000
 ModQBang.PB_MAX_MS = 60000
 ModQBang.PB_WAIT_IDLE_MS = 60000
 ModQBang.PB_SKIP_NAMES = ModQBang.PB_SKIP_NAMES or {}   -- tên NPC thân thiện trong phó bản (không tính là quái)
+if table.getn(ModQBang.PB_SKIP_NAMES) == 0 then
+    table.insert(ModQBang.PB_SKIP_NAMES, "KiếmKhách Bang Chúng")
+end
 
 -- Số quái quanh (x,y) trong bán kính r. KL3D_ListNpcs (Core) trả mọi CObject_PlayerNPC trong map = NPC + quái +
--- pet, toạ độ đúng đơn vị game hiện (như NPC thành bang). Không có cờ thù địch => bỏ pet của mình (Pet:GetName)
+-- pet, toạ độ đúng đơn vị game hiện (như NPC thành bang). Không có cờ thù địch => bỏ pet của mình (BuildMobSkipSet)
 -- và tên trong PB_SKIP_NAMES; người chơi khác không thuộc lớp này. Trả số, tên con đầu tiên.
 local function PbMobsNear(x, y, r)
-    local skip = {}
-    for i = 0, 9 do
-        pcall(function()
-            local nm = Pet:GetName(i)
-            if nm and nm ~= "" then skip[tostring(nm)] = true end
-        end)
-    end
-    for _, s in ipairs(ModQBang.PB_SKIP_NAMES) do skip[U().ToGame(s)] = true end
+    local skip = BuildMobSkipSet()
     local cnt, first = 0, nil
     for _, n in ipairs(ListNpcs()) do
         if not skip[n.name] and U().Dist(x, y, n.x, n.y) <= r then
@@ -1307,15 +1625,10 @@ local function InstanceFight(chu, nowMs)
     local st = ModQBang.State
     local scene = U().GetScene()
     if not st.pb or st.pb.scene ~= scene then
-        -- 08/12: ID phó bản đổi theo lần vào => hệ số toạ độ không bám ID. Tên map chưa có trong KL3DUI.SCALE_BY_NAME
-        -- mà chữ này có cấu hình hệ số (Công địa = 5) thì đặt cho scene đang đứng (nhớ kèm tên, ra khỏi thì tự bỏ).
-        local cfg0 = ModQBang.PB_POINT[chu.id]
-        if cfg0 and cfg0.scale and U().SceneScale(scene) == 1 and U().SetSceneScale then
-            U().SetSceneScale(scene, cfg0.scale)
-        end
+        -- 08/12: ID phó bản đổi theo lần vào => hệ số toạ độ không bám ID.
+        -- Công địa đã có trong KL3DUI.SCALE_BY_NAME (= 5); phó bản khác (VD Thị tập) để khối đoán theo GetSceneSize bên dưới tự chọn 1 / 1.66 / 5 / 8.
         local w, h = -1, -1
         if type(GetSceneSize) == "function" then pcall(function() w, h = GetSceneSize() end) end
-        Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
         -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
         -- Sai thì MoveTo vẫn tự học khi kẹt (tỉ lệ tới 8).
         w, h = tonumber(w) or -1, tonumber(h) or -1
@@ -1332,9 +1645,11 @@ local function InstanceFight(chu, nowMs)
                 end
             end
         end
+        Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
         local px, py = U().GetPos()
         st.pb = { scene = scene, x = px, y = py, tried = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
-        Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+        local mCnt, mFirst = PbMobsNear(px, py, 60)
+        Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. "), quái dò thấy=" .. tostring(mCnt) .. (mFirst and " - " or ""), mFirst or "")
     end
     local P = st.pb
     -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
@@ -1417,10 +1732,14 @@ local function InstanceFight(chu, nowMs)
         end
     end
     -- Sandy 06/12 23:56 "cần xuống ngựa để đánh quái": trong phó bản luôn đi bộ. Đang cưỡi => tắt auto đánh, xuống
-    -- ngựa trước; khi chạy giữa 2 điểm không gọi ngựa lại (RideDist = 0 tạm thời, MoveTo trong FightStep đi bộ).
+    -- ngựa trước; chỉ dừng chờ khi đang "CASTING", còn "READY" thì vào Fight luôn để không kẹt vòng lặp.
     if U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
         KL3DUI.SetAutoTrain(false)
-        return "PB_XUONG_NGUA_" .. tostring(GAutoAdapter.Ride(false, nowMs))
+        local rRide = GAutoAdapter.Ride(false, nowMs)
+        if rRide == "CASTING" then return "PB_XUONG_NGUA_CASTING" end
+    elseif GAutoAdapter and GAutoAdapter._ride and GAutoAdapter._ride.castUntil ~= 0 and GAutoAdapter.Ride then
+        -- Đã xuống ngựa xong: chốt lại trạng thái GAutoAdapter._ride để xóa castUntil và ghi log ngay
+        GAutoAdapter.Ride(false, nowMs)
     end
     local old = C.BanKinh
     if (tonumber(C.BanKinh) or 15) < rad then C.BanKinh = rad end
@@ -1590,6 +1909,12 @@ StepInner = function(nowMs)
         st.exitStop = nil
         return Stop("KHONG_RA_DUOC_THANH_BANG tai map " .. tostring(scene) .. " - xem log NPC / dong hoi thoai, cho biet NPC ra thanh")
     end
+    -- Nếu đang chạy hàng đợi ở map ngoài mà server vừa dịch chuyển vào phó bản (VD: nói với Vương Thẩm Chi ở Tô Châu
+    -- rồi bị đưa vào Thị tập scene 65), hủy ngay hàng đợi cũ để vào nhánh InstanceFight xuống ngựa & đánh quái.
+    if st.q and InInstance(scene) and not InInstance(st.qScene) then
+        Log("Q bang: đã vào phó bản (scene " .. tostring(scene) .. "), hủy hàng đợi cũ để xử lý phó bản.")
+        st.q = nil
+    end
     if RunQueue(nowMs) then return "QB_THAO_TAC" end
     if st.noGiver then
         local id = st.noGiver
@@ -1636,10 +1961,16 @@ StepInner = function(nowMs)
         end
     end
 
-    -- phó bản (map ngoài sơ đồ, không phải thành bang): đánh / rời ra, không đi "về thành" (NO_PATH)
-    local aim0 = m and ParseAim(m.memo)
-    if chu.id ~= "QuocPhong" and InInstance(scene) and not (aim0 and aim0.scene ~= scene) then
-        if m and not m.done then return "QB_" .. chu.id .. "_PB_" .. InstanceFight(chu, nowMs) end
+    -- phó bản (map ngoài sơ đồ, không phải thành bang): luôn đánh hoặc rời phó bản,
+    -- KHÔNG bỏ qua dù Q chính vẫn mang INFOAIM ở thành ngoài (VD Q 600036 Cầu Hưng sinh Q con 600037 vào Thị tập).
+    if chu.id ~= "QuocPhong" and InInstance(scene) then
+        local subDone = false
+        for _, it in ipairs(list) do
+            if it.id == 600037 and it.done then subDone = true break end
+        end
+        if m and not m.done and not subDone then
+            return "QB_" .. chu.id .. "_PB_" .. InstanceFight(chu, nowMs)
+        end
         return "QB_" .. chu.id .. "_" .. LeaveInstance(nowMs)
     end
     st.pb = nil   -- đã ra khỏi phó bản: lần vào sau làm lại từ đầu
