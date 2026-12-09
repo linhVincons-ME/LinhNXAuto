@@ -103,10 +103,13 @@ static void** FindVtableByRtti(DWORD base, DWORD size, const char* mangled)
     return NULL;
 }
 
-static int CodeReturnsConst(void* fn, BYTE value)
+static int CodeReturnsConst(void* fn, DWORD value)
 {
     const BYTE* p = (const BYTE*)fn;
-    return p && p[0] == 0xB8 && p[1] == value && p[2] == 0 && p[3] == 0 && p[4] == 0 && p[5] == 0xC3;
+    if (!p) return 0;
+    if (p[0] == 0xB8 && *(const DWORD*)(p + 1) == value && p[5] == 0xC3) return 1;
+    if (value <= 0x7F && p[0] == 0x6A && p[1] == (BYTE)value && p[2] == 0x58 && p[3] == 0xC3) return 1;
+    return 0;
 }
 
 static void TripperInitSafe()
@@ -591,10 +594,20 @@ static int __cdecl Lua_KL3D_MainTargetNpc(void* L)
     return 1;
 }
 
-// KL3D_TalkNpc(sid) -> "OK" | "FAR" | "NOTFOUND" | "BADTYPE" | "OFF" | "ERR"
-static const char* TalkNpcSafe(int sid)
+struct SvrIdCtx { DWORD obj; int key; int found; };
+static int VisitFindKeyByObj(int key, DWORD obj, void* p)
 {
-    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, sid, 0 };
+    SvrIdCtx* c = (SvrIdCtx*)p;
+    if (obj == c->obj) { c->key = key; c->found = 1; return 0; }
+    return 1;
+}
+
+// KL3D_TalkNpc(cid) -> "OK" | "FAR" | "NOTFOUND" | "NO_SVRID" | "OFF" | "ERR"
+// Lưu ý (mục 15): bảng +0x58 chứa Client ID (khóa mà KL3D_FindNpc trả về), còn bảng +0x60 chứa Server ID
+// mà gói CGCharDefaultEvent yêu cầu. Do đó tìm đối tượng theo +0x58 rồi tra Server ID thật ở +0x60 trước khi gửi.
+static const char* TalkNpcSafe(int cid)
+{
+    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, cid, 0 };
     WalkServerMap(VisitNpc, &c);
     if (!c.bestObj) return "NOTFOUND";
     DWORD om = ObjMgr();
@@ -603,7 +616,10 @@ static const char* TalkNpcSafe(int sid)
     float dx = *(float*)(c.bestObj + OFF_OBJ_POS_X) - *(float*)(me + OFF_OBJ_POS_X);
     float dy = *(float*)(c.bestObj + OFF_OBJ_POS_Z) - *(float*)(me + OFF_OBJ_POS_Z);
     if (dx * dx + dy * dy > NPC_TALK_DIST * NPC_TALK_DIST) return "FAR";
-    g_sendDefEvt(sid);
+    SvrIdCtx sv = { c.bestObj, 0, 0 };
+    WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
+    if (!sv.found) return "NO_SVRID";
+    g_sendDefEvt(sv.key);
     return "OK";
 }
 
@@ -755,6 +771,379 @@ static int __cdecl Lua_KL3D_ShopSell(void* L)
     return 2;
 }
 
+// ---------------------------------------------------------------------------
+// Mua đồ cửa hàng NPC bằng chính đối tượng gói CGShopBuy của game (09/12, Mục 3A).
+// Bố cục gói (xác minh từ CGShopBuy::Write & Booth_BuyItem):
+//   +0x00 = vtable CGShopBuy (RTTI), +0x08 = ô cửa hàng (byte), +0x09 = số hiệu cửa hàng (byte),
+//   +0x0C = mã NPC cửa hàng (uint32), +0x10..+0x17 = _ITEM_GUID (0 khi mua thường), +0x18 = số lượng (uint32).
+// Kích thước dây = 0x12 (18 byte), PacketID = 0x87. Dùng chung DataPool / NetManager / ctor / send / dtor đã kiểm ở SellInit.
+// ---------------------------------------------------------------------------
+static const BYTE BUY_WR_08[] = { 0x6A, 0x01, 0x8D, 0x47, 0x08, 0x50, 0xE8 }; // 1B +0x08 (slot)
+static const BYTE BUY_WR_09[] = { 0x6A, 0x01, 0x8D, 0x47, 0x09 };             // 1B +0x09 (serial)
+static const BYTE BUY_WR_0C[] = { 0x6A, 0x04, 0x8D, 0x47, 0x0C };             // 4B +0x0C (npcId)
+static const BYTE BUY_WR_10[] = { 0x6A, 0x08, 0x8D, 0x47, 0x10 };             // 8B +0x10 (guid)
+static const BYTE BUY_WR_18[] = { 0x6A, 0x04, 0x8D, 0x47, 0x18 };             // 4B +0x18 (count)
+
+static int    g_buyInit = 0;
+static void** g_vtBuy = NULL;
+static char   g_buyStatus[160] = "CHUA_DO";
+
+static int HasBytes(const BYTE* buf, int len, const BYTE* pat, int plen)
+{
+    for (int i = 0; i + plen <= len; i++)
+        if (memcmp(buf + i, pat, plen) == 0) return 1;
+    return 0;
+}
+
+static void BuyInitSafe()
+{
+    SellInit();
+    if (g_sellInit != 1)
+    {
+        g_buyInit = -1;
+        sprintf_s(g_buyStatus, "TAT: SellInit chua san sang (%s)", g_sellStatus);
+        return;
+    }
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtBuy = FindVtableByRtti(base, size, ".?AVCGShopBuy@Packets@@");
+    if (!g_vtBuy) { g_buyInit = -1; strcpy_s(g_buyStatus, "TAT: khong thay vtable CGShopBuy"); return; }
+    if (!CodeReturnsConst(g_vtBuy[5], 0x87)) { g_buyInit = -1; strcpy_s(g_buyStatus, "TAT: CGShopBuy PacketID khac 0x87"); return; }
+    if (!CodeReturnsConst(g_vtBuy[6], 0x12)) { g_buyInit = -1; strcpy_s(g_buyStatus, "TAT: CGShopBuy khong con 18 byte"); return; }
+    const BYTE* wr = (const BYTE*)g_vtBuy[3];
+    if (!HasBytes(wr, 96, BUY_WR_08, sizeof(BUY_WR_08)) ||
+        !HasBytes(wr, 96, BUY_WR_09, sizeof(BUY_WR_09)) ||
+        !HasBytes(wr, 96, BUY_WR_0C, sizeof(BUY_WR_0C)) ||
+        !HasBytes(wr, 96, BUY_WR_10, sizeof(BUY_WR_10)) ||
+        !HasBytes(wr, 96, BUY_WR_18, sizeof(BUY_WR_18)))
+    {
+        g_buyInit = -1;
+        strcpy_s(g_buyStatus, "TAT: CGShopBuy::Write khac bo cuc da do");
+        return;
+    }
+    g_buyInit = 1;
+    sprintf_s(g_buyStatus, "OK vt=%p", g_vtBuy);
+}
+
+static void BuyInit()
+{
+    if (g_buyInit != 0) return;
+    __try { BuyInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_buyInit = -1; strcpy_s(g_buyStatus, "TAT: loi khi do CGShopBuy"); }
+}
+
+// Trả "OK|npc|serial|slot|count" | "NO_SHOP" | "ERR"
+static const char* ShopBuySafe(int slot, int count, char* out, size_t cap)
+{
+    void* pool = *(void**)g_sellPoolPtr;
+    void* net  = *(void**)g_sellNetPtr;
+    if (!pool || !net) return "NO_SHOP";
+    void** vt = *(void***)pool;
+    if (((fn_this_i)vt[VF_POOL_INVALID])(pool) != 0) return "NO_SHOP";
+    UINT npc = (UINT)((fn_this_i)vt[VF_POOL_NPC])(pool);
+    if (npc == 0) return "NO_SHOP";
+    BYTE serial = (BYTE)((fn_this_i)vt[VF_POOL_SERIAL])(pool);
+    DWORD pkt[16];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)g_vtBuy;
+    ((BYTE*)pkt)[0x08] = (BYTE)slot;
+    ((BYTE*)pkt)[0x09] = serial;
+    *(UINT*)((BYTE*)pkt + 0x0C) = npc;
+    *(UINT*)((BYTE*)pkt + 0x18) = (UINT)count;
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)g_vtBuy;
+    g_sellDtor(pkt);
+    sprintf_s(out, cap, "OK|%u|%d|%d|%d", npc, (int)serial, slot, count);
+    return out;
+}
+
+// KL3D_ShopBuy(ô_cửa_hàng 0..254 [, số_lượng 1..200]) -> "OK|npc|serial|slot|count" | "NO_SHOP" | "BADARG" | "OFF" | "ERR", trạng thái dò.
+static int __cdecl Lua_KL3D_ShopBuy(void* L)
+{
+    BuyInit();
+    static char out[64];
+    const char* res = "OFF";
+    const char* aSlot = ArgStr(L, 1);
+    const char* aCnt  = ArgStr(L, 2);
+    if (g_buyInit == 1)
+    {
+        int slot = aSlot ? atoi(aSlot) : -1;
+        int cnt  = (aCnt && aCnt[0]) ? atoi(aCnt) : 1;
+        if (!aSlot || slot < 0 || slot > 254 || cnt < 1 || cnt > 200) res = "BADARG";
+        else
+        {
+            __try { res = ShopBuySafe(slot, cnt, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, g_buyStatus);
+    return 2;
+}
+
+// ---------------------------------------------------------------------------
+// Chọn dòng hội thoại NPC bằng gói CGEventRequest của chính game (09/12, Mục 3A-2).
+// Bố cục gói (xác minh từ CGEventRequest::Write & 2 điểm gọi 0x454915 / 0x41122c):
+//   +0x00 = vtable CGEventRequest (RTTI), +0x08 = scriptId (int32), +0x0C = eventType (int32),
+//   +0x10 = npcServerId (uint32, tra từ bảng +0x60), +0x14 = exIndex (int32).
+// Kích thước dây = 0x10 (16 byte), PacketID = 0x48. Dùng chung NetManager / ctor / send / dtor đã kiểm ở SellInit.
+// ---------------------------------------------------------------------------
+static const BYTE EVT_WR_08[] = { 0x6A, 0x04, 0x8D, 0x47, 0x08, 0x50, 0xE8 };
+static const BYTE EVT_WR_0C[] = { 0x6A, 0x04, 0x8D, 0x47, 0x0C };
+static const BYTE EVT_WR_10[] = { 0x6A, 0x04, 0x8D, 0x47, 0x10 };
+static const BYTE EVT_WR_14[] = { 0x6A, 0x04, 0x8D, 0x47, 0x14 };
+
+static int    g_evtReqInit = 0;
+static void** g_vtEvtReq = NULL;
+static char   g_evtReqStatus[160] = "CHUA_DO";
+
+static void EvtReqInitSafe()
+{
+    SellInit();
+    if (g_sellInit != 1)
+    {
+        g_evtReqInit = -1;
+        sprintf_s(g_evtReqStatus, "TAT: SellInit chua san sang (%s)", g_sellStatus);
+        return;
+    }
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtEvtReq = FindVtableByRtti(base, size, ".?AVCGEventRequest@Packets@@");
+    if (!g_vtEvtReq) { g_evtReqInit = -1; strcpy_s(g_evtReqStatus, "TAT: khong thay vtable CGEventRequest"); return; }
+    if (!CodeReturnsConst(g_vtEvtReq[5], 0x48)) { g_evtReqInit = -1; strcpy_s(g_evtReqStatus, "TAT: CGEventRequest PacketID khac 0x48"); return; }
+    if (!CodeReturnsConst(g_vtEvtReq[6], 0x10)) { g_evtReqInit = -1; strcpy_s(g_evtReqStatus, "TAT: CGEventRequest khong con 16 byte"); return; }
+    const BYTE* wr = (const BYTE*)g_vtEvtReq[3];
+    if (!HasBytes(wr, 80, EVT_WR_08, sizeof(EVT_WR_08)) ||
+        !HasBytes(wr, 80, EVT_WR_0C, sizeof(EVT_WR_0C)) ||
+        !HasBytes(wr, 80, EVT_WR_10, sizeof(EVT_WR_10)) ||
+        !HasBytes(wr, 80, EVT_WR_14, sizeof(EVT_WR_14)))
+    {
+        g_evtReqInit = -1;
+        strcpy_s(g_evtReqStatus, "TAT: CGEventRequest::Write khac bo cuc da do");
+        return;
+    }
+    g_evtReqInit = 1;
+    sprintf_s(g_evtReqStatus, "OK vt=%p", g_vtEvtReq);
+}
+
+static void EvtReqInit()
+{
+    if (g_evtReqInit != 0) return;
+    __try { EvtReqInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_evtReqInit = -1; strcpy_s(g_evtReqStatus, "TAT: loi khi do CGEventRequest"); }
+}
+
+// Trả "OK|svrId|script|ex|type" | "NOTFOUND" | "NO_SVRID" | "NO_NET" | "ERR"
+static const char* EventRequestSafe(int npcCid, int scriptId, int exIndex, int eventType, char* out, size_t cap)
+{
+    void* net = *(void**)g_sellNetPtr;
+    if (!net) return "NO_NET";
+    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, npcCid, 0 };
+    WalkServerMap(VisitNpc, &c);
+    if (!c.bestObj) return "NOTFOUND";
+    SvrIdCtx sv = { c.bestObj, 0, 0 };
+    WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
+    if (!sv.found) return "NO_SVRID";
+    DWORD pkt[16];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)g_vtEvtReq;
+    *(int*)((BYTE*)pkt + 0x08) = scriptId;
+    *(int*)((BYTE*)pkt + 0x0C) = eventType;
+    *(int*)((BYTE*)pkt + 0x10) = sv.key;
+    *(int*)((BYTE*)pkt + 0x14) = exIndex;
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)g_vtEvtReq;
+    g_sellDtor(pkt);
+    sprintf_s(out, cap, "OK|%d|%d|%d|%d", sv.key, scriptId, exIndex, eventType);
+    return out;
+}
+
+// KL3D_EventRequest(npcCid, scriptId [, exIndex, eventType]) -> "OK|..." | "NOTFOUND" | "NO_SVRID" | "BADARG" | "OFF" | "ERR", trạng thái dò.
+static int __cdecl Lua_KL3D_EventRequest(void* L)
+{
+    NpcInit();
+    EvtReqInit();
+    static char out[64];
+    const char* res = "OFF";
+    const char* aCid = ArgStr(L, 1);
+    const char* aScr = ArgStr(L, 2);
+    const char* aEx  = ArgStr(L, 3);
+    const char* aTyp = ArgStr(L, 4);
+    if (g_evtReqInit == 1 && g_npcInit == 1)
+    {
+        if (!aCid || !aScr || !aCid[0] || !aScr[0]) res = "BADARG";
+        else
+        {
+            int cid = atoi(aCid);
+            int scr = atoi(aScr);
+            int ex  = (aEx && aEx[0]) ? atoi(aEx) : -1;
+            int typ = (aTyp && aTyp[0]) ? atoi(aTyp) : 1;
+            __try { res = EventRequestSafe(cid, scr, ex, typ, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, g_evtReqStatus);
+    return 2;
+}
+
+// ---------------------------------------------------------------------------
+// Bộ 4 gói nhiệm vụ native của chính game (09/12, Mục 3A-3):
+//   - KL3D_MissionAbandon(scriptId)                   -> CGMissionAbandon  (ID 0xB3,  4B: +08 scriptId)
+//   - KL3D_MissionAccept(npcCid, id1, id2)            -> CGMissionAccept   (ID 0x264, 12B: +08 svrId, +0C id1, +10 id2)
+//   - KL3D_MissionContinue(npcCid, id1, id2)          -> CGMissionContinue (ID 0x35,  12B: +08 svrId, +0C id1, +10 id2)
+//   - KL3D_MissionSubmit(npcCid, id1, id2 [, radio])  -> CGMissionSubmit   (ID 0x102, 16B: +08 svrId, +0C id1, +10 id2, +14 radio)
+// Mỗi gói đều tự dò vtable qua RTTI, kiểm tra GetPacketID, GetPacketSize và mẫu byte Write; sai => tự tắt.
+// ---------------------------------------------------------------------------
+static const BYTE MIS_ABANDON_WR[] = { 0x8D, 0x41, 0x08, 0x8B, 0x4C, 0x24, 0x04, 0x6A, 0x04, 0x50, 0xE8 };
+
+struct MisPktSlot
+{
+    const char* rtti;
+    DWORD expectId;
+    DWORD expectSize;
+    int   nDwords;
+    int   init;       // 0 = chưa dò, 1 = OK, -1 = tắt
+    void** vt;
+    char  status[128];
+};
+
+static MisPktSlot g_misSlots[4] = {
+    { ".?AVCGMissionAbandon@Packets@@",  0xB3,  0x04, 1, 0, NULL, "CHUA_DO" },
+    { ".?AVCGMissionAccept@Packets@@",   0x264, 0x0C, 3, 0, NULL, "CHUA_DO" },
+    { ".?AVCGMissionContinue@Packets@@", 0x35,  0x0C, 3, 0, NULL, "CHUA_DO" },
+    { ".?AVCGMissionSubmit@Packets@@",   0x102, 0x10, 4, 0, NULL, "CHUA_DO" },
+};
+
+static void MisInitOneSafe(MisPktSlot* s)
+{
+    SellInit();
+    if (g_sellInit != 1)
+    {
+        s->init = -1;
+        sprintf_s(s->status, "TAT: SellInit chua san sang (%s)", g_sellStatus);
+        return;
+    }
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    s->vt = FindVtableByRtti(base, size, s->rtti);
+    if (!s->vt) { s->init = -1; strcpy_s(s->status, "TAT: khong thay vtable"); return; }
+    if (!CodeReturnsConst(s->vt[5], s->expectId)) { s->init = -1; strcpy_s(s->status, "TAT: PacketID khong khop"); return; }
+    if (!CodeReturnsConst(s->vt[6], s->expectSize)) { s->init = -1; strcpy_s(s->status, "TAT: PacketSize khong khop"); return; }
+    const BYTE* wr = (const BYTE*)s->vt[3];
+    int wrOk = 0;
+    if (s->nDwords == 1)
+    {
+        wrOk = HasBytes(wr, 32, MIS_ABANDON_WR, sizeof(MIS_ABANDON_WR));
+    }
+    else if (s->nDwords == 3)
+    {
+        wrOk = HasBytes(wr, 64, EVT_WR_08, sizeof(EVT_WR_08)) &&
+               HasBytes(wr, 64, EVT_WR_0C, sizeof(EVT_WR_0C)) &&
+               HasBytes(wr, 64, EVT_WR_10, sizeof(EVT_WR_10));
+    }
+    else if (s->nDwords == 4)
+    {
+        wrOk = HasBytes(wr, 80, EVT_WR_08, sizeof(EVT_WR_08)) &&
+               HasBytes(wr, 80, EVT_WR_0C, sizeof(EVT_WR_0C)) &&
+               HasBytes(wr, 80, EVT_WR_10, sizeof(EVT_WR_10)) &&
+               HasBytes(wr, 80, EVT_WR_14, sizeof(EVT_WR_14));
+    }
+    if (!wrOk) { s->init = -1; strcpy_s(s->status, "TAT: Write khac bo cuc da do"); return; }
+    s->init = 1;
+    sprintf_s(s->status, "OK vt=%p", s->vt);
+}
+
+static void MisInitOne(MisPktSlot* s)
+{
+    if (s->init != 0) return;
+    __try { MisInitOneSafe(s); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { s->init = -1; strcpy_s(s->status, "TAT: loi khi do goi nhiem vu"); }
+}
+
+static const char* MisSendSafe(MisPktSlot* s, int d0, int d1, int d2, int d3, int resolveNpc, char* out, size_t cap)
+{
+    void* net = *(void**)g_sellNetPtr;
+    if (!net) return "NO_NET";
+    if (resolveNpc)
+    {
+        NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, d0, 0 };
+        WalkServerMap(VisitNpc, &c);
+        if (!c.bestObj) return "NOTFOUND";
+        SvrIdCtx sv = { c.bestObj, 0, 0 };
+        WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
+        if (!sv.found) return "NO_SVRID";
+        d0 = sv.key;
+    }
+    DWORD pkt[16];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)s->vt;
+    *(int*)((BYTE*)pkt + 0x08) = d0;
+    if (s->nDwords >= 3) { *(int*)((BYTE*)pkt + 0x0C) = d1; *(int*)((BYTE*)pkt + 0x10) = d2; }
+    if (s->nDwords >= 4) { *(int*)((BYTE*)pkt + 0x14) = d3; }
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)s->vt;
+    g_sellDtor(pkt);
+    if (s->nDwords == 1) sprintf_s(out, cap, "OK|%d", d0);
+    else if (s->nDwords == 3) sprintf_s(out, cap, "OK|%d|%d|%d", d0, d1, d2);
+    else sprintf_s(out, cap, "OK|%d|%d|%d|%d", d0, d1, d2, d3);
+    return out;
+}
+
+static int Lua_KL3D_MissionCommon(void* L, int idx)
+{
+    MisPktSlot* s = &g_misSlots[idx];
+    if (idx > 0) NpcInit();
+    MisInitOne(s);
+    static char out[64];
+    const char* res = "OFF";
+    if (s->init == 1 && (idx == 0 || g_npcInit == 1))
+    {
+        const char* a1 = ArgStr(L, 1);
+        const char* a2 = ArgStr(L, 2);
+        const char* a3 = ArgStr(L, 3);
+        const char* a4 = ArgStr(L, 4);
+        if (idx == 0)
+        {
+            if (!a1 || !a1[0]) res = "BADARG";
+            else
+            {
+                int scr = atoi(a1);
+                __try { res = MisSendSafe(s, scr, 0, 0, 0, 0, out, sizeof(out)); }
+                __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+            }
+        }
+        else
+        {
+            if (!a1 || !a2 || !a3 || !a1[0] || !a2[0] || !a3[0]) res = "BADARG";
+            else
+            {
+                int cid = atoi(a1), id1 = atoi(a2), id2 = atoi(a3);
+                int radio = (a4 && a4[0]) ? atoi(a4) : 0;
+                __try { res = MisSendSafe(s, cid, id1, id2, radio, 1, out, sizeof(out)); }
+                __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+            }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, s->status);
+    return 2;
+}
+
+static int __cdecl Lua_KL3D_MissionAbandon(void* L)  { return Lua_KL3D_MissionCommon(L, 0); }
+static int __cdecl Lua_KL3D_MissionAccept(void* L)   { return Lua_KL3D_MissionCommon(L, 1); }
+static int __cdecl Lua_KL3D_MissionContinue(void* L) { return Lua_KL3D_MissionCommon(L, 2); }
+static int __cdecl Lua_KL3D_MissionSubmit(void* L)   { return Lua_KL3D_MissionCommon(L, 3); }
+
 static void RegisterOne(void* L, const char* name, int(__cdecl* f)(void*))
 {
     g_luaPushString(L, name);
@@ -879,6 +1268,12 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
+    RegisterOne(L, "KL3D_ShopBuy", Lua_KL3D_ShopBuy);
+    RegisterOne(L, "KL3D_EventRequest", Lua_KL3D_EventRequest);
+    RegisterOne(L, "KL3D_MissionAbandon", Lua_KL3D_MissionAbandon);
+    RegisterOne(L, "KL3D_MissionAccept", Lua_KL3D_MissionAccept);
+    RegisterOne(L, "KL3D_MissionContinue", Lua_KL3D_MissionContinue);
+    RegisterOne(L, "KL3D_MissionSubmit", Lua_KL3D_MissionSubmit);
     RegisterOne(L, "KL3D_ListNpcs", Lua_KL3D_ListNpcs);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
     RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);
@@ -944,13 +1339,17 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
 
 static void ExecuteSharedLua(WPARAM wParam)
 {
+    DWORD sehCode = 0;
     __try
     {
         ExecuteSharedLuaSafe(wParam);
     }
-    __except (EXCEPTION_EXECUTE_HANDLER)
+    __except (sehCode = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
     {
-        // Nuốt ngoại lệ SEH để không làm crash tiến trình game
+        // Nuốt ngoại lệ SEH để không làm crash tiến trình game, đồng thời báo mã lỗi về GUI ngay
+        // (tránh rò bộ đếm nCcalls của Lua 5.0.1 trong im lặng rồi dẫn tới C stack overflow).
+        if (wParam == 1 && g_pSharedBuf)
+            sprintf_s(g_pSharedBuf + RESULT_OFFSET, SECRET_OFFSET - RESULT_OFFSET, "SEH_ERR:0x%08lX", (unsigned long)sehCode);
     }
     if (g_pSharedBuf)
     {
@@ -980,16 +1379,23 @@ static DWORD WINAPI InitThread(LPVOID)
     DWORD myPid = GetCurrentProcessId();
     for (int i = 0; i < 1200 && !g_origWndProc; i++)
     {
-        HWND h = *(HWND*)(base + RVA_MAIN_HWND);
-        if (!h || !IsWindow(h))
+        // Ưu tiên tìm cửa sổ WuXiaShiJie theo đúng PID (không phụ thuộc RVA_MAIN_HWND có thể lệch khi game cập nhật).
+        HWND h = NULL;
+        HWND it = NULL;
+        while ((it = FindWindowExA(NULL, it, "WuXiaShiJie WndClass", NULL)) != NULL)
         {
-            h = NULL;
-            HWND it = NULL;
-            while ((it = FindWindowExA(NULL, it, "WuXiaShiJie WndClass", NULL)) != NULL)
+            DWORD wpid = 0;
+            GetWindowThreadProcessId(it, &wpid);
+            if (wpid == myPid) { h = it; break; }
+        }
+        if (!h)
+        {
+            HWND cand = (HWND)SafeReadDword(base + RVA_MAIN_HWND);
+            if (cand && IsWindow(cand))
             {
                 DWORD wpid = 0;
-                GetWindowThreadProcessId(it, &wpid);
-                if (wpid == myPid) { h = it; break; }   // chỉ móc cửa sổ của CHÍNH tiến trình này (nhiều game)
+                GetWindowThreadProcessId(cand, &wpid);
+                if (wpid == myPid) h = cand;
             }
         }
         if (h && IsWindow(h))

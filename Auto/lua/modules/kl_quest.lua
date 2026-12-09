@@ -1,5 +1,5 @@
 -- ============================================================================
--- Hàm dùng chung cho các module nhiệm vụ (06/12): Sư Môn, Kỳ Cuộc, Linh Thú, Cầu Phúc, Q1/Q2 Tô Châu, Tàng Bảo Đồ, Lv28-40 (Trừng Ác còn bản riêng, sẽ gộp sau).
+-- Hàm dùng chung cho các module nhiệm vụ (06/12, cập nhật 09/12): Sư Môn, Kỳ Cuộc, Trừng Ác, Linh Thú, Cầu Phúc, Q1/Q2 Tô Châu, Tàng Bảo Đồ, Lv28-40.
 --   * Sổ Q: DataPool:GetPlayerMission_Memo / Display(i, 7) = mã Q / Variable(i, 0): 1 = xong, 2 = thất bại.
 --   * Điểm Q trong memo Kiếm Long: "#{_INFOAIMx,y,scene,Tên}" ; tên mục tiêu "#R...#W".
 --   * Tìm NPC: Core KL3D_FindNpc (KL3DUI.NpcFind). Hội thoại / nhận / trả: Lua của game (QuestFrame*).
@@ -71,6 +71,16 @@ function KLQuest.ById(list, id)
     if not id or id < 0 then return nil end
     for _, m in ipairs(list) do if m.id == id then return m end end
     return nil
+end
+--- Hủy 1 nhiệm vụ: ưu tiên gói CGMissionAbandon qua Core.dll, dự phòng UI Mission_Abnegate_Popup.
+function KLQuest.Abandon(m)
+    if not m then return false end
+    if m.id and m.id > 0 and U().MissionAbandon and U().MissionAbandon(m.id) then
+        return true
+    end
+    pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
+    KLQuest.Call("MessageBox_Self_OK_Clicked")
+    return true
 end
 function KLQuest.ParseAim(memo)
     local _, _, x, y, sc = string.find(memo or "", "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)")
@@ -194,14 +204,14 @@ function KLQuest.Fight(st, memo, aim, radius, nowMs)
     local out = tostring(__KL3D_OUT or "")
     if out == "TRAIN" and ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
         KL3DUI.SetAutoTrain(false)
-        GAutoAdapter.Ride(false, nowMs)
-        return "DANH_XUONG_NGUA"
+        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "DANH_XUONG_NGUA" end
     end
     if out == "TRAIN" and (not st.fightAt or nowMs - st.fightAt >= 3000) then
         st.fightAt = nowMs
         local target = KLQuest.Between(memo, "#R", "#W") or ""
         local npc = nil
         if target ~= "" then npc = ui.NpcFind(target, aim.x, aim.y, 20) end
+        if not npc and ui.FindNearestMob then npc = ui.FindNearestMob(aim.x, aim.y, tonumber(radius) or 15) end
         if not npc then npc = ui.NpcFind("", aim.x, aim.y, 6) end
         if npc and Player and Player.TalkToNpc then pcall(function() Player:TalkToNpc(npc.sid) end) end
         if ui.PickAll then pcall(ui.PickAll) end

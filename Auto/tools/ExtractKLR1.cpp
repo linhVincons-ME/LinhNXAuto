@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <string>
 #include <vector>
@@ -54,13 +55,56 @@ static bool ExtractBlock(
     return true;
 }
 
-int main()
+static std::string GetExeDir()
 {
-    SetDllDirectoryA("D:\\AI\\KiemLong3DFULL\\BinRelease");
-    HMODULE hMain = LoadLibraryA("D:\\AI\\KiemLong3DFULL\\BinRelease\\Main.dll");
+    char buf[MAX_PATH] = { 0 };
+    DWORD n = GetModuleFileNameA(NULL, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return ".";
+    std::string s(buf);
+    size_t pos = s.find_last_of("\\/");
+    return (pos == std::string::npos) ? "." : s.substr(0, pos);
+}
+
+static std::string StripTrailingSlash(std::string s)
+{
+    while (!s.empty() && (s.back() == '\\' || s.back() == '/')) s.pop_back();
+    return s;
+}
+
+int main(int argc, char** argv)
+{
+    std::string gameDir;
+    if (argc >= 2 && argv[1] && argv[1][0])
+    {
+        gameDir = StripTrailingSlash(argv[1]);
+    }
+    else
+    {
+        const char* envDir = getenv("KL3D_GAME_DIR");
+        if (envDir && envDir[0]) gameDir = StripTrailingSlash(envDir);
+    }
+
+    if (gameDir.empty())
+    {
+        printf("Cach dung: ExtractKLR1.exe <thu_muc_game_KL3D> [thu_muc_xuat]\n");
+        printf("Hoac dat bien moi truong KL3D_GAME_DIR=<thu_muc_game_KL3D>\n");
+        return 1;
+    }
+
+    std::string outDir = (argc >= 3 && argv[2] && argv[2][0])
+        ? StripTrailingSlash(argv[2])
+        : (GetExeDir() + "\\extracted");
+    CreateDirectoryA(outDir.c_str(), NULL);
+
+    std::string binDir = gameDir + "\\BinRelease";
+    std::string mainDll = binDir + "\\Main.dll";
+    std::string cfgAxp = gameDir + "\\_Data_\\Config.axp";
+
+    SetDllDirectoryA(binDir.c_str());
+    HMODULE hMain = LoadLibraryA(mainDll.c_str());
     if (!hMain)
     {
-        printf("[ERR] LoadLibrary Main.dll failed: %lu\n", GetLastError());
+        printf("[ERR] LoadLibrary %s failed: %lu\n", mainDll.c_str(), GetLastError());
         return 1;
     }
 
@@ -68,15 +112,17 @@ int main()
     fn_parse_hdr parseHdr = (fn_parse_hdr)(base + 0x12BFF0);
     fn_decrypt_klr1 decryptFn = (fn_decrypt_klr1)(base + 0x12A900);
 
-    FILE* fp = fopen("D:\\AI\\KiemLong3DFULL\\_Data_\\Config.axp", "rb");
+    FILE* fp = fopen(cfgAxp.c_str(), "rb");
     if (!fp)
     {
-        printf("[ERR] Cannot open Config.axp\n");
+        printf("[ERR] Cannot open %s\n", cfgAxp.c_str());
         return 1;
     }
 
-    bool ok1 = ExtractBlock(fp, 20576763u, 4271540u, "commonitem.txt", "C:\\Users\\linhSandy\\Downloads\\CommonItem.txt", parseHdr, decryptFn);
-    bool ok2 = ExtractBlock(fp, 24921237u, 8669481u, "equipbase.txt", "C:\\Users\\linhSandy\\Downloads\\EquipBase.txt", parseHdr, decryptFn);
+    std::string out1 = outDir + "\\CommonItem.txt";
+    std::string out2 = outDir + "\\EquipBase.txt";
+    bool ok1 = ExtractBlock(fp, 20576763u, 4271540u, "commonitem.txt", out1.c_str(), parseHdr, decryptFn);
+    bool ok2 = ExtractBlock(fp, 24921237u, 8669481u, "equipbase.txt", out2.c_str(), parseHdr, decryptFn);
 
     fclose(fp);
     return (ok1 && ok2) ? 0 : 2;
