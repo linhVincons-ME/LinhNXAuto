@@ -535,6 +535,17 @@ local function PetHpPct(i)
     return pct
 end
 
+local function PetHappy(i)
+    local h = 100
+    if Pet and type(Pet.GetHappy) == "function" then
+        pcall(function()
+            local v = tonumber(Pet:GetHappy(i))
+            if v ~= nil and v >= 0 then h = v end
+        end)
+    end
+    return h
+end
+
 -- ---------------------------------------------------------------------------
 -- Túi đồ
 -- ---------------------------------------------------------------------------
@@ -838,7 +849,7 @@ local HP_KEYS  = K{ "kim đan", "hồ lô", "huyết", "kim sang", "hoàn hồn"
 local MP_KEYS  = K{ "ngọc dịch", "bảo bình", "nội lực", "linh khí", "ngọc lộ", "ngoc dich", "noi luc", "linh khi", "ngoc lo", "mana" }
 -- Thuốc pet: chỉ so theo TÊN (không so mô tả) và bỏ từ "thu" quá chung chung
 -- để tránh ăn nhầm vật phẩm không phải thức ăn pet. Vẫn ưu tiên khớp theo ID 30601000-30609999.
-local PET_KEYS = K{ "trách mãnh", "linh thú", "nhục", "linh thu", "nhuc", "pet" }
+local PET_KEYS = K{ "tư bổ đan", "tu bo dan", "trách mãnh", "linh thú", "nhục", "khẩu lương", "thức ăn", "linh thu", "nhuc", "khau luong", "pet" }
 
 -- ---------------------------------------------------------------------------
 -- Trạng thái: hp|mp|sceneId|sceneName|x|y|petHp|petIdx|petList|bagUsed|bagMax|dead|autoTrain
@@ -1300,11 +1311,15 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
         local i = ActivePetIndex()
         if i >= 0 then
             local phpPct = PetHpPct(i)
-            if phpPct > 0 and phpPct < petHpThresh then
+            local happy = PetHappy(i)
+            local lowHp = (phpPct > 0 and phpPct < petHpThresh)
+            local lowHappy = (happy >= 0 and happy < 60 and (force or Ready("pethappy", nowMs, 5000)))
+            if lowHp or lowHappy then
                 local ok, itemName = TryUseBagMedicine(PET_KEYS, nil, { 30601000, 30609999 }, true, "pet", nowMs)
                 if ok then
                     Mark("pethp", nowMs)
-                    table.insert(out, "PET:" .. SafeStr(itemName))
+                    if lowHappy then Mark("pethappy", nowMs) end
+                    table.insert(out, (lowHp and "PET:" or ("PET_VUI(" .. tostring(happy) .. "):")) .. SafeStr(itemName))
                 end
             end
         end

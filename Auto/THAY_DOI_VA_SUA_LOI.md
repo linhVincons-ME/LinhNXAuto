@@ -1593,3 +1593,19 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - `lua/kl3d_ui_helpers.lua`: thêm `KL3DUI.ShopClose()` ẩn khung `Shop_Env` / `NpcShop_Env` / `CityShop_Env` bằng `env.this:Hide()` (cùng cách an toàn tuyệt đối như `KL3DUI.NpcClose()`).
   - `lua/modules/mod_q_bang.lua` và `lua/modules/mod_thuong_nhan.lua`: loại bỏ 100% lời gọi `CloseShop()`, thay bằng `KL3DUI.ShopClose()`.
 - **Kiểm tra:** Lua 5.0.1 `PASS` cả 3 file (0 lỗi, 0 `CloseShop`); đã đồng bộ sang worktree `v2`.
+
+### 42t. Sửa `ExitBank`: chạy thẳng tới `Châu Hoa Vinh (62, 62)` trước thay vì bấm thử NPC gần `Tôn Tiến Bảo` (09/12/2026)
+- **Nguyên nhân (log `18:32:30`–`18:33:49`):** khi đứng ở `Tôn Tiến Bảo (65, 40)` cách `Châu Hoa Vinh (62, 62)` 22 ô, `Châu Hoa Vinh` chưa nằm trong AOI nên `ExitBank` đi bấm thử `Tiền phu nhân`, `Mạc Tầm`, `Hổ Bảo Bảo` đứng gần đó rồi kẹt.
+- **Sửa (`lua/modules/mod_q_bang.lua`):** `ExitBank()` luôn tìm trực tiếp `Châu Hoa Vinh` quanh `(62, 62)`; chưa thấy và cách `(62, 62) > 4` ô thì chạy thẳng tới `(62, 62)` rồi nói chuyện bấm `"Trở về Lạc Dương"`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đã đồng bộ sang worktree `v2`.
+
+### 42u. Đảo đúng mã dịch chuyển thành thị của `Trịnh Vô Danh`: `805009/27` = Đại Lý, `805009/28` = Tô Châu (09/12/2026)
+- Xác minh thực tế từ log `18:35:48`: bấm `805009/28` (`#{BHCS_090219_03}`) đưa ra **Tô Châu (`map 1`)**, nên `805009/27` (`#{BHCS_090219_02}`) là **Đại Lý (`map 2`)**.
+- Đã đảo đúng trong `ExitCity()` của `lua/modules/mod_q_bang.lua` và đồng bộ sang worktree `v2`.
+
+### 42v. Tự cho pet ăn khi độ vui vẻ (`Pet:GetHappy`) `< 60` + bổ sung `"tư bổ đan"` vào `PET_KEYS` (09/12/2026)
+- `lua/kl3d_ui_helpers.lua`:
+  - Xác minh hàm `Pet:GetHappy(i)` trong `KL3DClient.exe`; thêm `PetHappy(i)` (chỉ gọi khi `i = ActivePetIndex() >= 0`, luôn trong biên `Pet:GetPet_Count()`).
+  - Thêm `"tư bổ đan"`, `"khẩu lương"`, `"thức ăn"` vào `PET_KEYS` (khớp đúng `Trân Thú Tư Bổ Đan` mua từ Shop Điểm Tặng).
+  - Trong `KL3DUI.AutoEat`: ngoài ngưỡng máu pet (`petHpThresh`), tự cho pet ăn khi độ vui vẻ `< 60` (cooldown 5 giây, ghi log `PET_VUI(<số>):...`). Chạy độc lập ở mọi chế độ (Q bang, Khai khoáng, Hái dược, Thương nhân…).
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi).
