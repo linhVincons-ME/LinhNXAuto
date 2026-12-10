@@ -116,7 +116,7 @@ namespace KL3DAuto.Gui
                     r.Phase = GLPhase.Idle;
                     SetStatus(r, "Đã dừng");
                 }
-            Say("G-Login: đã dừng tất cả (game đang mở giữ nguyên).");
+            Say("L-Login: đã dừng tất cả (game đang mở giữ nguyên).");
         }
 
         public void Forget(LoginProfile p) { _runs.Remove(p); }
@@ -194,16 +194,12 @@ namespace KL3DAuto.Gui
                 SetStatus(r, "Gắn Core.dll");
                 return;
             }
+            string dir = GetLuaDir();
+            string path = dir != null ? Path.Combine(dir, "kl3d_glogin.lua") : null;
+            if (path == null || !File.Exists(path)) { Stop(r, "Thiếu lua\\kl3d_glogin.lua"); return; }
+            acc.Mem.ExecuteLuaFile(path);
             string ver = acc.Mem.QueryLua("__KL3D_OUT = (KL3DLogin and KL3DLogin.Version) or ''");
-            if (string.IsNullOrEmpty(ver))
-            {
-                string dir = GetLuaDir();
-                string path = dir != null ? Path.Combine(dir, "kl3d_glogin.lua") : null;
-                if (path == null || !File.Exists(path)) { Stop(r, "Thiếu lua\\kl3d_glogin.lua"); return; }
-                acc.Mem.ExecuteLuaFile(path);
-                ver = acc.Mem.QueryLua("__KL3D_OUT = (KL3DLogin and KL3DLogin.Version) or ''");
-                if (string.IsNullOrEmpty(ver)) { SetStatus(r, "Nạp kl3d_glogin.lua"); return; }
-            }
+            if (string.IsNullOrEmpty(ver)) { SetStatus(r, "Nạp kl3d_glogin.lua"); return; }
             string sec = acc.Mem.QueryLua("__KL3D_OUT = type(KL3D_TakeSecret)");
             if (sec != "function")
             {
@@ -405,7 +401,7 @@ namespace KL3DAuto.Gui
             if (h != null) h();
         }
 
-        private void Say(string s) { if (Log != null) Log("G-Login " + s); }
+        private void Say(string s) { if (Log != null) Log("L-Login " + s); }
 
         // Sai mật khẩu / khoá / xác minh / client cũ: dừng hẳn, không thử lại (tránh bị khoá tài khoản).
         private static bool IsFatalMessage(string m)
@@ -487,7 +483,7 @@ namespace KL3DAuto.Gui
             _getGameDir = getGameDir;
             _log = log;
 
-            Text = "G-Login - Quản lý profile đăng nhập";
+            Text = "L-Login - Quản lý profile đăng nhập";
             Font = new Font("Tahoma", 8.25f);
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(720, 330);
@@ -546,7 +542,7 @@ namespace KL3DAuto.Gui
             Controls.AddRange(new Control[] { bAdd, bEdit, bDel, bUp, bDown, bLogin, bLoginAll, bStop, bUpdate, lblFile });
 
             if (_mgr.LoadError != null)
-                MessageBox.Show("Không đọc được " + LoginProfileStore.FilePath + ":\n" + _mgr.LoadError, "G-Login");
+                MessageBox.Show("Không đọc được " + LoginProfileStore.FilePath + ":\n" + _mgr.LoadError, "L-Login");
 
             _refresh.Tick += (s, e) => RefreshStatus();
             _refresh.Start();
@@ -605,13 +601,13 @@ namespace KL3DAuto.Gui
         private void SaveAll()
         {
             try { _mgr.Save(); }
-            catch (Exception ex) { MessageBox.Show(this, "Không lưu được profile: " + ex.Message, "G-Login"); }
+            catch (Exception ex) { MessageBox.Show(this, "Không lưu được profile: " + ex.Message, "L-Login"); }
         }
 
         private void LoginSelected()
         {
             var p = Selected;
-            if (p == null) { MessageBox.Show(this, "Chọn 1 dòng trước.", "G-Login"); return; }
+            if (p == null) { MessageBox.Show(this, "Chọn 1 dòng trước.", "L-Login"); return; }
             _mgr.Start(p);
         }
 
@@ -619,7 +615,7 @@ namespace KL3DAuto.Gui
         {
             int n = 0;
             foreach (var p in _mgr.Profiles) if (p.Enabled) { _mgr.Start(p); n++; }
-            if (n == 0) MessageBox.Show(this, "Chưa tích dòng nào.", "G-Login");
+            if (n == 0) MessageBox.Show(this, "Chưa tích dòng nào.", "L-Login");
         }
 
         private void AddProfile()
@@ -630,7 +626,7 @@ namespace KL3DAuto.Gui
                 _mgr.Profiles.Add(dlg.Result);
                 SaveAll();
                 RefreshList(dlg.Result);
-                if (_log != null) _log("G-Login: thêm profile \"" + dlg.Result.Name + "\" (" + dlg.Result.User + ").");
+                if (_log != null) _log("L-Login: thêm profile \"" + dlg.Result.Name + "\" (" + dlg.Result.User + ").");
             }
         }
 
@@ -638,7 +634,7 @@ namespace KL3DAuto.Gui
         {
             var p = Selected;
             if (p == null) return;
-            if (_mgr.IsActive(p)) { MessageBox.Show(this, "Profile đang đăng nhập / đang chơi. Bấm Dừng trước khi sửa.", "G-Login"); return; }
+            if (_mgr.IsActive(p)) { MessageBox.Show(this, "Profile đang đăng nhập / đang chơi. Bấm Dừng trước khi sửa.", "L-Login"); return; }
             using (var dlg = new LoginProfileEditForm(p, _getGameDir()))
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -647,7 +643,7 @@ namespace KL3DAuto.Gui
                 _mgr.Profiles[i] = dlg.Result;
                 SaveAll();
                 RefreshList(dlg.Result);
-                if (_log != null) _log("G-Login: sửa profile \"" + dlg.Result.Name + "\".");
+                if (_log != null) _log("L-Login: sửa profile \"" + dlg.Result.Name + "\".");
             }
         }
 
@@ -655,14 +651,14 @@ namespace KL3DAuto.Gui
         {
             var p = Selected;
             if (p == null) return;
-            if (_mgr.IsActive(p)) { MessageBox.Show(this, "Profile đang đăng nhập / đang chơi. Bấm Dừng trước khi xoá.", "G-Login"); return; }
-            if (MessageBox.Show(this, "Xoá profile \"" + p.Name + "\" (" + p.User + ")?", "G-Login",
+            if (_mgr.IsActive(p)) { MessageBox.Show(this, "Profile đang đăng nhập / đang chơi. Bấm Dừng trước khi xoá.", "L-Login"); return; }
+            if (MessageBox.Show(this, "Xoá profile \"" + p.Name + "\" (" + p.User + ")?", "L-Login",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             _mgr.Forget(p);
             _mgr.Profiles.Remove(p);
             SaveAll();
             RefreshList();
-            if (_log != null) _log("G-Login: xoá profile \"" + p.Name + "\".");
+            if (_log != null) _log("L-Login: xoá profile \"" + p.Name + "\".");
         }
 
         private void MoveSelected(int dir)

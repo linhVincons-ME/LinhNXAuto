@@ -39,30 +39,90 @@ C.NpcName         = C.NpcName or ""         -- tên NPC (để mở hội thoạ
 C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng: "Sub" / "Do"
 -- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
 if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
-ModThuongNhan.TN_VER = "TN-13 ban goi tin, khong ngua (05/12)"
+if C.SellRatio == nil then C.SellRatio = 3.0 end    -- tỷ lệ bán max giá (sellPrice / buyPrice > 3.0, giống iAuto)
+ModThuongNhan.TN_VER = "TN-18 tach ro chieu DI-VE + dem luot ngay 8/8 + full phieu (10/12)"
 
 local NOTE_ID = 40002000                    -- Ngân phiếu thương nhân
 local GOODS_MIN, GOODS_MAX = 20400001, 20400999 -- Hàng thương nhân (bảng TNItem)
 local SCRIPT_TN = 805012
-local OPT_NHAN, OPT_SHOP, OPT_TRA = 2, 5, 3
+local OPTS_NHAN = { 2, 192 }                -- iAuto method_473
+local OPTS_SHOP = { 5, 22024 }              -- iAuto method_474
+local OPTS_TRA  = { 3, 193 }                -- iAuto method_472
 
 -- Từ khóa dòng hội thoại (UTF-8, đổi sang mã game khi dùng)
-local KEY_NHAN = { "nhận ngân phiếu", "nhận phiếu", "lĩnh phiếu" }
-local KEY_SHOP = { "mua bán", "giao dịch", "mua hàng", "buôn bán", "cửa hàng" }
+local KEY_NHAN = { "nhận ngân phiếu", "lĩnh ngân phiếu", "nhận phiếu", "lĩnh phiếu" }
+local KEY_SHOP = { "cửa hàng thương nhân", "hiệu buôn", "mua bán", "giao dịch", "mua hàng", "buôn bán", "cửa hàng" }
 -- Kiếm Long: "Nhận ngân phiếu", "Hoàn trả ngân phiếu", "Giao ngân phiếu quá hạn" (dòng cuối KHÔNG được bấm)
-local KEY_TRA  = { "hoàn trả ngân phiếu", "hoàn trả phiếu" }
+local KEY_TRA  = { "hoàn trả ngân phiếu", "hoàn trả phiếu", "trả ngân phiếu" }
 local KEY_NEVER = { "quá hạn" }
+local TRADE_NPC_NAMES = { "tiền vi nhất", "thương nhân", "chưởng quỹ" }
+
+local function TodayKey()
+    if os and os.date then
+        local ok, d = pcall(os.date, "%Y-%m-%d")
+        if ok and type(d) == "string" and d ~= "" then return d end
+    end
+    return "today"
+end
 
 ModThuongNhan.State = ModThuongNhan.State or {}
 local function NewState()
-    return { mode = "GO", doneTurns = 0, phase = "", last = {}, prices = {}, origin = {}, buyFloor = nil, msg = "" }
+    return { mode = "GO", doneTurns = 0, todayTurns = 0, sessionTurns = 0, todayDate = TodayKey(),
+             phase = "", last = {}, prices = {}, origin = {}, cityGoods = {}, buyFloor = nil, msg = "" }
 end
 if not ModThuongNhan.State.mode then ModThuongNhan.State = NewState() end
+ModThuongNhan.State.cityGoods = ModThuongNhan.State.cityGoods or {}
+ModThuongNhan.State.todayTurns = ModThuongNhan.State.todayTurns or 0
+ModThuongNhan.State.sessionTurns = ModThuongNhan.State.sessionTurns or 0
+ModThuongNhan.State.todayDate = ModThuongNhan.State.todayDate or TodayKey()
+-- Mỗi lần nạp lại file Lua: bỏ đánh dấu đã giao dịch và buộc kiểm tra/suy luận lại chiều đi-về
+ModThuongNhan.State.tradedAt = nil
+ModThuongNhan.State.shopEmptyAt = nil
+ModThuongNhan.State.inferred = nil
 
-function ModThuongNhan.Reset() ModThuongNhan.State = NewState() end
-function ModThuongNhan.GoHome()
-    ModThuongNhan.State.mode = "BACK"
-    ModThuongNhan.State.phase = ""
+local SaveState -- khai báo trước, định nghĩa bên dưới
+
+function ModThuongNhan.Reset()
+    ModThuongNhan.State = NewState()
+    ModThuongNhan.State.loaded = true
+    if SaveState then SaveState() end
+end
+
+function ModThuongNhan.StartGo()
+    local st = ModThuongNhan.State
+    st.mode = "GO"
+    st.phase = ""
+    st.tradedAt = nil
+    st.shopEmptyAt = nil
+    st.inferred = true
+    st.sessionTurns = 0
+    st.sellRounds = 0
+    st.maxAfford = nil
+    if SaveState then SaveState() end
+end
+
+function ModThuongNhan.StartBack()
+    local st = ModThuongNhan.State
+    st.mode = "BACK"
+    st.phase = ""
+    st.tradedAt = nil
+    st.shopEmptyAt = nil
+    st.inferred = true
+    st.sessionTurns = 0
+    st.sellRounds = 0
+    st.maxAfford = nil
+    if SaveState then SaveState() end
+end
+
+function ModThuongNhan.GoHome() ModThuongNhan.StartBack() end
+
+-- Trả "MODE|todayTurns|sessionTurns|targetTurns" cho GUI hiển thị riêng từng account trên tab Thương nhân
+function ModThuongNhan.GuiInfo()
+    local st = ModThuongNhan.State
+    if st.todayDate ~= TodayKey() then st.todayDate = TodayKey() st.todayTurns = 0 end
+    local m = (st.mode == "BACK") and "BACK" or "GO"
+    local tgt = tonumber(ModThuongNhan.Config.Turns) or 8
+    return string.format("%s|%d|%d|%d", m, tonumber(st.todayTurns) or 0, tonumber(st.sessionTurns) or 0, tgt)
 end
 
 local function U() return KL3DUI end
@@ -92,17 +152,28 @@ local function Pos()
 end
 
 -- ---------------------------------------------------------------------------
--- Túi đồ: ngân phiếu và hàng thương nhân
--- ---------------------------------------------------------------------------
+-- Túi đồ: ngân phiếu và hàng thương nhân (nằm ở ngăn Nhiệm vụ: ô 60..89 của packageitem,
+-- trong khi BagMax() = GetBaseBag_MaxNum() chỉ trả 30 ô ngăn Đạo cụ => phải quét đủ 90 ô).
 local NOTE_KEYS = nil
+local function TradeBagMax()
+    local m = U().BagMax()
+    if m < 150 then m = 150 end
+    return m
+end
+
 local function FindNote()
     local ui = U()
     if not NOTE_KEYS then NOTE_KEYS = K({ "ngân phiếu", "ngan phieu" }) end
-    for i = 0, ui.BagMax() - 1 do
+    local mx = TradeBagMax()
+    for i = 0, mx - 1 do
         local act = ui.BagAction(i)
         if ui.ActionId(act) > 0 then
             local def = ui.BagItemDefId(act, i)
             if def == NOTE_ID or ui.MatchAny(GL(ui.BagItemName(act, i)), NOTE_KEYS) then
+                if not ModThuongNhan._noteSlotLogged then
+                    ModThuongNhan._noteSlotLogged = true
+                    GAutoAdapter.Log(string.format("Thuong nhan: thay ngan phieu o slot %d (def=%d)", i, def))
+                end
                 return i, act
             end
         end
@@ -110,9 +181,48 @@ local function FindNote()
     return nil
 end
 
--- Tiền hiện có / mức cần của ngân phiếu: đọc từ mô tả vật phẩm (2 số lớn đầu tiên).
--- Trả nil nếu không đọc được.
+local function NoteNeedByLevel()
+    local lv = 0
+    pcall(function() if Player and Player.GetData then lv = tonumber(Player:GetData("LEVEL")) or 0 end end)
+    if lv >= 100 then return 600000 end
+    if lv >= 85 then return 550000 end
+    if lv >= 70 then return 450000 end
+    if lv >= 55 then return 350000 end
+    if lv > 0 then return 250000 end
+    return nil
+end
+
+-- Đọc (defId, param0, param1) trực tiếp từ CObject_Item qua Core.dll (KL3D_BagItemParam):
+--   - Ngân phiếu (40002000): param0 = tiền hiện có, param1 = mức cần trả.
+--   - Hàng thương nhân: param0 = giá mua, param1 = giá bán hiện tại.
+local function BagItemParam(slot)
+    if type(KL3D_BagItemParam) ~= "function" then return nil, nil, nil end
+    local ok, res = pcall(KL3D_BagItemParam, tostring(slot))
+    if not ModThuongNhan._rawParamLog then ModThuongNhan._rawParamLog = {} end
+    if not ModThuongNhan._rawParamLog[slot] then
+        ModThuongNhan._rawParamLog[slot] = true
+        GAutoAdapter.Log(string.format("Thuong nhan [DIAG] KL3D_BagItemParam(%d) => %s", tonumber(slot) or -1, tostring(ok and res or "PCALL_ERR")))
+    end
+    if not ok or type(res) ~= "string" then return nil, nil, nil end
+    if string.sub(res, 1, 3) ~= "OK|" then return nil, nil, nil end
+    local _, _, d, p0, p1 = string.find(res, "^OK|(%-?%d+)|(%-?%d+)|(%-?%d+)$")
+    if d and p0 and p1 then return tonumber(d), tonumber(p0), tonumber(p1) end
+    return nil, nil, nil
+end
+
+-- Tiền hiện có / mức FULL phiếu / mức tối thiểu: ưu tiên KL3D_BagItemParam (Core.dll).
+-- Luôn dùng mức FULL phiếu theo cấp (iAuto: <55: 25v, 55-69: 35v, 70-84: 45v, 85-99: 55v, 100+: 60v).
 local function NoteMoney(slot, act)
+    local _, p0, p1 = BagItemParam(slot)
+    if p0 and p0 > 0 then
+        local fullNeed = NoteNeedByLevel() or (p1 and p1 > 0 and p1) or nil
+        local minNeed = (p1 and p1 > 0) and p1 or nil
+        if not ModThuongNhan._noteParamLogged then
+            ModThuongNhan._noteParamLogged = true
+            GAutoAdapter.Log(string.format("Thuong nhan: tien ngan phieu (Core) = %d / full=%s (min=%s)", p0, tostring(fullNeed), tostring(minNeed)))
+        end
+        return p0, fullNeed, minNeed
+    end
     local desc = ""
     pcall(function() if act and act.GetDesc then desc = tostring(act:GetDesc() or "") end end)
     if desc == "" and type(GetItemDesc) == "function" then pcall(function() desc = tostring(GetItemDesc(slot) or "") end) end
@@ -133,12 +243,29 @@ local function NoteMoney(slot, act)
         if table.getn(nums) >= 2 then break end
     end
     if table.getn(nums) >= 2 then return nums[1], nums[2] end
+    if table.getn(nums) == 1 then return nums[1], NoteNeedByLevel() end
+    -- Chẩn đoán 1 lần các hàm có thể chứa tiền phiếu (GetPrice / GetDesc1..3 / GetMoney)
+    if act and not ModThuongNhan._noteApiLogged then
+        ModThuongNhan._noteApiLogged = true
+        local info = {}
+        local fns = { "GetPrice", "GetMoney", "GetMoney1", "GetMoney2", "GetDesc1", "GetDesc2", "GetDesc3", "GetNum", "GetDefineID" }
+        for _, fn in ipairs(fns) do
+            if type(act[fn]) == "function" then
+                local ok, v = pcall(act[fn], act)
+                if ok and v ~= nil and tostring(v) ~= "" then
+                    table.insert(info, fn .. "=" .. string.sub(tostring(v), 1, 40))
+                end
+            end
+        end
+        GAutoAdapter.Log("Thuong nhan [DIAG] Note act: " .. table.concat(info, ", "))
+    end
     return nil, nil
 end
 
 local function GoodsInBag()
     local ui, out = U(), {}
-    for i = 0, ui.BagMax() - 1 do
+    local mx = TradeBagMax()
+    for i = 0, mx - 1 do
         local act = ui.BagAction(i)
         if ui.ActionId(act) > 0 then
             local def = ui.BagItemDefId(act, i)
@@ -151,7 +278,104 @@ local function GoodsInBag()
 end
 
 -- ---------------------------------------------------------------------------
--- NPC: mở hội thoại và chọn dòng
+-- Lưu / khôi phục trạng thái bền vững theo nhân vật (sống sót qua out game / tắt bật Auto)
+-- ---------------------------------------------------------------------------
+local function StateFilePath()
+    if not (io and io.open) then return nil end
+    local dir = (KL3DUI and KL3DUI.DumpDir) or nil
+    if not dir and os and os.getenv then dir = os.getenv("TEMP") or os.getenv("TMP") end
+    if not dir or dir == "" then return nil end
+    local nm = "char"
+    pcall(function() if Player and Player.GetName then nm = tostring(Player:GetName() or "char") end end)
+    local safe = string.gsub(nm, "[^A-Za-z0-9_%-]", "_")
+    if safe == "" then safe = "char" end
+    return string.gsub(dir, string.char(92), "/") .. "/kl3d_tn_" .. safe .. ".txt"
+end
+
+SaveState = function()
+    local path = StateFilePath()
+    if not path then return end
+    local st = ModThuongNhan.State
+    if st.todayDate ~= TodayKey() then st.todayDate = TodayKey() st.todayTurns = 0 end
+    local nl = string.char(10)
+    pcall(function()
+        local f = io.open(path, "w")
+        if not f then return end
+        f:write("mode=" .. tostring(st.mode or "GO") .. nl)
+        f:write("date=" .. tostring(st.todayDate or TodayKey()) .. nl)
+        f:write("today=" .. tostring(tonumber(st.todayTurns) or 0) .. nl)
+        f:write("done=" .. tostring(tonumber(st.doneTurns) or 0) .. nl)
+        local op = {}
+        for def, sc in pairs(st.origin or {}) do
+            table.insert(op, tostring(def) .. ":" .. tostring(sc))
+        end
+        f:write("origin=" .. table.concat(op, ",") .. nl)
+        for sc, tbl in pairs(st.cityGoods or {}) do
+            local gp = {}
+            for def, v in pairs(tbl) do
+                if v then table.insert(gp, tostring(def)) end
+            end
+            if table.getn(gp) > 0 then
+                f:write("cg_" .. tostring(sc) .. "=" .. table.concat(gp, ",") .. nl)
+            end
+        end
+        f:close()
+    end)
+end
+
+local function LoadState()
+    local st = ModThuongNhan.State
+    st.loaded = true
+    local path = StateFilePath()
+    if not path then return false end
+    local okLoad = false
+    local savedDate, savedToday = nil, 0
+    pcall(function()
+        local f = io.open(path, "r")
+        if not f then return end
+        st.origin = st.origin or {}
+        st.cityGoods = st.cityGoods or {}
+        for line in f:lines() do
+            local _, _, k, v = string.find(line, "^([^=]+)=(.*)$")
+            if k == "mode" and (v == "GO" or v == "BACK") then
+                st.savedMode = v
+                st.mode = v
+                okLoad = true
+            elseif k == "date" and v ~= "" then
+                savedDate = v
+            elseif k == "today" and tonumber(v) then
+                savedToday = tonumber(v)
+            elseif k == "done" and tonumber(v) then
+                st.doneTurns = tonumber(v)
+            elseif k == "origin" and v ~= "" then
+                for d, s in string.gfind(v, "(%d+):(%d+)") do
+                    st.origin[tonumber(d)] = tonumber(s)
+                end
+            elseif k and string.sub(k, 1, 3) == "cg_" then
+                local sc = tonumber(string.sub(k, 4))
+                if sc then
+                    st.cityGoods[sc] = st.cityGoods[sc] or {}
+                    for d in string.gfind(v, "(%d+)") do
+                        st.cityGoods[sc][tonumber(d)] = true
+                    end
+                end
+            end
+        end
+        f:close()
+    end)
+    local curDate = TodayKey()
+    if savedDate == curDate then
+        st.todayDate = curDate
+        st.todayTurns = savedToday
+    else
+        st.todayDate = curDate
+        st.todayTurns = 0
+    end
+    return okLoad
+end
+
+-- ---------------------------------------------------------------------------
+-- NPC: tìm linh hoạt (theo tên + bán kính rộng như iAuto), mở hội thoại và chọn dòng
 -- ---------------------------------------------------------------------------
 local function DialogCount()
     local n = 0
@@ -160,29 +384,57 @@ local function DialogCount()
     return n
 end
 
+local function FindTradeNpc()
+    if not (U().NpcApiReady and U().NpcApiReady()) then return nil end
+    local name = (C.NpcName ~= "" and U().ToGame) and U().ToGame(C.NpcName) or C.NpcName
+    if name ~= "" then
+        local n1 = U().NpcFind(name, C.NpcX, C.NpcY, 18.0)
+        if n1 then return n1 end
+    end
+    for _, nm in ipairs(TRADE_NPC_NAMES) do
+        local gn = (U().ToGame) and U().ToGame(nm) or nm
+        local n2 = U().NpcFind(gn, C.NpcX, C.NpcY, 18.0)
+        if n2 then return n2 end
+    end
+    return U().NpcFind("", C.NpcX, C.NpcY, 6.0)
+end
+
 -- Mở hội thoại NPC thương nhân bằng hàm của chính game (Core.dll: KL3D_FindNpc + KL3D_TalkNpc).
--- Không gọi TalkToNpc với tham số đoán / thiếu tham số.
 local function OpenDialog(nowMs)
-    if DialogCount() > 0 then return true end
+    -- PHẢI kiểm tra cửa sổ hội thoại thực sự đang hiển thị (NpcDialogOpen = Quest_Env.this:IsVisible()),
+    -- vì GetNPCEventList_Num() vẫn giữ cache hội thoại NPC cũ (vd NPC cổng thành bang ở map trước) sau khi đã đóng!
+    if U().NpcDialogOpen and U().NpcDialogOpen() then
+        local hasTn = false
+        for _, o in ipairs(U().NpcOptions()) do
+            if o.script == SCRIPT_TN then hasTn = true break end
+        end
+        if hasTn then return true end
+        -- Đang mở hộp thoại khác (bảng chào mừng / NPC khác) => đóng ngay để nói chuyện với Tiền Vi Nhất
+        if U().NpcClose then U().NpcClose() end
+    end
     if not (U().NpcApiReady and U().NpcApiReady()) then
         if Every("warnCore", nowMs, 20000) then Log("Thương nhân: Core.dll cũ, chưa tự mở được NPC. Tắt game, chạy Build_Auto.bat rồi mở lại.") end
         return false
     end
-    local name = (C.NpcName ~= "" and U().ToGame) and U().ToGame(C.NpcName) or C.NpcName
-    local npc = U().NpcFind(name, C.NpcX, C.NpcY, 4.0)
-    if not npc and name ~= "" then npc = U().NpcFind("", C.NpcX, C.NpcY, 3.0) end
+    local npc = FindTradeNpc()
     if not npc then
-        if Every("warnNpc", nowMs, 15000) then Log(string.format("Thương nhân: không thấy NPC cạnh (%d,%d).", C.NpcX, C.NpcY)) end
+        if Every("warnNpc", nowMs, 15000) then Log(string.format("Thương nhân: không thấy NPC quanh (%d,%d).", C.NpcX, C.NpcY)) end
         return false
     end
     local open = U().NpcTalk(npc, nowMs, "tn")
     return open
 end
 
--- Chọn dòng hội thoại: ưu tiên dòng có script 805012 + đúng lựa chọn, sau đó theo chữ.
+-- Chọn dòng hội thoại: ưu tiên dòng có script 805012 + đúng danh sách opt (iAuto), sau đó theo chữ.
 -- Không bao giờ bấm dòng "quá hạn" (lựa chọn 7). Luôn bấm đủ 3 tham số (dòng, script, lựa chọn).
 local OPT_NEVER = 7
-local function ChooseOption(optIndex, keys)
+local function OptInList(opt, optList)
+    if type(optList) == "number" then return opt == optList end
+    for _, v in ipairs(optList) do if opt == v then return true end end
+    return false
+end
+
+local function ChooseOption(optList, keys)
     local opts = U().NpcOptions()
     if table.getn(opts) == 0 then return false end
     local gk, never = K(keys), K(KEY_NEVER)
@@ -191,7 +443,7 @@ local function ChooseOption(optIndex, keys)
         local lt = GL(o.text)
         local bad = U().MatchAny(lt, never) or (o.script == SCRIPT_TN and o.opt == OPT_NEVER)
         if not bad then
-            if o.script == SCRIPT_TN and o.opt == optIndex then return U().NpcClick(o.i, o.script, o.opt) end
+            if o.script == SCRIPT_TN and OptInList(o.opt, optList) then return U().NpcClick(o.i, o.script, o.opt) end
             if byText == nil and o.kind == "id" and U().MatchAny(lt, gk) then byText = o end
         end
     end
@@ -199,15 +451,28 @@ local function ChooseOption(optIndex, keys)
     return false
 end
 
-local function TalkOption(optIndex, keys, nowMs)
+local function TalkOption(optList, keys, nowMs)
     if not OpenDialog(nowMs) then return false end
-    return ChooseOption(optIndex, keys)
+    return ChooseOption(optList, keys)
 end
 
 -- ---------------------------------------------------------------------------
 -- Cửa hàng thương nhân
 -- ---------------------------------------------------------------------------
--- Kiếm Long: "Cửa hàng thương nhân" mở cửa sổ Hiệu buôn thành thị; hàng đọc bằng EnumAction(i, "cityshop")
+-- Kiếm Long: "Cửa hàng thương nhân" mở cửa sổ Hiệu buôn thành thị.
+-- Ưu tiên City:EnumCityShop(ô_từ_1) (iAuto) để đọc chính xác số lượng tồn kho (>0 mới còn hàng);
+-- fallback về EnumAction(i, "cityshop") nếu không gọi được.
+local function CityShopEntry(slot1)
+    if type(City) == "table" and type(City.EnumCityShop) == "function" then
+        local ok, a, stock = pcall(City.EnumCityShop, City, slot1)
+        if ok and a and U().ActionId(a) > 0 then
+            local n = tonumber(stock)
+            return a, (n ~= nil) and n or 1
+        end
+    end
+    return nil, 0
+end
+
 local function CityShopAct(i)
     if type(EnumAction) ~= "function" then return nil end
     local ok, a = pcall(EnumAction, i, "cityshop")
@@ -216,7 +481,14 @@ local function CityShopAct(i)
 end
 
 local function ShopOpen()
-    if CityShopAct(0) then return true end
+    -- PHẢI kiểm tra cửa sổ CityShop_Env thực sự đang hiển thị (IsVisible), vì City:EnumCityShop / EnumAction("cityshop")
+    -- vẫn giữ cache hàng cũ ngay cả khi shop đã đóng (+0xBFCC == 0 khiến City:DoCityShop bỏ qua lệnh mua).
+    local env = _G["CityShop_Env"]
+    if type(env) == "table" and env.this then
+        local vis = false
+        pcall(function() vis = (env.this:IsVisible() == true or env.this:IsVisible() == 1) end)
+        return vis
+    end
     local f = U().Fn("IsNpcShopOpen")
     if not f then return false end
     local open = false
@@ -244,6 +516,23 @@ end
 
 local function ShopItems()
     local out = {}
+    -- Ưu tiên City:EnumCityShop(1..20) để lấy chính xác tồn kho (stock = 0 là đã bán hết)
+    if CityShopEntry(1) then
+        local total = tonumber(U().CallAll("GetCityShopInfo", 1, "total") or "") or 16
+        if total < 12 then total = 12 end
+        if total > 36 then total = 36 end
+        for slot1 = 1, total do
+            local act, stock = CityShopEntry(slot1)
+            if act then
+                local def = 0
+                pcall(function() def = tonumber(act:GetDefineID()) or 0 end)
+                local nm = ""
+                pcall(function() nm = tostring(act:GetName() or "") end)
+                table.insert(out, { idx = slot1 - 1, act = act, def = def, price = CityPrice(slot1 - 1, act), amount = stock, name = nm, city = true })
+            end
+        end
+        return out
+    end
     if type(EnumAction) ~= "function" then return out end
     if CityShopAct(0) then
         for i = 0, 35 do
@@ -303,10 +592,14 @@ local function SellOne(g)
             st.packetOff = true
             Log("Thương nhân: Core không dùng được bán gói tin (" .. tostring(why) .. ") - chuyển sang chuột phải.")
         elseif res == "NO_SHOP" then
-            return false
+            -- Hiệu buôn thành thị (CityShop_Env) không phải NPC Booth thường nên KL3D_ShopSell trả NO_SHOP:
+            -- fallback ngay sang chuột phải (ActivateBagItem) giống iAuto.
+            if not st.citySellFallbackLogged then
+                st.citySellFallbackLogged = true
+                Log("Thương nhân: Hiệu buôn thành thị dùng chuột phải (ActivateBagItem) để bán.")
+            end
         else
-            Log("Thương nhân: bán gói tin lỗi " .. res .. " ô " .. tostring(g.slot))
-            return false
+            Log("Thương nhân: bán gói tin lỗi " .. res .. " ô " .. tostring(g.slot) .. " - thử chuột phải.")
         end
     elseif C.SellPacket and type(KL3D_ShopSell) ~= "function" and not st.packetWarned then
         st.packetWarned = true
@@ -315,27 +608,83 @@ local function SellOne(g)
     return U().ActivateBagItem(g.act, g.slot)
 end
 
-local function SellGoods(here, other)
-    local sold = 0
+-- Bán hàng thương nhân:
+-- - Khi có KL3D_BagItemParam (Core.dll mới): đọc trực tiếp buyPrice (param0) & sellPrice (param1) từ CObject_Item.
+--   Theo iAuto: chỉ bán khi sellPrice / buyPrice > C.SellRatio (mặc định 3.0); nếu hàng của thành kia có sellPrice > buyPrice
+--   nhưng chưa đạt max giá => trả waiting=true để đứng chờ chu kỳ đổi giá (không bán vội, không mua vội).
+-- - Khi Core.dll cũ (chưa có KL3D_BagItemParam): cảnh báo 1 lần và fallback bán như cũ.
+local function SellGoods(here, other, nowMs)
+    local sold, waiting = 0, false
     local st = ModThuongNhan.State
     st.origin = st.origin or {}
+    local hasParamApi = (type(KL3D_BagItemParam) == "function")
+    if not hasParamApi and not st.paramWarned then
+        st.paramWarned = true
+        Log("Thương nhân: Core.dll cũ chưa có KL3D_BagItemParam (đọc giá bán max & tiền phiếu) - tắt game, chạy Build_Auto.bat rồi mở lại.")
+    end
+    -- Đọc danh sách đặc sản của thành đang mở shop để nhận diện chính xác hàng mua từ thành kia (kể cả mua tay)
+    st.cityGoods = st.cityGoods or {}
+    if not st.cityGoods[here] then
+        local curItems = ShopItems()
+        if table.getn(curItems) > 0 then
+            local cg = {}
+            for _, it in ipairs(curItems) do
+                if it.def > 0 then cg[it.def] = true end
+                RememberPrice(it.def, here, it.price)
+            end
+            st.cityGoods[here] = cg
+            SaveState()
+        end
+    end
+    local cgHere = st.cityGoods[here]
     for _, g in ipairs(GoodsInBag()) do
-        local from = st.origin[g.def]
-        local paid = st.prices[PriceKey(g.def, from or other)]
-        local now = st.prices[PriceKey(g.def, here)]
-        local good
-        if from == here then good = false
-        elseif from == nil then good = (here == C.FriendCityMapId)
-        else good = (here == C.FriendCityMapId) or paid == nil or now == nil or now > paid end
-        if good and SellOne(g) then
-            sold = sold + 1
-            if paid and now then
-                Log(string.format("Thương nhân: bán %s, mua %d, bán %d", g.name, paid, now))
+        local _, buyP, sellP = BagItemParam(g.slot)
+        if buyP and buyP > 0 and sellP and sellP > 0 then
+            -- Có giá thật từ Core.dll (KL3D_BagItemParam): dùng thẳng quy tắc iAuto (không phụ thuộc origin cũ,
+            -- vì hàng mua tại chính thành này luôn có sellP <= buyP, chỉ hàng từ thành kia mới có sellP > buyP).
+            local ratio = sellP / buyP
+            if ratio > (C.SellRatio or 3.0) then
+                if SellOne(g) then
+                    sold = sold + 1
+                    Log(string.format("Thương nhân: bán MAX %s (mua %d, bán %d, x%.2f)", g.name, buyP, sellP, ratio))
+                end
+            elseif sellP > buyP then
+                waiting = true
+                if Every("waitPrice", nowMs or 0, 15000) then
+                    Log(string.format("Thương nhân: chờ max giá %s (mua %d, bán %d, x%.2f / cần >%.1f)", g.name, buyP, sellP, ratio, C.SellRatio or 3.0))
+                end
+            end
+        else
+            local from = st.origin[g.def]
+            local isLocalGood = (from == here) or (from == nil and cgHere and cgHere[g.def])
+            if not isLocalGood then
+                local paid = st.prices[PriceKey(g.def, from or other)]
+                local now = st.prices[PriceKey(g.def, here)]
+                -- Nếu thành đang đứng KHÔNG bán món này (not cgHere[g.def]) thì chắc chắn là hàng từ thành kia mang về => bán!
+                local good
+                if cgHere and not cgHere[g.def] then good = true
+                elseif from == nil then good = (here == C.FriendCityMapId)
+                else good = (here == C.FriendCityMapId) or paid == nil or now == nil or now > paid end
+                if good and SellOne(g) then
+                    sold = sold + 1
+                    if paid and now then
+                        Log(string.format("Thương nhân: bán %s, mua %d, bán %d", g.name, paid, now))
+                    else
+                        Log(string.format("Thương nhân: bán %s (hàng thành kia)", g.name))
+                    end
+                end
             end
         end
     end
-    return sold
+    return sold, waiting
 end
+
+-- Bảng giá vàng ưu tiên mua của iAuto (Class106.cs:34701, 34885) - đã xác minh khớp 100% Kiếm Long 3D (4900/7140/9450).
+local IAUTO_BUY_PRICES = {
+    [4900] = true, [7140] = true, [7350] = true, [9450] = true, [9800] = true,
+    [12250] = true, [14175] = true, [14280] = true, [14700] = true, [17010] = true,
+    [17850] = true, [18900] = true, [21420] = true, [23625] = true, [28350] = true,
+}
 
 local function PickBuy(items, here, other, cash)
     local isHome = (here == C.HomeCityMapId)
@@ -343,42 +692,87 @@ local function PickBuy(items, here, other, cash)
         local want = isHome and C.HomeItem or C.FriendItem
         local floor = ModThuongNhan.State.buyFloor or (isHome and C.HomeMinPrice or C.FriendMinPrice) or 0
         for _, it in ipairs(items) do
-            if it.def == want and it.amount > 0 and (cash == nil or it.price <= cash) and it.price >= floor then return it end
+            if it.def == want and it.amount > 0 and it.price > 0 and (cash == nil or it.price <= cash) and it.price >= floor then return it end
         end
         return nil
     end
-    local best, bestSpread, bestPrice = nil, nil, -1
+    -- Chế độ Tự chọn 3 tầng (iAuto + GAutoFree):
+    -- Tầng 1: Món còn hàng, đủ tiền có giá nằm trong bảng giá vàng iAuto (vd Lương Thực 4900/7140/9450, tránh mua nhầm Sơ Thái đỉnh 6250).
+    -- Tầng 2: Món có chênh lệch giá lịch sử (HistSpread > 0) cao nhất.
+    -- Tầng 3: Vét tiền lẻ còn lại (món đắt nhất còn hàng mà price <= cap).
+    local cap = cash
+    local ma = ModThuongNhan.State.maxAfford
+    if ma and (cap == nil or ma < cap) then cap = ma end
+    local bestGold, bestGoldPrice = nil, -1
+    local bestSpreadItem, bestSpread = nil, 0
+    local bestFallback, bestPrice = nil, -1
     for _, it in ipairs(items) do
-        if it.amount > 0 and (cash == nil or it.price <= cash) then
+        if it.amount > 0 and it.price > 0 and (cap == nil or it.price <= cap) then
+            if IAUTO_BUY_PRICES[it.price] and it.price > bestGoldPrice then
+                bestGold, bestGoldPrice = it, it.price
+            end
             local s = HistSpread(it.def, here, other)
-            if s ~= nil then
-                if bestSpread == nil or s > bestSpread then best, bestSpread = it, s end
-            elseif bestSpread == nil and it.price > bestPrice then
-                best, bestPrice = it, it.price
+            if s ~= nil and s > bestSpread then
+                bestSpreadItem, bestSpread = it, s
+            end
+            if it.price > bestPrice then
+                bestFallback, bestPrice = it, it.price
             end
         end
     end
-    return best
+    return bestGold or bestSpreadItem or bestFallback
 end
 
 local function BuyGoods(here, other, cash)
     local items = ShopItems()
+    local st = ModThuongNhan.State
+    st.shopLogged = st.shopLogged or {}
+    if table.getn(items) > 0 and not st.shopLogged[here] then
+        st.shopLogged[here] = true
+        local parts = {}
+        for _, it in ipairs(items) do
+            table.insert(parts, string.format("%s=%d(sl:%d)", tostring(it.name), tonumber(it.price) or 0, tonumber(it.amount) or 0))
+        end
+        GAutoAdapter.Log("Thuong nhan: hieu buon map " .. tostring(here) .. " => " .. table.concat(parts, ", "))
+    end
+    st.cityGoods = st.cityGoods or {}
+    if table.getn(items) > 0 then
+        local cg = st.cityGoods[here]
+        local changed = false
+        if not cg then cg = {} st.cityGoods[here] = cg changed = true end
+        for _, it in ipairs(items) do
+            if it.def > 0 and not cg[it.def] then cg[it.def] = true changed = true end
+        end
+        if changed then SaveState() end
+    end
     for _, it in ipairs(items) do RememberPrice(it.def, here, it.price) end
     local it = PickBuy(items, here, other, cash)
     if not it then return 0 end
     local n = 0
     if it.city then
-        -- Hàm của game City:DoCityShop(ô) - 1 tham số số, ô đếm từ 1 (đọc từ KL3DClient.exe: GuildCity DoCityShop).
-        -- Mỗi lần gửi 1 yêu cầu mua; game tự chặn lệnh tiếp theo cho tới khi server trả lời.
-        local f = U().Fn("DoCityShop")
-        if f and pcall(f, it.idx + 1) then n = 1 end
+        -- Hàm của game City:DoCityShop(ô) - phải gọi với self = City (như iAuto), ô đếm từ 1.
+        local slot1 = it.idx + 1
+        local okCall = false
+        if type(City) == "table" and type(City.DoCityShop) == "function" then
+            okCall = pcall(City.DoCityShop, City, slot1)
+        else
+            local f = U().Fn("DoCityShop")
+            if f then okCall = pcall(f, slot1) end
+        end
+        if okCall then
+            n = 1
+            Log(string.format("Thương nhân: mua %s giá %d (ô %d)", tostring(it.name), tonumber(it.price) or 0, slot1))
+        end
     else
         for k = 1, 3 do
             if U().ClickAction(it.act, C.BuyClick) then n = n + 1 end
         end
     end
     ModThuongNhan.State.origin = ModThuongNhan.State.origin or {}
-    if n > 0 then ModThuongNhan.State.origin[it.def] = here end
+    if n > 0 then
+        ModThuongNhan.State.origin[it.def] = here
+        SaveState()
+    end
     if C.BuyMode == 1 and it.price > (ModThuongNhan.State.buyFloor or 0) then ModThuongNhan.State.buyFloor = it.price end
     return n, it
 end
@@ -392,26 +786,114 @@ local function NearNpc()
 end
 
 local function GoNpc(mapId, nowMs)
-    if Scene() ~= mapId then
+    local cur = Scene()
+    if cur ~= mapId then
         local ok, st = GAutoAdapter.GoToMap(mapId, nowMs)
+        if st == "NO_PATH" and Every("warnNoPath", nowMs, 10000) then
+            Log(string.format("Thương nhân: không có đường đi từ map %d -> map %d.", cur, mapId))
+        end
         if C.FixKetThanh and st == "STUCK" and type(DoConfirm) == "function" then pcall(DoConfirm) end
         return false, st
     end
-    local ok, st = GAutoAdapter.MoveTo(C.NpcX, C.NpcY, mapId, nowMs)
-    return (st == "ARRIVED") or NearNpc(), st
+    local tx, ty = C.NpcX, C.NpcY
+    local npc = FindTradeNpc()
+    if npc and npc.x and npc.y and npc.x > 0 and npc.y > 0 then
+        tx, ty = npc.x, npc.y
+    end
+    local x, y = Pos()
+    if U().Dist(x, y, tx, ty) <= 3 then return true, "ARRIVED" end
+    local ok, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs)
+    return (st == "ARRIVED") or (U().Dist(x, y, tx, ty) <= 3), st
+end
+
+-- Suy luận chiều Đi (GO) / Về (BACK) sau khi vào lại game hoặc bật lại Auto:
+-- Ưu tiên: (1) thiếu phiếu / đủ tiền trả phiếu -> BACK; (2) đối chiếu hàng trong túi với origin / cityGoods;
+-- (3) thành đang đứng; (4) chiều đã lưu trong file trạng thái.
+local function InferMode(scene, home, friend, noteSlot, noteAct)
+    local st = ModThuongNhan.State
+    st.inferred = true
+    if not noteSlot then
+        st.mode = "BACK"
+        Log("Thương nhân: khôi phục chiều VỀ thành mình (chưa có ngân phiếu).")
+        return
+    end
+    local cash, need = NoteMoney(noteSlot, noteAct)
+    if cash and need and cash >= need then
+        st.mode = "BACK"
+        Log(string.format("Thương nhân: khôi phục chiều VỀ thành mình (đủ tiền trả phiếu %d/%d).", cash, need))
+        SaveState()
+        return
+    end
+    local goods = GoodsInBag()
+    if table.getn(goods) > 0 then
+        local fromHome, fromFriend = 0, 0
+        local cgH = st.cityGoods and st.cityGoods[home]
+        local cgF = st.cityGoods and st.cityGoods[friend]
+        for _, g in ipairs(goods) do
+            local org = st.origin and st.origin[g.def]
+            if org == home or (org == nil and cgH and cgH[g.def] and not (cgF and cgF[g.def])) then
+                fromHome = fromHome + 1
+            elseif org == friend or (org == nil and cgF and cgF[g.def] and not (cgH and cgH[g.def])) then
+                fromFriend = fromFriend + 1
+            end
+        end
+        if fromHome > fromFriend then
+            st.mode = "GO"
+            Log(string.format("Thương nhân: khôi phục chiều ĐI thành %d (đang cầm %d hàng thành mình).", friend, fromHome))
+            SaveState()
+            return
+        elseif fromFriend > fromHome then
+            st.mode = "BACK"
+            Log(string.format("Thương nhân: khôi phục chiều VỀ thành %d (đang cầm %d hàng thành bạn).", home, fromFriend))
+            SaveState()
+            return
+        elseif scene == home then
+            st.mode = "GO"
+            Log("Thương nhân: đang ở thành mình có hàng -> chiều ĐI thành " .. tostring(friend))
+            SaveState()
+            return
+        elseif scene == friend then
+            st.mode = "BACK"
+            Log("Thương nhân: đang ở thành bạn có hàng -> chiều VỀ thành " .. tostring(home))
+            SaveState()
+            return
+        end
+    end
+    if st.savedMode == "GO" or st.savedMode == "BACK" then
+        st.mode = st.savedMode
+        Log("Thương nhân: khôi phục chiều đã lưu = " .. st.mode .. ".")
+    elseif scene == friend then
+        st.mode = "BACK"
+    else
+        st.mode = "GO"
+    end
 end
 
 function ModThuongNhan.Step(nowMs)
     local cfg = ModThuongNhan.Config
-    if not cfg.Enabled then return "TN_OFF" end
     local st = ModThuongNhan.State
+    if not st.loaded then LoadState() end
+    if st.todayDate ~= TodayKey() then
+        st.todayDate = TodayKey()
+        st.todayTurns = 0
+        SaveState()
+    end
+    if not cfg.Enabled then
+        -- Khi dừng: GIỮ NGUYÊN st.mode (Chiều ĐI hay Chiều VỀ) để bấm tiếp không nhầm lẫn
+        return "TN_OFF"
+    end
     if cfg.HomeCityMapId < 0 or cfg.FriendCityMapId < 0 or cfg.HomeCityMapId == cfg.FriendCityMapId then
         if Every("warnId", nowMs, 10000) then Log("Thương nhân: hãy nhập ID bản đồ thành bang mình và thành bang bạn.") end
         return "TN_THIEU_ID"
     end
-    if cfg.Turns and cfg.Turns > 0 and st.doneTurns >= cfg.Turns then
-        return "TN_XONG " .. st.doneTurns .. "/" .. cfg.Turns
+    -- Giới hạn tối đa 8 lượt/ngày và dừng khi chạy đủ số lượt chọn trong đợt này
+    if (st.todayTurns or 0) >= 8 then
+        return "TN_XONG_NGAY " .. tostring(st.todayTurns) .. "/8"
     end
+    if cfg.Turns and cfg.Turns > 0 and (st.sessionTurns or 0) >= cfg.Turns then
+        return "TN_XONG " .. tostring(st.sessionTurns) .. "/" .. tostring(cfg.Turns)
+    end
+    GAutoAdapter.Config.UseKLGraph = true
     GAutoAdapter.Config.UseRunFast = true
     GAutoAdapter.Config.StuckTimeoutMs = cfg.FixKetThanh and 2500 or 4500
 
@@ -422,6 +904,7 @@ function ModThuongNhan.Step(nowMs)
     local noteSlot, noteAct = nil, nil
     if not cfg.RunOnly then
         noteSlot, noteAct = FindNote()
+        if not st.inferred then InferMode(scene, home, friend, noteSlot, noteAct) end
         if not noteSlot then
             if not cfg.TuNhanPhieu then
                 if Every("warnNote", nowMs, 10000) then Log("Thương nhân: chưa có ngân phiếu. Bật \"Tự nhận phiếu\" hoặc tự nhận ở NPC.") end
@@ -430,91 +913,180 @@ function ModThuongNhan.Step(nowMs)
             local at, mv = GoNpc(home, nowMs)
             if not at then return "TN_VE_NHAN_PHIEU_" .. tostring(mv) end
             if Every("nhan", nowMs, 3000) then
-                if TalkOption(OPT_NHAN, KEY_NHAN, nowMs) then Log("Thương nhân: đã chọn nhận ngân phiếu.")
-                else Log("Thương nhân: chưa chọn được dòng nhận phiếu. Hãy bấm Hồi phục khi đang mở hội thoại NPC để xem Chẩn đoán.") end
+                if TalkOption(OPTS_NHAN, KEY_NHAN, nowMs) then
+                    if type(DoConfirm) == "function" then pcall(DoConfirm) end
+                    Log("Thương nhân: đã chọn nhận ngân phiếu (Chiều ĐI).")
+                else
+                    Log("Thương nhân: chưa chọn được dòng nhận phiếu.")
+                end
             end
             st.mode = "GO"
+            st.tradedAt = nil
+            st.forceSubmit = nil
+            SaveState()
             return "TN_NHAN_PHIEU"
         end
     end
 
-    -- 2. Đổi chiều khi đã tới thành đích (GAutoFree: TraderMode -> SellBuy)
+    -- 2. Xác định thành đích theo Chiều ĐI (GO) / Chiều VỀ (BACK)
+    -- - Chiều ĐI: ở thành mình chưa mua đủ hàng -> giao dịch tại thành mình trước, xong chạy sang thành bạn.
+    -- - Chiều VỀ: luôn chạy về thành mình (kể cả đang đứng ở thành bạn).
     local target = (st.mode == "GO") and friend or home
-    -- Vừa nhận phiếu ở thành mình (hoặc bật Auto khi đang ở 1 trong 2 thành): giao dịch tại đây trước
-    -- (GAutoFree: TraderMode = SellBuy)
-    if not cfg.RunOnly and (scene == home or scene == friend) and st.tradedAt ~= scene then target = scene end
+    if not cfg.RunOnly and st.mode == "GO" and scene == home then
+        local hasGoods = table.getn(GoodsInBag()) > 0
+        if st.tradedAt ~= home or (not hasGoods and st.shopEmptyAt ~= home) then
+            target = home
+        end
+    end
     local at, mv = GoNpc(target, nowMs)
     if not at then return "TN_" .. st.mode .. "_" .. tostring(mv) end
 
     if cfg.RunOnly then
         if st.mode == "BACK" then
-            st.doneTurns = st.doneTurns + 1
-            Log("Thương nhân: xong lượt " .. st.doneTurns)
+            st.doneTurns = (st.doneTurns or 0) + 1
+            st.sessionTurns = (st.sessionTurns or 0) + 1
+            st.todayTurns = (st.todayTurns or 0) + 1
+            Log(string.format("Thương nhân: xong lượt %d (hôm nay %d/8)", st.sessionTurns, st.todayTurns))
+            SaveState()
         end
         st.mode = (st.mode == "GO") and "BACK" or "GO"
+        SaveState()
         return "TN_DOI_CHIEU"
     end
 
-    -- 3. Tại NPC: trả phiếu nếu đủ tiền (ở thành mình)
-    local cash, need = NoteMoney(noteSlot, noteAct)
-    if scene == home and cash and need and cash >= need then
-        if Every("tra", nowMs, 3000) and TalkOption(OPT_TRA, KEY_TRA, nowMs) then
-            st.doneTurns = st.doneTurns + 1
+    -- 3. Đọc tiền trên Ngân phiếu (cash, fullNeed theo cấp, minNeed tối thiểu)
+    local cash, fullNeed, minNeed = NoteMoney(noteSlot, noteAct)
+    local goodsInBag = GoodsInBag()
+    local canSubmitFull = (scene == home and st.mode == "BACK" and table.getn(goodsInBag) == 0 and cash and fullNeed and cash >= fullNeed)
+    local canSubmitFallback = (scene == home and st.mode == "BACK" and st.forceSubmit and table.getn(goodsInBag) == 0 and cash and minNeed and cash >= minNeed)
+
+    if canSubmitFull or canSubmitFallback then
+        if ShopOpen() and U().ShopClose then U().ShopClose() end
+        if Every("tra", nowMs, 3000) and TalkOption(OPTS_TRA, KEY_TRA, nowMs) then
+            st.doneTurns = (st.doneTurns or 0) + 1
+            st.sessionTurns = (st.sessionTurns or 0) + 1
+            st.todayTurns = (st.todayTurns or 0) + 1
             st.buyFloor = nil
-            Log(string.format("Thương nhân: trả phiếu %d/%d, xong lượt %d", cash, need, st.doneTurns))
+            st.tradedAt = nil
+            st.shopEmptyAt = nil
+            st.forceSubmit = nil
+            st.mode = "GO"
+            Log(string.format("Thương nhân: hoàn trả phiếu %d/%d -> xong lượt %d (hôm nay %d/8)", cash, fullNeed or minNeed or 0, st.sessionTurns, st.todayTurns))
+            SaveState()
         end
-        st.mode = "GO"
         return "TN_TRA_PHIEU"
     end
 
     if scene == home and not cash and Every("warnCash", nowMs, 60000) then
-        Log("Thương nhân: chưa đọc được số tiền trên ngân phiếu nên Auto chưa tự trả phiếu. Hãy gửi dòng Chẩn đoán để bổ sung.")
+        Log("Thương nhân: chưa đọc được số tiền trên ngân phiếu (cần build Core.dll mới).")
     end
 
-    -- 4. Mở cửa hàng, bán rồi mua
+    -- 4. Mở Hiệu buôn thành thị, bán MAX giá rồi mua FULL phiếu
     if not ShopOpen() then
-        if Every("shop", nowMs, 2500) then TalkOption(OPT_SHOP, KEY_SHOP, nowMs) end
+        if Every("shop", nowMs, 2500) then TalkOption(OPTS_SHOP, KEY_SHOP, nowMs) end
         if (st.shopWait or 0) == 0 then st.shopWait = nowMs end
         if nowMs - st.shopWait > 15000 then
-            Log("Thương nhân: không mở được cửa hàng NPC, đổi chiều.")
+            local x, y = Pos()
+            local opts = U().NpcOptions()
+            local op = {}
+            for _, o in ipairs(opts) do
+                table.insert(op, string.format("[%d:%s/%d/%d=%s]", o.i, tostring(o.kind), o.script, o.opt, string.sub(tostring(o.text or ""), 1, 40)))
+            end
+            GAutoAdapter.Log(string.format("Thuong nhan [DIAG] Khong mo duoc shop map %d tai (%d,%d), opts(%d): %s", scene, math.floor(x), math.floor(y), table.getn(opts), table.concat(op, " | ")))
+            if U().NpcClose then U().NpcClose() end
             st.shopWait = 0
-            st.tradedAt = scene
-            st.mode = (scene == home) and "GO" or "BACK"
             return "TN_KHONG_MO_SHOP"
         end
         return "TN_MO_SHOP"
     end
     st.shopWait = 0
     local other = (scene == home) and friend or home
-    if Every("trade", nowMs, 1200) then  -- DoCityShop: chờ server trả lời lệnh mua trước
+    if Every("trade", nowMs, 600) then
+        -- Bước A: Bán hết hàng mang từ thành kia với GIÁ MAX (sellPrice / buyPrice > 3.0)
+        -- Chưa đạt max giá => đứng chờ vô thời hạn; mỗi 60s đóng/mở lại Hiệu buôn 1 lần để cập nhật chu kỳ giá mới.
         st.sellRounds = st.sellRounds or 0
-        if st.sellRounds < 4 then
-            local sold = SellGoods(scene, other)
-            if sold > 0 then st.sellRounds = st.sellRounds + 1 st.noGain = 0 return "TN_BAN" end
+        if st.sellRounds < 25 then
+            local sold, waiting = SellGoods(scene, other, nowMs)
+            if sold > 0 then
+                st.sellRounds = st.sellRounds + 1
+                st.noGain = 0
+                st.waitPriceSince = nil
+                return "TN_BAN"
+            end
+            if waiting then
+                if not st.waitPriceSince then st.waitPriceSince = nowMs end
+                if nowMs - st.waitPriceSince >= 60000 then
+                    st.waitPriceSince = nowMs
+                    if U().ShopClose then U().ShopClose() end
+                end
+                return "TN_CHO_GIA"
+            end
         end
-        -- Lần mua trước không làm tăng số hàng trong túi (hết tiền / túi đầy) => thôi mua
+        st.waitPriceSince = nil
+
+        -- Đã bán sạch hàng thành bạn tại thành mình: kiểm tra lại ngay xem tiền phiếu đã FULL chưa!
+        if scene == home and st.mode == "BACK" then
+            local cNow, fNow = NoteMoney(noteSlot, noteAct)
+            if cNow and fNow and cNow >= fNow then
+                if U().ShopClose then U().ShopClose() end
+                st.sellRounds = 0
+                return "TN_DU_PHIEU_TRA"
+            end
+        end
+
+        -- Bước B: Mua đồ FULL phiếu (ưu tiên bảng giá vàng / món giá cao nhất -> tự hạ trần giá vét tiền lẻ)
         local goodsNow = 0
         for _, g in ipairs(GoodsInBag()) do
             local n = U().ItemNum(g.act)
             goodsNow = goodsNow + ((n > 0) and n or 1)
         end
         if st.buyCount ~= nil then
-            if goodsNow <= st.buyCount then st.noGain = (st.noGain or 0) + 1 else st.noGain = 0 end
+            if goodsNow <= st.buyCount then
+                st.noGain = (st.noGain or 0) + 1
+                if C.BuyMode == 0 and st.lastBuyPrice and st.lastBuyPrice > 0 then
+                    st.maxAfford = st.lastBuyPrice - 1
+                    st.noGain = 0
+                end
+            else
+                st.noGain = 0
+            end
         end
         st.buyCount = nil
+        st.lastBuyPrice = nil
         local bought, it = 0, nil
         if (st.noGain or 0) < 2 then bought, it = BuyGoods(scene, other, cash) end
         if bought and bought > 0 then
             st.buyCount = goodsNow
+            st.lastBuyPrice = it and it.price or nil
             return "TN_MUA " .. tostring(it and it.name or "")
         end
         st.noGain = 0
-        -- Không còn gì để mua/bán: đóng shop an toàn (this:Hide) và đổi chiều
+        st.maxAfford = nil
+
+        -- Bước C: Đã mua xong full phiếu (hoặc không mua thêm được nữa) -> đóng shop & chuyển chiều
         if U().ShopClose then U().ShopClose() end
+        local finalGoods = table.getn(GoodsInBag())
+        -- Ở thành mình (Chiều VỀ), chưa full phiếu nên thử mua đi vòng nữa nhưng KHÔNG mua được món nào
+        -- mà đã đủ mức tối thiểu (minNeed) => trả phiếu luôn!
+        if scene == home and st.mode == "BACK" and finalGoods == 0 and cash and minNeed and cash >= minNeed then
+            st.forceSubmit = true
+            st.sellRounds = 0
+            Log(string.format("Thương nhân: không mua thêm được hàng để đi vòng nữa (%d/%d) -> hoàn trả phiếu.", cash, fullNeed or minNeed))
+            return "TN_TRA_PHIEU_MIN"
+        end
+
         st.tradedAt = scene
+        if finalGoods == 0 then st.shopEmptyAt = scene else st.shopEmptyAt = nil end
         st.sellRounds = 0
-        st.mode = (scene == home) and "GO" or "BACK"
-        if st.mode == "GO" then st.buyFloor = nil end
+        if scene == home then
+            st.mode = "GO"
+            st.buyFloor = nil
+            Log("Thương nhân: mua xong tại thành mình -> Chiều ĐI thành " .. tostring(friend))
+        else
+            st.mode = "BACK"
+            Log("Thương nhân: mua xong tại thành bạn -> Chiều VỀ thành " .. tostring(home))
+        end
+        SaveState()
         return "TN_DOI_CHIEU"
     end
     return "TN_GIAODICH"

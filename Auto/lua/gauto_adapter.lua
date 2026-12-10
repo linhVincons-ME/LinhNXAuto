@@ -132,15 +132,15 @@ GAutoAdapter.XA_PHU_DEST = GAutoAdapter.XA_PHU_DEST or {}
 -- NPC vận chuyển ở 9 môn phái (Sandy 06/12, ảnh Ô Lão Đại: "Thành Thị - Đại Lý / Lạc Dương / Tô Châu", "Đi các môn phái
 -- khác"). Toạ độ từ Tiên nhân chỉ lộ. short = tên phái trên dòng hội thoại (đoán, dùng cho chiều thành -> phái).
 GAutoAdapter.MON_PHAI = {
-    [9]  = { x = 93,  y = 132, name = "Tuệ Luân",         short = "Thiếu Lâm" },
-    [10] = { x = 95,  y = 120, name = "Trương Toàn Tường", short = "Cái Bang" },
-    [11] = { x = 102, y = 167, name = "Phương Thất Phật",  short = "Minh Giáo" },
-    [12] = { x = 101, y = 136, name = "Mạc Thái Xung",     short = "Võ Đang" },
-    [13] = { x = 99,  y = 120, name = "Phá Sân",           short = "Thiên Long" },
-    [14] = { x = 69,  y = 142, name = "Lý Khôi Luỹ",       short = "Tiêu Dao" },
-    [15] = { x = 86,  y = 142, name = "Dương Tứ Nương",    short = "Nga My" },
-    [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc" },
-    [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn" },
+    [9]  = { x = 93,  y = 132, name = "Tuệ Luân",         short = "Thiếu Lâm", dtOpt = 2 },
+    [10] = { x = 95,  y = 120, name = "Trương Toàn Tường", short = "Cái Bang",  dtOpt = 8 },
+    [11] = { x = 102, y = 167, name = "Phương Thất Phật",  short = "Minh Giáo", dtOpt = 7 },
+    [12] = { x = 101, y = 136, name = "Mạc Thái Xung",     short = "Võ Đương",  dtOpt = 6 },
+    [13] = { x = 99,  y = 120, name = "Phá Sân",           short = "Thiên Long", dtOpt = 4 },
+    [14] = { x = 69,  y = 142, name = "Lý Khôi Luỹ",       short = "Tiêu Diêu", dtOpt = 1 },
+    [15] = { x = 86,  y = 142, name = "Dương Tứ Nương",    short = "Nga Mi",    dtOpt = 5 },
+    [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc",  dtOpt = 0 },
+    [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn", dtOpt = 3 },
 }
 GAutoAdapter._xp = GAutoAdapter._xp or { learned = {}, lines = {} }
 -- bad["0>1"] = true: cạnh hỏng (bỏ); good["0>1"] = chỉ số ông đã đi được; ver tăng mỗi khi bad/good đổi (xoá cache cạnh)
@@ -257,15 +257,19 @@ function GAutoAdapter.GetEdges()
     local useKL = GAutoAdapter.Config.UseKLGraph and KLMapGraph and KLMapGraph.Gates
     local useDT = useKL and GAutoAdapter.DichTramAllowed()
     local useXP = useDT and GAutoAdapter.Config.UseXaPhu
-    local key = (useKL and "KL" or "GA") .. (useDT and ("DT" .. tostring(GAutoAdapter._dt.ver)) or "") .. (useXP and ("XP" .. tostring(GAutoAdapter._xp.ver or 0)) or "")
+    local key = (useKL and "KL" or "GA") .. (GAutoAdapter.IsTrader() and "TN" or "") .. (useDT and ("DT" .. tostring(GAutoAdapter._dt.ver)) or "") .. (useXP and ("XP" .. tostring(GAutoAdapter._xp.ver or 0)) or "")
     local c = GAutoAdapter._edgeCache
     if c and c.key == key then return c.list end
     local list = {}
     if useKL then
         local names = KLMapGraph.Scenes or {}
+        local isTrader = GAutoAdapter.IsTrader()
         for _, g in ipairs(KLMapGraph.Gates) do
-            table.insert(list, { mapid = g[1], gateposx = g[2], gateposy = g[3], tomapid = g[4], gatetype = "kl",
-                mapname = names[g[1]] or tostring(g[1]), tomapname = names[g[4]] or tostring(g[4]), label = g[5] })
+            -- Thương nhân tránh đi ngang qua Kính Hồ (map 5, khu PK/hỗn chiến)
+            if not (isTrader and g[4] == 5) then
+                table.insert(list, { mapid = g[1], gateposx = g[2], gateposy = g[3], tomapid = g[4], gatetype = "kl",
+                    mapname = names[g[1]] or tostring(g[1]), tomapname = names[g[4]] or tostring(g[4]), label = g[5] })
+            end
         end
     end
     if useDT then
@@ -298,7 +302,7 @@ function GAutoAdapter.GetEdges()
                 local k2 = "mp" .. b .. ">" .. sc
                 if not GAutoAdapter._dt.bad[k2] then
                     table.insert(list, { mapid = b, gateposx = dts[1].x, gateposy = dts[1].y, tomapid = sc, gatetype = "mp", cands = dts,
-                        destName = np.short, menu = "các môn phái", mapname = GAutoAdapter.CITY_NAME[b],
+                        destName = np.short, dtOpt = np.dtOpt, menu = "các môn phái", mapname = GAutoAdapter.CITY_NAME[b],
                         tomapname = (KLMapGraph and KLMapGraph.Scenes[sc]) or tostring(sc), label = "Dich tram -> mon phai" })
                 end
             end
@@ -320,11 +324,27 @@ function GAutoAdapter.GetEdges()
     end
     if GAutoSpecs and GAutoSpecs.AutoPaths then
         local known = (useKL and KLMapGraph.Known) or {}
+        local isTrader = GAutoAdapter.IsTrader()
+        local guildOut = {}
         for _, e in ipairs(GAutoSpecs.AutoPaths) do
-            -- Cổng NPC của dữ liệu GAuto (TLBB) ở 3 thành chính sai với Kiếm Long (log 22:41: xa phu (318,224) Tô Châu
-            -- không có) => bỏ khi dùng sơ đồ Kiếm Long; 3 thành đã có dịch trạm
+            -- Thành bang (205..312 và 597..704): GAutoSpecs chỉ có cạnh 1 chiều đi VÀO; bổ sung cạnh đi RA qua cổng đi bộ (100,157)
+            local isGuildCity = e.gatetype == "npc" and e.tomapid and e.npcmenuindex1 ~= nil and e.npcmenuindex1 >= 0 and e.npcmenuindex1 <= 3
+                and ((e.tomapid >= 205 and e.tomapid <= 312) or (e.tomapid >= 597 and e.tomapid <= 704))
+            -- Cổng NPC của dữ liệu GAuto (TLBB) ở 3 thành chính sai với Kiếm Long;
+            -- riêng Thương nhân (cầm ngân phiếu không dịch chuyển được) chỉ dùng cổng đi bộ + cổng NPC vào thành bang.
             local tlbbCityNpc = useKL and e.gatetype == "npc" and GAutoAdapter.DICH_TRAM[e.mapid]
-            if not tlbbCityNpc and (e.gatetype == "npc" or not known[e.mapid]) then table.insert(list, e) end
+            local traderBlockNpc = isTrader and e.gatetype == "npc" and not isGuildCity
+            if not tlbbCityNpc and not traderBlockNpc and (e.gatetype == "npc" or not known[e.mapid]) then table.insert(list, e) end
+            if isGuildCity and not guildOut[e.tomapid] then
+                guildOut[e.tomapid] = true
+                table.insert(list, {
+                    mapid = e.tomapid, mapname = e.tomapname,
+                    gatetype = "kl", gateposx = 100, gateposy = 157,
+                    tomapid = e.mapid, tomapname = e.mapname,
+                    tomapx = e.gateposx, tomapy = e.gateposy,
+                    label = "Cong ra thanh bang"
+                })
+            end
         end
     end
     GAutoAdapter._edgeCache = { key = key, list = list }
@@ -850,12 +870,20 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs)
     if nowMs - D.at < 800 then return "DT_CHO_HOI_THOAI" end
     local want = DtLow(ui.ToGame(hop.destName or GAutoAdapter.CITY_NAME[hop.tomapid] or ""))
     local opts = ui.NpcOptions()
-    -- Dòng có tên map đích, ngắn nhất ("Thành Thị - Tô Châu" chứ không phải "... - Tô Châu - Thiết Tượng Phô")
+    -- Ưu tiên 1: nếu có mã dtOpt chính xác của Dịch trạm môn phái (script 990010, xác minh 10/12) => bấm thẳng không phụ thuộc mã chữ.
+    -- Ưu tiên 2: dòng có tên map đích ngắn nhất.
     local pick = nil
-    for _, o in ipairs(opts) do
-        local low = DtLow(o.text)
-        if want ~= "" and string.find(low, want, 1, true) and not DtHas(low, DT_NEVER_KEYS) then
-            if not pick or string.len(o.text) < string.len(pick.text) then pick = o end
+    if hop.dtOpt ~= nil then
+        for _, o in ipairs(opts) do
+            if o.script == 990010 and o.opt == hop.dtOpt then pick = o break end
+        end
+    end
+    if not pick then
+        for _, o in ipairs(opts) do
+            local low = DtLow(o.text)
+            if want ~= "" and string.find(low, want, 1, true) and not DtHas(low, DT_NEVER_KEYS) then
+                if not pick or string.len(o.text) < string.len(pick.text) then pick = o end
+            end
         end
     end
     if pick then
@@ -1103,17 +1131,22 @@ function GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
     end
     if (nowMs - g.at) < 800 then return "GATE_CHO" end
     local opts = ui.NpcOptions()
+    local btns = {}
+    for _, x in ipairs(opts) do
+        if x.kind == "id" then table.insert(btns, x) end
+    end
+    local pool = (table.getn(btns) > 0) and btns or opts
     local want = (tonumber(hop.npcmenuindex1) or 0) + 1
-    local o = opts[want]
+    local o = pool[want]
     if not o then
-        GAutoAdapter.Log(string.format("Cong NPC %s -> %s: hoi thoai chi co %d dong, khong co dong %d.", tostring(hop.mapid), tostring(hop.tomapid), table.getn(opts), want))
+        GAutoAdapter.Log(string.format("Cong NPC %s -> %s: hoi thoai chi co %d nut bam, khong co nut %d.", tostring(hop.mapid), tostring(hop.tomapid), table.getn(pool), want))
         if ui.NpcClose then ui.NpcClose() end
         return "GATE_SAI_DONG"
     end
     if g.step == 0 then
         g.step, g.at = 1, nowMs
         ui.NpcClick(o.i, o.script, o.opt)
-        GAutoAdapter.Log(string.format("Cong NPC -> map %s: bam dong %d.", tostring(hop.tomapid), want))
+        GAutoAdapter.Log(string.format("Cong NPC -> map %s: bam nut %d (%s).", tostring(hop.tomapid), want, tostring(o.text or "")))
         return "GATE_BAM"
     end
     if type(DoConfirm) == "function" then pcall(DoConfirm) end

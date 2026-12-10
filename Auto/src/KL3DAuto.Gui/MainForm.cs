@@ -56,15 +56,33 @@ namespace KL3DAuto.Gui
         private NumericUpDown _numHP, _numMP, _numPetHP;
         private CheckBox _cboxCongSinh, _cboxHuyetTe, _cboxTuAOE;
         private ComboBox _cboPetCS, _cboPetHT, _cboXuatPet;
-        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMQuanDoan, _cboxNMPQuang, _cboxNMUuTienBoc;
+        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMQuanDoan, _cboxNMPQuang, _cboxNMUuTienBoc, _cboxNMRevive, _cboxNMCungMay;
         private string _nmBuffList = "";
         private string _nmCustomBuffList = "";
-        private NumericUpDown _numNMPhamVi, _numNMBanThan, _numNMParty, _numNMPet, _numNMPQuangSec;
+        private NumericUpDown _numNMPhamVi, _numNMBanThan, _numNMParty, _numNMPet, _numNMPQuangSec, _numPetMaxLv;
+        private CheckBox _cboxDungItem, _cboxTuSuaDo, _cboxAutoStat, _cboxPTLv, _cboxPTTuVao, _cboxPTChoVao, _cboxPTMoiCungMay;
+        private ComboBox _cboAutoStat;
+        private NumericUpDown _numPTLv;
+        private string _timedItemsList = "", _ptAcceptList = "", _ptAllowList = "", _ptBanList = "";
 
-        // Tab Kỹ năng (3 nhóm [+] mở rộng)
+        // Tab Kỹ năng (Khối 1: Đánh quái tự nạp & ưu tiên kiểu iAuto; Khối 2: Buff hỗ trợ định kỳ kiểu GAuto)
         private CheckBox _cboxSkillOnOff, _cboxBuffHoTro, _cboxAutoPK;
         private CheckBox[] _cboxFSlots = new CheckBox[10];
         private NumericUpDown _numSkillDelay;
+        private ListView _lvAttackSkills, _lvBuffSkills;
+        private NumericUpDown _numSkillItemDelay, _numBuffSec;
+        private ComboBox _cboBuffPick;
+        private string _attackSkillsList = "";
+        private string _buffSkillsList = "";
+        private bool _suppressSkillUi = false;
+
+        private sealed class SkillEntry
+        {
+            public bool Enabled;
+            public string Key = "";
+            public int DelaySec;
+            public string Name = "";
+        }
 
         // Tab Vật phẩm
         private CheckBox _cboxTuNhatVatPham, _cboxHuyVatPham, _cboxDanhSachBan, _cboxHuyDoDom, _cboxGiuVK, _cboxDayThungVeThanh, _cboxDayNgung;
@@ -79,6 +97,7 @@ namespace KL3DAuto.Gui
         // Hàng thương nhân (bảng TNItem trong TLBB.db của GAutoFree)
         private static readonly string[] TNItems = { "20400001 - Đại Lý Thạch", "20400002 - Mạch Nha", "20400003 - Mẫu Đơn", "20400004 - Bì Cách", "20400005 - Muối", "20400006 - Đồng Dầu", "20400007 - Đồng Kính", "20400008 - Đường", "20400009 - Chỉ Trương", "20400010 - Lá Trà", "20400011 - Nến", "20400012 - Miên Bố", "20400013 - Mộc Tài", "20400014 - Nhiễm Liệu", "20400015 - Sinh Thiết", "20400016 - Bạch Tửu", "20400017 - Tàm Ti", "20400018 - Trần Tô", "20400019 - Phùng Y Châm", "20400020 - Tiêu Than", "20400021 - Lưu Huỳnh", "20400022 - Bì Thảo", "20400023 - Thanh Điền Thạch", "20400024 - Sinh Tất", "20400025 - Thục Đồng", "20400026 - Tích Khoáng Thạch", "20400027 - Tiêu Thạch", "20400028 - Từ Thạch", "20400029 - Đao Kiếm", "20400030 - Miêu Đao", "20400031 - Mặc", "20400032 - Rối", "20400033 - Thanh Từ", "20400034 - Thanh Đồng Khí", "20400035 - Dã Sơn Sâm", "20400036 - Trân Châu", "20400037 - Bạch Ngân", "20400038 - Biên Khánh", "20400039 - Biên Chung", "20400040 - Băng Tằm Ti", "20400041 - Đại Mạo Giáp", "20400042 - Độn Giáp Thiên Thư", "20400043 - Phỉ Thúy", "20400044 - Hổ Phách", "20400045 - Hoàng Kim", "20400046 - Lê Cụ Phệ Đà", "20400047 - Lầu Thuyền", "20400048 - Thiên Niên Hàn Ngọc", "20400049 - Thanh Nhượng Thư", "20400050 - San Hô", "20400051 - Thập Tự Giá", "20400052 - Thục Cẩm", "20400053 - Tứ Luân Xa", "20400054 - Tùng La", "20400055 - Tôn Tử Binh Pháp", "20400056 - Đàn Hương", "20400057 - Đồng Cổ", "20400058 - Tê Giác", "20400059 - Tiên Đậu", "20400060 - Tượng Nha", "20400061 - Tuyết Liên", "20400062 - Dạ Minh Châu", "20400063 - Tử Sa Hồ", "20400064 - Trừng Nễ Nghiễn", "20400065 - Phần Tửu", "20400066 - Hạch Đào", "20400067 - Hồng Tảo", "20400068 - Khoáng Thạch", "20400069 - Lương Thực", "20400070 - Lưu Ly", "20400071 - Lư Nhục", "20400072 - Diện Phấn", "20400073 - Sơ Thái", "20400074 - Thủy Quả", "20400075 - Gạo", "20400076 - Cổ Từ", "20400077 - Hỏa Thoái", "20400078 - Duẩn Can", "20400079 - Thái Hồ Trân Châu", "20400080 - Ngân Hạnh", "20400081 - Trà Long Tỉnh", "20400082 - Chỉ Tản", "20400083 - Ô Lạp Thảo", "20400084 - Đại Đậu", "20400085 - Phổ Nhĩ", "20400086 - Can Hoa", "20400087 - Hoàng Liên", "20400088 - Tất Khí", "20400089 - Trùng Thảo", "20400090 - Mã Não", "20400091 - Cốt Điêu", "20400092 - Trát Nhiễm", "20400093 - Tam Thất", "20400094 - Bạch Dược", "20400095 - Thảo Tịch", "20400096 - Dương Nhục", "20400097 - Nấm", "20400098 - Phong Mật", "20400099 - Hà Sáo Mật Qua", "20400100 - Phát Thái", "20400101 - Nhục Thung Dung", "20400102 - Dã Mã", "20400103 - Cảm Lãm", "20400104 - Ba La", "20400105 - Hương Bao", "20400106 - Đậu Thị", "20400107 - Đoan Nghiên", "20400108 - La Hán Quả", "20400109 - Mễ Tuyến", "20400110 - Nhĩ Ty", "20400111 - Thiên Ma", "20400112 - Bất Lão Thảo", "20400113 - Lộc Nhung", "20400114 - Hổ Cốt", "20400115 - Da Tử", "20400116 - Lệ Chi", "20400117 - Ngưu Giác Điêu", "20400118 - Khổ Đinh Trà", "20400119 - Thủy Tinh", "20400120 - Ngân Sức" };
         private RadioButton _rdioTNAutoChon, _rdioTNChiDinh;
+        private Label _lblTNHomNay, _lblTNChieu;
 
         // Tab Nhiệm vụ (Ưu tiên 2 & 3 + Kỹ năng sống mở rộng)
         private CheckBox _cboxDatLich, _cboxNVAutoPK;
@@ -160,7 +179,13 @@ namespace KL3DAuto.Gui
         private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, int minSize, int maxSize);
 
         private const string AppTitle = "LinhNXAuto";
 
@@ -243,10 +268,10 @@ namespace KL3DAuto.Gui
             mUtil.DropDownItems.Add("Chọn lại đường dẫn KL3DClient.exe", null, (s, e) => SelectGameFolder());
             mUtil.DropDownItems.Add(new ToolStripSeparator());
             mUtil.DropDownItems.Add("Ẩn auto", null, (s, e) => { WindowState = FormWindowState.Minimized; });
-            _mHideNames = new ToolStripMenuItem("Ẩn danh hiệu, tên pet", null, null, Keys.Control | Keys.Delete)
+            _mHideNames = new ToolStripMenuItem("Ẩn danh hiệu, tên pet", null, (s, e) => AppendLog("Ẩn danh hiệu, tên pet: chưa hỗ trợ trên Kiếm Long."), Keys.Control | Keys.Delete)
             {
-                CheckOnClick = true,
-                Enabled = false,
+                CheckOnClick = false,
+                ForeColor = PendingTextColor,
                 ToolTipText = "Chưa làm được cho Kiếm Long: chưa tìm thấy hàm game để ẩn danh hiệu / tên pet gọi được qua Core.dll.\n" +
                               "Trong game có phím F11/F12 bật/tắt tên người chơi."
             };
@@ -275,7 +300,7 @@ namespace KL3DAuto.Gui
             mCfg.DropDownItems.Add("Đồng bộ Lua && Cấu hình vào Game", null, (s, e) => DeployLuaConfig(true));
             mCfg.DropDownItems.Add("Test game", null, (s, e) => TestGameConnection());
 
-            var mGLogin = new ToolStripMenuItem("G-Login");
+            var mGLogin = new ToolStripMenuItem("L-Login");
             // 06/12 (Sandy): profile đăng nhập (bin\KL3DAuto.accounts, mật khẩu DPAPI) + mở Update client (Launcher.exe).
             InitGLogin();
             mGLogin.DropDownItems.Add("Quản lý profile...", null, (s, e) => ShowGLoginForm());
@@ -394,21 +419,13 @@ namespace KL3DAuto.Gui
             Color orangeBtn = Color.FromArgb(245, 210, 150);
             Color pinkBtn = Color.FromArgb(238, 145, 240);
 
-            var b11 = new Button { Text = "1:1", Location = new Point(4, 6), Size = new Size(48, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            b11.Click += (s, e) => { _rdio11.Checked = true; LogT("Chế độ đánh: 1:1"); };
-            _toolTip.SetToolTip(b11, "Đánh mục tiêu 1:1 (tập trung đánh từng quái một đến khi chết).");
+            var b11 = new Button { Text = "Đánh tự do", Location = new Point(4, 6), Size = new Size(102, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
+            b11.Click += (s, e) => { _rdio11.Checked = true; LogT("Chế độ đánh: Tự do"); };
+            _toolTip.SetToolTip(b11, "Tự động đánh mọi quái trong khu vực.");
 
-            var bGom = new Button { Text = "Gom", Location = new Point(4, 34), Size = new Size(48, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            bGom.Click += (s, e) => { _rdioGom.Checked = true; LogT("Chế độ đánh: Gom quái"); };
-            _toolTip.SetToolTip(bGom, "Gom nhiều quái lại rồi đánh (theo số lượng đặt ở tab Tổng hợp).");
-
-            var bKey = new Button { Text = "->Key", Location = new Point(56, 6), Size = new Size(50, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
-            bKey.Click += (s, e) => { _rdioKey.Checked = true; LogT("Chế độ đánh: Theo Key (Đội trưởng)"); };
-            _toolTip.SetToolTip(bKey, "Tự động đánh theo mục tiêu của Đội trưởng (Key).");
-
-            var bTen = new Button { Text = "->Tên", Location = new Point(56, 34), Size = new Size(50, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
+            var bTen = new Button { Text = "Đánh ->Tên", Location = new Point(4, 34), Size = new Size(102, 24), BackColor = orangeBtn, FlatStyle = FlatStyle.Flat };
             bTen.Click += (s, e) => { _rdioTen.Checked = true; LogT("Chế độ đánh: Theo Tên chỉ định"); };
-            _toolTip.SetToolTip(bTen, "Chỉ đánh quái hoặc mục tiêu có tên khớp ô ->Tên.");
+            _toolTip.SetToolTip(bTen, "Chỉ đánh quái có tên khớp ô ->Tên trong phạm vi Tâm đánh.");
 
             var bMoiDoi = new Button { Text = "Mời đội", Location = new Point(116, 6), Size = new Size(68, 24), BackColor = pinkBtn, FlatStyle = FlatStyle.Flat };
             bMoiDoi.Click += (s, e) =>
@@ -458,7 +475,7 @@ namespace KL3DAuto.Gui
             bMuaGio.Click += (s, e) => MessageBox.Show("Phiên bản " + AppTitle + " miễn phí hoàn toàn.", "Thông tin");
             _toolTip.SetToolTip(bMuaGio, "Thông tin bản quyền (Miễn phí cho Kiếm Long 3D).");
 
-            _pnlQuickBar.Controls.AddRange(new Control[] { b11, bGom, bKey, bTen, bMoiDoi, bTrieuTap, _chkTuTheo, lblSpeed, numSpeed, lblGroup, numGroup, bMuaGio });
+            _pnlQuickBar.Controls.AddRange(new Control[] { b11, bTen, bMoiDoi, bTrieuTap, _chkTuTheo, lblSpeed, numSpeed, lblGroup, numGroup, bMuaGio });
             Controls.Add(_pnlQuickBar);
         }
 
@@ -495,127 +512,137 @@ namespace KL3DAuto.Gui
         private TabPage BuildTabTongHop()
         {
             var tab = new TabPage("Tổng hợp");
+            Color blueBg = Color.FromArgb(215, 232, 248);
 
             _cboxDanhQuai = new CheckBox { Text = "Đánh quái", Location = new Point(8, 8), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
-            _cboxNoKS = new CheckBox { Text = "KS", Checked = true, Location = new Point(108, 8), AutoSize = true };
-            _cboxBanKinh = new CheckBox { Text = "Bán kính", Location = new Point(150, 8), AutoSize = true };
-            _numBanKinh = new NumericUpDown { Location = new Point(220, 6), Width = 44, Maximum = 300, Value = 0, BackColor = Color.FromArgb(215, 232, 248) };
-            var lblTam = new Label { Text = "Tâm đánh", Location = new Point(272, 9), AutoSize = true };
-            _numTamDanh = new NumericUpDown { Location = new Point(332, 6), Width = 48, Maximum = 300, Value = 20, BackColor = Color.FromArgb(215, 232, 248) };
-            tab.Controls.AddRange(new Control[] { _cboxDanhQuai, _cboxNoKS, _cboxBanKinh, _numBanKinh, lblTam, _numTamDanh });
+            _cboxBanKinh = new CheckBox { Text = "Bán kính", Location = new Point(108, 8), AutoSize = true };
+            _numBanKinh = new NumericUpDown { Location = new Point(178, 6), Width = 48, Maximum = 300, Value = 25, BackColor = blueBg };
+            _toolTip.SetToolTip(_numBanKinh, "Giữ nhân vật đánh trong bán kính này quanh tọa độ bãi (X, Y).");
+            var lblTam = new Label { Text = "Tâm đánh", Location = new Point(242, 9), AutoSize = true };
+            _numTamDanh = new NumericUpDown { Location = new Point(304, 6), Width = 48, Minimum = 5, Maximum = 100, Value = 20, BackColor = blueBg };
+            _toolTip.SetToolTip(_numTamDanh, "Phạm vi tìm quái quanh nhân vật khi bật chế độ ->Tên.");
+            tab.Controls.AddRange(new Control[] { _cboxDanhQuai, _cboxBanKinh, _numBanKinh, lblTam, _numTamDanh });
 
-            var pnlMode = new Panel { Location = new Point(4, 30), Size = new Size(394, 26) };
-            _rdio11 = new RadioButton { Text = "1:1", Checked = true, Location = new Point(4, 3), AutoSize = true };
-            _rdioGom = new RadioButton { Text = "Gom", Location = new Point(48, 3), AutoSize = true };
-            _numGom = new NumericUpDown { Location = new Point(96, 1), Width = 38, Minimum = 1, Maximum = 20, Value = 1, BackColor = Color.FromArgb(215, 232, 248) };
-            _rdioKey = new RadioButton { Text = "->Key", Location = new Point(140, 3), AutoSize = true };
-            _rdioTen = new RadioButton { Text = "->Tên", Location = new Point(195, 3), AutoSize = true };
-            _txtTargetName = new TextBox { Location = new Point(248, 2), Width = 72, BackColor = Color.FromArgb(215, 232, 248) };
-            _cboxOnlyPet = new CheckBox { Text = "Only pet", Location = new Point(325, 4), AutoSize = true };
-            pnlMode.Controls.AddRange(new Control[] { _rdio11, _rdioGom, _numGom, _rdioKey, _rdioTen, _txtTargetName, _cboxOnlyPet });
+            var pnlMode = new Panel { Location = new Point(4, 30), Size = new Size(416, 26) };
+            _rdio11 = new RadioButton { Text = "Tự do", Checked = true, Location = new Point(4, 3), AutoSize = true };
+            _toolTip.SetToolTip(_rdio11, "Tự động đánh mọi quái trong khu vực.");
+            _rdioTen = new RadioButton { Text = "->Tên", Location = new Point(74, 3), AutoSize = true };
+            _toolTip.SetToolTip(_rdioTen, "Chỉ nhắm đánh quái có tên khớp ô bên cạnh trong phạm vi Tâm đánh.");
+            _txtTargetName = new TextBox { Location = new Point(130, 2), Width = 180, BackColor = blueBg };
+            _cboxOnlyPet = new CheckBox { Text = "Only pet", Location = new Point(322, 4), AutoSize = true };
+            _toolTip.SetToolTip(_cboxOnlyPet, "Chỉ để Pet đánh / AOE, nhân vật không tung skill đánh quái.");
+            pnlMode.Controls.AddRange(new Control[] { _rdio11, _rdioTen, _txtTargetName, _cboxOnlyPet });
             tab.Controls.Add(pnlMode);
 
             var lblMap = new Label { Text = "Map", Location = new Point(8, 63), AutoSize = true };
-            _cboMap = new ComboBox { Location = new Point(36, 59), Width = 78, DropDownStyle = ComboBoxStyle.DropDown, BackColor = Color.FromArgb(215, 232, 248) };
+            _cboMap = new ComboBox { Location = new Point(36, 59), Width = 114, DropDownStyle = ComboBoxStyle.DropDown, BackColor = blueBg };
             _cboMap.Items.AddRange(new object[]
             {
-                "0 - Lạc Dương", "1 - Tô Châu", "2 - Đại Lý", "4 - Thái Hồ", "5 - Kính Hồ",
-                "6 - Vô Lượng Sơn", "7 - Kiếm Các", "8 - Đôn Hoàng", "18 - Nhạn Nam",
-                "19 - Nhạn Bắc", "20 - Thảo Nguyên", "24 - Nhĩ Hải", "186 - Lâu Lan"
+                "0 - Lạc Dương", "1 - Tô Châu", "2 - Đại Lý", "3 - Tung Sơn", "4 - Thái Hồ", "5 - Kính Hồ",
+                "6 - Vô Lượng Sơn", "7 - Kiếm Các", "8 - Đôn Hoàng", "18 - Nhạn Nam", "19 - Nhạn Bắc",
+                "20 - Thảo Nguyên", "21 - Liêu Tây", "22 - Trường Bạch Sơn", "23 - Hoàng Long Phủ",
+                "24 - Nhĩ Hải", "25 - Thương Sơn", "26 - Thạch Lâm", "27 - Ngọc Khê", "28 - Nam Chiêu",
+                "29 - Miêu Cương", "30 - Tây Hồ", "31 - Long Tuyền", "32 - Võ Di", "33 - Mai Lĩnh",
+                "34 - Nam Hải", "35 - Quỳnh Châu", "121 - Dạ Tây Hồ", "158 - Thánh Thú Sơn",
+                "164 - Yến Vương Cổ Mộ T6", "166 - Yến Vương Cổ Mộ T8", "170 - Ma Nhai Động", "179 - Tuyết Lang Hồ"
             });
-            _numTrainX = new NumericUpDown { Location = new Point(116, 59), Width = 42, Maximum = 1024, Value = 255, BackColor = Color.FromArgb(215, 232, 248) };
-            _numTrainY = new NumericUpDown { Location = new Point(160, 59), Width = 42, Maximum = 1024, Value = 255, BackColor = Color.FromArgb(215, 232, 248) };
-            var btnLayToaDo = new Button { Text = "Lấy tọa độ", Location = new Point(204, 58), Size = new Size(68, 22), BackColor = Color.FromArgb(255, 224, 178), FlatStyle = FlatStyle.Flat };
+            _numTrainX = new NumericUpDown { Location = new Point(154, 59), Width = 42, Maximum = 1024, Value = 255, BackColor = blueBg };
+            _numTrainY = new NumericUpDown { Location = new Point(198, 59), Width = 42, Maximum = 1024, Value = 255, BackColor = blueBg };
+            var btnLayToaDo = new Button { Text = "Lấy tọa độ", Location = new Point(244, 58), Size = new Size(66, 22), BackColor = Color.FromArgb(255, 224, 178), FlatStyle = FlatStyle.Flat };
             btnLayToaDo.Click += (s, e) => FetchCurrentMapAndCoords();
-            var btnLenBai = new Button { Text = "Lên bãi", Location = new Point(275, 58), Size = new Size(58, 22), BackColor = Color.FromArgb(200, 230, 201), FlatStyle = FlatStyle.Flat };
+            var btnLenBai = new Button { Text = "Lên bãi", Location = new Point(312, 58), Size = new Size(52, 22), BackColor = Color.FromArgb(200, 230, 201), FlatStyle = FlatStyle.Flat };
             btnLenBai.Click += (s, e) => MoveToTrainSpot();
-            var btnHoiPhuc = new Button { Text = "Hồi phục", Location = new Point(336, 58), Size = new Size(62, 22), BackColor = Color.FromArgb(200, 230, 201), FlatStyle = FlatStyle.Flat };
+            var btnHoiPhuc = new Button { Text = "Hồi phục", Location = new Point(366, 58), Size = new Size(54, 22), BackColor = Color.FromArgb(200, 230, 201), FlatStyle = FlatStyle.Flat };
             btnHoiPhuc.Click += (s, e) => TriggerManualHeal();
             tab.Controls.AddRange(new Control[] { lblMap, _cboMap, _numTrainX, _numTrainY, btnLayToaDo, btnLenBai, btnHoiPhuc });
 
-            var pnlFollow = new Panel { Location = new Point(4, 88), Size = new Size(394, 26) };
+            var pnlFollow = new Panel { Location = new Point(4, 88), Size = new Size(416, 26) };
             _cboxTheoSau = new CheckBox { Text = "Theo sau", Location = new Point(4, 4), AutoSize = true };
-            _numTheoSau = new NumericUpDown { Location = new Point(78, 2), Width = 42, Minimum = 1, Maximum = 100, Value = 10 };
-            _rdioTheoDoiTruong = new RadioButton { Text = "Đội trưởng", Checked = true, Location = new Point(126, 4), AutoSize = true };
-            _rdioTheoTen = new RadioButton { Text = "Tên", Location = new Point(210, 4), AutoSize = true };
-            _txtFollowName = new TextBox { Location = new Point(256, 2), Width = 132, BackColor = Color.FromArgb(215, 232, 248) };
-            pnlFollow.Controls.AddRange(new Control[] { _cboxTheoSau, _numTheoSau, _rdioTheoDoiTruong, _rdioTheoTen, _txtFollowName });
+            _rdioTheoDoiTruong = new RadioButton { Text = "Đội trưởng", Checked = true, Location = new Point(82, 4), AutoSize = true };
+            _rdioTheoTen = new RadioButton { Text = "Tên", Location = new Point(168, 4), AutoSize = true };
+            _txtFollowName = new TextBox { Location = new Point(212, 2), Width = 198, BackColor = blueBg };
+            pnlFollow.Controls.AddRange(new Control[] { _cboxTheoSau, _rdioTheoDoiTruong, _rdioTheoTen, _txtFollowName });
             tab.Controls.Add(pnlFollow);
 
-            Color blueBg = Color.FromArgb(215, 232, 248);
-
-            var grpPet = new GroupBox { Text = "Phục Hồi và Chăm sóc Pet", Location = new Point(6, 118), Size = new Size(390, 82) };
-            var lblHP = new Label { Text = "HP", Location = new Point(8, 22), AutoSize = true };
-            _numHP = new NumericUpDown { Location = new Point(32, 19), Width = 42, Maximum = 99, Value = 0, BackColor = blueBg };
+            var grpPet = new GroupBox { Text = "Phục Hồi và Chăm sóc Pet", Location = new Point(4, 116), Size = new Size(416, 102) };
+            var lblHP = new Label { Text = "HP", Location = new Point(8, 20), AutoSize = true };
+            _numHP = new NumericUpDown { Location = new Point(32, 17), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numHP, "Mốc %HP tự ăn máu (0 = tắt).");
-            _cboxCongSinh = new CheckBox { Text = "C.Sinh", Location = new Point(82, 21), AutoSize = true };
+            _cboxCongSinh = new CheckBox { Text = "C.Sinh", Location = new Point(86, 19), AutoSize = true };
             _toolTip.SetToolTip(_cboxCongSinh, "Tự động dùng kỹ năng Cộng Sinh của Pet CS để hồi máu.");
-            _cboPetCS = new ComboBox { Location = new Point(142, 18), Width = 86, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboPetCS = new ComboBox { Location = new Point(146, 16), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboPetCS.Items.AddRange(new object[] { "Không có" }); _cboPetCS.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboPetCS, "Chọn Pet dùng kỹ năng Cộng Sinh.");
-            var lblXuat = new Label { Text = "Xuất Pet", Location = new Point(234, 22), AutoSize = true };
-            _cboXuatPet = new ComboBox { Location = new Point(290, 18), Width = 92, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            var lblXuat = new Label { Text = "Xuất Pet", Location = new Point(248, 20), AutoSize = true };
+            _cboXuatPet = new ComboBox { Location = new Point(306, 16), Width = 102, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboXuatPet.Items.AddRange(new object[] { "Không xuất" }); _cboXuatPet.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboXuatPet, "Chọn Pet tự động xuất chiến (mặc định: Không xuất).");
 
-            var lblMP = new Label { Text = "MP", Location = new Point(8, 50), AutoSize = true };
-            _numMP = new NumericUpDown { Location = new Point(32, 47), Width = 42, Maximum = 99, Value = 0, BackColor = blueBg };
+            var lblMP = new Label { Text = "MP", Location = new Point(8, 46), AutoSize = true };
+            _numMP = new NumericUpDown { Location = new Point(32, 43), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numMP, "Mốc %MP tự ăn mana (0 = tắt).");
-            _cboxHuyetTe = new CheckBox { Text = "H. Tế", Location = new Point(82, 49), AutoSize = true };
+            _cboxHuyetTe = new CheckBox { Text = "H. Tế", Location = new Point(86, 45), AutoSize = true };
             _toolTip.SetToolTip(_cboxHuyetTe, "Tự động dùng kỹ năng Huyết Tế của Pet HT để hồi mana.");
-            _cboPetHT = new ComboBox { Location = new Point(142, 46), Width = 86, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboPetHT = new ComboBox { Location = new Point(146, 42), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboPetHT.Items.AddRange(new object[] { "Không có" }); _cboPetHT.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboPetHT, "Chọn Pet dùng kỹ năng Huyết Tế.");
-            var lblPet = new Label { Text = "Pet", Location = new Point(234, 50), AutoSize = true };
-            _numPetHP = new NumericUpDown { Location = new Point(262, 47), Width = 42, Maximum = 99, Value = 0, BackColor = blueBg };
+            var lblPet = new Label { Text = "Pet", Location = new Point(248, 46), AutoSize = true };
+            _numPetHP = new NumericUpDown { Location = new Point(276, 43), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numPetHP, "Mốc %HP tự hồi máu cho Pet (0 = tắt).");
-            _cboxTuAOE = new CheckBox { Text = "Tự AOE", Location = new Point(312, 49), AutoSize = true };
+            _cboxTuAOE = new CheckBox { Text = "Tự AOE", Location = new Point(330, 45), AutoSize = true };
             _toolTip.SetToolTip(_cboxTuAOE, "Tự động kích hoạt kỹ năng AOE / Gầm của Pet khi đánh quái.");
-            grpPet.Controls.AddRange(new Control[] { lblHP, _numHP, _cboxCongSinh, _cboPetCS, lblXuat, _cboXuatPet, lblMP, _numMP, _cboxHuyetTe, _cboPetHT, lblPet, _numPetHP, _cboxTuAOE });
+            var lblPetLv = new Label { Text = "Tự thu Pet khi đạt cấp >=", Location = new Point(8, 74), AutoSize = true };
+            _numPetMaxLv = new NumericUpDown { Location = new Point(156, 71), Width = 48, Minimum = 0, Maximum = 150, Value = 0, BackColor = blueBg };
+            _toolTip.SetToolTip(_numPetMaxLv, "Tự động thu Pet đang xuất nếu đạt từ cấp này trở lên (0 = tắt, tránh lên cấp vượt cấp chủ).");
+            grpPet.Controls.AddRange(new Control[] { lblHP, _numHP, _cboxCongSinh, _cboPetCS, lblXuat, _cboXuatPet, lblMP, _numMP, _cboxHuyetTe, _cboPetHT, lblPet, _numPetHP, _cboxTuAOE, lblPetLv, _numPetMaxLv });
             tab.Controls.Add(grpPet);
 
-            var grpNM = new GroupBox { Location = new Point(6, 204), Size = new Size(390, 108) };
-            _cboxNMBuff = new CheckBox { Text = "Buff Nga My", Location = new Point(8, 14), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            var grpNM = new GroupBox { Location = new Point(4, 222), Size = new Size(416, 114) };
+            _cboxNMBuff = new CheckBox { Text = "Buff Nga My", Location = new Point(8, 12), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
             _toolTip.SetToolTip(_cboxNMBuff, "Bật/tắt chế độ tự động Buff máu Nga My (Thanh Tâm / Phật Quang).");
-            _cboxNMChonMucTieu = new CheckBox { Text = "Chọn mục tiêu khi Buff", Location = new Point(112, 14), AutoSize = true };
+            _cboxNMChonMucTieu = new CheckBox { Text = "Chọn mục tiêu khi Buff", Location = new Point(116, 12), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMChonMucTieu, "Tự chọn mục tiêu đồng đội hoặc Pet trước khi thi triển Thanh Tâm.");
-            var lblPV = new Label { Text = "Phạm vi", Location = new Point(276, 15), AutoSize = true };
-            _numNMPhamVi = new NumericUpDown { Location = new Point(328, 12), Width = 48, Maximum = 100, Value = 25, BackColor = blueBg };
+            var lblPV = new Label { Text = "Phạm vi", Location = new Point(286, 13), AutoSize = true };
+            _numNMPhamVi = new NumericUpDown { Location = new Point(342, 10), Width = 50, Maximum = 100, Value = 25, BackColor = blueBg };
             _toolTip.SetToolTip(_numNMPhamVi, "Phạm vi tối đa (mét) để tìm đồng đội cần buff.");
 
-            _cboxNMBanThan = new CheckBox { Text = "Ư.tiên b.thân", Location = new Point(8, 42), AutoSize = true };
+            _cboxNMBanThan = new CheckBox { Text = "Ư.tiên b.thân", Location = new Point(8, 37), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMBanThan, "Ưu tiên buff máu bản thân trước khi buff đồng đội.");
-            _numNMBanThan = new NumericUpDown { Location = new Point(100, 39), Width = 42, Maximum = 99, Value = 80, BackColor = blueBg };
-            var lblPty = new Label { Text = "Party", Location = new Point(148, 43), AutoSize = true };
-            _numNMParty = new NumericUpDown { Location = new Point(182, 39), Width = 42, Maximum = 99, Value = 80, BackColor = blueBg };
+            _numNMBanThan = new NumericUpDown { Location = new Point(100, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
+            var lblPty = new Label { Text = "Party", Location = new Point(152, 38), AutoSize = true };
+            _numNMParty = new NumericUpDown { Location = new Point(188, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
             _toolTip.SetToolTip(_numNMParty, "Ngưỡng %HP của thành viên tổ đội cần buff.");
-            _cboxNMPet = new CheckBox { Text = "Pet", Location = new Point(232, 42), AutoSize = true };
+            _cboxNMPet = new CheckBox { Text = "Pet", Location = new Point(240, 37), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMPet, "Tự động buff máu cho Pet khi %HP Pet xuống dưới ngưỡng.");
-            _numNMPet = new NumericUpDown { Location = new Point(276, 39), Width = 42, Maximum = 99, Value = 65, BackColor = blueBg };
-            _cboxNMCustomList = new CheckBox { Text = "", Location = new Point(332, 42), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMCustomList, "Bật buff theo danh sách phụ.");
-            var btnNmCustom = new Button { Text = "DS", Location = new Point(352, 39), Size = new Size(26, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
+            _numNMPet = new NumericUpDown { Location = new Point(282, 34), Width = 44, Maximum = 99, Value = 65, BackColor = blueBg };
+            _cboxNMCustomList = new CheckBox { Text = "", Location = new Point(338, 37), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMCustomList, "Bật buff ưu tiên theo danh sách phụ.");
+            var btnNmCustom = new Button { Text = "DS", Location = new Point(360, 34), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
             btnNmCustom.Click += (s, e) => EditItemListDialog("Danh sách phụ Buff Nga My (cách nhau dấu phẩy)", ref _nmCustomBuffList, "list.nmCustom");
             _toolTip.SetToolTip(btnNmCustom, "Cài đặt danh sách nhân vật ưu tiên buff thêm.");
 
-            _cboxNMDanhSach = new CheckBox { Text = "D.sách", Location = new Point(8, 70), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMDanhSach, "Buff cho các nhân vật trong danh sách riêng.");
-            var btnNmDs = new Button { Text = "DS", Location = new Point(70, 68), Size = new Size(24, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
+            _cboxNMDanhSach = new CheckBox { Text = "D.sách", Location = new Point(8, 63), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMDanhSach, "Chỉ buff cho các nhân vật trong danh sách riêng.");
+            var btnNmDs = new Button { Text = "DS", Location = new Point(70, 61), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
             btnNmDs.Click += (s, e) => EditItemListDialog("Danh sách nhân vật Buff Nga My (cách nhau dấu phẩy)", ref _nmBuffList, "list.nmBuff");
             _toolTip.SetToolTip(btnNmDs, "Mở danh sách nhân vật cần Buff Nga My.");
-            _cboxNMQuanDoan = new CheckBox { Text = "Q.đoàn", Location = new Point(100, 70), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMQuanDoan, "Tự động buff cho người cùng bang / quân đoàn.");
-            _cboxNMPQuang = new CheckBox { Text = "P.Quang", Location = new Point(164, 70), AutoSize = true };
+            _cboxNMPQuang = new CheckBox { Text = "P.Quang", Location = new Point(116, 63), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMPQuang, "Tự động thi triển Phật Quang Phổ Chiếu theo chu kỳ giây.");
-            _numNMPQuangSec = new NumericUpDown { Location = new Point(228, 67), Width = 42, Maximum = 300, Value = 80, BackColor = blueBg };
-            var lblSec = new Label { Text = "s", Location = new Point(272, 71), AutoSize = true };
-            _cboxNMUuTienBoc = new CheckBox { Text = "Ư.tiên bọc", Location = new Point(288, 70), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMUuTienBoc, "Ưu tiên giữ máu / bọc cho mục tiêu yếu nhất.");
+            _numNMPQuangSec = new NumericUpDown { Location = new Point(182, 60), Width = 44, Maximum = 300, Value = 80, BackColor = blueBg };
+            var lblSec = new Label { Text = "s", Location = new Point(228, 64), AutoSize = true };
+            _cboxNMUuTienBoc = new CheckBox { Text = "Ư.tiên bọc (HP thấp nhất)", Location = new Point(250, 63), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMUuTienBoc, "Quét cả tổ đội và ưu tiên buff người đang có %HP thấp nhất trước.");
+
+            _cboxNMRevive = new CheckBox { Text = "Tự hồi sinh đồng đội", Location = new Point(8, 88), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMRevive, "Phát hiện thành viên tổ đội tử vong (HP = 0) thì tự chọn mục tiêu và dùng Khởi Tử Hồi Sinh.");
+            _cboxNMCungMay = new CheckBox { Text = "Ưu tiên acc cùng máy", Location = new Point(168, 88), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMCungMay, "Tự động ưu tiên buff máu & hồi sinh cho các nhân vật khác đang chạy trên cùng Auto này.");
 
             grpNM.Controls.AddRange(new Control[] {
                 _cboxNMBuff, _cboxNMChonMucTieu, lblPV, _numNMPhamVi,
                 _cboxNMBanThan, _numNMBanThan, lblPty, _numNMParty, _cboxNMPet, _numNMPet, _cboxNMCustomList, btnNmCustom,
-                _cboxNMDanhSach, btnNmDs, _cboxNMQuanDoan, _cboxNMPQuang, _numNMPQuangSec, lblSec, _cboxNMUuTienBoc
+                _cboxNMDanhSach, btnNmDs, _cboxNMPQuang, _numNMPQuangSec, lblSec, _cboxNMUuTienBoc,
+                _cboxNMRevive, _cboxNMCungMay
             });
             tab.Controls.Add(grpNM);
 
@@ -625,39 +652,109 @@ namespace KL3DAuto.Gui
         private TabPage BuildTabKyNang()
         {
             var tab = new TabPage("Kỹ năng");
-
-            var pnlHdr1 = new Panel { Location = new Point(4, 6), Size = new Size(392, 24), BackColor = Color.FromArgb(224, 224, 224) };
-            _cboxSkillOnOff = new CheckBox { Text = "Dùng skill đánh quái (F1 - F10)", Checked = true, Location = new Point(8, 3), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
-            pnlHdr1.Controls.Add(_cboxSkillOnOff);
-
-            var pnlF = new Panel { Location = new Point(4, 32), Size = new Size(392, 92), BorderStyle = BorderStyle.FixedSingle };
+            // Giữ _cboxFSlots làm backing control tương thích cấu hình INI cũ
             for (int i = 0; i < 10; i++)
+                _cboxFSlots[i] = new CheckBox { Text = "F" + (i + 1), Checked = (i < 5), Visible = false };
+
+            // ---------------- Khối 1: Kỹ năng đánh quái (kiểu iAuto + ưu tiên GAuto) ----------------
+            var pnlHdr1 = new Panel { Location = new Point(4, 4), Size = new Size(416, 24), BackColor = Color.FromArgb(224, 224, 224) };
+            _cboxSkillOnOff = new CheckBox { Text = "Dùng skill đánh quái", Checked = true, Location = new Point(6, 4), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            var lblD = new Label { Text = "Nhịp(ms):", Location = new Point(150, 5), AutoSize = true };
+            _numSkillDelay = new NumericUpDown { Location = new Point(204, 2), Width = 54, Minimum = 200, Maximum = 10000, Increment = 100, Value = 900 };
+            _toolTip.SetToolTip(_numSkillDelay, "Khoảng cách tối thiểu giữa 2 lần tung chiêu (ms) để tránh spam lag.");
+            var btnNap = new Button { Text = "Nạp từ game", Location = new Point(263, 2), Size = new Size(86, 20), BackColor = Color.FromArgb(225, 240, 255), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.5f) };
+            btnNap.Click += (s, e) => LoadSkillsFromGame(ActiveAccount, true);
+            _toolTip.SetToolTip(btnNap, "Đọc toàn bộ kỹ năng nhân vật đang chọn đã học từ game (kèm F1..F10), giữ nguyên các ô đã tích và delay.");
+            var btnUp = new Button { Text = "▲", Location = new Point(353, 2), Size = new Size(28, 20), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
+            var btnDn = new Button { Text = "▼", Location = new Point(383, 2), Size = new Size(28, 20), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
+            btnUp.Click += (s, e) => MoveAttackSkill(-1);
+            btnDn.Click += (s, e) => MoveAttackSkill(1);
+            _toolTip.SetToolTip(btnUp, "Tăng độ ưu tiên chiêu đang chọn (đánh trước khi hết hồi).");
+            _toolTip.SetToolTip(btnDn, "Giảm độ ưu tiên chiêu đang chọn.");
+            pnlHdr1.Controls.AddRange(new Control[] { _cboxSkillOnOff, lblD, _numSkillDelay, btnNap, btnUp, btnDn });
+
+            var pnlAtk = new Panel { Location = new Point(4, 28), Size = new Size(416, 166), BorderStyle = BorderStyle.FixedSingle };
+            _lvAttackSkills = new ListView
             {
-                _cboxFSlots[i] = new CheckBox
-                {
-                    Text = "F" + (i + 1),
-                    Checked = (i < 5),
-                    Location = new Point(12 + (i % 5) * 74, 8 + (i / 5) * 26),
-                    AutoSize = true
-                };
-                pnlF.Controls.Add(_cboxFSlots[i]);
-            }
-            var lblD = new Label { Text = "Delay giữa các chiêu (ms):", Location = new Point(12, 64), AutoSize = true };
-            _numSkillDelay = new NumericUpDown { Location = new Point(165, 61), Width = 68, Minimum = 200, Maximum = 10000, Increment = 100, Value = 900 };
-            pnlF.Controls.AddRange(new Control[] { lblD, _numSkillDelay });
+                Location = new Point(2, 2),
+                Size = new Size(410, 134),
+                View = View.Details,
+                CheckBoxes = true,
+                FullRowSelect = true,
+                GridLines = true,
+                HideSelection = false,
+                MultiSelect = false
+            };
+            _lvAttackSkills.Columns.Add("Tên kỹ năng", 232);
+            _lvAttackSkills.Columns.Add("Delay (s)", 66);
+            _lvAttackSkills.Columns.Add("Nguồn", 86);
+            _lvAttackSkills.ItemChecked += (s, e) =>
+            {
+                if (_suppressSkillUi || _suppressUiSync || e == null || e.Item == null) return;
+                var ent = e.Item.Tag as SkillEntry;
+                if (ent != null && ent.Enabled == e.Item.Checked) return;
+                SaveAttackSkillsFromUi();
+            };
+            _lvAttackSkills.SelectedIndexChanged += (s, e) =>
+            {
+                if (_suppressSkillUi || _lvAttackSkills.SelectedItems.Count == 0) return;
+                var ent = _lvAttackSkills.SelectedItems[0].Tag as SkillEntry;
+                if (ent != null && _numSkillItemDelay != null)
+                    _numSkillItemDelay.Value = Math.Max(_numSkillItemDelay.Minimum, Math.Min(_numSkillItemDelay.Maximum, ent.DelaySec));
+            };
 
-            var pnlHdr2 = new Panel { Location = new Point(4, 130), Size = new Size(392, 24), BackColor = Color.FromArgb(224, 224, 224) };
-            _cboxBuffHoTro = new CheckBox { Text = "Buff hỗ trợ", Checked = true, Location = new Point(8, 3), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
-            _toolTip.SetToolTip(_cboxBuffHoTro, "Buff hỗ trợ: đặt kỹ năng buff vào ô F6-F10 và tích ô tương ứng để Auto tự xoay vòng.");
-            pnlHdr2.Controls.Add(_cboxBuffHoTro);
+            var lblRowD = new Label { Text = "Delay chiêu chọn (s):", Location = new Point(4, 141), AutoSize = true };
+            _numSkillItemDelay = new NumericUpDown { Location = new Point(122, 138), Width = 48, Minimum = 0, Maximum = 3600, Value = 0 };
+            var btnSetD = new Button { Text = "Đặt", Location = new Point(174, 138), Size = new Size(40, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 245, 254) };
+            btnSetD.Click += (s, e) => ApplySelectedSkillDelay();
+            var lblHint = new Label { Text = "0s: xoay vòng | >0s: ưu tiên khi hết hồi", Location = new Point(218, 142), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.25f) };
+            pnlAtk.Controls.AddRange(new Control[] { _lvAttackSkills, lblRowD, _numSkillItemDelay, btnSetD, lblHint });
 
-            var pnlHdr3 = new Panel { Location = new Point(4, 158), Size = new Size(392, 24), BackColor = Color.FromArgb(224, 224, 224) };
-            _cboxAutoPK = new CheckBox { Text = "Tự vệ đánh trả và Skill khi PK", Location = new Point(8, 3), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
-            _toolTip.SetToolTip(_cboxAutoPK, "Chưa hỗ trợ trên Kiếm Long: game không mở API đọc người đang tấn công mình.");
-            _cboxAutoPK.Enabled = false;
+            // ---------------- Khối 2: Buff hỗ trợ định kỳ (kiểu GAuto) ----------------
+            var pnlHdr2 = new Panel { Location = new Point(4, 198), Size = new Size(416, 24), BackColor = Color.FromArgb(224, 224, 224) };
+            _cboxBuffHoTro = new CheckBox { Text = "Buff hỗ trợ", Checked = true, Location = new Point(6, 4), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            _toolTip.SetToolTip(_cboxBuffHoTro, "Tự động buff định kỳ theo chu kỳ (giây) riêng biệt, không lẫn với vòng chiêu đánh quái.");
+            _cboBuffPick = new ComboBox { Location = new Point(98, 2), Width = 172, DropDownStyle = ComboBoxStyle.DropDownList };
+            _numBuffSec = new NumericUpDown { Location = new Point(273, 2), Width = 48, Minimum = 5, Maximum = 3600, Increment = 10, Value = 300 };
+            var lblBs = new Label { Text = "s", Location = new Point(322, 5), AutoSize = true };
+            var btnBuffAdd = new Button { Text = "Thêm", Location = new Point(333, 2), Size = new Size(42, 20), BackColor = Color.FromArgb(210, 245, 210), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
+            var btnBuffDel = new Button { Text = "Xóa", Location = new Point(377, 2), Size = new Size(36, 20), BackColor = Color.FromArgb(255, 224, 224), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
+            btnBuffAdd.Click += (s, e) => AddBuffSkillFromUi();
+            btnBuffDel.Click += (s, e) => DeleteSelectedBuffSkill();
+            pnlHdr2.Controls.AddRange(new Control[] { _cboxBuffHoTro, _cboBuffPick, _numBuffSec, lblBs, btnBuffAdd, btnBuffDel });
+
+            var pnlBuff = new Panel { Location = new Point(4, 222), Size = new Size(416, 88), BorderStyle = BorderStyle.FixedSingle };
+            _lvBuffSkills = new ListView
+            {
+                Location = new Point(2, 2),
+                Size = new Size(410, 82),
+                View = View.Details,
+                CheckBoxes = true,
+                FullRowSelect = true,
+                GridLines = true,
+                HideSelection = false,
+                MultiSelect = false
+            };
+            _lvBuffSkills.Columns.Add("Kỹ năng Buff", 232);
+            _lvBuffSkills.Columns.Add("Chu kỳ (s)", 66);
+            _lvBuffSkills.Columns.Add("Nguồn", 86);
+            _lvBuffSkills.ItemChecked += (s, e) =>
+            {
+                if (_suppressSkillUi || _suppressUiSync || e == null || e.Item == null) return;
+                var ent = e.Item.Tag as SkillEntry;
+                if (ent != null && ent.Enabled == e.Item.Checked) return;
+                SaveBuffSkillsFromUi();
+            };
+            pnlBuff.Controls.Add(_lvBuffSkills);
+
+            // ---------------- Khối 3: Tự vệ / Skill PK ----------------
+            var pnlHdr3 = new Panel { Location = new Point(4, 314), Size = new Size(416, 22), BackColor = Color.FromArgb(224, 224, 224) };
+            _cboxAutoPK = new CheckBox { Text = "Tự vệ đánh trả và Skill khi PK (chưa hỗ trợ trên Kiếm Long)", Location = new Point(6, 3), AutoSize = true, Font = new Font("Tahoma", 8.0f, FontStyle.Bold) };
+            Off(_cboxAutoPK, _toolTip, "Chưa hỗ trợ trên Kiếm Long: game không mở API đọc người đang tấn công mình.");
             pnlHdr3.Controls.Add(_cboxAutoPK);
 
-            tab.Controls.AddRange(new Control[] { pnlHdr1, pnlF, pnlHdr2, pnlHdr3 });
+            tab.Controls.AddRange(new Control[] { pnlHdr1, pnlAtk, pnlHdr2, pnlBuff, pnlHdr3 });
+            RefreshSkillListsUi();
             return tab;
         }
 
@@ -716,16 +813,21 @@ namespace KL3DAuto.Gui
             var lblPhut = new Label { Text = "phút", Location = new Point(142, 215), AutoSize = true };
 
             var grpVP = new GroupBox { Text = "Vật phẩm", Location = new Point(182, 8), Size = new Size(212, 290) };
-            var btnMuaDo = new Button { Text = "+", Location = new Point(10, 22), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat };
-            var lblMua = new Label { Text = "Mua đồ", Location = new Point(32, 24), AutoSize = true };
+            var btnMuaDo = new Button { Text = "+", Location = new Point(10, 22), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat, ForeColor = PendingTextColor };
+            var lblMua = new Label { Text = "Mua đồ", Location = new Point(32, 24), AutoSize = true, ForeColor = PendingTextColor };
             btnMuaDo.Click += (s, e) => MessageBox.Show("Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.", "Mua đồ");
-            _toolTip.SetToolTip(btnMuaDo, "Mở rộng cài đặt tự mua vật phẩm (máu, mana, phù) khi về thành.");
+            _toolTip.SetToolTip(btnMuaDo, "Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.");
+            _toolTip.SetToolTip(lblMua, "Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.");
 
-            var btnDungItem = new Button { Text = "+", Location = new Point(10, 48), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat };
-            var lblDung = new Label { Text = "Dùng item theo thời gian", Location = new Point(32, 50), AutoSize = true };
-            btnDungItem.Click += (s, e) => MessageBox.Show("Chưa hỗ trợ trên Kiếm Long.", "Dùng item theo thời gian");
-            _toolTip.SetToolTip(btnDungItem, "Mở rộng cài đặt tự động sử dụng vật phẩm theo thời gian.");
-            grpVP.Controls.AddRange(new Control[] { btnMuaDo, lblMua, btnDungItem, lblDung });
+            _cboxDungItem = new CheckBox { Text = "Dùng item theo thời gian", Location = new Point(10, 48), AutoSize = true };
+            _toolTip.SetToolTip(_cboxDungItem, "Tự động bấm dùng vật phẩm trong túi theo chu kỳ phút (bấm nút DS bên cạnh để cài danh sách).");
+            var btnDsTimed = new Button { Text = "DS", Location = new Point(174, 46), Size = new Size(28, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
+            btnDsTimed.Click += (s, e) => EditItemListDialog("Dùng item theo thời gian (dạng: Tên vật phẩm:Số phút, cách nhau dấu phẩy)\nVí dụ: Thiên Linh Đan:60, Rương quà:15", ref _timedItemsList, "list.timedItems");
+            _toolTip.SetToolTip(btnDsTimed, "Cài đặt danh sách vật phẩm cần tự dùng theo chu kỳ phút (Tên:Phút).");
+            var lblTimedHint = new Label { Text = "Cú pháp DS: Tên vật phẩm:Phút\nVD: Thiên Linh Đan:60", Location = new Point(12, 72), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.25f) };
+            _cboxTuSuaDo = new CheckBox { Text = "Tự sửa trang bị khi mở shop", Location = new Point(10, 106), AutoSize = true };
+            _toolTip.SetToolTip(_cboxTuSuaDo, "Khi mở bất kỳ cửa hàng NPC nào, tự gọi NpcShop:RepairAll() sửa toàn bộ trang bị đang mặc.");
+            grpVP.Controls.AddRange(new Control[] { btnMuaDo, lblMua, _cboxDungItem, btnDsTimed, lblTimedHint, _cboxTuSuaDo });
 
             tab.Controls.AddRange(new Control[] {
                 _cboxTuNhatVatPham, _numNhatRange, _rdioNhatHet, _rdioNhatHetTru, btnDsTru, _rdioNhatTheoDS, btnDsNhat,
@@ -743,15 +845,23 @@ namespace KL3DAuto.Gui
             _cboxTNFullAuto = new CheckBox { Text = "Tự chạy thương nhân", Location = new Point(8, 20), AutoSize = true };
             _cboxTNFixKetThanh = new CheckBox { Text = "Fix kẹt thành", Location = new Point(150, 14), AutoSize = true };
             _cboxTNTuNhanPhieu = new CheckBox { Text = "Tự nhận phiếu", Location = new Point(150, 34), AutoSize = true };
-            var lblChay = new Label { Text = "Chạy", Location = new Point(260, 22), AutoSize = true };
-            _numTNLuot = new NumericUpDown { Location = new Point(296, 19), Width = 42, Maximum = 99, Value = 8 };
-            var lblLuot = new Label { Text = "lượt", Location = new Point(342, 22), AutoSize = true };
+            var lblChay = new Label { Text = "Chạy", Location = new Point(258, 15), AutoSize = true };
+            _numTNLuot = new NumericUpDown { Location = new Point(292, 12), Width = 34, Minimum = 1, Maximum = 8, Value = 8 };
+            var lblLuot = new Label { Text = "lượt", Location = new Point(330, 15), AutoSize = true };
 
             var btnDi = new Button { Text = "ĐI", Location = new Point(8, 56), Size = new Size(46, 28), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
-            btnDi.Click += (s, e) => { _cboxTNFullAuto.Checked = true; PushModuleConfig(true); LogT("Thương nhân: BẮT ĐẦU chạy."); };
+            btnDi.Click += (s, e) =>
+            {
+                ExecSafeLua("if ModThuongNhan and ModThuongNhan.StartGo then ModThuongNhan.StartGo() end");
+                _cboxTNFullAuto.Checked = true;
+                EnableActiveAccountAuto();
+                PushModuleConfig(true);
+                RefreshThuongNhanGuiInfo(ActiveAccount);
+                LogT("Thương nhân: BẮT ĐẦU Chiều ĐI.");
+            };
             var btnHuong = new Button { Text = "Hướng nào?", Location = new Point(58, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
             var btnDung = new Button { Text = "Dừng", Location = new Point(144, 56), Size = new Size(56, 28), BackColor = Color.OrangeRed, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; PushModuleConfig(true); LogT("Thương nhân: DỪNG."); };
+            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; PushModuleConfig(true); RefreshThuongNhanGuiInfo(ActiveAccount); LogT("Thương nhân: DỪNG (giữ chiều hiện tại)."); };
             btnHuong.Click += (s, e) =>
             {
                 var acc = ActiveAccount;
@@ -761,8 +871,16 @@ namespace KL3DAuto.Gui
             };
             var btnVe = new Button { Text = "VỀ", Location = new Point(204, 56), Size = new Size(46, 28), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
             var btnXoa = new Button { Text = "Xóa dữ liệu", Location = new Point(254, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
-            btnVe.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.GoHome then ModThuongNhan.GoHome() end"); LogT("Thương nhân: quay VỀ thành của mình."); };
-            btnXoa.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.Reset then ModThuongNhan.Reset() end"); LogT("Thương nhân: đã xóa dữ liệu lượt chạy."); };
+            btnVe.Click += (s, e) =>
+            {
+                ExecSafeLua("if ModThuongNhan and ModThuongNhan.StartBack then ModThuongNhan.StartBack() end");
+                _cboxTNFullAuto.Checked = true;
+                EnableActiveAccountAuto();
+                PushModuleConfig(true);
+                RefreshThuongNhanGuiInfo(ActiveAccount);
+                LogT("Thương nhân: BẮT ĐẦU Chiều VỀ.");
+            };
+            btnXoa.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.Reset then ModThuongNhan.Reset() end"); RefreshThuongNhanGuiInfo(ActiveAccount); LogT("Thương nhân: đã xóa dữ liệu lượt chạy."); };
 
             _cboxTNRunOnly = new CheckBox { Text = "Chỉ chạy", Location = new Point(8, 94), AutoSize = true };
             _toolTip.SetToolTip(_cboxTNRunOnly, "Chỉ chạy qua lại giữa 2 thành, không nhận phiếu, không mua bán (GAutoFree: cboxTNRunOnly).");
@@ -777,7 +895,7 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(_rdioTNChiDinh, "Chỉ mua món đã chọn trong ô của từng thành.");
             _toolTip.SetToolTip(_cboxTNFixKetThanh, "Phát hiện kẹt nhanh hơn (2,5s) và tự bấm xác nhận khi kẹt ở cổng thành.");
             _toolTip.SetToolTip(_cboxTNTuNhanPhieu, "Chưa có ngân phiếu thì tự về thành mình nhận phiếu ở NPC thương nhân.");
-            _toolTip.SetToolTip(_numTNLuot, "Số lượt trả phiếu (0 = không giới hạn).");
+            _toolTip.SetToolTip(_numTNLuot, "Số lượt chạy liên tiếp trong đợt này (tối đa 8 lượt/ngày).");
 
             var grpMinh = new GroupBox { Text = "Thành bang của mình", Location = new Point(6, 152), Size = new Size(186, 118), BackColor = Color.FromArgb(255, 224, 178) };
             var lblIdMinh = new Label { Text = "ID bản đồ", Location = new Point(8, 18), AutoSize = true };
@@ -810,6 +928,11 @@ namespace KL3DAuto.Gui
             _cboxTNBanGoiTin = new CheckBox { Text = "Bán bằng gói tin", Checked = true, Location = new Point(8, 280), AutoSize = true };
             _toolTip.SetToolTip(_cboxTNBanGoiTin, "Bán hàng thương nhân bằng gói bán của chính game (CGShopSell, như GAutoFree) - bỏ qua bước game tự chặn ở máy khách.\nRỦI RO: server có thể nhận ra, có thể bị khóa tài khoản. Bỏ tích = bán bằng chuột phải như người chơi.\nCần Core.dll mới (tắt game, chạy Build_Auto.bat).");
             grpTN.Controls.Add(_cboxTNBanGoiTin);
+            // 10/12 (Sandy): hiển thị lượt đã chạy trong ngày (tối đa 8) và chiều ĐI/VỀ cho từng account — đặt ở CUỐI grpTN
+            _lblTNHomNay = new Label { Text = "Hôm nay: 0/8", Location = new Point(258, 35), AutoSize = true, ForeColor = Color.DarkBlue, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            _lblTNChieu = new Label { Text = "Chiều: ĐI | Đợt: 0/8", Location = new Point(138, 282), AutoSize = true, ForeColor = Color.DarkGreen, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            grpTN.Controls.Add(_lblTNHomNay);
+            grpTN.Controls.Add(_lblTNChieu);
             tab.Controls.Add(grpTN);
             return tab;
         }
@@ -861,8 +984,7 @@ namespace KL3DAuto.Gui
             };
             foreach (var kv in locked)
             {
-                kv.Key.Enabled = false;
-                _toolTip.SetToolTip(kv.Key, kv.Value);
+                Off(kv.Key, _toolTip, kv.Value);
             }
             _toolTip.SetToolTip(_cboxLinhThu, "(demo) Linh Thú (GAutoFree: vòng Dã Trư): Dã Trư ở Nha Môn (scene 112, 127,254) của Kiếm Long.\nNgoài Nha Môn: tới Thân Tình \"Người chỉ đạo Trân Thú\" (Đại Lý 256,127) bấm dòng nha môn / trân thú. Trong Nha Môn: auto đánh quanh Dã Trư, nhặt bọc.\nKhông vào được thì dừng và ghi các dòng hội thoại ra log.");
             _toolTip.SetToolTip(_cboxTanThu, "(demo) Lv28-40 (GAutoFree: chính tuyến = đánh cờ 1 mình, Ác tặc 1 mình, Ác bá 1 mình): đọc sổ Q,\nQ đánh cờ => Kỳ Cuộc, Q Ác Bá => phó bản môn phái, Q Ác Tặc => đánh ở điểm trong sổ Q, Q xong => về điểm trả.\nKhông có Q nào của 3 bước thì dừng (nhận Q tiếp theo làm tay).");
@@ -1197,10 +1319,29 @@ namespace KL3DAuto.Gui
             }
         }
 
+        private static readonly Color PendingTextColor = Color.FromArgb(195, 135, 0);
+
         private static Control Off(Control c, ToolTip tt, string why)
         {
-            c.Enabled = false;
-            tt.SetToolTip(c, why);
+            c.ForeColor = PendingTextColor;
+            var cb = c as CheckBox;
+            if (cb != null)
+            {
+                cb.AutoCheck = false;
+                cb.Checked = false;
+            }
+            else if (c is TextBox)
+            {
+                ((TextBox)c).ReadOnly = true;
+            }
+            else if (c is NumericUpDown)
+            {
+                var n = (NumericUpDown)c;
+                n.ReadOnly = true;
+                n.InterceptArrowKeys = false;
+                n.Increment = 0;
+            }
+            if (tt != null && !string.IsNullOrEmpty(why)) tt.SetToolTip(c, why);
             return c;
         }
 
@@ -1245,7 +1386,7 @@ namespace KL3DAuto.Gui
             var cbTNAlert = Off(new CheckBox { Text = "Báo động câu hỏi", Location = new Point(6, 65), AutoSize = true }, tt, CHUA + "chưa xác định khung câu hỏi xác minh của game. Auto không tự trả lời câu hỏi xác minh.");
             var cbCaptcha = Off(new CheckBox { Text = "Thoát nếu ko trả lời", Location = new Point(6, 87), AutoSize = true }, tt, CHUA + "đi kèm \"Báo động câu hỏi\".");
             var cbAlertPK = Off(new CheckBox { Text = "Báo động PK", Location = new Point(6, 109), AutoSize = true }, tt, CHUA + "game không mở API đọc người đang tấn công mình.");
-            var cbPass2 = Off(new CheckBox { Text = "Mở pass 2", Location = new Point(6, 132), AutoSize = true }, tt, CHUA + "cần lưu mật khẩu cấp 2 mã hoá như G-Login; chờ Sandy xác nhận.");
+            var cbPass2 = Off(new CheckBox { Text = "Mở pass 2", Location = new Point(6, 132), AutoSize = true }, tt, CHUA + "cần lưu mật khẩu cấp 2 mã hoá như L-Login; chờ Sandy xác nhận.");
             var txtPass2 = Off(new TextBox { Location = new Point(84, 130), Width = 57, UseSystemPasswordChar = true }, tt, CHUA + "mật khẩu cấp 2.");
             var lblTat = new Label { Text = "Tắt máy", Location = new Point(150, 134), AutoSize = true };
             _numShutdownH = new NumericUpDown { Location = new Point(196, 132), Width = 34, Maximum = 23, BackColor = Color.FromArgb(215, 232, 248) };
@@ -1313,17 +1454,24 @@ namespace KL3DAuto.Gui
             gHome.Controls.AddRange(new Control[] { _cboxBuyHpMp, _numBuyHpMin, lblMp, _numBuyMpMin, lblThanh, _cboThanhQuayVe, _cboxBuyPetFood, _cboBuyPetFood, cbBNM, cbDuY });
 
             // ---------------- Hỗ trợ tổ đội ----------------
-            var gTeam = TiGroup("Hỗ trợ tổ đội", 68, true, false);
-            const string TEAM = "Chưa làm: game có hàm Player:AgreeJoinTeam / RejectJoinTeam, DataPool:GetInviteTeamCount nhưng chưa thử với lời mời thật.";
-            var cbPTLv = Off(new CheckBox { Text = "Level >=", Location = new Point(7, 19), AutoSize = true }, tt, TEAM);
-            var nPTLv = Off(new NumericUpDown { Location = new Point(78, 19), Width = 40, Maximum = 150 }, tt, TEAM);
-            var cbTuVao = Off(new CheckBox { Text = "Đồng ý lời mời", Location = new Point(126, 19), AutoSize = true }, tt, TEAM);
-            var bAccept = Off(new Button { Text = "...", Location = new Point(225, 17), Size = new Size(24, 21) }, tt, TEAM);
-            var cbChoVao = Off(new CheckBox { Text = "Cho vào pt", Location = new Point(6, 42), AutoSize = true }, tt, TEAM);
-            var bChoVao = Off(new Button { Text = "...", Location = new Point(90, 40), Size = new Size(24, 21) }, tt, TEAM);
-            var lblCam = new Label { Text = "D. sách cấm pt", Location = new Point(126, 46), AutoSize = true };
-            var bCam = Off(new Button { Text = "...", Location = new Point(225, 42), Size = new Size(24, 21) }, tt, TEAM);
-            gTeam.Controls.AddRange(new Control[] { cbPTLv, nPTLv, cbTuVao, bAccept, cbChoVao, bChoVao, lblCam, bCam });
+            var gTeam = TiGroup("Hỗ trợ tổ đội", 92, true, false);
+            _cboxPTLv = new CheckBox { Text = "Level >=", Location = new Point(7, 19), AutoSize = true };
+            tt.SetToolTip(_cboxPTLv, "Chỉ đồng ý / nhận vào tổ đội người có cấp lớn hơn hoặc bằng mốc bên cạnh.");
+            _numPTLv = new NumericUpDown { Location = new Point(78, 17), Width = 42, Maximum = 150, Value = 1, BackColor = Color.FromArgb(215, 232, 248) };
+            _cboxPTTuVao = new CheckBox { Text = "Đồng ý lời mời", Location = new Point(126, 19), AutoSize = true };
+            tt.SetToolTip(_cboxPTTuVao, "Tự động đồng ý lời mời vào tổ đội (để trống DS = đồng ý tất cả trừ DS cấm).");
+            var bAccept = new Button { Text = "...", Location = new Point(225, 17), Size = new Size(24, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            bAccept.Click += (s, e) => EditItemListDialog("Danh sách tự động Đồng ý lời mời PT (cách nhau dấu phẩy, để trống = tất cả)", ref _ptAcceptList, "list.ptAccept");
+            _cboxPTChoVao = new CheckBox { Text = "Cho vào pt", Location = new Point(7, 42), AutoSize = true };
+            tt.SetToolTip(_cboxPTChoVao, "Khi là đội trưởng: tự duyệt đơn xin vào tổ đội (để trống DS = duyệt tất cả trừ DS cấm).");
+            var bChoVao = new Button { Text = "...", Location = new Point(90, 40), Size = new Size(24, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            bChoVao.Click += (s, e) => EditItemListDialog("Danh sách tự động Cho vào PT (cách nhau dấu phẩy, để trống = tất cả)", ref _ptAllowList, "list.ptAllow");
+            var lblCam = new Label { Text = "D. sách cấm pt", Location = new Point(126, 45), AutoSize = true };
+            var bCam = new Button { Text = "...", Location = new Point(225, 42), Size = new Size(24, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224) };
+            bCam.Click += (s, e) => EditItemListDialog("Danh sách CẤM PT (tự từ chối lời mời / đơn xin vào)", ref _ptBanList, "list.ptBan");
+            _cboxPTMoiCungMay = new CheckBox { Text = "Tự lập đội && mời các acc cùng máy", Location = new Point(7, 66), AutoSize = true };
+            tt.SetToolTip(_cboxPTMoiCungMay, "Tự tạo tổ đội (nếu chưa có) và định kỳ mời các nhân vật khác đang chạy trên cùng Auto này vào đội.");
+            gTeam.Controls.AddRange(new Control[] { _cboxPTLv, _numPTLv, _cboxPTTuVao, bAccept, _cboxPTChoVao, bChoVao, lblCam, bCam, _cboxPTMoiCungMay });
 
             // ---------------- Sau khi chết (luôn mở) ----------------
             var gDead = TiGroup("Sau khi chết", 44, false, true);
@@ -1336,7 +1484,7 @@ namespace KL3DAuto.Gui
             gDead.Controls.AddRange(new Control[] { _rdioChetTreo, _rdioChetOut, _rdioChetLenBai, _cboxThoatXacSau, _numThoatXacSec, lblXs });
 
             // ---------------- Khác (LinhNXAuto) ----------------
-            var gKhac = TiGroup("Khác (LinhNXAuto)", 112, true, true);
+            var gKhac = TiGroup("Khác (LinhNXAuto)", 142, true, true);
             var lblDir = new Label { Text = "Thư mục Kiếm Long:", Location = new Point(6, 20), AutoSize = true };
             _txtGameDir = new TextBox { Text = "", Location = new Point(6, 36), Width = 344 };
             var btnGameDir = new Button { Text = "...", Location = new Point(354, 34), Size = new Size(32, 23) };
@@ -1350,7 +1498,12 @@ namespace KL3DAuto.Gui
             _cboEncoding.SelectedIndex = 0;
             _cboEncoding.SelectedIndexChanged += (s, e) => ApplyEncoding();
             tt.SetToolTip(_cboEncoding, "Đổi nếu tên nhân vật/vật phẩm hiển thị sai dấu hoặc danh sách nhặt/hủy/bán không khớp tên trong game.");
-            gKhac.Controls.AddRange(new Control[] { lblDir, _txtGameDir, btnGameDir, btnSync, lblEnc, _cboEncoding });
+            _cboxAutoStat = new CheckBox { Text = "Tự cộng điểm tiềm năng:", Location = new Point(6, 116), AutoSize = true };
+            tt.SetToolTip(_cboxAutoStat, "Khi nhân vật có điểm tiềm năng dư (POINT_REMAIN > 0), tự động cộng hết vào thuộc tính đã chọn (Player:SendAskManualAttr).");
+            _cboAutoStat = new ComboBox { Location = new Point(164, 113), Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
+            _cboAutoStat.Items.AddRange(new object[] { "Thể lực", "Cường lực", "Nội lực", "Trí lực", "Thân pháp" });
+            _cboAutoStat.SelectedIndex = 0;
+            gKhac.Controls.AddRange(new Control[] { lblDir, _txtGameDir, btnGameDir, btnSync, lblEnc, _cboEncoding, _cboxAutoStat, _cboAutoStat });
 
             foreach (var g in _tiGroups) tab.Controls.Add(g);
             TiRelayout();
@@ -1740,7 +1893,7 @@ namespace KL3DAuto.Gui
         private Label _lblEditing;
         private Button _btnCopyCfg;
         private CheckBox _chkTuTheo;
-        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom" };
+        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom", "list.attackSkills", "list.buffSkills", "list.timedItems", "list.ptAccept", "list.ptAllow", "list.ptBan" };
 
         private static bool IsSettingControl(Control c)
         {
@@ -1889,6 +2042,12 @@ namespace KL3DAuto.Gui
                 case "list.discard": return _discardList;
                 case "list.sell": return _sellList;
                 case "list.nmBuff": return _nmBuffList;
+                case "list.attackSkills": return _attackSkillsList;
+                case "list.buffSkills": return _buffSkillsList;
+                case "list.timedItems": return _timedItemsList;
+                case "list.ptAccept": return _ptAcceptList;
+                case "list.ptAllow": return _ptAllowList;
+                case "list.ptBan": return _ptBanList;
                 default: return _nmCustomBuffList;
             }
         }
@@ -1902,6 +2061,12 @@ namespace KL3DAuto.Gui
                 case "list.discard": _discardList = v; break;
                 case "list.sell": _sellList = v; break;
                 case "list.nmBuff": _nmBuffList = v; break;
+                case "list.attackSkills": _attackSkillsList = v; break;
+                case "list.buffSkills": _buffSkillsList = v; break;
+                case "list.timedItems": _timedItemsList = v; break;
+                case "list.ptAccept": _ptAcceptList = v; break;
+                case "list.ptAllow": _ptAllowList = v; break;
+                case "list.ptBan": _ptBanList = v; break;
                 default: _nmCustomBuffList = v; break;
             }
         }
@@ -1978,6 +2143,7 @@ namespace KL3DAuto.Gui
                     SetListField(k, merged.TryGetValue(k, out v) ? v : "");
                 }
                 if (_chkTuTheo != null) _chkTuTheo.Checked = _cboxTheoSau.Checked;
+                RefreshSkillListsUi();
             }
             finally
             {
@@ -1993,8 +2159,44 @@ namespace KL3DAuto.Gui
             {
                 ApplyAccountToUi(next);
                 AppendLog("Đang chỉnh cấu hình nhân vật: " + next.CharName + " (PID=" + next.Pid + ")");
+                RefreshThuongNhanGuiInfo(next);
             }
             UpdateEditingLabel();
+        }
+
+        private void RefreshThuongNhanGuiInfo(AccountContext acc)
+        {
+            if (_lblTNHomNay == null || _lblTNChieu == null) return;
+            if (acc == null || !acc.LuaBootstrapped || acc.Mem == null)
+            {
+                _lblTNHomNay.Text = "Hôm nay: 0/8";
+                _lblTNChieu.Text = "Chiều: --";
+                _lblTNChieu.ForeColor = Color.DimGray;
+                return;
+            }
+            try
+            {
+                string r = acc.Mem.QueryLua("__KL3D_OUT = (ModThuongNhan and ModThuongNhan.GuiInfo) and ModThuongNhan.GuiInfo() or ''");
+                if (string.IsNullOrEmpty(r)) return;
+                string[] p = r.Split('|');
+                if (p.Length >= 4)
+                {
+                    bool isBack = (p[0] == "BACK");
+                    _lblTNHomNay.Text = "Hôm nay: " + p[1] + "/8";
+                    _lblTNChieu.Text = (isBack ? "Chiều: VỀ" : "Chiều: ĐI") + " | Đợt: " + p[2] + "/" + p[3];
+                    _lblTNChieu.ForeColor = isBack ? Color.DarkOrange : Color.DarkGreen;
+                }
+            }
+            catch { }
+        }
+
+        private void EnableActiveAccountAuto()
+        {
+            var acc = ActiveAccount;
+            if (acc == null || acc.IsAutoEnabled) return;
+            acc.IsAutoEnabled = true;
+            var row = FindRow(acc.Pid);
+            if (row != null && !row.Checked) row.Checked = true;
         }
 
         private ListViewItem FindRow(int pid)
@@ -2650,19 +2852,24 @@ namespace KL3DAuto.Gui
 
         private sealed class AccountRuntimeConfig
         {
-            public bool DanhQuai, BanKinh;
-            public int BanKinhVal, TrainMap, TrainX, TrainY;
+            public bool DanhQuai, BanKinh, DanhTheoTen, OnlyPet;
+            public int BanKinhVal, TamDanhVal, TrainMap, TrainX, TrainY;
+            public string TargetName = "";
             public bool TheoSau, TheoTen, TheoDoiTruong;
             public string FollowName = "";
             public int HpThresh, MpThresh, PetHpThresh;
             public bool CongSinh, HuyetTe, TuAOE;
-            public int PetCS, PetHT, XuatPet;
-            public bool NMBuff, NMChonMucTieu, NMBanThan, NMPet, NMPQuang, NMDanhSach, NMCustomList;
+            public int PetCS, PetHT, XuatPet, PetMaxLv;
+            public bool NMBuff, NMChonMucTieu, NMBanThan, NMPet, NMPQuang, NMDanhSach, NMCustomList, NMUuTienBoc, NMRevive, NMCungMay;
             public int NMPhamVi, NMBanThanPct, NMPartyPct, NMPetPct, NMPQuangSec;
             public string NMBuffList = "", NMCustomBuffList = "";
-            public bool SkillOnOff;
+            public bool DungItem, TuSuaDo, AutoStat, PTLvOn, PTTuVao, PTChoVao, PTMoiCungMay;
+            public int PTLvMin = 1, AutoStatIdx = 3;
+            public string TimedItemsList = "", PTAcceptList = "", PTAllowList = "", PTBanList = "";
+            public bool SkillOnOff, BuffHoTro;
             public bool[] FSlots = new bool[10];
             public int SkillDelay;
+            public string AttackSkills = "", BuffSkills = "";
             public int NhatRange;
             public bool TuNhat, NhatTheoDS, NhatHetTru, HuyVatPham, HuyDoDom, GiuVK, DanhSachBan, DayThungVeThanh, DayNgung;
             public int DayNgungPhut;
@@ -2694,6 +2901,10 @@ namespace KL3DAuto.Gui
                 DanhQuai = _cboxDanhQuai.Checked,
                 BanKinh = _cboxBanKinh.Checked,
                 BanKinhVal = (int)_numBanKinh.Value,
+                TamDanhVal = (int)_numTamDanh.Value,
+                DanhTheoTen = _rdioTen.Checked,
+                TargetName = _txtTargetName.Text.Trim(),
+                OnlyPet = _cboxOnlyPet.Checked,
                 TrainMap = ParseMapComboId(_cboMap.Text, acc.LastSceneId),
                 TrainX = (int)_numTrainX.Value,
                 TrainY = (int)_numTrainY.Value,
@@ -2710,6 +2921,7 @@ namespace KL3DAuto.Gui
                 PetCS = GetSelectedPetIndex(_cboPetCS),
                 PetHT = GetSelectedPetIndex(_cboPetHT),
                 XuatPet = GetSelectedPetIndex(_cboXuatPet),
+                PetMaxLv = (int)_numPetMaxLv.Value,
                 NMBuff = _cboxNMBuff.Checked,
                 NMChonMucTieu = _cboxNMChonMucTieu.Checked,
                 NMPhamVi = (int)_numNMPhamVi.Value,
@@ -2722,10 +2934,29 @@ namespace KL3DAuto.Gui
                 NMPQuangSec = (int)_numNMPQuangSec.Value,
                 NMDanhSach = _cboxNMDanhSach.Checked,
                 NMCustomList = _cboxNMCustomList.Checked,
+                NMUuTienBoc = _cboxNMUuTienBoc.Checked,
+                NMRevive = _cboxNMRevive.Checked,
+                NMCungMay = _cboxNMCungMay.Checked,
                 NMBuffList = _nmBuffList,
                 NMCustomBuffList = _nmCustomBuffList,
+                DungItem = _cboxDungItem.Checked,
+                TuSuaDo = _cboxTuSuaDo.Checked,
+                AutoStat = _cboxAutoStat.Checked,
+                AutoStatIdx = StatComboToIdx(_cboAutoStat.SelectedIndex),
+                TimedItemsList = _timedItemsList,
+                PTLvOn = _cboxPTLv.Checked,
+                PTLvMin = (int)_numPTLv.Value,
+                PTTuVao = _cboxPTTuVao.Checked,
+                PTChoVao = _cboxPTChoVao.Checked,
+                PTMoiCungMay = _cboxPTMoiCungMay.Checked,
+                PTAcceptList = _ptAcceptList,
+                PTAllowList = _ptAllowList,
+                PTBanList = _ptBanList,
                 SkillOnOff = _cboxSkillOnOff.Checked,
+                BuffHoTro = _cboxBuffHoTro.Checked,
                 SkillDelay = (int)_numSkillDelay.Value,
+                AttackSkills = _attackSkillsList,
+                BuffSkills = _buffSkillsList,
                 TuNhat = _cboxTuNhatVatPham.Checked,
                 NhatRange = (int)_numNhatRange.Value,
                 NhatTheoDS = _rdioNhatTheoDS.Checked,
@@ -2886,7 +3117,11 @@ namespace KL3DAuto.Gui
             {
                 DanhQuai = GetB(map, _cboxDanhQuai),
                 BanKinh = GetB(map, _cboxBanKinh),
-                BanKinhVal = GetI(map, _numBanKinh),
+                BanKinhVal = GetI(map, _numBanKinh, 25),
+                TamDanhVal = GetI(map, _numTamDanh, 20),
+                DanhTheoTen = GetB(map, _rdioTen),
+                TargetName = GetS(map, _txtTargetName, "").Trim(),
+                OnlyPet = GetB(map, _cboxOnlyPet),
                 TrainMap = ParseMapComboId(mapTxt, acc.LastSceneId),
                 TrainX = GetI(map, _numTrainX, 255),
                 TrainY = GetI(map, _numTrainY, 255),
@@ -2903,6 +3138,7 @@ namespace KL3DAuto.Gui
                 PetCS = GetPetIdx(map, _cboPetCS, acc),
                 PetHT = GetPetIdx(map, _cboPetHT, acc),
                 XuatPet = GetPetIdx(map, _cboXuatPet, acc),
+                PetMaxLv = GetI(map, _numPetMaxLv),
                 NMBuff = GetB(map, _cboxNMBuff),
                 NMChonMucTieu = GetB(map, _cboxNMChonMucTieu),
                 NMPhamVi = GetI(map, _numNMPhamVi, 25),
@@ -2915,10 +3151,29 @@ namespace KL3DAuto.Gui
                 NMPQuangSec = GetI(map, _numNMPQuangSec, 80),
                 NMDanhSach = GetB(map, _cboxNMDanhSach),
                 NMCustomList = GetB(map, _cboxNMCustomList),
+                NMUuTienBoc = GetB(map, _cboxNMUuTienBoc),
+                NMRevive = GetB(map, _cboxNMRevive),
+                NMCungMay = GetB(map, _cboxNMCungMay),
                 NMBuffList = GetL(map, "list.nmBuff"),
                 NMCustomBuffList = GetL(map, "list.nmCustom"),
+                DungItem = GetB(map, _cboxDungItem),
+                TuSuaDo = GetB(map, _cboxTuSuaDo),
+                AutoStat = GetB(map, _cboxAutoStat),
+                AutoStatIdx = StatComboToIdx(ComboIdx(GetS(map, _cboAutoStat), _cboAutoStat, 0)),
+                TimedItemsList = GetL(map, "list.timedItems"),
+                PTLvOn = GetB(map, _cboxPTLv),
+                PTLvMin = GetI(map, _numPTLv, 1),
+                PTTuVao = GetB(map, _cboxPTTuVao),
+                PTChoVao = GetB(map, _cboxPTChoVao),
+                PTMoiCungMay = GetB(map, _cboxPTMoiCungMay),
+                PTAcceptList = GetL(map, "list.ptAccept"),
+                PTAllowList = GetL(map, "list.ptAllow"),
+                PTBanList = GetL(map, "list.ptBan"),
                 SkillOnOff = GetB(map, _cboxSkillOnOff, true),
+                BuffHoTro = GetB(map, _cboxBuffHoTro, true),
                 SkillDelay = GetI(map, _numSkillDelay, 900),
+                AttackSkills = GetL(map, "list.attackSkills"),
+                BuffSkills = GetL(map, "list.buffSkills"),
                 TuNhat = GetB(map, _cboxTuNhatVatPham, true),
                 NhatRange = GetI(map, _numNhatRange, 30),
                 NhatTheoDS = GetB(map, _rdioNhatTheoDS),
@@ -3082,7 +3337,7 @@ namespace KL3DAuto.Gui
             if (_glogin != null)
             {
                 try { _glogin.Tick(); }
-                catch (Exception ex) { AppendLog("G-Login lỗi: " + ex.Message); }
+                catch (Exception ex) { AppendLog("L-Login lỗi: " + ex.Message); }
             }
 
             if (_shutdownAt.HasValue && DateTime.Now >= _shutdownAt.Value)
@@ -3171,6 +3426,17 @@ namespace KL3DAuto.Gui
 
         private void TickAccount(AccountContext acc, KL3DPlayerSnapshot snap, AccountRuntimeConfig cfg, int now)
         {
+            // Giữ trạng thái Ẩn cửa sổ game kể cả khi nhân vật Tạm dừng (chống game tự hiện lại khi đổi map/reset D3D) + tối ưu RAM
+            if (acc.GameHidden && acc.Mem.WindowHandle != IntPtr.Zero)
+            {
+                if (_tickCount % 8 == 0 && IsWindowVisible(acc.Mem.WindowHandle))
+                {
+                    ShowWindow(acc.Mem.WindowHandle, 7);
+                    ShowWindow(acc.Mem.WindowHandle, 0);
+                }
+                if (_tickCount % 160 == 17) TrimGameMemory(acc);
+            }
+
             string modeText = cfg.TNFullAuto ? "T.Nhân"
                 : (cfg.TrongTrot || cfg.KhoangDuoc || cfg.KhaiKhoang || cfg.HaiDuoc) ? "K.N.Sống"
                 : (cfg.AcTac || cfg.AcBa) ? "AT/AB"
@@ -3293,13 +3559,13 @@ namespace KL3DAuto.Gui
                     AppendLog("[" + acc.CharName + "] Tự hồi phục: " + used);
             }
 
-            // 2. Tự xuất / thu Pet
+            // 2. Tự xuất / thu Pet (kèm tự thu Pet khi đạt cấp >= PetMaxLv)
             if (_tickCount % 10 == 0)
             {
-                if (cfg.XuatPet >= 0)
+                if (cfg.XuatPet >= 0 || cfg.PetMaxLv > 0)
                 {
-                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.EnsurePet then pcall(KL3DUI.EnsurePet, {0}) end", cfg.XuatPet));
-                    acc.PetWasOut = true;
+                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.EnsurePet then pcall(KL3DUI.EnsurePet, {0}, {1}) end", cfg.XuatPet, cfg.PetMaxLv));
+                    if (cfg.XuatPet >= 0) acc.PetWasOut = true;
                 }
                 else if (acc.PetWasOut)
                 {
@@ -3316,15 +3582,47 @@ namespace KL3DAuto.Gui
                     B(cfg.CongSinh), cfg.PetCS, B(cfg.HuyetTe), cfg.PetHT, B(cfg.TuAOE), cfg.XuatPet, cfg.HpThresh, cfg.MpThresh, now));
             }
 
-            // 4. Buff Nga My
+            // 4. Buff Nga My (kèm Tự hồi sinh đồng đội & Ưu tiên acc cùng máy)
             if (cfg.NMBuff && (_tickCount % 4 == 0))
             {
+                string customCsv = cfg.NMCustomBuffList;
+                bool customOn = cfg.NMCustomList;
+                if (cfg.NMCungMay)
+                {
+                    string samePc = GetSamePcOtherNames(acc);
+                    if (!string.IsNullOrEmpty(samePc))
+                    {
+                        customOn = true;
+                        customCsv = string.IsNullOrEmpty(customCsv) ? samePc : (customCsv + "," + samePc);
+                    }
+                }
                 acc.Mem.ExecuteLua(string.Format(
-                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}) end",
+                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}) end",
                     B(cfg.NMChonMucTieu), cfg.NMPhamVi, B(cfg.NMBanThan), cfg.NMBanThanPct, cfg.NMPartyPct,
                     B(cfg.NMPet), cfg.NMPetPct, B(cfg.NMPQuang), cfg.NMPQuangSec, now,
-                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(cfg.NMCustomList), LuaStr(cfg.NMCustomBuffList)));
+                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(customOn), LuaStr(customCsv), B(cfg.NMUuTienBoc), B(cfg.NMRevive)));
             }
+
+            // 4b. Hỗ trợ tổ đội (Tự đồng ý lời mời, tự duyệt xin vào PT, tự lập đội & mời acc cùng máy)
+            if ((cfg.PTTuVao || cfg.PTChoVao || cfg.PTMoiCungMay) && (_tickCount % 12 == 5))
+            {
+                string samePc = cfg.PTMoiCungMay ? GetSamePcOtherNames(acc) : "";
+                acc.Mem.ExecuteLua(string.Format(
+                    "if KL3DUI and KL3DUI.RunTeamHelper then pcall(KL3DUI.RunTeamHelper, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}) end",
+                    B(cfg.PTLvOn), cfg.PTLvMin, B(cfg.PTTuVao), LuaStr(cfg.PTAcceptList),
+                    B(cfg.PTChoVao), LuaStr(cfg.PTAllowList), LuaStr(cfg.PTBanList),
+                    B(cfg.PTMoiCungMay), LuaStr(samePc), now));
+            }
+
+            // 4c. Dùng vật phẩm theo thời gian (tab Vật phẩm)
+            if (cfg.DungItem && !acc.IsDead && !cfg.TNFullAuto && (_tickCount % 15 == 9))
+                RunTimedItems(acc, cfg, now);
+
+            // 4d. Tự sửa trang bị khi mở shop NPC & Tự cộng điểm tiềm năng
+            if (cfg.TuSuaDo && !acc.IsDead && (_tickCount % 12 == 7))
+                acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.AutoRepairAll then pcall(KL3DUI.AutoRepairAll, {0}) end", now));
+            if (cfg.AutoStat && !acc.IsDead && (_tickCount % 30 == 11))
+                acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.AutoAddStats then pcall(KL3DUI.AutoAddStats, {0}, {1}) end", cfg.AutoStatIdx, now));
 
             // 5. Nhặt bọc + lọc
             if (acc.LootFilterPending && (_tickCount % 6 == 3))
@@ -3410,6 +3708,8 @@ namespace KL3DAuto.Gui
                     else if (st != null && st.StartsWith("SEH_ERR:")) AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH trong Lua Step: " + st.Substring(8));
                     if (!string.IsNullOrEmpty(st)) acc.ModuleStatus = st;
                     if (st != null && st.StartsWith("QB_DUNG")) StopQBang(acc, st);
+                    if (st != null && st.StartsWith("TN_XONG")) StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", st);
+                    if (_tickCount % 15 == 0 && acc == ActiveAccount) RefreshThuongNhanGuiInfo(acc);
                     if (st != null && st.StartsWith("TA_DUNG")) StopQuestBox(acc, _cboxTrungAc, "ModTrungAc", "Trừng Ác", st);
                     if (st != null && st.StartsWith("SM_DUNG")) StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", st);
                     if (st != null && st.StartsWith("KC_DUNG")) StopQuestBox(acc, _cboxKyCuoc, "ModKyCuoc", "Kỳ Cuộc", st);
@@ -3432,36 +3732,43 @@ namespace KL3DAuto.Gui
                             if (line.Length > 0) AppendLog("[" + acc.CharName + "] " + line);
                 }
                 int qbTicksPerCast = Math.Max(1, cfg.SkillDelay / Math.Max(1, _timer.Interval));
-                if ((cfg.QBang || cfg.XayDung) && cfg.SkillOnOff && acc.AutoTrainOn && (_tickCount % qbTicksPerCast == 0))
-                {
-                    int slot = GetNextCheckedFSlot(acc, cfg);
-                    if (slot > 0)
-                        acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSlot then pcall(KL3DUI.CastSlot, {0}) end", slot));
-                }
+                if (cfg.SkillOnOff && acc.AutoTrainOn && (_tickCount % qbTicksPerCast == 0))
+                    CastNextAttackSkill(acc, cfg, now);
                 acc.FightWasOn = true;
             }
             else if (cfg.DanhQuai && !fightPaused)
             {
                 if (_tickCount % 5 == 2)
                 {
+                    string wantMob = cfg.DanhTheoTen ? cfg.TargetName : "";
                     string fs = acc.Mem.QueryLua(string.Format(
-                        "if KL3DUI and KL3DUI.FightStep then pcall(KL3DUI.FightStep, {0}, {1}, {2}, {3}, {4}, {5}) end",
-                        B(cfg.BanKinh), cfg.BanKinhVal, cfg.TrainMap, cfg.TrainX, cfg.TrainY, now));
+                        "if KL3DUI and KL3DUI.FightStep then pcall(KL3DUI.FightStep, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}) end",
+                        B(cfg.BanKinh), cfg.BanKinhVal, cfg.TrainMap, cfg.TrainX, cfg.TrainY, now,
+                        LuaStr(wantMob), cfg.TamDanhVal, B(cfg.OnlyPet)));
                     acc.AutoTrainOn = fs == "TRAIN";
                     acc.FightWasOn = true;
                 }
                 int ticksPerCast = Math.Max(1, cfg.SkillDelay / Math.Max(1, _timer.Interval));
-                if (cfg.SkillOnOff && acc.AutoTrainOn && (_tickCount % ticksPerCast == 0))
-                {
-                    int slot = GetNextCheckedFSlot(acc, cfg);
-                    if (slot > 0)
-                        acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSlot then pcall(KL3DUI.CastSlot, {0}) end", slot));
-                }
+                if (!cfg.OnlyPet && cfg.SkillOnOff && acc.AutoTrainOn && (_tickCount % ticksPerCast == 0))
+                    CastNextAttackSkill(acc, cfg, now);
             }
             else
             {
                 StopFightIfNeeded(acc);
             }
+
+            // 10b. Tự động nạp danh sách kỹ năng 1 lần sau khi gắn vào game (nếu nhân vật chưa có danh sách lưu)
+            if (acc.UiHelperBootstrapped && !acc.SkillsAutoLoaded && !string.IsNullOrEmpty(acc.CharName) && !acc.CharName.StartsWith("("))
+            {
+                acc.SkillsAutoLoaded = true;
+                string curAtk;
+                if (!acc.Settings.TryGetValue("list.attackSkills", out curAtk) || string.IsNullOrEmpty(curAtk))
+                    LoadSkillsFromGame(acc, false);
+            }
+
+            // 10c. Buff hỗ trợ định kỳ (kiểu GAuto: tách riêng khỏi vòng đánh quái, dùng chu kỳ giây thật)
+            if (cfg.BuffHoTro && !acc.IsDead && !cfg.TNFullAuto && acc.UiHelperBootstrapped && (_tickCount % 6 == 3))
+                RunPeriodicBuffs(acc, cfg, now);
 
             // 11. Theo sau
             if (cfg.TheoSau && (_tickCount % 10 == 0))
@@ -3700,6 +4007,403 @@ namespace KL3DAuto.Gui
                 }
             }
             return 0;
+        }
+
+        private static string SkillSourceLabel(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return "";
+            if (key.StartsWith("F:")) return "Phím F" + key.Substring(2);
+            if (key.StartsWith("S:")) return "Skill #" + key.Substring(2);
+            return key;
+        }
+
+        private static List<SkillEntry> DefaultFSlotEntries(bool[] fslots)
+        {
+            var list = new List<SkillEntry>();
+            for (int i = 0; i < 10; i++)
+            {
+                bool on = (fslots != null && fslots.Length == 10) ? fslots[i] : (i < 5);
+                list.Add(new SkillEntry { Enabled = on, Key = "F:" + (i + 1), DelaySec = 0, Name = "Phím F" + (i + 1) });
+            }
+            return list;
+        }
+
+        private static List<SkillEntry> ParseSkillEntries(string raw)
+        {
+            var list = new List<SkillEntry>();
+            if (string.IsNullOrEmpty(raw)) return list;
+            string[] items = raw.Split('|');
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (string.IsNullOrEmpty(items[i])) continue;
+                string[] p = items[i].Split('~');
+                if (p.Length < 4) continue;
+                int d = 0;
+                int.TryParse(p[2], out d);
+                if (d < 0) d = 0;
+                list.Add(new SkillEntry { Enabled = p[0] == "1", Key = p[1], DelaySec = d, Name = p[3] });
+            }
+            return list;
+        }
+
+        private static string SerializeSkillEntries(List<SkillEntry> list)
+        {
+            if (list == null || list.Count == 0) return "";
+            var sb = new StringBuilder();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var e = list[i];
+                if (string.IsNullOrEmpty(e.Key)) continue;
+                if (sb.Length > 0) sb.Append('|');
+                string nm = (e.Name ?? "").Replace("|", " ").Replace("~", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+                sb.Append(e.Enabled ? "1" : "0").Append('~').Append(e.Key).Append('~').Append(e.DelaySec).Append('~').Append(nm);
+            }
+            return sb.ToString();
+        }
+
+        private sealed class SkillPickItem
+        {
+            public string Key;
+            public string Name;
+            public override string ToString() { return Name + " (" + SkillSourceLabel(Key) + ")"; }
+        }
+
+        private void RefreshSkillListsUi()
+        {
+            if (_lvAttackSkills == null || _lvBuffSkills == null) return;
+            _suppressSkillUi = true;
+            try
+            {
+                var atk = ParseSkillEntries(_attackSkillsList);
+                if (atk.Count == 0)
+                {
+                    var f = new bool[10];
+                    for (int i = 0; i < 10; i++) f[i] = _cboxFSlots[i] != null && _cboxFSlots[i].Checked;
+                    atk = DefaultFSlotEntries(f);
+                }
+                _lvAttackSkills.BeginUpdate();
+                _lvAttackSkills.Items.Clear();
+                for (int i = 0; i < atk.Count; i++)
+                {
+                    var e = atk[i];
+                    var it = new ListViewItem(e.Name) { Checked = e.Enabled, Tag = e };
+                    it.SubItems.Add(e.DelaySec.ToString());
+                    it.SubItems.Add(SkillSourceLabel(e.Key));
+                    _lvAttackSkills.Items.Add(it);
+                }
+                _lvAttackSkills.EndUpdate();
+
+                if (_cboBuffPick != null)
+                {
+                    string prevKey = (_cboBuffPick.SelectedItem is SkillPickItem) ? ((SkillPickItem)_cboBuffPick.SelectedItem).Key : null;
+                    _cboBuffPick.Items.Clear();
+                    int selIdx = -1;
+                    for (int i = 0; i < atk.Count; i++)
+                    {
+                        var pk = new SkillPickItem { Key = atk[i].Key, Name = atk[i].Name };
+                        int idx = _cboBuffPick.Items.Add(pk);
+                        if (prevKey != null && pk.Key == prevKey) selIdx = idx;
+                    }
+                    if (_cboBuffPick.Items.Count > 0) _cboBuffPick.SelectedIndex = selIdx >= 0 ? selIdx : 0;
+                }
+
+                var buffs = ParseSkillEntries(_buffSkillsList);
+                _lvBuffSkills.BeginUpdate();
+                _lvBuffSkills.Items.Clear();
+                for (int i = 0; i < buffs.Count; i++)
+                {
+                    var e = buffs[i];
+                    var it = new ListViewItem(e.Name) { Checked = e.Enabled, Tag = e };
+                    it.SubItems.Add(e.DelaySec.ToString());
+                    it.SubItems.Add(SkillSourceLabel(e.Key));
+                    _lvBuffSkills.Items.Add(it);
+                }
+                _lvBuffSkills.EndUpdate();
+            }
+            finally
+            {
+                _suppressSkillUi = false;
+            }
+        }
+
+        private void SaveAttackSkillsFromUi()
+        {
+            if (_lvAttackSkills == null || _lvAttackSkills.Items == null || _accounts == null) return;
+            var list = new List<SkillEntry>();
+            for (int i = 0; i < _lvAttackSkills.Items.Count; i++)
+            {
+                var it = _lvAttackSkills.Items[i];
+                if (it == null) continue;
+                var e = it.Tag as SkillEntry;
+                if (e == null) continue;
+                e.Enabled = it.Checked;
+                list.Add(e);
+            }
+            _attackSkillsList = SerializeSkillEntries(list);
+            WriteListToTargets("list.attackSkills");
+        }
+
+        private void SaveBuffSkillsFromUi()
+        {
+            if (_lvBuffSkills == null || _lvBuffSkills.Items == null || _accounts == null) return;
+            var list = new List<SkillEntry>();
+            for (int i = 0; i < _lvBuffSkills.Items.Count; i++)
+            {
+                var it = _lvBuffSkills.Items[i];
+                if (it == null) continue;
+                var e = it.Tag as SkillEntry;
+                if (e == null) continue;
+                e.Enabled = it.Checked;
+                list.Add(e);
+            }
+            _buffSkillsList = SerializeSkillEntries(list);
+            WriteListToTargets("list.buffSkills");
+        }
+
+        private void MoveAttackSkill(int delta)
+        {
+            if (_lvAttackSkills == null || _lvAttackSkills.SelectedItems.Count == 0) return;
+            int idx = _lvAttackSkills.SelectedItems[0].Index;
+            int next = idx + delta;
+            if (next < 0 || next >= _lvAttackSkills.Items.Count) return;
+            _suppressSkillUi = true;
+            try
+            {
+                var item = _lvAttackSkills.Items[idx];
+                _lvAttackSkills.Items.RemoveAt(idx);
+                _lvAttackSkills.Items.Insert(next, item);
+                item.Selected = true;
+                item.Focused = true;
+                item.EnsureVisible();
+            }
+            finally { _suppressSkillUi = false; }
+            SaveAttackSkillsFromUi();
+        }
+
+        private void ApplySelectedSkillDelay()
+        {
+            if (_lvAttackSkills == null || _lvAttackSkills.SelectedItems.Count == 0 || _numSkillItemDelay == null) return;
+            var it = _lvAttackSkills.SelectedItems[0];
+            var e = it.Tag as SkillEntry;
+            if (e == null) return;
+            e.DelaySec = (int)_numSkillItemDelay.Value;
+            it.SubItems[1].Text = e.DelaySec.ToString();
+            SaveAttackSkillsFromUi();
+        }
+
+        private void AddBuffSkillFromUi()
+        {
+            if (_cboBuffPick == null || _numBuffSec == null || _lvBuffSkills == null) return;
+            var pk = _cboBuffPick.SelectedItem as SkillPickItem;
+            if (pk == null) return;
+            int sec = (int)_numBuffSec.Value;
+            var list = ParseSkillEntries(_buffSkillsList);
+            bool found = false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Key == pk.Key)
+                {
+                    list[i].DelaySec = sec;
+                    list[i].Enabled = true;
+                    list[i].Name = pk.Name;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) list.Add(new SkillEntry { Enabled = true, Key = pk.Key, DelaySec = sec, Name = pk.Name });
+            _buffSkillsList = SerializeSkillEntries(list);
+            WriteListToTargets("list.buffSkills");
+            RefreshSkillListsUi();
+        }
+
+        private void DeleteSelectedBuffSkill()
+        {
+            if (_lvBuffSkills == null || _lvBuffSkills.SelectedItems.Count == 0) return;
+            var e = _lvBuffSkills.SelectedItems[0].Tag as SkillEntry;
+            if (e == null) return;
+            var list = ParseSkillEntries(_buffSkillsList);
+            list.RemoveAll(x => x.Key == e.Key);
+            _buffSkillsList = SerializeSkillEntries(list);
+            WriteListToTargets("list.buffSkills");
+            RefreshSkillListsUi();
+        }
+
+        private void LoadSkillsFromGame(AccountContext acc, bool verbose)
+        {
+            if (acc == null || acc.Mem == null || !acc.Mem.IsCoreInjected() || !EnsureUiHelpersLoaded(acc))
+            {
+                if (verbose) AppendLog("Nạp kỹ năng: chưa gắn vào game.");
+                return;
+            }
+            string raw = acc.Mem.QueryLua("if KL3DUI and KL3DUI.ListSkills then KL3DUI.ListSkills() end");
+            if (string.IsNullOrEmpty(raw))
+            {
+                if (verbose) AppendLog("[" + acc.CharName + "] Nạp kỹ năng: chưa đọc được kỹ năng nào từ game.");
+                return;
+            }
+            string existingRaw;
+            acc.Settings.TryGetValue("list.attackSkills", out existingRaw);
+            var existing = ParseSkillEntries(existingRaw);
+            var oldByKey = new Dictionary<string, SkillEntry>();
+            for (int i = 0; i < existing.Count; i++) oldByKey[existing[i].Key] = existing[i];
+
+            var merged = new List<SkillEntry>();
+            var added = new HashSet<string>();
+            // 1. Giữ nguyên thứ tự các chiêu cũ người dùng đã sắp xếp
+            for (int i = 0; i < existing.Count; i++)
+            {
+                merged.Add(existing[i]);
+                added.Add(existing[i].Key);
+            }
+            // 2. Thêm các kỹ năng đã học đọc từ game (chưa có trong danh sách thì thêm vào, mặc định bỏ tích để không đánh nhầm buff)
+            int gameCount = 0;
+            string[] parts = raw.Split('|');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string[] kv = parts[i].Split('~');
+                if (kv.Length < 2) continue;
+                string key = "S:" + kv[0];
+                string nm = kv[1].Trim();
+                if (nm == "") continue;
+                gameCount++;
+                SkillEntry prev;
+                if (oldByKey.TryGetValue(key, out prev))
+                {
+                    prev.Name = nm;
+                }
+                else if (!added.Contains(key))
+                {
+                    merged.Add(new SkillEntry { Enabled = false, Key = key, DelaySec = 0, Name = nm });
+                    added.Add(key);
+                }
+            }
+            // 3. Luôn đảm bảo có đủ phím F1..F10 ở cuối để tương thích người dùng quen xếp phím
+            for (int f = 1; f <= 10; f++)
+            {
+                string fkey = "F:" + f;
+                if (!added.Contains(fkey))
+                {
+                    bool defOn = (existing.Count == 0 && f <= 5);
+                    merged.Add(new SkillEntry { Enabled = defOn, Key = fkey, DelaySec = 0, Name = "Phím F" + f });
+                    added.Add(fkey);
+                }
+            }
+            string ser = SerializeSkillEntries(merged);
+            acc.Settings["list.attackSkills"] = ser;
+            _settingsDirty = true;
+            if (acc == ActiveAccount)
+            {
+                _attackSkillsList = ser;
+                RefreshSkillListsUi();
+            }
+            if (verbose) AppendLog(string.Format("[{0}] Đã nạp {1} kỹ năng từ game (kèm F1..F10).", acc.CharName, gameCount));
+        }
+
+        private void CastNextAttackSkill(AccountContext acc, AccountRuntimeConfig cfg, int nowMs)
+        {
+            var list = ParseSkillEntries(cfg.AttackSkills);
+            if (list.Count == 0)
+            {
+                int slot = GetNextCheckedFSlot(acc, cfg);
+                if (slot > 0)
+                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSlot then pcall(KL3DUI.CastSlot, {0}) end", slot));
+                return;
+            }
+            // 1. Ưu tiên cao nhất: các chiêu có Delay > 0 đã hết hồi chiêu (duyệt từ trên xuống)
+            var zeroDelay = new List<SkillEntry>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var e = list[i];
+                if (!e.Enabled || string.IsNullOrEmpty(e.Key)) continue;
+                if (e.Key == "F:1" && _mUseF1Skill != null && !_mUseF1Skill.Checked) continue;
+                if (e.DelaySec > 0)
+                {
+                    int lastAt;
+                    bool hasLast = acc.SkillLastCast.TryGetValue(e.Key, out lastAt);
+                    if (!hasLast || unchecked(nowMs - lastAt) >= e.DelaySec * 1000)
+                    {
+                        acc.SkillLastCast[e.Key] = nowMs;
+                        acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(e.Key)));
+                        return;
+                    }
+                }
+                else
+                {
+                    zeroDelay.Add(e);
+                }
+            }
+            // 2. Nếu không có chiêu ưu tiên nào sẵn sàng -> xoay vòng các chiêu Delay = 0s
+            if (zeroDelay.Count > 0)
+            {
+                int idx = acc.SkillCursor % zeroDelay.Count;
+                acc.SkillCursor = (idx + 1) % zeroDelay.Count;
+                var pick = zeroDelay[idx];
+                acc.SkillLastCast[pick.Key] = nowMs;
+                acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(pick.Key)));
+            }
+        }
+
+        private void RunPeriodicBuffs(AccountContext acc, AccountRuntimeConfig cfg, int nowMs)
+        {
+            if (string.IsNullOrEmpty(cfg.BuffSkills)) return;
+            // Mỗi lần buff cách nhau tối thiểu 2.5s để không ngắt vận công buff trước
+            if (acc.LastBuffTick != 0 && unchecked(nowMs - acc.LastBuffTick) < 2500) return;
+            var list = ParseSkillEntries(cfg.BuffSkills);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var e = list[i];
+                if (!e.Enabled || string.IsNullOrEmpty(e.Key)) continue;
+                int periodMs = Math.Max(5, e.DelaySec) * 1000;
+                int lastAt;
+                bool hasLast = acc.BuffLastCast.TryGetValue(e.Key, out lastAt);
+                if (!hasLast || unchecked(nowMs - lastAt) >= periodMs)
+                {
+                    acc.BuffLastCast[e.Key] = nowMs;
+                    acc.LastBuffTick = nowMs;
+                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastBuffKey then pcall(KL3DUI.CastBuffKey, {0}) end", LuaStr(e.Key)));
+                    return;
+                }
+            }
+        }
+
+        private string GetSamePcOtherNames(AccountContext self)
+        {
+            if (_accounts == null) return "";
+            var names = new List<string>();
+            for (int i = 0; i < _accounts.Count; i++)
+            {
+                var a = _accounts[i];
+                if (a == null || a == self) continue;
+                if (string.IsNullOrEmpty(a.CharName) || a.CharName.StartsWith("(")) continue;
+                if (!names.Contains(a.CharName)) names.Add(a.CharName);
+            }
+            return string.Join(",", names.ToArray());
+        }
+
+        private void RunTimedItems(AccountContext acc, AccountRuntimeConfig cfg, int nowMs)
+        {
+            if (string.IsNullOrEmpty(cfg.TimedItemsList)) return;
+            string[] parts = cfg.TimedItemsList.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string tok = parts[i].Trim();
+                if (tok == "") continue;
+                int colon = tok.LastIndexOf(':');
+                string itemName = colon > 0 ? tok.Substring(0, colon).Trim() : tok;
+                int mins = 30;
+                if (colon > 0) int.TryParse(tok.Substring(colon + 1).Trim(), out mins);
+                if (mins < 1) mins = 1;
+                if (itemName == "") continue;
+                int lastAt;
+                bool hasLast = acc.TimedItemLastUse.TryGetValue(itemName, out lastAt);
+                if (!hasLast || unchecked(nowMs - lastAt) >= mins * 60000)
+                {
+                    acc.TimedItemLastUse[itemName] = nowMs;
+                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.UseItemByName then KL3DUI.UseItemByName({0}) end", LuaStr(itemName)));
+                    if (r == "OK") AppendLog(string.Format("[{0}] Đã tự dùng vật phẩm: {1} (chu kỳ {2} phút).", acc.CharName, itemName, mins));
+                    return;
+                }
+            }
         }
 
         private void DeployLuaConfig(bool showPopup)
@@ -4016,12 +4720,40 @@ namespace KL3DAuto.Gui
         }
 
         /// <summary>Ẩn / hiện cửa sổ game của một nhân vật (hide = null: đảo trạng thái).</summary>
+        private static int StatComboToIdx(int comboIdx)
+        {
+            // ComboBox: 0=Thể lực(3), 1=Cường lực(1), 2=Nội lực(2), 3=Trí lực(4), 4=Thân pháp(5)
+            switch (comboIdx) { case 1: return 1; case 2: return 2; case 3: return 4; case 4: return 5; default: return 3; }
+        }
+
+        private static void TrimGameMemory(AccountContext acc)
+        {
+            if (acc == null || acc.Pid <= 0) return;
+            try
+            {
+                using (var p = Process.GetProcessById(acc.Pid))
+                    SetProcessWorkingSetSize(p.Handle, -1, -1);
+            }
+            catch { }
+        }
+
         private void ToggleGameWindow(AccountContext acc, bool? hide)
         {
             if (acc == null || acc.Mem.WindowHandle == IntPtr.Zero) return;
             acc.GameHidden = hide.HasValue ? hide.Value : !acc.GameHidden;
-            ShowWindow(acc.Mem.WindowHandle, acc.GameHidden ? 0 : 5);
-            if (!acc.GameHidden) SetForegroundWindow(acc.Mem.WindowHandle);
+            if (acc.GameHidden)
+            {
+                // Giống iAuto (Class534): thu nhỏ trước (SW_SHOWMINNOACTIVE=7) để Direct3D giảm tải GPU/CPU, rồi mới ẩn (SW_HIDE=0) + nén RAM.
+                ShowWindow(acc.Mem.WindowHandle, 7);
+                ShowWindow(acc.Mem.WindowHandle, 0);
+                TrimGameMemory(acc);
+            }
+            else
+            {
+                ShowWindow(acc.Mem.WindowHandle, 5);
+                ShowWindow(acc.Mem.WindowHandle, 9);
+                SetForegroundWindow(acc.Mem.WindowHandle);
+            }
         }
 
         /// <summary>Phím tắt Ctrl+PageDown: ẩn / hiện game của các dòng đang chọn (không chọn dòng nào = mọi game).

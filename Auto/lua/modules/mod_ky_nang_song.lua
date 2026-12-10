@@ -308,10 +308,12 @@ local function Dismount(nowMs)
 end
 
 -- Đã học kỹ năng sống chưa (EnumAction 'life', GetDefineID: 7 = Khai khoáng, 8 = Hái dược).
+-- Trả về nil nếu game chưa nạp xong danh sách kỹ năng sống (na <= 0 ngay sau khi chuyển map).
 local function HasLifeSkill(defineId)
-    local has = false
+    local has, count = false, 0
     pcall(function()
         local na = GetActionNum("life") or 0
+        count = na
         local k = 0
         while k < na do
             local a = EnumAction(k, "life")
@@ -319,6 +321,7 @@ local function HasLifeSkill(defineId)
             k = k + 1
         end
     end)
+    if count <= 0 then return nil end
     return has
 end
 
@@ -668,14 +671,16 @@ local function StepKhoangDuoc(nowMs)
 
     -- Chỉ tài khoản đã học mới đào (EnumAction 'life': 7 Khai khoáng, 8 Hái dược).
     if Every("kd_skill", nowMs, 30000) or ModKyNangSong._hasMine == nil then
-        ModKyNangSong._hasMine = HasLifeSkill(7)
-        ModKyNangSong._hasHerb = HasLifeSkill(8)
+        local hm = HasLifeSkill(7)
+        local hh = HasLifeSkill(8)
+        if hm ~= nil then ModKyNangSong._hasMine = hm end
+        if hh ~= nil then ModKyNangSong._hasHerb = hh end
     end
-    if wantMine and not ModKyNangSong._hasMine then
+    if wantMine and ModKyNangSong._hasMine == false then
         wantMine = false
         if Every("kd_warn_mine", nowMs, 300000) then GAutoAdapter.Log("Khai khoang: nhan vat chua hoc Khai khoang, bo qua mo.") end
     end
-    if wantHerb and not ModKyNangSong._hasHerb then
+    if wantHerb and ModKyNangSong._hasHerb == false then
         wantHerb = false
         if Every("kd_warn_herb", nowMs, 300000) then GAutoAdapter.Log("Hai duoc: nhan vat chua hoc Hai duoc, bo qua duoc.") end
     end

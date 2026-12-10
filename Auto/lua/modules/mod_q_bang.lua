@@ -975,12 +975,15 @@ local function BuildMobSkipSet()
     return skip
 end
 
--- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình và PB_SKIP_NAMES.
+-- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES và NPC "đệ tử".
 local function FindNearestMob(x, y, r)
     local skip = BuildMobSkipSet()
+    local detuKey = U().GL(U().ToGame("đệ tử"))
     local best, bd = nil, (tonumber(r) or 15) + 0.001
     for _, n in ipairs(ListNpcs()) do
-        if not skip[n.name] then
+        local lowN = U().GL(n.name)
+        local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
+        if not skip[n.name] and not isDetu then
             local d = U().Dist(x, y, n.x, n.y)
             if d < bd then bd = d best = n end
         end
@@ -993,9 +996,10 @@ local function Fight(aim, nowMs)
     local sc = (aim.scene and aim.scene >= 0) and aim.scene or U().GetScene()
     -- 06/12 Sandy "tới nơi chưa tự xuống ngựa để đánh quái": vào bán kính mà đang cưỡi => tắt auto đánh, xuống ngựa.
     -- Chỉ dừng chờ khi Ride(false) trả "CASTING"; nếu trả "READY" (hết chờ / không gỡ được) thì vẫn đánh tiếp, không kẹt.
+    local bk = tonumber(aim.rad) or tonumber(C.BanKinh) or 15
     do
         local px, py = U().GetPos()
-        local inside = U().GetScene() == sc and U().Dist(px, py, aim.x, aim.y) <= (tonumber(C.BanKinh) or 15)
+        local inside = U().GetScene() == sc and U().Dist(px, py, aim.x, aim.y) <= bk
         if inside and U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
             KL3DUI.SetAutoTrain(false)
             local r = GAutoAdapter.Ride(false, nowMs)
@@ -1009,7 +1013,6 @@ local function Fight(aim, nowMs)
         end
     end
     __KL3D_OUT = nil
-    local bk = tonumber(C.BanKinh) or 15
     pcall(U().FightStep, true, bk, sc, aim.x, aim.y, nowMs)
     local out = tostring(__KL3D_OUT or "")
     if out == "TRAIN" and U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
@@ -1023,7 +1026,7 @@ local function Fight(aim, nowMs)
             st.fightAt = nowMs
             local px, py = U().GetPos()
             local npc = FindNearestMob(px, py, bk) or FindNearestMob(aim.x, aim.y, bk)
-            if not npc then npc = U().NpcFind("", aim.x, aim.y, 6) end
+            -- KHÔNG fallback NpcFind("", ...) vì NpcFind không lọc pet (log 10/12 Tháp Lâm: nhắm đánh nhầm pet Xí Nga Biến Dị!)
             if npc and Player and Player.TalkToNpc then
                 pcall(function() Player:TalkToNpc(npc.sid) end)
                 out = out .. "_" .. tostring(npc.name or "")
@@ -1552,22 +1555,25 @@ ModQBang.INST_CACHE = ModQBang.INST_CACHE or {}
 ModQBang.INST_NAME_KEYS = { "công địa", "công trường" }
 local function InInstance(scene)
     if scene < 0 or scene == 0 or scene == 1 or scene == 2 or InCity(scene) or InBank(scene) then return false end
-    local nm = (U().SceneName and U().SceneName()) or ""
+    local cur = U().GetScene()
+    local isCur = (scene == cur)
+    local nm = isCur and ((U().SceneName and U().SceneName()) or "") or ""
     local key = tostring(scene) .. "|" .. nm
     local c = ModQBang.INST_CACHE[key]
     if c == nil then
         local low = U().GL(nm)
-        if low ~= "" and HasAny(low, ModQBang.INST_NAME_KEYS) then
+        if isCur and low ~= "" and HasAny(low, ModQBang.INST_NAME_KEYS) then
             c = true
         else
             -- tên tĩnh của ID (bảng scene của game) khác tên map đang hiện => ID là ô phó bản dùng lại
+            -- CHỈ so tên khi scene == map đang đứng (U().SceneName() luôn trả tên map đang đứng, không phải scene truyền vào!)
             local byId = ""
-            if type(GetCurrentSceneNameById) == "function" then
+            if isCur and type(GetCurrentSceneNameById) == "function" then
                 pcall(function() byId = tostring(GetCurrentSceneNameById(scene) or "") end)
             end
             -- bỏ số cuối ("Nhạn môn 1" / "Nhạn môn 4" là cùng loại thành bang, không phải phó bản)
             local function Base(s) return (string.gsub(U().GL(s), "[%s%d]+$", "")) end
-            if low ~= "" and byId ~= "" and Base(byId) ~= Base(nm) then
+            if isCur and low ~= "" and byId ~= "" and Base(byId) ~= Base(nm) then
                 c = true
                 Log("Q bang: scene " .. scene .. " => phó bản, tên đang hiện / tên theo ID: ", nm .. " / " .. byId)
             else
@@ -1597,6 +1603,7 @@ ModQBang.PB_POINT.ThuongNghiep = { rad = 15, pts = { { x = 27, y = 27 } } }
 ModQBang.PB_POINT.CongTrinh = { rad = 15, pts = { { x = 34, y = 24 }, { x = 30, y = 27 } } }
 ModQBang.PB_POINT.KyThuat = { rad = 15, pts = { { x = 31, y = 21 }, { x = 31, y = 41 } } }
 ModQBang.PB_POINT.NghienCuu = { rad = 15, pts = { { x = 49, y = 48 } } }
+ModQBang.PB_POINT.KhuyechTruong = { rad = 8, pts = { { x = 32, y = 32 }, { x = 16, y = 16 }, { x = 48, y = 16 }, { x = 48, y = 48 }, { x = 16, y = 48 } } }
 -- 07/12 00:23 Sandy chọn "2 bên rồi giữa, kiểu iAuto" (iAuto Class106 method_10/423/424: đánh quái gần, chỉ khi
 -- > 2 s không có gì để đánh mới đi điểm kế). Đổi điểm: 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s/điểm;
 -- ở giữa 60 s liền không có quái mà Q chưa xong => đánh lại 2 bên.
@@ -1613,9 +1620,11 @@ end
 -- và tên trong PB_SKIP_NAMES; người chơi khác không thuộc lớp này. Trả số, tên con đầu tiên.
 local function PbMobsNear(x, y, r)
     local skip = BuildMobSkipSet()
+    local detuKey = U().GL(U().ToGame("đệ tử"))
     local cnt, first = 0, nil
     for _, n in ipairs(ListNpcs()) do
-        if not skip[n.name] and U().Dist(x, y, n.x, n.y) <= r then
+        local isDetu = (detuKey ~= "" and string.find(U().GL(n.name), detuKey, 1, true) ~= nil)
+        if not skip[n.name] and not isDetu and U().Dist(x, y, n.x, n.y) <= r then
             cnt = cnt + 1
             if not first then first = n.name end
         end
@@ -1654,6 +1663,17 @@ local function InstanceFight(chu, nowMs)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. "), quái dò thấy=" .. tostring(mCnt) .. (mFirst and " - " or ""), mFirst or "")
     end
     local P = st.pb
+    -- Trong phó bản luôn đi bộ, cấm gọi ngựa trước mọi nhánh (kể cả nhánh hộ tống đệ tử).
+    local gc = GAutoAdapter.Config
+    local oldRide = gc.RideDist
+    gc.RideDist = 0
+    if U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
+        KL3DUI.SetAutoTrain(false)
+        local rRide = GAutoAdapter.Ride(false, nowMs)
+        if rRide == "CASTING" then gc.RideDist = oldRide return "PB_XUONG_NGUA_CASTING" end
+    elseif GAutoAdapter and GAutoAdapter._ride and GAutoAdapter._ride.castUntil ~= 0 and GAutoAdapter.Ride then
+        GAutoAdapter.Ride(false, nowMs)
+    end
     -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
     if not P.ph or P.cfg ~= ModQBang.PB_POINT[chu.id] then
         -- vừa vào / nạp lại Lua: lấy cấu hình điểm, bắt đầu từ điểm gần nhất (iAuto method_424)
@@ -1672,8 +1692,56 @@ local function InstanceFight(chu, nowMs)
             Log("Q bang: phó bản - bắt đầu từ điểm gần nhất (" .. P.cfg.pts[P.pi].x .. "," .. P.cfg.pts[P.pi].y .. ")")
         end
     end
+    -- Q Khuếch Trương (iAuto Class106.method_12): trong phó bản (kể cả Tháp Lâm scene 48/53 trên Kiếm Long),
+    -- tìm NPC "đệ tử" (vd "Đệ tử của Thiếu Lâm"), nói bấm dòng loại 10 để bắt đầu, rồi BÁM SÁT tọa độ đệ tử
+    -- để hộ tống bảo kê (lấy chính vị trí đệ tử làm tâm đánh quái, không bỏ rơi đi góc khác).
+    local escortNpc = nil
+    if chu and chu.id == "KhuyechTruong" then
+        if U().NpcDialogOpen() then
+            if not ClickKind(10) then ClickAll() end
+            U().NpcClose()
+            gc.RideDist = oldRide
+            return "PB_DETU_BAM"
+        end
+        local pxD, pyD = U().GetPos()
+        local detuKey = U().GL(U().ToGame("đệ tử"))
+        local bd = 60
+        for _, n in ipairs(ListNpcs()) do
+            local ln = U().GL(n.name)
+            if detuKey ~= "" and string.find(ln, detuKey, 1, true) then
+                local d = U().Dist(pxD, pyD, n.x, n.y)
+                if d < bd then bd = d escortNpc = n end
+            end
+        end
+        if escortNpc then
+            local mobNear = PbMobsNear(escortNpc.x, escortNpc.y, 15)
+            -- Chỉ nói chuyện kích hoạt đệ tử khi quanh đệ tử không có quái (hoặc lần đầu) mỗi 10s
+            if mobNear == 0 and (not st.detuAt or nowMs < st.detuAt or nowMs - st.detuAt >= 10000) then
+                if bd > 4 then
+                    GAutoAdapter.MoveTo(escortNpc.x, escortNpc.y, scene, nowMs)
+                    gc.RideDist = oldRide
+                    return "PB_DETU_DI"
+                end
+                st.detuAt = nowMs
+                U().NpcTalk(escortNpc, nowMs, "qb_detu")
+                Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (" .. tostring(escortNpc.name or "") .. ") mở đợt quái.")
+                gc.RideDist = oldRide
+                return "PB_DETU_NOI"
+            end
+        elseif not P.noDetuLogged and U().Dist(pxD, pyD, 32, 32) <= 20 then
+            P.noDetuLogged = true
+            LogNpcsNear("phó bản Khuếch Trương chưa thấy đệ tử", math.floor(pxD), math.floor(pyD), 60)
+        end
+    end
     if U().NpcDialogOpen() then U().NpcClose() end
     local tx, ty, rad = P.x, P.y, 30
+    if escortNpc then
+        -- Đang hộ tống đệ tử: bám sát tọa độ hiện tại của đệ tử (bán kính 15 ô khớp PbMobsNear) để bảo kê đánh quái quanh đệ tử
+        tx, ty, rad = escortNpc.x, escortNpc.y, 15
+        local r = Fight({ x = tx, y = ty, scene = scene, rad = rad }, nowMs)
+        gc.RideDist = oldRide
+        return r
+    end
     local cfg = P.cfg
     if cfg and cfg.pts and table.getn(cfg.pts) > 0 then
         local n = table.getn(cfg.pts)
@@ -1733,21 +1801,8 @@ local function InstanceFight(chu, nowMs)
             end
         end
     end
-    -- Sandy 06/12 23:56 "cần xuống ngựa để đánh quái": trong phó bản luôn đi bộ. Đang cưỡi => tắt auto đánh, xuống
-    -- ngựa trước; chỉ dừng chờ khi đang "CASTING", còn "READY" thì vào Fight luôn để không kẹt vòng lặp.
-    if U().IsMounted and U().IsMounted() and GAutoAdapter.Ride then
-        KL3DUI.SetAutoTrain(false)
-        local rRide = GAutoAdapter.Ride(false, nowMs)
-        if rRide == "CASTING" then return "PB_XUONG_NGUA_CASTING" end
-    elseif GAutoAdapter and GAutoAdapter._ride and GAutoAdapter._ride.castUntil ~= 0 and GAutoAdapter.Ride then
-        -- Đã xuống ngựa xong: chốt lại trạng thái GAutoAdapter._ride để xóa castUntil và ghi log ngay
-        GAutoAdapter.Ride(false, nowMs)
-    end
     local old = C.BanKinh
-    if (tonumber(C.BanKinh) or 15) < rad then C.BanKinh = rad end
-    local gc = GAutoAdapter.Config
-    local oldRide = gc and gc.RideDist
-    if gc then gc.RideDist = 0 end
+    C.BanKinh = rad
     local okf, r = pcall(Fight, { x = tx, y = ty, scene = scene }, nowMs)
     if gc then gc.RideDist = oldRide end
     C.BanKinh = old
