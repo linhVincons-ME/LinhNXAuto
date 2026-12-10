@@ -858,6 +858,8 @@ namespace KL3DAuto.Gui
                 PushModuleConfig(true);
                 RefreshThuongNhanGuiInfo(ActiveAccount);
                 LogT("Thương nhân: BẮT ĐẦU Chiều ĐI.");
+                if (_cboxTNRunOnly != null && _cboxTNRunOnly.Checked)
+                    LogT("Cảnh báo Thương nhân: đang tích \"Chỉ chạy\" => KHÔNG lĩnh phiếu, KHÔNG mua bán, KHÔNG trả phiếu.");
             };
             var btnHuong = new Button { Text = "Hướng nào?", Location = new Point(58, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
             var btnDung = new Button { Text = "Dừng", Location = new Point(144, 56), Size = new Size(56, 28), BackColor = Color.OrangeRed, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
@@ -866,8 +868,7 @@ namespace KL3DAuto.Gui
             {
                 var acc = ActiveAccount;
                 if (acc == null || !EnsureAutoLuaLoaded(acc)) { AppendLog("Chưa nạp được AutoLua vào game."); return; }
-                string r = acc.Mem.QueryLua(string.Format("__KL3D_OUT = GAutoAdapter.DescribePath({0}, {1})", (int)_numHomeCity.Value, (int)_numFriendCity.Value));
-                AppendLog("Đường đi: " + (string.IsNullOrEmpty(r) ? "(không có dữ liệu)" : r));
+                ShowThuongNhanPathPopup(acc, (int)_numHomeCity.Value, (int)_numFriendCity.Value);
             };
             var btnVe = new Button { Text = "VỀ", Location = new Point(204, 56), Size = new Size(46, 28), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
             var btnXoa = new Button { Text = "Xóa dữ liệu", Location = new Point(254, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
@@ -879,6 +880,8 @@ namespace KL3DAuto.Gui
                 PushModuleConfig(true);
                 RefreshThuongNhanGuiInfo(ActiveAccount);
                 LogT("Thương nhân: BẮT ĐẦU Chiều VỀ.");
+                if (_cboxTNRunOnly != null && _cboxTNRunOnly.Checked)
+                    LogT("Cảnh báo Thương nhân: đang tích \"Chỉ chạy\" => KHÔNG lĩnh phiếu, KHÔNG mua bán, KHÔNG trả phiếu.");
             };
             btnXoa.Click += (s, e) => { ExecSafeLua("if ModThuongNhan and ModThuongNhan.Reset then ModThuongNhan.Reset() end"); RefreshThuongNhanGuiInfo(ActiveAccount); LogT("Thương nhân: đã xóa dữ liệu lượt chạy."); };
 
@@ -2188,6 +2191,204 @@ namespace KL3DAuto.Gui
                 }
             }
             catch { }
+        }
+
+        private TabPage BuildThuongNhanPathTab(string tabTitle, string raw, out int stepCount, out string plainText)
+        {
+            stepCount = 0;
+            var sb = new StringBuilder();
+            sb.AppendLine("=== " + tabTitle + " ===");
+
+            var page = new TabPage(tabTitle);
+            string trimmed = (raw ?? string.Empty).Trim();
+
+            var lblTotal = new Label
+            {
+                Dock = DockStyle.Bottom,
+                Height = 24,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(6, 0, 0, 0),
+                Font = new Font(this.Font, FontStyle.Bold)
+            };
+
+            if (string.IsNullOrEmpty(trimmed) || trimmed == "NO_PATH" || trimmed == "SAME" || trimmed == "BAD")
+            {
+                string msg;
+                if (trimmed == "BAD") msg = "Chưa nhập ID thành bang hợp lệ.";
+                else if (trimmed == "SAME") msg = "Đang ở map đích.";
+                else if (trimmed == "NO_PATH") msg = "Không có đường đi giữa 2 map này.";
+                else msg = "Không có dữ liệu lộ trình (kiểm tra lại AutoLua).";
+
+                var lblMsg = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    Text = msg,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    ForeColor = Color.DarkRed,
+                    Font = new Font(this.Font.FontFamily, 9.5f, FontStyle.Regular)
+                };
+                lblTotal.Text = "Tổng: 0 bước";
+                page.Controls.Add(lblMsg);
+                page.Controls.Add(lblTotal);
+                sb.AppendLine(msg);
+                plainText = sb.ToString();
+                return page;
+            }
+
+            var lv = new ListView
+            {
+                Dock = DockStyle.Fill,
+                View = View.Details,
+                FullRowSelect = true,
+                GridLines = true,
+                HideSelection = false
+            };
+            lv.Columns.Add("Bước", 44);
+            lv.Columns.Add("Đang ở map", 132);
+            lv.Columns.Add("Cách đi", 112);
+            lv.Columns.Add("Tọa độ cổng/NPC", 98);
+            lv.Columns.Add("Sang map", 132);
+            lv.Columns.Add("Ghi chú", 110);
+
+            string[] lines = trimmed.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim('\r');
+                if (string.IsNullOrEmpty(line)) continue;
+                string[] p = line.Split('|');
+                if (p.Length < 9) continue;
+                stepCount++;
+                string curMap = string.Format("{0} ({1})", p[2], p[1]);
+                string coord = string.Format("({0}, {1})", p[5], p[6]);
+                string nextMap = string.Format("{0} ({1})", p[8], p[7]);
+                var item = new ListViewItem(p[0]);
+                item.SubItems.Add(curMap);
+                item.SubItems.Add(p[3]);
+                item.SubItems.Add(coord);
+                item.SubItems.Add(nextMap);
+                item.SubItems.Add(p[4]);
+                lv.Items.Add(item);
+
+                string notePart = string.IsNullOrEmpty(p[4]) ? string.Empty : (" [" + p[4] + "]");
+                sb.AppendLine(string.Format("Bước {0}: {1} -> {2} {3} -> {4}{5}", p[0], curMap, p[3], coord, nextMap, notePart));
+            }
+
+            lblTotal.Text = string.Format("Tổng: {0} bước", stepCount);
+            sb.AppendLine(lblTotal.Text);
+            page.Controls.Add(lv);
+            page.Controls.Add(lblTotal);
+            plainText = sb.ToString();
+            return page;
+        }
+
+        private void ShowThuongNhanPathPopup(AccountContext acc, int homeId, int friendId)
+        {
+            string goRaw = acc.Mem.QueryLua(string.Format("__KL3D_OUT = GAutoAdapter.DescribePathEx({0}, {1}, true)", homeId, friendId));
+            string backRaw = acc.Mem.QueryLua(string.Format("__KL3D_OUT = GAutoAdapter.DescribePathEx({0}, {1}, true)", friendId, homeId));
+
+            string curSceneStr = acc.Mem.QueryLua("__KL3D_OUT = tostring(GetSceneID and GetSceneID() or -1)");
+            int curScene = -1;
+            int.TryParse((curSceneStr ?? string.Empty).Trim(), out curScene);
+
+            string guiInfo = acc.Mem.QueryLua("__KL3D_OUT = (ModThuongNhan and ModThuongNhan.GuiInfo) and ModThuongNhan.GuiInfo() or ''");
+            bool isBack = !string.IsNullOrEmpty(guiInfo) && guiInfo.StartsWith("BACK|");
+
+            bool hasCurTab = (curScene >= 0 && homeId >= 0 && friendId >= 0 && curScene != homeId && curScene != friendId);
+            int curTarget = isBack ? friendId : homeId;
+            string curRaw = hasCurTab
+                ? acc.Mem.QueryLua(string.Format("__KL3D_OUT = GAutoAdapter.DescribePathEx({0}, {1}, true)", curScene, curTarget))
+                : null;
+
+            int goSteps, backSteps, curSteps = 0;
+            string goText, backText, curText = string.Empty;
+
+            var tc = new TabControl { Dock = DockStyle.Fill };
+            tc.TabPages.Add(BuildThuongNhanPathTab("Chiều ĐI", goRaw, out goSteps, out goText));
+            tc.TabPages.Add(BuildThuongNhanPathTab("Chiều VỀ", backRaw, out backSteps, out backText));
+            if (hasCurTab)
+            {
+                string curTitle = string.Format("Từ chỗ đang đứng ({0} -> {1})", curScene, curTarget);
+                tc.TabPages.Add(BuildThuongNhanPathTab(curTitle, curRaw, out curSteps, out curText));
+            }
+
+            AppendLog(string.Format("Đường đi ĐI: {0} bước, VỀ: {1} bước (Thành mình {2} <-> Thành bạn {3}).", goSteps, backSteps, homeId, friendId));
+
+            var copyAll = new StringBuilder();
+            copyAll.AppendLine(string.Format("Thành mình: {0} -> Thành bạn: {1}", homeId, friendId));
+            copyAll.AppendLine("Chế độ Thương nhân: không dùng dịch trạm / NPC truyền tống (trừ cổng thành bang)");
+            copyAll.AppendLine();
+            copyAll.AppendLine(goText);
+            copyAll.AppendLine(backText);
+            if (hasCurTab) copyAll.AppendLine(curText);
+            string fullCopyText = copyAll.ToString();
+
+            string charLabel = string.IsNullOrEmpty(acc.CharName) ? ("PID " + acc.Pid) : acc.CharName;
+            using (var dlg = new Form())
+            {
+                dlg.Text = "Lộ trình Thương nhân - " + charLabel;
+                dlg.Size = new Size(668, 440);
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.Font = this.Font;
+
+                var pnlTop = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(10, 6, 10, 4) };
+                var lblCities = new Label
+                {
+                    Text = string.Format("Thành mình: {0}  ->  Thành bạn: {1}", homeId, friendId),
+                    Location = new Point(10, 6),
+                    AutoSize = true,
+                    Font = new Font(this.Font, FontStyle.Bold)
+                };
+                var lblNote = new Label
+                {
+                    Text = "Chế độ Thương nhân: không dùng dịch trạm / NPC truyền tống (trừ cổng thành bang)",
+                    Location = new Point(10, 24),
+                    AutoSize = true,
+                    ForeColor = Color.DimGray
+                };
+                pnlTop.Controls.Add(lblCities);
+                pnlTop.Controls.Add(lblNote);
+
+                var pnlBottom = new Panel { Dock = DockStyle.Bottom, Height = 42 };
+                var btnCopy = new Button
+                {
+                    Text = "Sao chép",
+                    Size = new Size(92, 28),
+                    Location = new Point(456, 7),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(225, 245, 254)
+                };
+                var btnClose = new Button
+                {
+                    Text = "Đóng",
+                    Size = new Size(84, 28),
+                    Location = new Point(556, 7),
+                    DialogResult = DialogResult.Cancel
+                };
+                btnCopy.Click += (s2, e2) =>
+                {
+                    try
+                    {
+                        Clipboard.SetText(fullCopyText);
+                        btnCopy.Text = "Đã sao chép";
+                    }
+                    catch { }
+                };
+                btnClose.Click += (s2, e2) => dlg.Close();
+                pnlBottom.Controls.Add(btnCopy);
+                pnlBottom.Controls.Add(btnClose);
+
+                var pnlCenter = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 2, 8, 2) };
+                pnlCenter.Controls.Add(tc);
+
+                dlg.Controls.Add(pnlCenter);
+                dlg.Controls.Add(pnlTop);
+                dlg.Controls.Add(pnlBottom);
+                dlg.CancelButton = btnClose;
+                dlg.ShowDialog(this);
+            }
         }
 
         private void EnableActiveAccountAuto()

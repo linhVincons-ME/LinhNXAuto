@@ -610,7 +610,16 @@ local function ExitCity(dest, nowMs)
         ClickO(pick)
         E.clickAt = nowMs
         E.openAt = nil
-        Log("Q bang: ra thành bang qua NPC ", tostring(c.name) .. " (" .. math.floor(c.x) .. "," .. math.floor(c.y) .. "), thành đích=" .. tostring(GAutoAdapter.CITY_NAME[want] or want) .. ", dòng: " .. tostring(pick.text))
+        local toG = (U() and U().ToGame) or function(s) return s end
+        if GAutoAdapter and GAutoAdapter.Log then
+            GAutoAdapter.Log(
+                toG("Q bang: ra thành bang qua NPC ")
+                .. tostring(c.name)
+                .. " (" .. math.floor(c.x) .. "," .. math.floor(c.y) .. "), "
+                .. toG("thành đích=" .. tostring(GAutoAdapter.CITY_NAME[want] or want) .. ", dòng: ")
+                .. tostring(pick.text)
+            )
+        end
         return "BAM_RA_THANH"
     end
     if (E.menu or 0) < 2 then
@@ -1675,13 +1684,26 @@ local function InstanceFight(chu, nowMs)
         GAutoAdapter.Ride(false, nowMs)
     end
     -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
-    if not P.ph or P.cfg ~= ModQBang.PB_POINT[chu.id] then
+    -- Q Khuếch Trương có nhiều loại phó bản với scene ID động: chọn bộ điểm theo TÊN map ("Trường võ"),
+    -- các phó bản khác (vd "Ngũ Thần Động") đánh quanh chỗ vào (P.x, P.y, rad=30).
+    local wantCfg = ModQBang.PB_POINT[chu.id]
+    if P.cfgDisabled then
+        wantCfg = nil
+    elseif chu.id == "KhuyechTruong" then
+        local sn = U().SceneName and U().SceneName() or ""
+        local keyTV = U().GL(U().ToGame("Trường võ"))
+        if keyTV == "" or not string.find(U().GL(sn), keyTV, 1, true) then
+            wantCfg = nil
+        end
+    end
+    if not P.ph or P.cfg ~= wantCfg then
         -- vừa vào / nạp lại Lua: lấy cấu hình điểm, bắt đầu từ điểm gần nhất (iAuto method_424)
-        P.cfg = ModQBang.PB_POINT[chu.id]
+        P.cfg = wantCfg
         P.ph = "side"
         P.pi = 1
         P.atPt = nil
         P.idleSince = nil
+        P.goSince = nil
         if P.cfg and P.cfg.pts then
             local px0, py0 = U().GetPos()
             local bd = 99999
@@ -1757,6 +1779,7 @@ local function InstanceFight(chu, nowMs)
                     P.pi = 1
                     P.atPt = nil
                     P.idleSince = nil
+                    P.goSince = nil
                     Log("Q bang: phó bản - chờ giữa 60 s không có quái, đánh lại 2 bên")
                     tx, ty = cfg.pts[1].x, cfg.pts[1].y
                 end
@@ -1771,6 +1794,7 @@ local function InstanceFight(chu, nowMs)
             local pt = cfg.pts[P.pi]
             tx, ty, rad = pt.x, pt.y, (cfg.rad or 20)
             if U().Dist(px, py, tx, ty) <= rad then
+                P.goSince = nil
                 if not P.atPt then P.atPt = nowMs end
                 if PbMobsNear(tx, ty, rad) > 0 then P.idleSince = nil
                 elseif not P.idleSince then P.idleSince = nowMs end
@@ -1780,6 +1804,7 @@ local function InstanceFight(chu, nowMs)
                 if why then
                     P.atPt = nil
                     P.idleSince = nil
+                    P.goSince = nil
                     if P.pi < n then
                         P.pi = P.pi + 1
                         local nx = cfg.pts[P.pi]
@@ -1798,6 +1823,26 @@ local function InstanceFight(chu, nowMs)
             else
                 P.atPt = nil
                 P.idleSince = nil
+                if not P.goSince or nowMs < P.goSince then P.goSince = nowMs end
+                local stuckCnt = (GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.stuckCount) or 0
+                if (nowMs - P.goSince) >= 45000 or stuckCnt >= 6 then
+                    local oldx, oldy = tx, ty
+                    P.goSince = nil
+                    if n > 1 then
+                        P.pi = P.pi + 1
+                        if P.pi > n then P.pi = 1 end
+                        local nx = cfg.pts[P.pi]
+                        Log("Q bang: phó bản - bỏ điểm (" .. oldx .. "," .. oldy .. ") không tới được, sang điểm (" .. nx.x .. "," .. nx.y .. ")")
+                        tx, ty = nx.x, nx.y
+                    else
+                        Log("Q bang: phó bản - bỏ điểm (" .. oldx .. "," .. oldy .. ") không tới được, đánh quanh chỗ vào")
+                        P.cfg = nil
+                        P.cfgDisabled = true
+                        tx, ty, rad = P.x, P.y, 30
+                    end
+                    if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck()
+                    elseif GAutoAdapter and GAutoAdapter._mv then GAutoAdapter._mv.stuckCount = 0 end
+                end
             end
         end
     end

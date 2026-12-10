@@ -9,6 +9,7 @@ GAutoAdapter = GAutoAdapter or {}
 GAutoAdapter.Config = {
     TickIntervalMs = 180,
     StuckTimeoutMs = 4500,   -- đứng yên quá thời gian này khi chưa tới đích => coi là kẹt
+    MaxStuck       = 12,     -- > 0: kẹt tới số lần này trên cùng đích => dừng đi vòng, trả false, "KET_HAN" (<= 0: không giới hạn)
     MoveTolerance  = 2.0,
     GateTolerance  = 3.0,
     MaxMapHops     = 12,
@@ -157,6 +158,7 @@ GAutoAdapter._phu = GAutoAdapter._phu or { fail = {} }
 --- Đang là thương nhân? Sandy 06/12 22:36: CHỈ khi tích ô Thương nhân (module Thương nhân bật) mới bỏ qua dịch trạm /
 --- xa phu / phù; không xem buff hay Ngân phiếu nữa.
 function GAutoAdapter.IsTrader()
+    if GAutoAdapter._forceTrader then return true end
     return (ModThuongNhan and ModThuongNhan.Config and ModThuongNhan.Config.Enabled) and true or false
 end
 
@@ -376,6 +378,14 @@ function GAutoAdapter.FindPathBetweenMaps(fromMapId, toMapId)
 end
 
 -- Theo dõi đứng yên để phát hiện kẹt
+function GAutoAdapter.ResetStuck()
+    local mv = GAutoAdapter._mv
+    mv.stuckCount = 0
+    mv.ketLogged = nil
+    mv.ketAt = nil
+    mv.since = nil
+end
+
 local function TrackStuck(p, destKey, nowMs)
     local mv = GAutoAdapter._mv
     if mv.destKey ~= destKey then
@@ -383,6 +393,8 @@ local function TrackStuck(p, destKey, nowMs)
         mv.since = nowMs
         mv.stuckCount = 0
         mv.lastCmd = nil
+        mv.ketLogged = nil
+        mv.ketAt = nil
     end
     if mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.x, mv.y, p.X, p.Y) > 0.8 then
         mv.x, mv.y, mv.scene = p.X, p.Y, p.SceneID
@@ -561,10 +573,31 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
         local d = GAutoAdapter.Distance(p.X, p.Y, nx, ny)
         if d <= (tonumber(tol) or GAutoAdapter.Config.MoveTolerance) then
             GAutoAdapter._mv.destKey = ""
+            GAutoAdapter._mv.stuckCount = 0
+            GAutoAdapter._mv.ketLogged = nil
+            GAutoAdapter._mv.ketAt = nil
             return true, "ARRIVED"
         end
         if RideFirst(rideDist > 0 and d > rideDist, nowMs) then return true, "LEN_NGUA" end
         local stuck = TrackStuck(p, destKey, nowMs)
+        local maxStuck = tonumber(GAutoAdapter.Config.MaxStuck) or 0
+        if maxStuck > 0 and mv.stuckCount >= maxStuck then
+            if mv.ketAt and nowMs < mv.ketAt then mv.ketAt = nowMs end
+            if mv.ketAt and (nowMs - mv.ketAt) >= 30000 then
+                mv.stuckCount = 0
+                mv.ketLogged = nil
+                mv.ketAt = nil
+                mv.since = nowMs
+            else
+                if mv.ketLogged ~= destKey then
+                    mv.ketLogged = destKey
+                    mv.ketAt = nowMs
+                    GAutoAdapter.Log(string.format("Ket han tai (%d,%d) map %d -> dich (%d,%d) sau %d lan, dung di vong.",
+                        math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount))
+                end
+                return false, "KET_HAN"
+            end
+        end
         if stuck then
             GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d -> dich (%d,%d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount))
             -- 06/12 23:00 log: thành bang 295 kẹt ở (166,91) -> (100,55) 74 lần, đi vòng lần 1-3 cũng đứng yên =>
@@ -1255,6 +1288,27 @@ end
 function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave, tol)
     local n = table.getn(points or {})
     if n == 0 then st.status = "NO_POINTS" return st.status end
+    if st.ketCung then
+        local p = GAutoAdapter.GetPlayerInfo()
+        if p and (p.SceneID ~= st.ketScene or GAutoAdapter.Distance(p.X, p.Y, st.ketX or 0, st.ketY or 0) >= 3.0) then
+            st.ketCung = nil
+            st.ketRun = 0
+            st.ketX = nil
+            st.ketY = nil
+            st.ketScene = nil
+            GAutoAdapter.ResetStuck()
+        else
+            if not st.ketLogAt or nowMs < st.ketLogAt or (nowMs - st.ketLogAt) >= 60000 then
+                st.ketLogAt = nowMs
+                local px = p and math.floor(p.X) or math.floor(st.ketX or 0)
+                local py = p and math.floor(p.Y) or math.floor(st.ketY or 0)
+                local ps = p and p.SceneID or (st.ketScene or -1)
+                GAutoAdapter.Log(GN(string.format("Nhân vật kẹt cứng tại (%d,%d) map %d, hãy kéo ra bằng tay.", px, py, ps)))
+            end
+            st.status = "KET_CUNG"
+            return st.status
+        end
+    end
     if st.idx > n then st.idx = 1 st.lap = st.lap + 1 end
     local pt = points[st.idx]
     if st.arrivedAt then
@@ -1271,7 +1325,36 @@ function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave,
     local ok, state = GAutoAdapter.MoveTo(pt.x, pt.y, pt.map, nowMs, tol)
     if ok and state == "ARRIVED" then
         st.arrivedAt = nowMs
+        st.ketRun = 0
+        st.ketCung = nil
+        st.ketX = nil
+        st.ketY = nil
+        st.ketScene = nil
         st.status = "AT_POINT"
+    elseif state == "KET_HAN" then
+        local p = GAutoAdapter.GetPlayerInfo()
+        if p and st.ketX and st.ketY and st.ketScene == p.SceneID and GAutoAdapter.Distance(p.X, p.Y, st.ketX, st.ketY) < 3.0 then
+            st.ketRun = (st.ketRun or 0) + 1
+        else
+            st.ketRun = 1
+            if p then st.ketX, st.ketY, st.ketScene = p.X, p.Y, p.SceneID end
+        end
+        if (st.ketRun or 0) >= 3 then
+            st.ketCung = true
+            st.ketLogAt = nowMs
+            local px = p and math.floor(p.X) or math.floor(st.ketX or 0)
+            local py = p and math.floor(p.Y) or math.floor(st.ketY or 0)
+            local ps = p and p.SceneID or (st.ketScene or -1)
+            GAutoAdapter.Log(GN(string.format("Nhân vật kẹt cứng tại (%d,%d) map %d, hãy kéo ra bằng tay.", px, py, ps)))
+            GAutoAdapter.ResetStuck()
+            st.status = "KET_CUNG"
+            return st.status
+        end
+        GAutoAdapter.Log(GN(string.format("Tuần tra: bỏ điểm (%d,%d) không tới được.", math.floor(pt.x or 0), math.floor(pt.y or 0))))
+        st.idx = st.idx + 1
+        st.arrivedAt = nil
+        GAutoAdapter.ResetStuck()
+        st.status = "BO_DIEM_KET"
     else
         st.status = state or "MOVING"
     end
@@ -1303,4 +1386,71 @@ function GAutoAdapter.DescribePath(fromId, toId)
         table.insert(parts, string.format("%s(%d,%d)->%s", tostring(e.mapname), e.gateposx or 0, e.gateposy or 0, tostring(e.tomapname)))
     end
     return table.concat(parts, " | ")
+end
+
+--- Mô tả lộ trình chi tiết từng bước cho pop-up "Hướng nào?" (11/12).
+--- Trả "BAD" | "SAME" | "NO_PATH" hoặc nhiều dòng ngăn bằng LF (string.char(10)):
+---   stt|mapid|mapname|kieu|ghichu|x|y|tomapid|tomapname
+function GAutoAdapter.DescribePathEx(fromId, toId, asTrader)
+    local fId = tonumber(fromId) or -1
+    local tId = tonumber(toId) or -1
+    if fId < 0 or tId < 0 then return "BAD" end
+    if fId == tId then return "SAME" end
+
+    local oldForce = GAutoAdapter._forceTrader
+    local oldUseKL = GAutoAdapter.Config.UseKLGraph
+    GAutoAdapter._forceTrader = asTrader and true or nil
+    if asTrader then GAutoAdapter.Config.UseKLGraph = true end
+    local ok, path = pcall(GAutoAdapter.FindPathBetweenMaps, fId, tId)
+    GAutoAdapter._forceTrader = oldForce
+    GAutoAdapter.Config.UseKLGraph = oldUseKL
+
+    if not ok or not path then return "NO_PATH" end
+    local n = table.getn(path)
+    if n == 0 then return "SAME" end
+
+    local function CleanField(s)
+        local t = tostring(s or "")
+        t = string.gsub(t, "|", " ")
+        t = string.gsub(t, string.char(13), " ")
+        t = string.gsub(t, string.char(10), " ")
+        return t
+    end
+
+    local names = (KLMapGraph and KLMapGraph.Scenes) or {}
+    local lines = {}
+    for i = 1, n do
+        local e = path[i]
+        local gt = tostring(e.gatetype or "")
+        local kieu = gt
+        if gt == "kl" or gt == "portal" then kieu = "Đi bộ qua cổng"
+        elseif gt == "npc" then kieu = "NPC truyền tống"
+        elseif gt == "dt" then kieu = "Dịch trạm"
+        elseif gt == "mp" then kieu = "NPC môn phái"
+        elseif gt == "xp" then kieu = "Xa phu" end
+
+        local note = tostring(e.label or "")
+        if gt == "npc" then
+            if e.npcname and e.npcname ~= "" then
+                note = (note ~= "") and (note .. " - " .. tostring(e.npcname)) or tostring(e.npcname)
+            elseif note == "" and e.tomapid and ((e.tomapid >= 205 and e.tomapid <= 312) or (e.tomapid >= 597 and e.tomapid <= 704)) then
+                note = "Vào thành bang"
+            end
+        end
+
+        local mName = e.mapname or names[e.mapid] or tostring(e.mapid or -1)
+        local tName = e.tomapname or names[e.tomapid] or tostring(e.tomapid or -1)
+        local row = string.format("%d|%d|%s|%s|%s|%d|%d|%d|%s",
+            i,
+            tonumber(e.mapid) or -1,
+            CleanField(GN(mName)),
+            CleanField(GN(kieu)),
+            CleanField(GN(note)),
+            math.floor(tonumber(e.gateposx) or 0),
+            math.floor(tonumber(e.gateposy) or 0),
+            tonumber(e.tomapid) or -1,
+            CleanField(GN(tName)))
+        table.insert(lines, row)
+    end
+    return table.concat(lines, string.char(10))
 end

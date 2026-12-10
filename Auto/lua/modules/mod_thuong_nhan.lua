@@ -40,7 +40,7 @@ C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng
 -- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
 if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
 if C.SellRatio == nil then C.SellRatio = 3.0 end    -- tỷ lệ bán max giá (sellPrice / buyPrice > 3.0, giống iAuto)
-ModThuongNhan.TN_VER = "TN-18 tach ro chieu DI-VE + dem luot ngay 8/8 + full phieu (10/12)"
+ModThuongNhan.TN_VER = "TN-20 chan doan mo shop + dung sau 3 vong (11/12)"
 
 local NOTE_ID = 40002000                    -- Ngân phiếu thương nhân
 local GOODS_MIN, GOODS_MAX = 20400001, 20400999 -- Hàng thương nhân (bảng TNItem)
@@ -98,6 +98,12 @@ function ModThuongNhan.StartGo()
     st.sessionTurns = 0
     st.sellRounds = 0
     st.maxAfford = nil
+    st.shopWait = 0
+    st.shopClickAt = nil
+    st.shopFailRounds = 0
+    st.shopStoppedScene = nil
+    st.shopStoppedFriend = nil
+    st.shopDiagScene = nil
     if SaveState then SaveState() end
 end
 
@@ -111,6 +117,12 @@ function ModThuongNhan.StartBack()
     st.sessionTurns = 0
     st.sellRounds = 0
     st.maxAfford = nil
+    st.shopWait = 0
+    st.shopClickAt = nil
+    st.shopFailRounds = 0
+    st.shopStoppedScene = nil
+    st.shopStoppedFriend = nil
+    st.shopDiagScene = nil
     if SaveState then SaveState() end
 end
 
@@ -480,20 +492,47 @@ local function CityShopAct(i)
     return nil
 end
 
-local function ShopOpen()
-    -- PHẢI kiểm tra cửa sổ CityShop_Env thực sự đang hiển thị (IsVisible), vì City:EnumCityShop / EnumAction("cityshop")
-    -- vẫn giữ cache hàng cũ ngay cả khi shop đã đóng (+0xBFCC == 0 khiến City:DoCityShop bỏ qua lệnh mua).
-    local env = _G["CityShop_Env"]
-    if type(env) == "table" and env.this then
-        local vis = false
-        pcall(function() vis = (env.this:IsVisible() == true or env.this:IsVisible() == 1) end)
-        return vis
-    end
+local function EnvVisible(name)
+    local env = _G[name]
+    if type(env) ~= "table" or not env.this then return false end
+    local vis = false
+    pcall(function() local v = env.this:IsVisible() vis = (v == true or v == 1) end)
+    return vis
+end
+
+local function IsNpcShopOpenSafe()
     local f = U().Fn("IsNpcShopOpen")
     if not f then return false end
     local open = false
     pcall(function() local v = f() open = (v == true or v == 1) end)
     return open
+end
+
+local function ShopOpen()
+    -- PHẢI kiểm tra cửa sổ thực sự đang hiển thị (IsVisible), vì City:EnumCityShop / EnumAction("cityshop")
+    -- vẫn giữ cache hàng cũ ngay cả khi shop đã đóng (+0xBFCC == 0 khiến City:DoCityShop bỏ qua lệnh mua).
+    if EnvVisible("CityShop_Env") then return true, "city" end
+    if EnvVisible("NpcShop_Env") or EnvVisible("Shop_Env") then return true, "npc" end
+    if IsNpcShopOpenSafe() then return true, "npc" end
+    return false, nil
+end
+
+local function ShopDiagSummary(clickRes)
+    local hasCity = (CityShopEntry(1) ~= nil) and 1 or 0
+    local hasBooth = 0
+    if type(EnumAction) == "function" then
+        local okb, ab = pcall(EnumAction, 0, "boothitem")
+        if okb and ab and U().ActionId(ab) > 0 then hasBooth = 1 end
+    end
+    local mounted = (U().IsMounted and U().IsMounted()) and 1 or 0
+    return string.format("click=%s CityShop=%d NpcShop=%d Shop=%d Quest=%d IsNpcShop=%d CityItem=%d BoothItem=%d Mount=%d",
+        tostring(clickRes),
+        EnvVisible("CityShop_Env") and 1 or 0,
+        EnvVisible("NpcShop_Env") and 1 or 0,
+        EnvVisible("Shop_Env") and 1 or 0,
+        EnvVisible("Quest_Env") and 1 or 0,
+        IsNpcShopOpenSafe() and 1 or 0,
+        hasCity, hasBooth, mounted)
 end
 
 local function ActPrice(act)
@@ -803,6 +842,12 @@ local function GoNpc(mapId, nowMs)
     local x, y = Pos()
     if U().Dist(x, y, tx, ty) <= 3 then return true, "ARRIVED" end
     local ok, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs)
+    if st == "KET_HAN" then
+        if Every("tn_ket_han", nowMs, 30000) then
+            Log(string.format("Thương nhân: kẹt hẳn khi đi tới NPC (%d,%d) map %d, dừng thử đi vòng.", math.floor(tx), math.floor(ty), tonumber(mapId) or -1))
+        end
+        return false, "KET_HAN"
+    end
     return (st == "ARRIVED") or (U().Dist(x, y, tx, ty) <= 3), st
 end
 
@@ -899,6 +944,22 @@ function ModThuongNhan.Step(nowMs)
 
     local scene = Scene()
     local home, friend = cfg.HomeCityMapId, cfg.FriendCityMapId
+    if st.shopStoppedScene then
+        if st.shopStoppedFriend == friend then
+            return "TN_KHONG_MO_SHOP_DUNG"
+        end
+        st.shopStoppedScene = nil
+        st.shopStoppedFriend = nil
+        st.shopFailRounds = 0
+        st.shopDiagScene = nil
+        st.shopWait = 0
+        st.shopClickAt = nil
+    end
+    if cfg.RunOnly then
+        if Every("warnRunOnly", nowMs, 60000) then
+            Log("Thương nhân: đang tích \"Chỉ chạy\" => KHÔNG lĩnh phiếu, KHÔNG mua bán, KHÔNG trả phiếu.")
+        end
+    end
 
     -- 1. Ngân phiếu
     local noteSlot, noteAct = nil, nil
@@ -983,23 +1044,53 @@ function ModThuongNhan.Step(nowMs)
 
     -- 4. Mở Hiệu buôn thành thị, bán MAX giá rồi mua FULL phiếu
     if not ShopOpen() then
-        if Every("shop", nowMs, 2500) then TalkOption(OPTS_SHOP, KEY_SHOP, nowMs) end
+        if Every("shop", nowMs, 4000) then
+            local okClick = TalkOption(OPTS_SHOP, KEY_SHOP, nowMs)
+            if okClick then
+                st.shopClickAt = nowMs
+                st.shopClickRes = okClick
+            end
+        end
+        if st.shopClickAt and st.shopDiagScene ~= scene and nowMs >= st.shopClickAt and (nowMs - st.shopClickAt) >= 1500 then
+            st.shopDiagScene = scene
+            st.lastShopDiag = ShopDiagSummary(st.shopClickRes)
+            GAutoAdapter.Log(string.format("Thuong nhan [DIAG_SHOP] map %d: %s", scene, st.lastShopDiag))
+        end
         if (st.shopWait or 0) == 0 then st.shopWait = nowMs end
+        if nowMs < st.shopWait then st.shopWait = nowMs end
         if nowMs - st.shopWait > 15000 then
+            st.shopFailRounds = (st.shopFailRounds or 0) + 1
+            local diag = st.lastShopDiag or ShopDiagSummary(st.shopClickRes)
             local x, y = Pos()
             local opts = U().NpcOptions()
             local op = {}
             for _, o in ipairs(opts) do
                 table.insert(op, string.format("[%d:%s/%d/%d=%s]", o.i, tostring(o.kind), o.script, o.opt, string.sub(tostring(o.text or ""), 1, 40)))
             end
-            GAutoAdapter.Log(string.format("Thuong nhan [DIAG] Khong mo duoc shop map %d tai (%d,%d), opts(%d): %s", scene, math.floor(x), math.floor(y), table.getn(opts), table.concat(op, " | ")))
+            GAutoAdapter.Log(string.format("Thuong nhan [DIAG] Khong mo duoc shop map %d tai (%d,%d) vong %d/3, %s, opts(%d): %s",
+                scene, math.floor(x), math.floor(y), st.shopFailRounds, diag, table.getn(opts), table.concat(op, " | ")))
             if U().NpcClose then U().NpcClose() end
             st.shopWait = 0
+            st.shopClickAt = nil
+            if st.shopFailRounds >= 3 then
+                st.shopStoppedScene = scene
+                st.shopStoppedFriend = friend
+                if scene == friend then
+                    Log(string.format("Thương nhân: thành bạn %d không mở cửa hàng cho mình, hãy đổi thành bạn. (%s)", scene, diag))
+                else
+                    Log(string.format("Thương nhân: thành %d không mở được cửa hàng sau 3 vòng, tạm dừng. (%s)", scene, diag))
+                end
+                return "TN_KHONG_MO_SHOP_DUNG"
+            end
             return "TN_KHONG_MO_SHOP"
         end
         return "TN_MO_SHOP"
     end
     st.shopWait = 0
+    st.shopClickAt = nil
+    st.shopFailRounds = 0
+    st.shopStoppedScene = nil
+    st.shopDiagScene = nil
     local other = (scene == home) and friend or home
     if Every("trade", nowMs, 600) then
         -- Bước A: Bán hết hàng mang từ thành kia với GIÁ MAX (sellPrice / buyPrice > 3.0)

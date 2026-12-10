@@ -1839,3 +1839,85 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - **Nguyên nhân (log `16:55:14`):** Khi vừa bước vào phó bản `Cái Bang Tửu Diếu (scene 57)`, dòng `if st.q and InInstance(57) and not InInstance(10)` gọi `InInstance(10)`. Do `InInstance` luôn đọc `U().SceneName()` (tên map đang đứng `"Cái Bang Tửu Diếu"`) so với `GetCurrentSceneNameById(10)` (`"Cái Bang Tổng Đà"`), nó kết luận nhầm `scene 10` cũng là phó bản → không hủy hàng đợi cũ `MOVE(91,98, map 10)` → kẹt `KET_LO_TRINH_KHONG_CO_DUONG`.
 - **Sửa (`lua/modules/mod_q_bang.lua`):** `InInstance(scene)` chỉ so sánh `U().SceneName()` khi `scene == U().GetScene()`; với `scene` khác chỉ kiểm tra đường về Lạc Dương (`FindPathBetweenMaps(scene, 0)`).
 - **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 44a. [L1] Cảnh báo Thương nhân đang tích "Chỉ chạy" & xử lý `KET_HAN` khi tới NPC (10/12/2026)
+- **Nguyên nhân:** Khi tích ô `"Chỉ chạy"` (`cboxTNRunOnly=1`), Thương nhân bỏ qua toàn bộ bước Lĩnh phiếu, mua bán và Trả phiếu, dễ gây hiểu nhầm là lỗi không chạy lộ trình.
+- **Sửa:**
+  - `lua/modules/mod_thuong_nhan.lua`: nâng `TN_VER` lên `TN-19`; trong `ModThuongNhan.Step` cảnh báo mỗi 60s khi `cfg.RunOnly` đang bật; trong `GoNpc` bắt trạng thái `KET_HAN` từ `MoveTo` để dừng đi vòng và ghi log 30s/lần.
+  - `src/KL3DAuto.Gui/MainForm.cs`: nút `ĐI` và `VỀ` gọi `LogT` cảnh báo ngay nếu `_cboxTNRunOnly.Checked` đang bật.
+
+### 44b. [L2] Khai khoáng / Hái dược & Trồng trọt bỏ bọc / Người Rơm không tới được (10/12/2026)
+- **Nguyên nhân:** `ModKyNangSong.StepGather` gọi `GAutoAdapter.MoveTo` nhưng bỏ qua trạng thái trả về, không `MarkTaken` bọc bị kẹt địa hình nên đứng kẹt hàng giờ tại một bọc.
+- **Sửa (`lua/modules/mod_ky_nang_song.lua`):**
+  - Theo dõi `G.stuck[TakenKey(t)]` và `G.goSince` cho cả nhánh Khoáng/Dược (`opts.touch`) lẫn nhánh thu hoạch Trồng trọt (`dTarget > 3.0`): khi `mvs == "KET_HAN"`, số lần kẹt `>= 6`, hoặc đi cùng 1 bọc `>= 60s` thì `MarkTaken`, xóa `G.cur`, nhả `Claim`, ghi log bỏ bọc và trả `"BO_BOC_KET"`.
+  - Áp dụng cơ chế tương tự cho đoạn chạy tới Người Rơm trong `StepTrongTrot`: khi kẹt `>= 6` lần / `KET_HAN` / quá 60s thì ghi log, loại `tt.auto` vào `tt.autoBad` hoặc chuyển sang NPC còn lại (nếu có) và trả `"TT_KET_NPC..."`.
+
+### 44c. [L3] Q bang phó bản Khuếch Trương bỏ điểm tuần tra không tới được (10/12/2026)
+- **Nguyên nhân:** Vòng `InstanceFight` chưa có timeout khi chưa tới điểm nên kẹt đến hết 15 phút; ngoài ra Q Khuếch Trương có nhiều phó bản khác nhau với scene ID động (đã chỉnh lại cách lọc theo **tên** map ở mục 44h).
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - Trong nhánh chưa tới điểm (`else` của `Dist <= rad`), theo dõi `P.goSince` và `GAutoAdapter._mv.stuckCount`: quá 45s hoặc `stuckCount >= 6` thì bỏ điểm, chuyển sang điểm kế (hoặc đánh quanh chỗ vào nếu chỉ có 1 điểm), ghi log và đặt lại `P.goSince = nil`, `ResetStuck()`.
+
+### 44d. [L4] `GAutoAdapter.MoveTo` giới hạn số lần đi vòng cùng map (`MaxStuck` → `KET_HAN`) (10/12/2026)
+- **Nguyên nhân:** `MoveTo` cùng map tăng `mv.stuckCount` không giới hạn và luôn trả `true, "DI_VONG"`, khiến các module không biết đích bị kẹt hẳn.
+- **Sửa (`lua/gauto_adapter.lua`):**
+  - Thêm `GAutoAdapter.Config.MaxStuck = 12` (mặc định ~1 phút; `<= 0` giữ hành vi cũ).
+  - Khi `mv.stuckCount >= MaxStuck` thì ghi log 1 lần cho đích đó (`mv.ketLogged`) và trả `false, "KET_HAN"`; reset `stuckCount` và `ketLogged` khi đổi đích hoặc `ARRIVED`.
+
+### 44e. [L5] Sửa lỗi font log Q bang khi ra thành bang (10/12/2026)
+- **Nguyên nhân:** `mod_q_bang.lua` dòng 613 đặt các chuỗi UTF-8 (`"thành đích="`, tên thành, `", dòng: "`) vào tham số `raw` của `Log()` nên không được chuyển sang mã VISCII của game.
+- **Sửa (`lua/modules/mod_q_bang.lua`):** Chuyển toàn bộ phần chữ UTF-8 qua `KL3DUI.ToGame(...)`, chỉ giữ nguyên `c.name` và `pick.text` (vốn đã là VISCII của game) rồi gọi `GAutoAdapter.Log`.
+
+### 44f. [L6] Cập nhật chuỗi phiên bản `KL3DUI.Version` (10/12/2026)
+- **Sửa (`lua/kl3d_ui_helpers.lua`):** Cập nhật `KL3DUI.Version = "44f / dong bo review L1-L7 (10/12)"` thay cho bản cũ `05/12`.
+
+### 44g. [L7] Tách `PoolInit()` độc lập khỏi `SellInit()` cho `KL3D_BagItemParam` (10/12/2026)
+- **Nguyên nhân:** `Lua_KL3D_BagItemParam` trước đây đòi hỏi `g_sellInit == 1`, nên nếu mẫu byte `CGShopSell` lệch khi game cập nhật thì hàm đọc tiền ngân phiếu cũng trả `OFF`.
+- **Sửa (`src/KL3DAuto.Core/dllmain.cpp`):**
+  - Thêm `g_gsDataPool` (dò `CDataPool` / `tDataPool` qua RTTI + `ResolveGlobal`) và `PoolInit()` (ưu tiên RTTI, dự phòng `g_sellPoolPtr` từ `SellInit()`). Chặn `ResolveGlobalSafe` trả `base + 0` khi `oldRva == 0` và không thấy RTTI.
+  - `BagItemParamSafe` / `Lua_KL3D_BagItemParam` dùng `PoolInit()` và `g_poolPtr`, không còn phụ thuộc `g_sellInit == 1`.
+- **Kiểm tra:**
+  - Biên dịch thử `dllmain.cpp` bằng MSVC 2019 (`cl /O2 /LD /MT`): **0 lỗi**.
+  - `Build_Auto.bat`: `KL3DAuto.Bridge.exe` build **0 lỗi**; `KL3DAuto.Gui.exe` biên dịch **0 lỗi C#** nhưng chưa ghi đè được `bin\KL3DAuto.Gui.exe` (`CS0016`) và `bin\KL3DAuto.Core.dll` đang bị game/Auto đang mở giữ khóa — cần tắt Auto (và tắt game nếu muốn cập nhật `Core.dll`) rồi chạy lại `Build_Auto.bat`.
+
+### 44h. [R1] Q Khuếch Trương: chọn bộ điểm tuần tra theo tên map ("Trường võ"), không lọc theo scene ID (11/12/2026)
+- **Nguyên nhân:** Phó bản Q Khuếch Trương có scene ID động (log thực tế: "Trường võ" vào scene 58/79/48, còn "Ngũ Thần Động" vào scene 54). Lọc theo ID `48/53` tắt nhầm bộ điểm khi vào lại "Trường võ".
+- **Sửa (`lua/modules/mod_q_bang.lua`):** So `U().SceneName()` chứa `"Trường võ"` (qua `U().GL(U().ToGame("Trường võ"))`) mới dùng `PB_POINT.KhuyechTruong`; các phó bản khác (vd "Ngũ Thần Động") đánh quanh vị trí vào (`P.x, P.y`, `rad = 30`). Giữ nguyên cơ chế bỏ điểm không tới được (45s / `stuckCount >= 6`).
+
+### 44i. [R2] Trồng trọt: sửa lỗi đánh dấu nhầm Người Rơm & chống lặp log khi kẹt (11/12/2026)
+- **Sửa (`lua/modules/mod_ky_nang_song.lua`):**
+  - Chỉ đánh dấu `tt.autoBad` khi `npc.auto` là true, và phân biệt đúng `tt.auto` (NPC 1) / `tt.auto2` (NPC 2) thay vì kiểm tra `if tt.auto`.
+  - Bọc dòng log `"bo chay toi Nguoi Rom"` bằng `Every("tt_ket_" .. targetIdx, nowMs, 30000)` và gọi `GAutoAdapter.ResetStuck()` khi chuyển NPC.
+
+### 44j. [R3] `GAutoAdapter.MoveTo`: tự thử lại sau 30s khi `KET_HAN` & thêm `ResetStuck()` (11/12/2026)
+- **Nguyên nhân:** `stuckCount` chỉ reset khi đổi đích hoặc `ARRIVED`, khiến các module giữ nguyên đích (Q bang đi tới NPC, `KLQuest.TalkAt`, Thương nhân `GoNpc`, Trồng trọt NPC cài tay) bị kẹt `KET_HAN` vĩnh viễn.
+- **Sửa (`lua/gauto_adapter.lua`):**
+  - Thêm `GAutoAdapter.ResetStuck()` để module chủ động xóa trạng thái kẹt khi đổi kế hoạch.
+  - Ghi `mv.ketAt = nowMs` khi vào `KET_HAN`; sau 30s tự reset `stuckCount/ketLogged/ketAt` để thử thêm 1 vòng đi vòng (12 lần). Reset `ketAt` khi đổi đích hoặc `ARRIVED`.
+
+### 44k. [R4] Vòng tuần tra `Patrol.Step`: bỏ điểm `KET_HAN` & phát hiện `KET_CUNG` dừng tuần tra (11/12/2026)
+- **Nguyên nhân:** Kẹt tại `(105,268)` map 18 xảy ra ở vòng tuần tra điểm (`GAutoAdapter.Patrol.Step`), không chỉ lúc chạy tới bọc; `Patrol.Step` trước đây không bỏ điểm khi nhận `KET_HAN`.
+- **Sửa:**
+  - `lua/gauto_adapter.lua`: trong `Patrol.Step`, khi gặp `KET_HAN` thì ghi log bỏ điểm, tăng `st.idx`, gọi `ResetStuck()` và trả `"BO_DIEM_KET"`. Nếu 3 điểm liên tiếp `KET_HAN` từ cùng một vị trí (lệch `< 3` ô) thì đánh dấu `st.ketCung = true`, ghi log 60s/lần `"Nhân vật kẹt cứng tại (x,y) map m, hãy kéo ra bằng tay."` và trả `"KET_CUNG"` (tự hồi phục nếu người chơi kéo nhân vật ra `>= 3` ô hoặc đổi map).
+  - `lua/modules/mod_ky_nang_song.lua`: bỏ qua gọi ngựa `RideIfFar` và dừng tuần tra trả `"KNS_KET_CUNG"` khi `Patrol.ketCung` đang bật; cập nhật `KL3DUI.Version = "44k / review lan 2 R1-R4 (11/12)"`.
+
+### 44l. Pop-up "Hướng nào?" chi tiết từng bước & ép chế độ Thương nhân khi tính lộ trình (11/12/2026)
+- **Nguyên nhân:** Nút `"Hướng nào?"` trước đây chỉ in 1 dòng gộp ra log (`DescribePath`), khó đọc và khi Thương nhân chưa bật thì tính nhầm đường dùng NPC truyền tống / không bật `UseKLGraph`.
+- **Sửa:**
+  - `lua/gauto_adapter.lua`:
+    - Thêm cờ `GAutoAdapter._forceTrader` ngay đầu `GAutoAdapter.IsTrader()`.
+    - Thêm `GAutoAdapter.DescribePathEx(fromId, toId, asTrader)` (giữ nguyên `DescribePath` cũ): tạm bật `_forceTrader` và `Config.UseKLGraph = true` khi `asTrader = true`, gọi `FindPathBetweenMaps` trong `pcall` rồi khôi phục cờ; trả `"BAD" | "SAME" | "NO_PATH"` hoặc từng bước ngăn bằng `string.char(10)` dạng 9 trường `stt|mapid|mapname|kieu|ghichu|x|y|tomapid|tomapname` (đổi UTF-8 sang mã game qua `GN` / `KL3DUI.ToGame`).
+  - `src/KL3DAuto.Gui/MainForm.cs`:
+    - `btnHuong.Click` gọi `ShowThuongNhanPathPopup`: mở `Form` riêng (`668x440`, `FixedDialog`, `CenterParent`) gồm tab **Chiều ĐI**, **Chiều VỀ**, và **Từ chỗ đang đứng** (khi không đứng ở thành mình/thành bạn, đích theo chiều từ `ModThuongNhan.GuiInfo()`).
+    - Mỗi tab có `ListView` 6 cột (`Bước | Đang ở map | Cách đi | Tọa độ cổng/NPC | Sang map | Ghi chú`), dòng `Tổng: N bước`, nút **Sao chép** (copy toàn bộ lộ trình vào Clipboard) và **Đóng**; vẫn `AppendLog` tóm tắt số bước.
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44l / pop-up Huong nao + R1-R4 (11/12)"`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; biên dịch thử `KL3DAuto.Gui.exe` bằng `csc.exe`: **0 lỗi** (file `bin\KL3DAuto.Gui.exe` đang bị Auto chạy giữ khóa nên cần tắt Auto rồi chạy lại `Build_Auto.bat`).
+
+### 44m. Thương nhân (TN-20): chẩn đoán mở shop, chờ 4s giữa các lần bấm & dừng sau 3 vòng khi thành bạn không mở cửa hàng (11/12/2026)
+- **Nguyên nhân (log 00:15–00:16, xác nhận bấm tay 00:20):** Tại thành bạn `279`, server từ chối mở cửa hàng thương nhân cho nhân vật này (kể cả bấm tay), khiến Auto lặp vô hạn `[DIAG] Khong mo duoc shop` mỗi 16s.
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):**
+  - Nâng `TN_VER` lên `"TN-20 chan doan mo shop + dung sau 3 vong (11/12)"`.
+  - **Chẩn đoán mở shop:** sau khi `TalkOption(OPTS_SHOP, ...)` bấm thành công, chờ 1,5s (`st.shopClickAt`) rồi ghi 1 lần mỗi thành `[DIAG_SHOP]` gồm kết quả click, trạng thái hiện của `CityShop_Env`, `NpcShop_Env`, `Shop_Env`, `Quest_Env`, `IsNpcShopOpen()`, có item ở `CityShopEntry(1)` / `boothitem`, và `IsMounted()`.
+  - **`ShopOpen()` phòng hờ:** kiểm tra đủ `CityShop_Env`, `NpcShop_Env`, `Shop_Env`, `IsNpcShopOpen()` và trả kèm loại khung (`"city"` / `"npc"`).
+  - **Chống bấm đè:** tăng khoảng cách bấm dòng mở shop từ 2,5s lên **4s**.
+  - **Dừng sau 3 vòng (~45s):** ghi log rõ `"Thương nhân: thành bạn <id> không mở cửa hàng cho mình, hãy đổi thành bạn."` kèm chẩn đoán, **giữ nguyên chiều ĐI** (không tự quay về khi còn hàng), trả `"TN_KHONG_MO_SHOP_DUNG"`. Tự chạy lại ngay khi người dùng đổi ID thành bạn hoặc bấm **ĐI** / **VỀ**.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (chỉ sửa Lua, game tự nạp lại không cần build).

@@ -208,7 +208,7 @@ static DWORD ResolveGlobalSafe(GlobalSlot* g)
         if (g->rtti2) g->vt2 = (DWORD)FindVtableByRtti(base, size, g->rtti2);
         g->rttiDone = 1;
     }
-    if (!g->vt1 && !g->vt2) { g->var = base + g->oldRva; return g->var; } // không có RTTI: RVA cũ
+    if (!g->vt1 && !g->vt2) { g->var = g->oldRva ? (base + g->oldRva) : 0; return g->var; } // không có RTTI: RVA cũ (nếu có)
     DWORD v = g->vt1 ? FindGlobalByVtable(base, g->vt1, g->oldRva) : 0;
     if (!v && g->vt2) v = FindGlobalByVtable(base, g->vt2, g->oldRva);
     g->var = v;
@@ -773,6 +773,20 @@ static int __cdecl Lua_KL3D_ShopSell(void* L)
     return 2;
 }
 
+// Tách dò CDataPool* riêng (PoolInit) để KL3D_BagItemParam không phụ thuộc mẫu byte CGShopSell.
+static GlobalSlot g_gsDataPool = { ".?AVCDataPool@@", ".?AVtDataPool@@", 0, 0, 0, 0, 0, 0 };
+static DWORD g_poolPtr = 0;
+
+static int PoolInit()
+{
+    if (g_poolPtr) return 1;
+    DWORD var = ResolveGlobal(&g_gsDataPool);
+    if (var) { g_poolPtr = var; return 1; }
+    if (g_sellInit == 0) SellInit();
+    if (g_sellPoolPtr) { g_poolPtr = g_sellPoolPtr; return 1; }
+    return 0;
+}
+
 // KL3D_BagItemParam(ô_túi 0..254) -> "OK|defId|param0|param1" | "EMPTY" | "BADARG" | "OFF" | "ERR"
 // Xác minh KL3DClient.exe (10/12): CDataPool::UserBag_GetItem = vt[33] (+0x84), tObject_Item::GetIdTable = vt[21] (+0x54),
 // CObject_Item::GetItemParamValue(0x59EAA0) đọc int32 tại [item+0x4C] (param0) và [item+0x50] (param1):
@@ -780,7 +794,7 @@ static int __cdecl Lua_KL3D_ShopSell(void* L)
 //   - Hàng thương nhân: param0 = giá mua, param1 = giá bán hiện tại.
 static const char* BagItemParamSafe(int bag, char* out, size_t cap)
 {
-    void* pool = *(void**)g_sellPoolPtr;
+    void* pool = *(void**)g_poolPtr;
     if (!pool) return "EMPTY";
     void** vt = *(void***)pool;
     void* item = ((fn_pool_getitem)vt[VF_POOL_GETITEM])(pool, bag);
@@ -797,11 +811,10 @@ static const char* BagItemParamSafe(int bag, char* out, size_t cap)
 
 static int __cdecl Lua_KL3D_BagItemParam(void* L)
 {
-    SellInit();
     static char out[96];
     const char* res = "OFF";
     const char* arg = ArgStr(L, 1);
-    if (g_sellInit == 1)
+    if (PoolInit() == 1)
     {
         int bag = arg ? atoi(arg) : -1;
         if (!arg || bag < 0 || bag > 254) res = "BADARG";

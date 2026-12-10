@@ -446,6 +446,7 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
     opts = opts or {}
     local G = ModKyNangSong.Gather
     G.tried = G.tried or {}
+    G.stuck = G.stuck or {}
     local scene = U().GetScene()
     local act = ActionState()
 
@@ -554,6 +555,33 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
     end
     if not target then return nil, false end
 
+    local function CheckMoveStuck(t, mvs)
+        local tk = TakenKey(t)
+        if G.goKey ~= tk then
+            G.goKey = tk
+            G.goSince = nowMs
+        end
+        if nowMs < (G.goSince or nowMs) then G.goSince = nowMs end
+        if mvs == "DI_VONG" or mvs == "STUCK" then
+            G.stuck[tk] = (G.stuck[tk] or 0) + 1
+        end
+        local sc = G.stuck[tk] or 0
+        local timedOut = (nowMs - (G.goSince or nowMs)) >= 60000
+        if mvs == "KET_HAN" or sc >= 6 or timedOut then
+            MarkTaken(t, nowMs)
+            G.stuck[tk] = nil
+            G.goKey = nil
+            G.goSince = nil
+            G.cur = nil
+            if opts.claim then Claim(nil) end
+            if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+            GAutoAdapter.Log(string.format("Khai khoang: bo boc %d (%d,%d) khong toi duoc (ly do=%s, ket=%d).",
+                tonumber(t.sid) or 0, math.floor(t.x or 0), math.floor(t.y or 0), tostring(mvs), sc))
+            return true
+        end
+        return false
+    end
+
     local px, py = U().GetPos()
     local dTarget = U().Dist(px, py, target.x, target.y)
     if opts.touch then
@@ -565,14 +593,20 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
                 local rs = RideIfFar(target.x, target.y, nowMs)
                 if rs then return rs, false end
             end
-            GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs, touchAt - 0.5)
+            local okm, mvs = GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs, touchAt - 0.5)
+            if CheckMoveStuck(target, mvs) then return "BO_BOC_KET", false end
             return "DEN_BOC_" .. target.sid, false
         end
     elseif dTarget > 3.0 then
         -- Trồng trọt (đã chạy ổn): giữ cách cũ, chạy sát rồi mới chạm.
-        local ok, mv = GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs)
-        if not ok or mv ~= "ARRIVED" then return "DEN_BOC_" .. target.sid, false end
+        local okm, mvs = GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs)
+        if not okm or mvs ~= "ARRIVED" then
+            if CheckMoveStuck(target, mvs) then return "BO_BOC_KET", false end
+            return "DEN_BOC_" .. target.sid, false
+        end
     end
+    G.goKey = nil
+    G.goSince = nil
     if act == 8 then return "DANG_BAN", false end
     -- GAutoFree: xuống ngựa trước khi thu.
     if Dismount(nowMs) then return "XUONG_NGUA", false end
@@ -770,7 +804,7 @@ local function StepKhoangDuoc(nowMs)
     end
     -- Đi tuần: điểm kế tiếp xa hơn C.MountDist thì lên ngựa (GAutoFree: CallLenNgua khi không có bọc).
     local P = ModKyNangSong.Patrol
-    if not P.arrivedAt and not C.DungIm then
+    if not P.ketCung and not P.arrivedAt and not C.DungIm then
         local np = pts[P.idx] or pts[1]
         if np and (np.map == nil or np.map == curScene) then
             local rs = RideIfFar(np.x, np.y, nowMs)
@@ -779,6 +813,7 @@ local function StepKhoangDuoc(nowMs)
     end
     local s = GAutoAdapter.Patrol.Step(ModKyNangSong.Patrol, pts, C.DungIm and 1e9 or C.PatrolDwellMs, nowMs,
         function() GatherAtPoint(nowMs) end, nil, C.DungIm and 2.0 or C.PatrolTol)
+    if s == "KET_CUNG" then return "KNS_KET_CUNG" end
     return "KNS_" .. s
 end
 
@@ -1258,9 +1293,41 @@ local function StepTrongTrot(nowMs)
     if dist > 2.5 and not (action == "HARVEST" and tt.hv and ModKyNangSong.Gather.cur) then
         local ok, mv = GAutoAdapter.MoveTo(nx, ny, map, nowMs)
         if not ok or mv ~= "ARRIVED" then
+            if tt.moveNpc ~= targetIdx then
+                tt.moveNpc = targetIdx
+                tt.moveSince = nowMs
+                tt.moveStuck = 0
+            end
+            if nowMs < (tt.moveSince or nowMs) then tt.moveSince = nowMs end
+            if mv == "DI_VONG" or mv == "STUCK" then
+                tt.moveStuck = (tt.moveStuck or 0) + 1
+            end
+            local timedOut = (nowMs - (tt.moveSince or nowMs)) >= 60000
+            if mv == "KET_HAN" or (tt.moveStuck or 0) >= 6 or timedOut then
+                if Every("tt_ket_" .. targetIdx, nowMs, 30000) then
+                    GAutoAdapter.Log(string.format("Trong trot: bo chay toi Nguoi Rom NPC %d (%d,%d) do ket (ly do=%s, ket=%d).",
+                        targetIdx, math.floor(nx), math.floor(ny), tostring(mv), tt.moveStuck or 0))
+                end
+                tt.moveNpc = nil
+                tt.moveSince = nil
+                tt.moveStuck = 0
+                if npc.auto then
+                    local a = (targetIdx == 2) and tt.auto2 or tt.auto
+                    if a then tt.autoBad = tt.autoBad or {} tt.autoBad[a.sid] = nowMs end
+                    if targetIdx == 2 then tt.auto2 = nil else tt.auto = nil end
+                    if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+                elseif HasNpc(3 - targetIdx) then
+                    tt.activeIdx = 3 - targetIdx
+                    if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+                end
+                return "TT_KET_NPC" .. targetIdx, true
+            end
             return "TT_CHAY_NPC" .. targetIdx .. "_" .. tostring(mv), false
         end
     end
+    tt.moveNpc = nil
+    tt.moveSince = nil
+    tt.moveStuck = 0
     if not obj and ModKyNangSong.GatherAvailable() and type(KL3D_FindNpc) == "function" then
         if Every("tt_warn_obj", nowMs, 15000) then
             GAutoAdapter.Log("Trong trot: khong thay Nguoi Rom NPC " .. targetIdx .. " canh (" .. npc.x .. "," .. npc.y .. "). Chon Nguoi Rom trong game roi bam Lay " .. targetIdx .. " lai.")
