@@ -1609,3 +1609,233 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - Thêm `"tư bổ đan"`, `"khẩu lương"`, `"thức ăn"` vào `PET_KEYS` (khớp đúng `Trân Thú Tư Bổ Đan` mua từ Shop Điểm Tặng).
   - Trong `KL3DUI.AutoEat`: ngoài ngưỡng máu pet (`petHpThresh`), tự cho pet ăn khi độ vui vẻ `< 60` (cooldown 5 giây, ghi log `PET_VUI(<số>):...`). Chạy độc lập ở mọi chế độ (Q bang, Khai khoáng, Hái dược, Thương nhân…).
 - **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi).
+
+### 42w. Bổ sung cổng đi bộ RA khỏi thành bang `(100, 157)` cho toàn bộ thành bang `290..312` + log `NO_PATH` Thương nhân (10/12/2026)
+- **Nguyên nhân:** trong `lua/gauto_specs_data.lua`, các thành bang (`290..312`, gồm `295`) chỉ có cạnh 1 chiều đi VÀO qua NPC ở map ngoài, không có cạnh đi RA, nên khi Thương nhân vào thành bang xong thì `FindPathBetweenMaps(295, đích)` trả `NO_PATH` và đứng yên không log.
+- **Sửa:**
+  - `lua/gauto_adapter.lua` (`GetEdges`): tự động sinh cạnh đi RA cho mọi thành bang `290..312` từ cổng đi bộ phía Nam `(100, 157)` (`gatetype = "kl"`, hỗ trợ `SnapTransport` và bước hẳn vào cổng) ra đúng map ngoài tương ứng (vd `295 → 18 Nhạn Nam`).
+  - `lua/modules/mod_thuong_nhan.lua` (`GoNpc`): ghi log cảnh báo mỗi 10 giây khi `GoToMap` trả `NO_PATH`.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42x. Sửa lệch 1 dòng khi bấm cổng NPC vào thành bang (`UseNpcGate`) + mở rộng cạnh ra `(100, 157)` cho toàn bộ thành bang `205..312` & `597..704` (10/12/2026)
+- **Nguyên nhân (log `08:13:56`–`08:13:57`):**
+  1. `KL3DUI.NpcOptions()` trả về cả dòng lời chào (`kind == "str"`) ở vị trí 1; `UseNpcGate` không lọc `kind == "id"` nên khi muốn vào `295` (`npcmenuindex1 = 1` → nút bấm #2) lại bấm trúng nút bấm #1 (`277`).
+  2. Điều kiện sinh cạnh ra `(100, 157)` ở `42w` chỉ phủ `290..312`, bỏ sót dải thành bang `205..289` (gồm `277`) và `597..704`.
+- **Sửa (`lua/gauto_adapter.lua`):**
+  - `UseNpcGate`: lọc riêng danh sách dòng bấm được (`kind == "id"`) rồi chọn theo `npcmenuindex1 + 1`, đồng thời ghi rõ tên nút bấm ra log.
+  - `GetEdges`: mở rộng tự sinh cạnh ra `(100, 157)` cho toàn bộ thành bang `(205..312)` và `(597..704)` có `npcmenuindex1` trong `0..3`.
+- **Kiểm tra:** đã đồng bộ sang worktree `v2`, auto tự hot-reload vào game.
+
+### 42y. Nâng cấp Thương nhân `TN-14`: đọc tồn kho `City:EnumCityShop`, vét cạn tiền ngân phiếu, fallback mức trả phiếu theo cấp & nhịp mua 600ms (10/12/2026)
+- Tham khảo hành vi từ `Class106.method_471` của iAuto (xác minh `City:EnumCityShop` có sẵn trong `KL3DClient.exe`), kết hợp với lịch sử chênh lệch giá `HistSpread` của GAutoFree trong `lua/modules/mod_thuong_nhan.lua`:
+  1. `CityShopEntry(slot1)` dùng `City:EnumCityShop(slot1)` lấy chính xác số lượng tồn kho (`amount = stock`, `0` = hết hàng) để bỏ qua món hết hàng ngay; ghi log danh sách hàng + giá + tồn kho 1 lần mỗi thành để dễ kiểm tra.
+  2. `PickBuy`: ưu tiên món còn hàng (`amount > 0`), đủ tiền (`price <= cash`) có `HistSpread > 0` cao nhất; nếu chưa có lịch sử hoặc món ưu tiên hết hàng / vượt tiền thừa thì tự hạ xuống mua món đắt nhất còn lại `<= cash` để vét sạch tiền trên ngân phiếu.
+  3. `NoteMoney`: bổ sung `NoteNeedByLevel()` (`<55: 25v`, `55+: 35v`, `70+: 45v`, `85+: 55v`, `100+: 60v`) làm fallback nếu mô tả phiếu chỉ đọc được 1 số.
+  4. Rút nhịp giao dịch `Every("trade")` từ `1200ms` xuống `600ms`.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi); đã đồng bộ sang worktree `v2`.
+
+### 42z. Sửa `FindNote()` và `GoodsInBag()` quét đủ 90 ô (`0..89`) để đọc Ngân phiếu & Hàng thương nhân ở ngăn Nhiệm vụ (10/12/2026)
+- **Nguyên nhân (log `08:28:50`–`08:29:17`):** `BagMax()` (`GetBaseBag_MaxNum()`) chỉ trả 30 ô của ngăn Đạo cụ (`0..29`), trong khi Ngân phiếu (`40002000`) và Hàng thương nhân (`20400001..20400999`) nằm ở ngăn Nhiệm vụ (`60..89`), khiến `FindNote()` không thấy phiếu dù đã nhận thành công và bấm nhận lặp lại mỗi 3 giây.
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):** thêm `TradeBagMax()` (`>= 90` ô) cho cả `FindNote()` và `GoodsInBag()`, gọi thêm `DoConfirm()` sau khi bấm nhận phiếu, và ghi log ô tìm thấy ngân phiếu 1 lần (`thay ngan phieu o slot ...`).
+- **Kiểm tra:** đã đồng bộ sang worktree `v2`, auto tự hot-reload vào game.
+
+### 43. Sửa Thương nhân gọi đúng `City:DoCityShop(slot)`, nâng quét túi `0..149` (ngăn Nhiệm vụ từ slot `116`) & chặn Dịch trạm ở 3 thành chính (10/12/2026)
+- **Nguyên nhân (log `08:32:04`–`08:32:06`):**
+  1. `BuyGoods` gọi `U().Fn("DoCityShop")` thiếu `self = City` → không gửi được lệnh mua, đóng shop chạy đi ngay mà chưa mua hàng.
+  2. Ngân phiếu ở Kiếm Long nằm ở `slot 116` (`def=40002000`), nên ngăn Nhiệm vụ/Thương nhân trải từ `116..145` (quét `120` ô sẽ sót hàng từ slot `120` trở đi).
+  3. Lộ trình Thương nhân vẫn lọt cổng NPC Dịch trạm `0(235,322)->1` của `gauto_specs_data.lua` do điều kiện `tlbbCityNpc` chưa kiểm tra `GAutoAdapter.IsTrader()`.
+- **Sửa:**
+  - `lua/modules/mod_thuong_nhan.lua`: gọi trực tiếp `pcall(City.DoCityShop, City, slot1)` kèm log mỗi lần mua; nâng `TradeBagMax()` lên `150` ô; thêm chẩn đoán 1 lần các method trên `act` của Ngân phiếu để tìm hàm đọc tiền phiếu.
+  - `lua/gauto_adapter.lua`: mở rộng `tlbbCityNpc` chặn cổng NPC Dịch trạm ở 3 thành chính khi `GAutoAdapter.IsTrader()` bật để Thương nhân đi bộ 100% qua cổng map thường.
+- **Kiểm tra:** đã đồng bộ sang worktree `v2`, auto tự hot-reload vào game.
+
+### 43a. Sửa `ShopOpen()` kiểm tra `CityShop_Env.this:IsVisible()` thay vì cache `City:EnumCityShop` (10/12/2026)
+- **Nguyên nhân (log `08:36:38`–`08:36:41`):** `City:EnumCityShop(1)` và `EnumAction(0, "cityshop")` vẫn trả dữ liệu hàng cũ trong RAM sau khi đóng Hiệu buôn, làm `ShopOpen()` trả `true` dù cửa sổ Hiệu buôn đang đóng (`+0xBFCC == 0`) → Auto bỏ qua bước nói chuyện NPC mở *Cửa hàng thương nhân* và gọi `City:DoCityShop(1)` bị client bỏ qua.
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):** `ShopOpen()` kiểm tra trực tiếp `CityShop_Env.this:IsVisible()`; đồng thời xóa `st.tradedAt` khi nạp lại Lua và bắt buộc giao dịch khi đứng trong thành mà túi chưa có hàng.
+- **Kiểm tra:** đã đồng bộ sang worktree `v2`, auto tự hot-reload vào game.
+
+### 43b. Đổi nhãn hiển thị `G-Login` → `L-Login` trên giao diện, hộp thoại và log (10/12/2026)
+- Đổi toàn bộ chuỗi hiển thị `"G-Login"` sang `"L-Login"` trong `src/KL3DAuto.Gui/MainForm.cs` (menu trên cùng, tooltip, log lỗi), `src/KL3DAuto.Gui/GLogin.cs` (tiêu đề cửa sổ, `MessageBox`, log thao tác profile), và `src/KL3DAuto.Gui/LoginProfiles.cs` (header file, log mở Update client).
+- Giữ nguyên tên file lưu tài khoản (`KL3DAuto.accounts`) và các trường nội bộ để không mất danh sách tài khoản đã lưu.
+
+### 43c. Bật sơ đồ Kiếm Long thật (`UseKLGraph = true`) cho Thương nhân & chặn toàn bộ cổng NPC truyền tống ngoài cổng thành bang (10/12/2026)
+- **Nguyên nhân (log `08:39:52`):** Thương nhân để `UseKLGraph = false` nên dùng tọa độ Lạc Dương 512×512 của TLBB cũ (`0(85,257)->8`) thay vì Kiếm Long 3D (`kl_map_graph.lua`: `0(159,287)->3 Tung Sơn`), đồng thời lọt cổng NPC Môn phái `17(90,120)->1`.
+- **Sửa:**
+  - `lua/modules/mod_thuong_nhan.lua`: bật `GAutoAdapter.Config.UseKLGraph = true`.
+  - `lua/gauto_adapter.lua`: khi `GAutoAdapter.IsTrader()` bật, chặn toàn bộ cạnh `gatetype == "npc"` không phải cổng vào thành bang (`isGuildCity`), và đưa cờ `"TN"` vào cache key của `GetEdges()`.
+- **Kết quả tuyến chuẩn:** `295(100,157) → 18 → 0(159,287) → 3 Tung Sơn → 4 Thái Hồ → 1 Tô Châu → 30 Tây Hồ(39,139) → 225` (100% đường bộ).
+
+### 43d. Tự hạ trần giá (`st.maxAfford`) vét cạn tiền lẻ trên Ngân phiếu ngay cả khi chưa đọc được `cash` (10/12/2026)
+- **Nguyên nhân:** ở chế độ Tự chọn, khi mua món đắt nhất (`Lương Thực 7140`) được 4 cái thì hết tiền cho mức `7140`; do `cash == nil`, Auto bấm hụt 2 lần rồi đóng shop bỏ qua tiền lẻ thay vì mua món rẻ hơn (`Chỉ Tản 6000` / `Chỉ Trương 4600` / `Sơ Thái 4000`).
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):** khi một lần gọi `DoCityShop` không làm tăng số hàng trong túi, tự đặt `st.maxAfford = st.lastBuyPrice - 1` để `PickBuy` lập tức chuyển sang mua món rẻ hơn còn lại cho tới khi vét sạch tiền phiếu hoặc đầy túi.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đã đồng bộ sang worktree `v2`.
+
+### 43e. Thêm `KL3D_BagItemParam(slot)` trong `Core.dll` (đọc tiền Ngân phiếu & giá mua/bán thực tế), chờ bán max giá giống iAuto (`> 3.0x`) & hệ số `1.66` cho toàn bộ thành bang (10/12/2026)
+- **Xác minh byte trong `KL3DClient.exe`:**
+  - `CDataPool::UserBag_GetItem(slot)` = `vtable[33]` (`+0x84`) trên `g_sellPoolPtr`; `tObject_Item::GetIdTable()` = `vtable[21]` (`+0x54`).
+  - `CObject_Item::GetItemParamValue` (`0x59EAA0`) đọc `int32` tại `[item+0x4C]` (`param0`) và `[item+0x50]` (`param1`): Ngân phiếu (`cash`, `need`), Hàng thương nhân (`buyPrice`, `sellPrice`).
+- **Sửa:**
+  - `src/KL3DAuto.Core/dllmain.cpp`: thêm & đăng ký `KL3D_BagItemParam(slot)` trả `"OK|defId|p0|p1"` (bọc `__try/__except`).
+  - `lua/modules/mod_thuong_nhan.lua` (`TN-15`): `NoteMoney()` đọc trực tiếp `cash / need` qua `KL3D_BagItemParam`; `SellGoods()` kiểm tra `sellPrice / buyPrice > C.SellRatio` (mặc định `3.0` giống iAuto), chưa đạt max giá thì đứng chờ `TN_CHO_GIA` và ghi log tỉ lệ giá thực tế mỗi 15 giây.
+  - `lua/kl3d_ui_helpers.lua`: `KL3DUI.SceneScale(sc)` áp hệ số `1.66` cho toàn bộ dải thành bang `(205..312)` và `(597..704)` (khắc phục lỗi đứng lệch NPC `(149,56)` ở thành `225`).
+- **Kiểm tra:** biên dịch `KL3DAuto.Core.dll` MSVC x86 `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43f. Sửa lỗi L-Login `attempt to call method 'GetText' (a nil value)` khi đăng nhập (10/12/2026)
+- **Nguyên nhân (log `08:55:19`, `08:55:39`):** gọi `LogOn_CheckAccount()` (script bảo vệ của `LoginLogOn_Env`) ngoài môi trường UI gây lỗi `(protected):0: attempt to call method 'GetText' (a nil value)`.
+- **Xác minh byte trong `KL3DClient.exe` (`0x004D7320`):** `GameProduceLogin:CheckAccount(user, password)` nhận đúng 2 tham số string (`user`, `password`) và gọi thẳng `CGamePro_Login::CheckAccount`.
+- **Sửa (`lua/kl3d_glogin.lua`):** `KL3DLogin.Login(user)` lấy mật khẩu một lần qua `KL3D_TakeSecret()`, gọi trực tiếp `GameProduceLogin:CheckAccount(user, p)` rồi xóa `p = nil`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đã đồng bộ sang worktree `v2`.
+
+### 43g. Tránh tuyến qua Kính Hồ (`map 5`, khu PK) khi chạy Thương nhân (10/12/2026)
+- **Nguyên nhân:** từ Tô Châu (`1`) về Nhạn Nam (`18`), tuyến qua Kính Hồ (`1→5→199→19→18`) và tuyến an toàn qua Lạc Dương (`1→4→3→0→18`) đều bằng 4 bước; trong `kl_map_graph.lua`, cạnh `1→5` đứng trước `1→4` nên BFS chọn đi qua Kính Hồ.
+- **Sửa:**
+  - `lua/kl_map_graph.lua`: đảo `1 → 4 Thái Hồ` lên trước `1 → 5 Kính Hồ`.
+  - `lua/gauto_adapter.lua`: khi `GAutoAdapter.IsTrader()` bật, chặn cạnh đi vào Kính Hồ (`g[4] == 5`) để Thương nhân luôn đi đường an toàn qua `Tô Châu → Thái Hồ → Tung Sơn → Lạc Dương → Nhạn Nam`.
+- **Kiểm tra:** đã đồng bộ sang worktree `v2`, auto tự hot-reload vào game.
+
+### 43h. Thương nhân `TN-16`: lưu/khôi phục chiều đi-về bền vững, suy luận từ túi đồ, tìm NPC linh hoạt & đủ bộ mã mở shop iAuto (10/12/2026)
+- `lua/modules/mod_thuong_nhan.lua`:
+  1. **Lưu & khôi phục trạng thái bền vững (`SaveState` / `LoadState`):** lưu `mode`, `doneTurns`, `origin` (món nào mua ở thành nào) và `cityGoods` (danh sách hàng đặc sản của từng thành) ra file riêng theo tên nhân vật (`%TEMP%/kl3d_tn_<ten>.txt`), tự nạp lại khi out game vào lại hoặc tắt/bật Auto.
+  2. **Suy luận chiều đi/về (`InferMode`):** tự suy ra `GO` / `BACK` dựa trên: thiếu phiếu hoặc đủ tiền trả phiếu → `BACK`; đối chiếu hàng đang cầm trong túi với `origin` / `cityGoods` (hàng thành mình → `GO`, hàng thành bạn → `BACK`); thành đang đứng; và chiều đã lưu.
+  3. **Tìm NPC linh hoạt (`FindTradeNpc` + `GoNpc`):** tìm NPC Thương nhân theo tên (`Tiền Vi Nhất` / `Thương Nhân` / `Chưởng Quỹ`) bán kính 18 ô quanh `(NpcX, NpcY)` rồi chạy sát tới đúng tọa độ NPC trước khi mở hội thoại (giống iAuto).
+  4. **Đủ bộ mã hội thoại iAuto:** Nhận phiếu (`2, 192`), Mở Hiệu buôn (`5, 22024`, `"cửa hàng thương nhân"`), Trả phiếu (`3, 193`), luôn chặn `"quá hạn"` (`7`).
+  5. **Không đổi chiều mù khi kẹt mở shop:** ghi log chẩn đoán vị trí + danh sách dòng hội thoại NPC hiện tại rồi đóng mở lại thay vì bỏ hàng chạy về tay không.
+- **Kiểm tra:** Lua 5.0.1 `PASS` (0 lỗi, 0 backslash); đã đồng bộ sang worktree `v2`.
+
+### 43i. Thương nhân `TN-17`: nâng cấp `PickBuy` theo bảng giá vàng 3 tầng iAuto + ngưỡng trả FULL phiếu theo cấp + tự đóng bảng chào mừng (10/12/2026)
+- **Xác minh từ ảnh thực tế Kiếm Long 3D (`Nhạn môn 4`, cấp 69):**
+  - Ô 1 (*Lương Thực*): giá Thấp = `4900`, Trung = `7140`, Cao = `9450` — khớp 100% bảng giá vàng của iAuto (`Class106.cs:34885`).
+  - Ngân phiếu cấp 69: mức tối thiểu `15 vàng` (`150000`), mức FULL phiếu `35 vàng` (`350000`).
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):**
+  - `PickBuy`: ưu tiên Tầng 1 các món thuộc bảng giá vàng iAuto (`4900, 7140, 9450, 7350, 9800, 12250, 14175, 14280, 14700, 17010, 17850, 18900, 21420, 23625, 28350`) để mua đúng *Lương Thực* ở đáy `4900` thay vì mua nhầm *Sơ Thái* đỉnh `6250`; sau đó mới tới `HistSpread` và vét tiền lẻ `maxAfford`.
+  - `NoteMoney`: luôn dùng mức FULL phiếu theo cấp (`NoteNeedByLevel()`, cấp 69 = `350000`) để không trả phiếu non ở mức `150000`.
+  - `OpenDialog`: tự đóng ngay hộp thoại chỉ toàn dòng `text` (bảng chào mừng lúc mới vào game) thay vì chờ 15s.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ sang worktree `v2`.
+
+### 43j. Sửa `OpenDialog` kiểm tra `NpcDialogOpen()` thực tế & sửa `KL3D_BagItemParam` đọc `_ITEM*` qua `vtable[47]` (`+0xBC`) (10/12/2026)
+- **Nguyên nhân:**
+  1. `GetNPCEventList_Num()` giữ cache hội thoại NPC cũ (`30030` ở Tây Hồ) sau khi đóng, khiến `OpenDialog()` ở `225` tưởng hội thoại đã mở và không nói chuyện với `Tiền Vi Nhất`.
+  2. `BagItemParamSafe` đọc trực tiếp `[item+0x4C]` trên `tObject_Item*` (ra `0|0`) thay vì gọi `vtable[47]` (`+0xBC`, xác minh từ `0x548640` trong `KL3DClient.exe`) để lấy con trỏ `_ITEM*` trước rồi mới đọc `[_ITEM+0x4C]` (`param0`) và `[_ITEM+0x50]` (`param1`).
+- **Sửa:**
+  - `lua/modules/mod_thuong_nhan.lua`: `OpenDialog()` kiểm tra `KL3DUI.NpcDialogOpen()` thực sự hiển thị và có dòng `SCRIPT_TN (805012)`; đã live-verify ở `09:39:26` mở Hiệu buôn `225`, mua đúng bảng giá vàng (`Đại Mễ 14175 → Lương Thực 9450 → Chỉ Trương 3600`) và chạy về theo đường an toàn `225→30→1→4→3→0→18→295`.
+  - `src/KL3DAuto.Core/dllmain.cpp`: thêm `VF_ITEM_EXTRA = 0xBC / 4` (47) trong `BagItemParamSafe`.
+- **Kiểm tra:** biên dịch `KL3DAuto.Core.dll` MSVC x86 `0` lỗi / `0` cảnh báo; đồng bộ worktree `v2`.
+
+### 43k. Sửa `SellOne` fallback sang `ActivateBagItem` khi `KL3D_ShopSell` trả `NO_SHOP` ở Hiệu buôn thành thị (10/12/2026)
+- **Nguyên nhân (log `09:39:26`):** `KL3D_ShopSell` kiểm tra shop NPC thường (`Booth`), nên khi mở Hiệu buôn thành thị (`CityShop_Env`) trả về `"NO_SHOP"`, mà `SellOne` lại `return false` ngay thay vì chuyển sang `KL3DUI.ActivateBagItem(g.act, g.slot)` (chuột phải bán như iAuto).
+- **Sửa (`lua/modules/mod_thuong_nhan.lua`):** khi `KL3D_ShopSell` trả `"NO_SHOP"` (hoặc lỗi khác), rơi thẳng xuống `U().ActivateBagItem(g.act, g.slot)` để bán; đồng thời nâng giới hạn `st.sellRounds` từ `4` lên `25` để bán hết khi cầm 12–20 bao hàng.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43l. Sửa Dịch trạm môn phái (`990010/<opt>`) & Sửa phó bản Tháp Lâm / Q Khuếch Trương (gọi NPC đệ tử mở đợt quái + bỏ fallback nhắm nhầm pet) (10/12/2026)
+- **Nguyên nhân:**
+  1. Log `10:39:21`: Dịch trạm `mp0>9` (Ngô Đức Xương → Thiếu Lâm) chuyển mã tên `"Thiếu Lâm"` bị sai thành `"ThiáỨƯu LÃằm"` (không khớp dòng `2:990010/2:Môn Phái - Thiếu Lâm`) → bỏ Dịch trạm, đi bộ qua Tung Sơn.
+  2. Log `10:40:54`–`10:41:25`: vào Tháp Lâm (`scene 48`, Q Khuếch Trương) quái chưa ra (`quái dò thấy = 0`) vì chưa nói với NPC `"đệ tử"` bấm dòng loại `10` (cơ chế iAuto `Class106.method_12` trước đó chỉ gán cho scene TLBB `142..150`); đồng thời dòng fallback `NpcFind("", ...)` trong `Fight()` không lọc pet nên nhắm đánh nhầm pet `Xí Nga Biến Dị`.
+- **Sửa:**
+  - `lua/gauto_adapter.lua`: gắn mã `dtOpt` (`990010/<opt>`) chuẩn từ log cho toàn bộ 9 môn phái (Tinh Túc `0`, Tiêu Diêu `1`, Thiếu Lâm `2`, Thiên Sơn `3`, Thiên Long `4`, Nga Mi `5`, Võ Đương `6`, Minh Giáo `7`, Cái Bang `8`) và ưu tiên bấm theo `script == 990010 and opt == hop.dtOpt`.
+  - `lua/modules/mod_q_bang.lua`: bỏ fallback `NpcFind("", ...)` trong `Fight()`; lọc bỏ NPC `"đệ tử"` trong `FindNearestMob()`; trong `InstanceFight()`, khi đang làm Q `KhuyechTruong` tự động tìm NPC `"đệ tử"` (bán kính 35 ô), nói chuyện & bấm dòng loại `10` định kỳ 10 giây (nếu không thấy đệ tử sẽ ghi danh sách NPC quanh đó ra log).
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43m. Phó bản Khuếch Trương (Tháp Lâm): tuần tra tìm đệ tử + bám sát hộ tống `Đệ tử của Thiếu Lâm` bảo kê (10/12/2026)
+- `lua/modules/mod_q_bang.lua`:
+  - Thêm `ModQBang.PB_POINT.KhuyechTruong` (`(32,32)`, `(24,24)`, `(40,24)`, `(32,42)`) để chạy từ cửa vào `(28,52)` vào giữa bản đồ tìm đệ tử.
+  - Tìm NPC đệ tử qua `ListNpcs()` + `U().GL()` (không phân biệt hoa/thường `Đ`/`đ`, bắt đúng `"Đệ tử của Thiếu Lâm"`).
+  - Khi đã thấy `escortNpc`, bám sát tọa độ di chuyển của đệ tử (`rad = 12`) để hộ tống bảo kê đánh quái quanh đệ tử; khi quanh đệ tử hết quái mới nói chuyện bấm dòng loại `10` (mỗi 10s).
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43n. Thương nhân `TN-18`: tách rõ Chiều ĐI / Chiều VỀ, đếm lượt ngày (max 8) + lượt đợt riêng từng account & thu gọn UI tab Thương nhân (10/12/2026)
+- **`lua/modules/mod_thuong_nhan.lua`:**
+  - Tách bạch luồng **Chiều ĐI (`GO`)** (nhận phiếu → mua full phiếu thành mình → sang thành bạn → bán hết max giá `> 3.0x` → mua full phiếu thành bạn → sang `BACK`) và **Chiều VỀ (`BACK`)** (về thành mình → bán hết max giá `> 3.0x` → full phiếu theo cấp thì trả phiếu; chưa full thì thử mua hàng đi thêm vòng, nếu không mua thêm được mà đạt mức tối thiểu thì trả phiếu).
+  - Thêm `StartGo()`, `StartBack()`, `GuiInfo()`, đếm riêng `todayTurns` (lưu kèm ngày `YYYY-MM-DD`, tối đa `8/8` ngày) và `sessionTurns` (dừng khi đủ số lượt chọn trong đợt); dừng Auto giữ nguyên chiều đang chạy; chờ max giá vô thời hạn (refresh Hiệu buôn mỗi 60s để nhận chu kỳ giá mới).
+- **`src/KL3DAuto.Gui/MainForm.cs`:**
+  - Thu gọn ô `Chạy [8] lượt` (`Width = 34`, `Minimum = 1`, `Maximum = 8`).
+  - Thêm `_lblTNHomNay` (`Hôm nay: X/8`) và `_lblTNChieu` (`Chiều: ĐI/VỀ | Đợt: X/Y`) ở cuối `grpTN`, cập nhật riêng theo account đang chọn (`RefreshThuongNhanGuiInfo`).
+  - Nút **`ĐI`** gọi `StartGo()` + tự bật chạy; nút **`VỀ`** gọi `StartBack()` + tự bật chạy; nút **`Dừng`** tắt chạy giữ nguyên chiều; tự dừng khi nhận `TN_XONG` / `TN_XONG_NGAY`.
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43o. Thương nhân: bấm nút `ĐI` / `VỀ` tự động tích bật auto tổng cho nhân vật đang chọn (10/12/2026)
+- **Nguyên nhân:** Sau khi đăng nhập bằng L-Login, nhân vật mặc định ở trạng thái `Tạm dừng` (ô tích bên trái tên nhân vật chưa chọn). Khi bấm nút **`ĐI`** hoặc **`VỀ`** trên tab Thương nhân mà quên tích ô đó, `TickAccount` bỏ qua vòng `Step` khiến nhân vật đứng yên.
+- **Sửa (`src/KL3DAuto.Gui/MainForm.cs`):** thêm `EnableActiveAccountAuto()` gọi trong `btnDi.Click` và `btnVe.Click` để tự động tích ô bật auto của nhân vật đang chọn trên `_lvChars` nếu đang Tạm dừng.
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; đồng bộ worktree `v2`.
+
+### 43p. Bật Dịch trạm NPC cho Khai khoáng / Hái dược / Trồng trọt và các module đi map (10/12/2026)
+- **Nguyên nhân (log `15:03:21`):** Trong `lua/kl3d_auto_main.lua`, `GAutoAdapter.Config.UseDichTram` mặc định là `false` và chỉ được bật cho `ModQBang`. Khi `ZzTiểuLinhzZ` chạy Khai khoáng từ Tô Châu (`1`) sang Nhạn Nam (`18`), nhân vật phải chạy bộ vòng 4 map (`1 → 4 → 3 → 0 → 18`) thay vì đi Dịch trạm Tô Châu → Lạc Dương (`1 → 0 → 18`).
+- **Sửa (`lua/kl3d_auto_main.lua`):** bật `GAutoAdapter.Config.UseDichTram = true` cho `ModKyNangSong` và toàn bộ các module đi map khác (riêng `ModThuongNhan` vẫn tắt vì cầm ngân phiếu không dịch chuyển được, `ModQBang` giữ theo ô cấu hình riêng).
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43q. Sửa báo nhầm "chưa học Khai khoáng / Hái dược" ngay sau khi chuyển map (10/12/2026)
+- **Nguyên nhân (log `15:06:11`):** Ngay sau khi `ZzTiểuLinhzZ` chuyển map `0 → 18`, `GetActionNum("life")` tạm thời trả về `0`. `HasLifeSkill(7)` trả `false` và bị cache 30 giây vào `_hasMine`, khiến Auto tưởng nhầm nhân vật chưa học nghề.
+- **Sửa (`lua/modules/mod_ky_nang_song.lua`):** `HasLifeSkill()` trả `nil` khi `GetActionNum("life") <= 0` (chưa nạp xong danh sách kỹ năng sống) và chỉ khóa/cảnh báo khi chắc chắn `== false`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43r. Nâng cấp toàn diện tab Kỹ năng: bảng tự nạp & ưu tiên kiểu iAuto + khối Buff hỗ trợ định kỳ kiểu GAuto (10/12/2026)
+- **`lua/kl3d_ui_helpers.lua`:**
+  - Mở rộng `FindAndCastSkill` quét tới `GetActionNum("skill")` (tối đa 120) thay vì giới hạn 40 ô.
+  - Thêm `KL3DUI.ListSkills()` đọc toàn bộ kỹ năng nhân vật đã học (`EnumAction(i, "skill")`), trả `defId~tên|...`.
+  - Thêm `KL3DUI.CastSkillKey(key)` (hỗ trợ cả `S:<defId>` gọi thẳng không cần kéo ra thanh phím và `F:1..10`) và `KL3DUI.CastBuffKey(key)` (bỏ qua khi đang chết, đang mở hội thoại NPC hoặc Hiệu buôn; tuyệt đối không gọi `Player:GetBuffNumber()` tránh crash).
+- **`src/KL3DAuto.Gui/AccountContext.cs` & `src/KL3DAuto.Gui/MainForm.cs`:**
+  - Thiết kế lại tab **Kỹ năng** cố định cân đối (không co giật):
+    1. **Khối Đánh quái**: nút `Nạp từ game` (tự động nạp 1 lần khi gắn nhân vật mới), bảng `ListView` (`Tên kỹ năng | Delay (s) | Nguồn`), nút `▲`/`▼` đổi thứ tự ưu tiên, ô đặt Delay riêng cho từng chiêu và ô Nhịp tung chiêu chung (`ms`).
+    2. **Khối Buff hỗ trợ định kỳ**: nối logic thật cho `_cboxBuffHoTro`, chọn chiêu từ danh sách skill đã nạp của nhân vật (hoặc `F1..F10`), nhập chu kỳ (giây), bấm `Thêm`/`Xóa`, chạy độc lập không lẫn vòng đánh quái (tự tạm dừng khi chết hoặc đang chạy Thương nhân).
+    3. **Khối Tự vệ / PK**: giữ khóa (chưa mở API trên Kiếm Long).
+  - Lưu riêng `list.attackSkills` và `list.buffSkills` theo từng nhân vật trong `KL3DAuto.ini` (tương thích ngược hồ sơ cũ `F1..F5`).
+  - **Tung chiêu thông minh (`CastNextAttackSkill`)**: ưu tiên tung chiêu có `Delay > 0` đã hết hồi từ trên xuống, bỏ qua chiêu đang hồi không mất nhịp, xoay vòng đều các chiêu `Delay = 0s`; mở rộng áp dụng cho **toàn bộ module đánh quái** (Train, Q Bang, Xây dựng, Trừng Ác, Sư Môn, Kỳ Cuộc, Ác Tặc/Ác Bá, Linh Thú, Tàng Bảo Đồ, Q1/Q2).
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43s. Nâng cấp tab Tổng hợp (Gói 1) & xóa các mục Kiếm Long chưa hỗ trợ (10/12/2026)
+- **`lua/kl3d_ui_helpers.lua`:**
+  - `KL3DUI.FightStep(..., targetName, tamDanh, onlyPet)`: hỗ trợ chế độ đánh `->Tên` (tìm đúng quái khớp tên trong phạm vi `Tâm đánh` qua `KL3DUI.NpcFind` + `Player:TalkToNpc`) và `Only pet` (không bật auto đánh nhân vật, chỉ để Pet đánh/AOE).
+  - `KL3DUI.RunNgaMyBuff(..., uuTienBoc)`: hỗ trợ `Ư.tiên bọc` — quét toàn bộ thành viên tổ đội hợp lệ trong phạm vi và chọn người có `%HP` thấp nhất để buff trước.
+- **`src/KL3DAuto.Gui/MainForm.cs`:**
+  - Xóa khỏi giao diện tab **Tổng hợp** và thanh điều khiển nhanh các mục Kiếm Long chưa mở API: `KS`, `Gom` + số lượng, `->Key`, `Q.đoàn`, ô khoảng cách theo sau chưa dùng.
+  - Cân đối lại toàn bộ tab **Tổng hợp** rộng đồng bộ `416 px`, nới rộng ô `Map` (`114 px`) với danh sách 33 bản đồ thực tế của Kiếm Long 3D (bỏ `186 - Lâu Lan`), đặt mặc định `Bán kính = 25`.
+  - Nối đầy đủ `OnlyPet`, `DanhTheoTen`, `TargetName`, `TamDanhVal`, `NMUuTienBoc` vào cấu hình từng nhân vật và vòng chạy `TickAccount`.
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43t. Chuyển chữ màu vàng đậm cho toàn bộ các mục chưa triển khai trên giao diện (10/12/2026)
+- **`src/KL3DAuto.Gui/MainForm.cs`:**
+  - Cập nhật `Off()` dùng `PendingTextColor = Color.FromArgb(195, 135, 0)` (vàng đậm dễ đọc), đặt `AutoCheck = false` / `ReadOnly = true` thay cho `Enabled = false` để WinForms hiển thị đúng màu chữ vàng (không bị ghi đè xám hệ thống) mà vẫn không thể tích/sửa nhầm.
+  - Áp dụng đồng bộ trên toàn bộ giao diện: Menu (`Ẩn danh hiệu, tên pet`), tab Kỹ năng (`Tự vệ / PK`), tab Vật phẩm (`Mua đồ`, `Dùng item theo thời gian`), 14 mục khóa ở tab Nhiệm vụ và toàn bộ các mục chưa làm ở tab Tiện ích (Tổ đội, x2/x4, Pass 2, Báo động...).
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; đồng bộ worktree `v2`.
+
+### 43u. Triển khai Đợt 1 tính năng mới: Tổ đội (1 & 2), Nga My (1 & 2), Dùng item theo thời gian & Tự thu Pet theo cấp (10/12/2026)
+- **`lua/kl3d_ui_helpers.lua`:**
+  - `KL3DUI.EnsurePet(targetIdx, maxPetLevel)`: đọc `Pet:GetLevel()` — nếu pet đang xuất đạt cấp `>= maxPetLevel` thì tự gọi `RecallPet()`, không xuất lại.
+  - `KL3DUI.RunNgaMyBuff(..., uuTienBoc, reviveOn)`: bổ sung tự hồi sinh đồng đội tử vong (`hpRatio <= 0` → `SetMainTargetFromList` + tung `Khởi Tử Hồi Sinh`, cooldown 6s).
+  - `KL3DUI.RunTeamHelper(...)`: tự đồng ý/từ chối lời mời tổ đội (`DataPool:GetInviteTeamCount`, `Player:AgreeJoinTeam`/`RejectJoinTeam`), tự duyệt đơn xin vào PT khi là đội trưởng (`SendAgreeJoinTeam_Apply`/`SendRejectJoinTeam_Apply`) theo Level & danh sách trắng/đen, và tự lập đội (`Player:CreateTeamSelf`) + mời các acc cùng máy (`InviteTeam`).
+  - `KL3DUI.UseItemByName(itemName)`: tìm vật phẩm theo tên trong túi và bấm dùng qua `KL3DUI.ActivateBagItem`.
+- **`src/KL3DAuto.Gui/AccountContext.cs` & `src/KL3DAuto.Gui/MainForm.cs`:**
+  - Tab **Tổng hợp**: thêm ô `Tự thu Pet khi đạt cấp >=` trong khung Pet; thêm `Tự hồi sinh đồng đội` và `Ưu tiên acc cùng máy` trong khung Buff Nga My.
+  - Tab **Vật phẩm**: mở khóa và nối thật `Dùng item theo thời gian` + nút `DS` (`Tên vật phẩm:Số phút`, lưu riêng `list.timedItems`).
+  - Tab **Tiện ích**: mở khóa và nối thật toàn bộ khung **Hỗ trợ tổ đội** (`Level >=`, `Đồng ý lời mời` + DS, `Cho vào pt` + DS, `D. sách cấm pt` + DS, và `Tự lập đội & mời các acc cùng máy`).
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43v. Triển khai Đợt 2 (Tự sửa đồ, Tự cộng điểm tiềm năng, xuống ngựa phó bản) & Nâng cấp Ẩn game kiểu iAuto (chống tự hiện lại + giảm GPU/RAM) (10/12/2026)
+- **`lua/kl3d_ui_helpers.lua`:**
+  - Thêm `KL3DUI.AutoRepairAll(nowMs)` (`NpcShop:RepairAll()` khi `IsNpcShopOpen()`) và `KL3DUI.AutoAddStats(statIdx, nowMs)` (`Player:GetData("POINT_REMAIN")` + `Player:SendAskManualAttr(...)` — đã xác minh trực tiếp trong binary `KL3DClient.exe`).
+- **`lua/modules/mod_q12_to_chau.lua`, `mod_ky_cuoc.lua`, `mod_tang_bao_do.lua`:**
+  - Bổ sung tự xuống ngựa (`GAutoAdapter.Ride(false, nowMs)`) trước khi gọi `FightStep` đánh quái trong phó bản/sự kiện (tránh kẹt trên ngựa không đánh quái).
+- **`src/KL3DAuto.Gui/MainForm.cs`:**
+  - Tab **Vật phẩm**: thêm `Tự sửa trang bị khi mở shop`.
+  - Tab **Tiện ích (Khác)**: thêm `Tự cộng điểm tiềm năng` (Thể lực / Cường lực / Nội lực / Trí lực / Thân pháp).
+  - **Ẩn game kiểu iAuto (`ToggleGameWindow` + watchdog ở đầu `TickAccount`):** thu nhỏ `SW_SHOWMINNOACTIVE (7)` trước rồi mới `SW_HIDE (0)` để Direct3D giảm tải GPU/CPU, kết hợp `SetProcessWorkingSetSize(h, -1, -1)` nén RAM định kỳ; tự kiểm tra `IsWindowVisible()` mỗi ~1.5s và ẩn lại ngay nếu game tự bật hiện khi đổi map/reset D3D; khi hiện lại gọi `SW_SHOW (5)` + `SW_RESTORE (9)`.
+- **Kiểm tra:** biên dịch `KL3DAuto.Gui.exe` `0` lỗi; Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43w. Sửa lỗi đứng yên trong phó bản Tháp Lâm / Khuếch Trương (`PB_DANH_TRAIN` deadlock bán kính `rad=8` vs `C.BanKinh=15`) (10/12/2026)
+- **Nguyên nhân (log `16:25:05`–`16:25:08`):** `PB_POINT.KhuyechTruong` đặt `rad = 8` nhưng `InstanceFight` chỉ nâng chứ không hạ `C.BanKinh` (`15`) xuống `rad`, còn `Fight()` không đọc `aim.rad`. Nhân vật ở `(28, 52)` cách điểm `(16, 48)` `12.6` ô: `FightStep` thấy `12.6 <= 15` nên đứng yên trả `TRAIN`, còn `InstanceFight` thấy `12.6 > 8` nên không bao giờ đếm 3s chuyển điểm tìm đệ tử.
+- **Sửa (`lua/modules/mod_q_bang.lua`):** `Fight()` ưu tiên dùng `aim.rad` nếu có, và `InstanceFight` gán trực tiếp `C.BanKinh = rad` trước khi gọi `Fight()`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43x. Phó bản Khuếch Trương (Tháp Lâm): cấm gọi ngựa xuyên suốt phó bản & đồng bộ bán kính 15 quanh đệ tử (10/12/2026)
+- **Nguyên nhân (log `16:27:59`–`16:28:06`):** Nhánh hộ tống đệ tử (`escortNpc`) trả về trước đoạn đặt `GAutoAdapter.Config.RideDist = 0`, khiến nhân vật tự lên ngựa trong phó bản rồi bị quái đánh ngắt không xuống ngựa được; bán kính dò quái (`15`) cũng lệch bán kính đánh (`12`).
+- **Sửa (`lua/modules/mod_q_bang.lua`):** đặt `RideDist = 0` và kiểm tra xuống ngựa ngay đầu `InstanceFight` (phục hồi trước mọi `return`), đồng bộ bán kính đánh quanh đệ tử = `15`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43y. Sửa `PbMobsNear` đếm nhầm `Đệ tử của Thiếu Lâm` là quái khiến không bấm vào NPC đệ tử (10/12/2026)
+- **Nguyên nhân (log `16:31:48`):** `PbMobsNear()` chưa lọc bỏ NPC chứa `"đệ tử"` như `FindNearestMob()`, nên `PbMobsNear(escortNpc.x, escortNpc.y, 15)` luôn trả `>= 1` (đếm chính `Đệ tử của Thiếu Lâm`) → điều kiện `mobNear == 0` để chạy tới bấm vào đệ tử không bao giờ xảy ra.
+- **Sửa (`lua/modules/mod_q_bang.lua`):** lọc bỏ NPC chứa `"đệ tử"` trong `PbMobsNear()`.
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.
+
+### 43z. Sửa `InInstance(scene)` so nhầm tên map hiện tại cho `st.qScene` gây kẹt `KHONG_CO_DUONG` ở Cái Bang Tửu Diếu (10/12/2026)
+- **Nguyên nhân (log `16:55:14`):** Khi vừa bước vào phó bản `Cái Bang Tửu Diếu (scene 57)`, dòng `if st.q and InInstance(57) and not InInstance(10)` gọi `InInstance(10)`. Do `InInstance` luôn đọc `U().SceneName()` (tên map đang đứng `"Cái Bang Tửu Diếu"`) so với `GetCurrentSceneNameById(10)` (`"Cái Bang Tổng Đà"`), nó kết luận nhầm `scene 10` cũng là phó bản → không hủy hàng đợi cũ `MOVE(91,98, map 10)` → kẹt `KET_LO_TRINH_KHONG_CO_DUONG`.
+- **Sửa (`lua/modules/mod_q_bang.lua`):** `InInstance(scene)` chỉ so sánh `U().SceneName()` khi `scene == U().GetScene()`; với `scene` khác chỉ kiểm tra đường về Lạc Dương (`FindPathBetweenMaps(scene, 0)`).
+- **Kiểm tra:** Lua 5.0.1 `PASS`; đồng bộ worktree `v2`.

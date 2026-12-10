@@ -437,6 +437,8 @@ function KL3DUI.SceneScale(sc)
         f = nil
     end
     if f then return f end
+    -- Mọi thành bang (205..312 và 597..704) đều dùng chung bản đồ thành thị bang hội hệ số 1.66
+    if sc and ((sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704)) then return 1.66 end
     if sc == cur then
         local low = GL(KL3DUI.SceneName())
         if low ~= "" then
@@ -1331,10 +1333,28 @@ end
 -- ---------------------------------------------------------------------------
 -- Xuất / thu pet (GAutoFree PetActions.XuatChien)
 -- ---------------------------------------------------------------------------
-function KL3DUI.EnsurePet(targetIdx)
+local function PetLevel(i)
+    local lv = 0
+    if Pet and type(Pet.GetLevel) == "function" then
+        pcall(function() lv = tonumber(Pet:GetLevel(i)) or 0 end)
+    end
+    return lv
+end
+
+function KL3DUI.EnsurePet(targetIdx, maxPetLevel)
     targetIdx = tonumber(targetIdx) or -1
-    if targetIdx < 0 or not Pet or KL3DUI.IsDead() then return end
-    if targetIdx >= PetCount() then return end
+    maxPetLevel = tonumber(maxPetLevel) or 0
+    if not Pet or KL3DUI.IsDead() then return end
+    -- Tự thu Pet khi đạt cấp >= maxPetLevel
+    if maxPetLevel > 0 then
+        local cur = ActivePetIndex()
+        if cur >= 0 and PetLevel(cur) >= maxPetLevel then
+            KL3DUI.RecallPet()
+            return
+        end
+    end
+    if targetIdx < 0 or targetIdx >= PetCount() then return end
+    if maxPetLevel > 0 and PetLevel(targetIdx) >= maxPetLevel then return end
     if IsPetActive(targetIdx) then return end
 
     if type(Pet.Go_Fight) == "function" then
@@ -1424,7 +1444,13 @@ end
 -- ---------------------------------------------------------------------------
 local function FindAndCastSkill(keywords, skillId)
     if type(EnumAction) ~= "function" then return false end
-    for i = 0, 39 do
+    local maxN = 59
+    if type(GetActionNum) == "function" then
+        local okN, n = pcall(GetActionNum, "skill")
+        if okN and tonumber(n) and tonumber(n) > maxN then maxN = tonumber(n) end
+    end
+    if maxN > 120 then maxN = 120 end
+    for i = 0, maxN do
         local ok, act = pcall(EnumAction, i, "skill")
         if ok and act and ActionId(act) > 0 then
             local hit = false
@@ -1450,6 +1476,67 @@ local function FindAndCastSkill(keywords, skillId)
     return false
 end
 KL3DUI.FindAndCastSkill = FindAndCastSkill
+
+--- Liệt kê toàn bộ kỹ năng nhân vật đã học (EnumAction "skill") dạng "defId~ten|..."
+function KL3DUI.ListSkills()
+    if type(EnumAction) ~= "function" then __KL3D_OUT = "" return "" end
+    local maxN = 60
+    if type(GetActionNum) == "function" then
+        local okN, n = pcall(GetActionNum, "skill")
+        if okN and tonumber(n) and tonumber(n) > 0 then maxN = tonumber(n) end
+    end
+    if maxN > 120 then maxN = 120 end
+    local out, seen = {}, {}
+    for i = 0, maxN - 1 do
+        local ok, act = pcall(EnumAction, i, "skill")
+        if ok and act and ActionId(act) > 0 then
+            local defId, nm = 0, ""
+            pcall(function()
+                if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
+                if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+            end)
+            if defId > 0 and nm ~= "" and not seen[defId] then
+                seen[defId] = true
+                nm = string.gsub(nm, "[|~" .. string.char(10) .. string.char(13) .. "]", " ")
+                table.insert(out, tostring(defId) .. "~" .. nm)
+            end
+        end
+    end
+    __KL3D_OUT = table.concat(out, "|")
+    return __KL3D_OUT
+end
+
+--- Tung kỹ năng theo mã: "F:1".."F:10" (thanh phím) hoặc "S:<defId>" (gọi thẳng theo DefineID)
+function KL3DUI.CastSkillKey(key)
+    if KL3DUI.IsDead() then return false end
+    key = tostring(key or "")
+    if string.sub(key, 1, 2) == "F:" then
+        local slot = tonumber(string.sub(key, 3)) or 0
+        if slot >= 1 and slot <= 10 then
+            KL3DUI.CastSlot(slot)
+            return true
+        end
+        return false
+    elseif string.sub(key, 1, 2) == "S:" then
+        local defId = tonumber(string.sub(key, 3)) or 0
+        if defId > 0 then return FindAndCastSkill(nil, defId) end
+        return false
+    end
+    return false
+end
+
+--- Tung kỹ năng Buff hỗ trợ định kỳ: bỏ qua khi đang chết, mở hội thoại NPC hoặc mở Hiệu buôn
+function KL3DUI.CastBuffKey(key)
+    if KL3DUI.IsDead() then return false end
+    if KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen() then return false end
+    local env = _G["CityShop_Env"]
+    if type(env) == "table" and env.this then
+        local vis = false
+        pcall(function() vis = (env.this:IsVisible() == true or env.this:IsVisible() == 1) end)
+        if vis then return false end
+    end
+    return KL3DUI.CastSkillKey(key)
+end
 
 --- Bấm ô kỹ năng F1..F10 trên thanh chính (giữ nguyên cơ chế bản tự chế)
 function KL3DUI.CastSlot(slot)
@@ -1487,6 +1574,7 @@ end
 -- Buff Nga My (GAutoFree NgaMyBuffModes / CharStatuses.NMBUFFMAU)
 -- ---------------------------------------------------------------------------
 local NM_HEAL_KEYS = K{ "thanh tâm", "thanh tam", "tĩnh tâm" }
+local NM_REVIVE_KEYS = K{ "khởi tử", "khoi tu", "hồi sinh", "hoi sinh" }
 
 local function TeamMemberName(idx)
     local name = ""
@@ -1503,7 +1591,7 @@ local function TeamMemberName(idx)
 end
 
 function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, petOn, petPct, pqOn, pqSec, nowMs,
-                             listOn, listCsv, customOn, customCsv)
+                             listOn, listCsv, customOn, customCsv, uuTienBoc, reviveOn)
     if not Player or KL3DUI.IsDead() then return end
     nowMs = tonumber(nowMs) or 0
     if not Ready("nmheal", nowMs, 1100) then return end
@@ -1545,6 +1633,7 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
     end
 
     -- "D.sách" = chỉ buff người có tên trong danh sách; ô phụ = danh sách được buff trước
+    -- "Ư.tiên bọc" (uuTienBoc) = quét cả tổ đội trong lượt đó, chọn người %HP thấp nhất để buff trước
     local listTok = listOn and CsvTokens(listCsv) or {}
     local customTok = customOn and CsvTokens(customCsv) or {}
     local restrict = listOn and table.getn(listTok) > 0
@@ -1553,6 +1642,8 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
         local okN, tcnt = pcall(function() return tonumber(DataPool:GetTeamMemberCount()) or 0 end)
         if okN and tcnt > 0 then
             for pass = 1, 2 do
+                local bestIdx, bestHp = -1, 999
+                local deadIdx = -1
                 for idx = 0, tcnt - 1 do
                     local nm = GL(TeamMemberName(idx))
                     local inCustom = table.getn(customTok) > 0 and MatchAny(nm, customTok)
@@ -1566,15 +1657,35 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
                             end
                         end)
                         if hpRatio > 1.0 then hpRatio = hpRatio / 100 end
-                        if hpRatio > 0 and (hpRatio * 100) < (partyPct or 80) then
-                            if selectTarget and type(SetMainTargetFromList) == "function" then
-                                pcall(SetMainTargetFromList, idx)
-                            end
-                            if FindAndCastSkill(NM_HEAL_KEYS) then
-                                Mark("nmheal", nowMs)
-                                return
+                        local pct = hpRatio * 100
+                        if reviveOn and hpRatio <= 0 and deadIdx < 0 then
+                            deadIdx = idx
+                        elseif hpRatio > 0 and pct < (partyPct or 80) then
+                            if uuTienBoc then
+                                if pct < bestHp then bestHp = pct bestIdx = idx end
+                            else
+                                bestIdx = idx
+                                break
                             end
                         end
+                    end
+                end
+                if bestIdx >= 0 then
+                    if selectTarget and type(SetMainTargetFromList) == "function" then
+                        pcall(SetMainTargetFromList, bestIdx)
+                    end
+                    if FindAndCastSkill(NM_HEAL_KEYS) then
+                        Mark("nmheal", nowMs)
+                        return
+                    end
+                elseif reviveOn and deadIdx >= 0 and Ready("nmrevive", nowMs, 6000) then
+                    if selectTarget and type(SetMainTargetFromList) == "function" then
+                        pcall(SetMainTargetFromList, deadIdx)
+                    end
+                    if FindAndCastSkill(NM_REVIVE_KEYS) then
+                        Mark("nmrevive", nowMs)
+                        Mark("nmheal", nowMs)
+                        return
                     end
                 end
             end
@@ -1764,8 +1875,10 @@ function KL3DUI.SetAutoTrain(on)
 end
 
 --- useRadius/radius: chỉ đánh trong bán kính quanh tâm (trainMap, trainX, trainY)
---- Trả về: DEAD | LENBAI | TRAIN
-function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs)
+--- targetName/tamDanh: khi chọn chế độ ->Tên, chỉ nhắm đánh quái khớp tên trong phạm vi tamDanh
+--- onlyPet: không bật auto đánh nhân vật, chỉ để pet đánh / AOE
+--- Trả về: DEAD | LENBAI | NHAT | TIM_QUAI | TRAIN
+function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet)
     nowMs = tonumber(nowMs) or 0
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return end
     radius = tonumber(radius) or 0
@@ -1795,6 +1908,30 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs)
     -- Đang chạy tới / mở bọc (AutoLoot): tạm dừng đánh tối đa 4 s
     if KL3DUI._lootBusyUntil and nowMs < KL3DUI._lootBusyUntil then
         __KL3D_OUT = "NHAT"
+        return
+    end
+    local wantName = Trim(tostring(targetName or ""))
+    if wantName ~= "" then
+        local searchRad = math.max(5, tonumber(tamDanh) or 20)
+        local mob = KL3DUI.NpcFind and KL3DUI.NpcFind(wantName, x, y, searchRad) or nil
+        if not mob then
+            KL3DUI.SetAutoTrain(false)
+            __KL3D_OUT = "TIM_QUAI"
+            return
+        end
+        if onlyPet then
+            KL3DUI.SetAutoTrain(false)
+        end
+        if Player and Player.TalkToNpc and Ready("targetmob", nowMs, 1500) then
+            Mark("targetmob", nowMs)
+            pcall(function() Player:TalkToNpc(mob.sid) end)
+        end
+        __KL3D_OUT = "TRAIN"
+        return
+    end
+    if onlyPet then
+        KL3DUI.SetAutoTrain(false)
+        __KL3D_OUT = "TRAIN"
         return
     end
     KL3DUI.SetAutoTrain(true)
@@ -1851,6 +1988,177 @@ function KL3DUI.SendChat(text, channel)
         ok = pcall(SendChatMessage, channel, text)
     end
     __KL3D_OUT = ok and "OK" or "NOAPI"
+end
+
+-- ---------------------------------------------------------------------------
+-- Hỗ trợ tổ đội (Tự đồng ý lời mời, tự duyệt xin vào PT, tự lập đội & mời acc cùng máy)
+-- ---------------------------------------------------------------------------
+function KL3DUI.RunTeamHelper(minLvOn, minLv, autoAccept, acceptCsv, autoAllow, allowCsv, banCsv, inviteSamePcOn, samePcCsv, nowMs)
+    if not Player or not DataPool or KL3DUI.IsDead() then return end
+    nowMs = tonumber(nowMs) or 0
+    if not Ready("team_help", nowMs, 2500) then return end
+    Mark("team_help", nowMs)
+    minLv = tonumber(minLv) or 0
+    local banTok = CsvTokens(banCsv)
+    local accTok = CsvTokens(acceptCsv)
+    local alwTok = CsvTokens(allowCsv)
+
+    -- 1. Tự đồng ý / từ chối lời mời tổ đội
+    if autoAccept and type(DataPool.GetInviteTeamCount) == "function" then
+        local okC, cnt = pcall(function() return tonumber(DataPool:GetInviteTeamCount()) or 0 end)
+        if okC and cnt > 0 then
+            local nm, lv = "", 0
+            pcall(function()
+                if type(DataPool.GetInviteTeamMemberInfo) == "function" then
+                    local a, b, c, d = DataPool:GetInviteTeamMemberInfo(0, 0)
+                    nm = tostring(a or "")
+                    lv = tonumber(c) or tonumber(b) or tonumber(d) or 0
+                end
+            end)
+            local lnm = GL(nm)
+            local banned = (table.getn(banTok) > 0 and lnm ~= "" and MatchAny(lnm, banTok))
+            local passName = (table.getn(accTok) == 0) or (lnm ~= "" and MatchAny(lnm, accTok))
+            local passLv = (not minLvOn) or (lv == 0) or (lv >= minLv)
+            if banned or not passLv then
+                if type(Player.RejectJoinTeam) == "function" then pcall(function() Player:RejectJoinTeam(0) end) end
+            elseif passName then
+                if type(Player.AgreeJoinTeam) == "function" then pcall(function() Player:AgreeJoinTeam(0) end) end
+            end
+        end
+    end
+
+    -- 2. Tự cho vào tổ đội (duyệt đơn xin vào khi là đội trưởng)
+    if autoAllow and type(Player.IsTeamLeader) == "function" then
+        local okL, isLead = pcall(function() return Player:IsTeamLeader() == 1 or Player:IsTeamLeader() == true end)
+        if okL and isLead and type(DataPool.GetApplyMemberCount) == "function" then
+            local okA, acnt = pcall(function() return tonumber(DataPool:GetApplyMemberCount()) or 0 end)
+            if okA and acnt > 0 then
+                local nm, lv = "", 0
+                pcall(function()
+                    if type(DataPool.GetApplyMemberInfo) == "function" then
+                        local a, b, c, d = DataPool:GetApplyMemberInfo(0)
+                        nm = tostring(a or "")
+                        lv = tonumber(c) or tonumber(b) or tonumber(d) or 0
+                    end
+                end)
+                local lnm = GL(nm)
+                local banned = (table.getn(banTok) > 0 and lnm ~= "" and MatchAny(lnm, banTok))
+                local passName = (table.getn(alwTok) == 0) or (lnm ~= "" and MatchAny(lnm, alwTok))
+                local passLv = (not minLvOn) or (lv == 0) or (lv >= minLv)
+                if banned or not passLv then
+                    if type(Player.SendRejectJoinTeam_Apply) == "function" then pcall(function() Player:SendRejectJoinTeam_Apply(0) end) end
+                elseif passName then
+                    if type(Player.SendAgreeJoinTeam_Apply) == "function" then pcall(function() Player:SendAgreeJoinTeam_Apply(0) end) end
+                end
+            end
+        end
+    end
+
+    -- 3. Tự lập đội & mời các acc cùng máy (mỗi 15 giây)
+    if inviteSamePcOn and samePcCsv and samePcCsv ~= "" and Ready("team_inv", nowMs, 15000) then
+        Mark("team_inv", nowMs)
+        local tcnt = 0
+        pcall(function()
+            if type(DataPool.GetTeamMemberCount) == "function" then tcnt = tonumber(DataPool:GetTeamMemberCount()) or 0 end
+        end)
+        if tcnt == 0 and type(Player.CreateTeamSelf) == "function" then
+            pcall(function() Player:CreateTeamSelf() end)
+        end
+        local canInv = (tcnt == 0)
+        if not canInv and type(Player.IsTeamLeader) == "function" then
+            pcall(function() canInv = (Player:IsTeamLeader() == 1 or Player:IsTeamLeader() == true) end)
+        end
+        if canInv and type(InviteTeam) == "function" then
+            local inTeam = {}
+            for idx = 0, tcnt - 1 do
+                local m = GL(TeamMemberName(idx))
+                if m ~= "" then inTeam[m] = true end
+            end
+            local s = tostring(samePcCsv or "") .. ","
+            local p = 1
+            while true do
+                local i = string.find(s, ",", p, true)
+                if not i then break end
+                local rawName = Trim(string.sub(s, p, i - 1))
+                p = i + 1
+                if rawName ~= "" and not inTeam[GL(rawName)] then
+                    pcall(InviteTeam, rawName)
+                end
+            end
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Dùng vật phẩm theo tên (cho tính năng "Dùng item theo thời gian" ở tab Vật phẩm)
+-- ---------------------------------------------------------------------------
+function KL3DUI.UseItemByName(itemName)
+    if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return "DEAD" end
+    local want = GL(tostring(itemName or ""))
+    if want == "" then __KL3D_OUT = "EMPTY" return "EMPTY" end
+    local mx = BagMax()
+    for slot = 0, mx - 1 do
+        local act = BagAction(slot)
+        if act and ActionId(act) > 0 then
+            local nm = ""
+            pcall(function() if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end end)
+            if nm ~= "" and string.find(GL(nm), want, 1, true) then
+                local ok = KL3DUI.ActivateBagItem(act, slot)
+                __KL3D_OUT = ok and "OK" or "FAIL"
+                return __KL3D_OUT
+            end
+        end
+    end
+    __KL3D_OUT = "NO_ITEM"
+    return "NO_ITEM"
+end
+
+-- ---------------------------------------------------------------------------
+-- Tự cộng điểm tiềm năng nhân vật (Player:SendAskManualAttr - đã xác minh trong KL3DClient.exe)
+-- statIdx: 1=Cường lực, 2=Nội lực, 3=Thể lực, 4=Trí lực, 5=Thân pháp
+-- ---------------------------------------------------------------------------
+function KL3DUI.AutoAddStats(statIdx, nowMs)
+    if not Player or KL3DUI.IsDead() then return end
+    nowMs = tonumber(nowMs) or 0
+    if not Ready("addstat", nowMs, 10000) then return end
+    statIdx = tonumber(statIdx) or 3
+    local pt = 0
+    pcall(function() pt = tonumber(Player:GetData("POINT_REMAIN")) or 0 end)
+    if pt <= 0 then return end
+    Mark("addstat", nowMs)
+    local a, b, c, d, e = 0, 0, 0, 0, 0
+    if statIdx == 1 then a = pt
+    elseif statIdx == 2 then b = pt
+    elseif statIdx == 3 then c = pt
+    elseif statIdx == 4 then d = pt
+    elseif statIdx == 5 then e = pt
+    else c = pt end
+    if type(Player.SendAskManualAttr) == "function" then
+        pcall(function() Player:SendAskManualAttr(a, b, c, d, e) end)
+        __KL3D_OUT = "OK:" .. tostring(pt)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Tự sửa toàn bộ trang bị khi mở cửa hàng NPC (NpcShop:RepairAll - đã xác minh trong KL3DClient.exe)
+-- ---------------------------------------------------------------------------
+function KL3DUI.AutoRepairAll(nowMs)
+    if KL3DUI.IsDead() then return end
+    nowMs = tonumber(nowMs) or 0
+    if not Ready("repair", nowMs, 8000) then return end
+    local open = false
+    if type(IsNpcShopOpen) == "function" then
+        pcall(function() local v = IsNpcShopOpen() open = (v == true or v == 1) end)
+    end
+    if not open then return end
+    Mark("repair", nowMs)
+    if NpcShop and type(NpcShop.RepairAll) == "function" then
+        pcall(function() NpcShop:RepairAll() end)
+        __KL3D_OUT = "OK"
+    elseif type(RepairAll) == "function" then
+        pcall(RepairAll)
+        __KL3D_OUT = "OK"
+    end
 end
 
 -- ---------------------------------------------------------------------------

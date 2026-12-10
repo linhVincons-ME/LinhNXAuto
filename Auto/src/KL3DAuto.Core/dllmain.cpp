@@ -654,6 +654,8 @@ static const short SELL_PAT[247] = { 0x8B,0x0D,-1,-1,-1,-1,0x57,0x8B,0x01,0xFF,0
 static const int SELL_POOL_IMM = 0x02, SELL_CTOR_CALL = 0x65, SELL_VT1 = 0x6D, SELL_STR = 0xCD,
                  SELL_NET_IMM = 0xD8, SELL_SEND_CALL = 0xE3, SELL_VT2 = 0xEE, SELL_DTOR_CALL = 0xF2;
 static const int VF_POOL_INVALID = 0xF4 / 4, VF_POOL_NPC = 0x154 / 4, VF_POOL_SERIAL = 0x16C / 4;
+static const int VF_POOL_GETITEM = 0x84 / 4, VF_ITEM_IDTABLE = 0x54 / 4, VF_ITEM_EXTRA = 0xBC / 4;
+typedef void*(__thiscall* fn_pool_getitem)(void* pool, int slot);
 static const BYTE SELL_WRITE_CODE[] = { 0x6A, 0x01, 0x8D, 0x47, 0x08, 0x50, 0xE8 };   // push 1; lea eax,[edi+8]; push eax; call
 
 static int    g_sellInit = 0;
@@ -769,6 +771,48 @@ static int __cdecl Lua_KL3D_ShopSell(void* L)
     g_luaPushString(L, res);
     g_luaPushString(L, g_sellStatus);
     return 2;
+}
+
+// KL3D_BagItemParam(ô_túi 0..254) -> "OK|defId|param0|param1" | "EMPTY" | "BADARG" | "OFF" | "ERR"
+// Xác minh KL3DClient.exe (10/12): CDataPool::UserBag_GetItem = vt[33] (+0x84), tObject_Item::GetIdTable = vt[21] (+0x54),
+// CObject_Item::GetItemParamValue(0x59EAA0) đọc int32 tại [item+0x4C] (param0) và [item+0x50] (param1):
+//   - Ngân phiếu (40002000): param0 = tiền hiện có, param1 = mức cần trả.
+//   - Hàng thương nhân: param0 = giá mua, param1 = giá bán hiện tại.
+static const char* BagItemParamSafe(int bag, char* out, size_t cap)
+{
+    void* pool = *(void**)g_sellPoolPtr;
+    if (!pool) return "EMPTY";
+    void** vt = *(void***)pool;
+    void* item = ((fn_pool_getitem)vt[VF_POOL_GETITEM])(pool, bag);
+    if (!item) return "EMPTY";
+    void** ivt = *(void***)item;
+    int defId = ((fn_this_i)ivt[VF_ITEM_IDTABLE])(item);
+    void* extra = ((fn_this_v)ivt[VF_ITEM_EXTRA])(item);
+    if (!extra) return "NO_EXTRA";
+    int p0 = *(const int*)((const BYTE*)extra + 0x4C);
+    int p1 = *(const int*)((const BYTE*)extra + 0x50);
+    sprintf_s(out, cap, "OK|%d|%d|%d", defId, p0, p1);
+    return out;
+}
+
+static int __cdecl Lua_KL3D_BagItemParam(void* L)
+{
+    SellInit();
+    static char out[96];
+    const char* res = "OFF";
+    const char* arg = ArgStr(L, 1);
+    if (g_sellInit == 1)
+    {
+        int bag = arg ? atoi(arg) : -1;
+        if (!arg || bag < 0 || bag > 254) res = "BADARG";
+        else
+        {
+            __try { res = BagItemParamSafe(bag, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    return 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -1268,6 +1312,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
+    RegisterOne(L, "KL3D_BagItemParam", Lua_KL3D_BagItemParam);
     RegisterOne(L, "KL3D_ShopBuy", Lua_KL3D_ShopBuy);
     RegisterOne(L, "KL3D_EventRequest", Lua_KL3D_EventRequest);
     RegisterOne(L, "KL3D_MissionAbandon", Lua_KL3D_MissionAbandon);

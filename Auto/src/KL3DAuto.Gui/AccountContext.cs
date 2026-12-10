@@ -51,6 +51,11 @@ namespace KL3DAuto.Gui
         public string LastDeathState = string.Empty;
         public string LastLootState = string.Empty;
         public int SkillCursor = 0;
+        public readonly Dictionary<string, int> SkillLastCast = new Dictionary<string, int>();
+        public readonly Dictionary<string, int> BuffLastCast = new Dictionary<string, int>();
+        public readonly Dictionary<string, int> TimedItemLastUse = new Dictionary<string, int>();
+        public int LastBuffTick = 0;
+        public bool SkillsAutoLoaded = false;
 
         // Dự đoán tốc độ train (Tiện ích, 06/12)
         public int ExpNextAt, ExpBaseTick;

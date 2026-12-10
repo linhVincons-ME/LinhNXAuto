@@ -73,6 +73,10 @@ function ModQ12.Step(nowMs)
             return tag .. "XONG_VONG"
         end
         if ui.NpcDialogOpen() then ui.NpcClose() end
+        if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
+            KL3DUI.SetAutoTrain(false)
+            if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return tag .. "XUONG_NGUA" end
+        end
         __KL3D_OUT = nil
         pcall(ui.FightStep, false, tonumber(C.BanKinh) or 15, -1, st.cx, st.cy, nowMs)
         if not st.pickAt or nowMs - st.pickAt >= 3000 then

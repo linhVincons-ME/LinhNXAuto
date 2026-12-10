@@ -96,7 +96,7 @@ namespace KL3DAuto.Gui
         public static void Save(List<LoginProfile> list)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("; LinhNXAuto G-Login profiles. Mat khau ma hoa DPAPI (chi user Windows nay giai duoc). KHONG chia se / commit file nay.");
+            sb.AppendLine("; LinhNXAuto L-Login profiles. Mat khau ma hoa DPAPI (chi user Windows nay giai duoc). KHONG chia se / commit file nay.");
             for (int i = 0; i < list.Count; i++)
             {
                 var p = list[i];
@@ -216,11 +216,11 @@ namespace KL3DAuto.Gui
             try
             {
                 Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = root, UseShellExecute = true });
-                if (log != null) log("G-Login: đã mở Update client " + exe);
+                if (log != null) log("L-Login: đã mở Update client " + exe);
             }
             catch (Exception ex)
             {
-                if (log != null) log("G-Login: mở Update client lỗi: " + ex.Message);
+                if (log != null) log("L-Login: mở Update client lỗi: " + ex.Message);
             }
         }
 

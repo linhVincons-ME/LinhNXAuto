@@ -96,24 +96,25 @@ function KL3DLogin.SelectServer(ai, si, areaName, serverName)
     return "OK|" .. a .. "," .. sv
 end
 
--- Điền tài khoản + mật khẩu (lấy từ Core) rồi gọi đúng hàm nút "Đăng nhập" của game.
+-- Điền tài khoản lên ô (để hiển thị) rồi gọi trực tiếp GameProduceLogin:CheckAccount(user, pass)
+-- (xác minh KL3DClient.exe 0x004D7320: nhận đúng 2 tham số string user, password; tránh lỗi GetText trong LogOn_CheckAccount).
 function KL3DLogin.Login(user)
     if type(KL3D_TakeSecret) ~= "function" then return "LOI|Core.dll cu (thieu KL3D_TakeSecret)" end
     local E = LoginLogOn_Env
     if not Vis(E) then return "LOI|Khong o man nhap tai khoan" end
-    if E.LogOn_ID == nil or E.LogOn_PassWord == nil or type(LogOn_CheckAccount) ~= "function" then
+    local G = GameProduceLogin
+    if G == nil then
         KL3D_TakeSecret()
-        return "LOI|Khong thay o nhap tai khoan"
+        return "LOI|Khong co GameProduceLogin"
     end
     local ok, e = pcall(function()
-        E.LogOn_ID:SetText(user)
+        if E.LogOn_ID ~= nil then pcall(function() E.LogOn_ID:SetText(user) end) end
         local p = KL3D_TakeSecret()
-        E.LogOn_PassWord:SetText(p)
+        if type(p) ~= "string" or p == "" then error("Mat khau trong") end
+        G:CheckAccount(user, p)
         p = nil
-        LogOn_CheckAccount()
     end)
     if not ok then
-        pcall(function() E.LogOn_PassWord:SetText("") end)
         return "LOI|" .. tostring(e)
     end
     return "OK|"
