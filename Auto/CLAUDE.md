@@ -14,3 +14,4 @@
    - Kiểm tra biên dịch ngay trong game (io.open + loadstring).
 5. Cấu hình tách theo từng nhân vật. Ô mới trên GUI thêm vào CUỐI nhóm cha để không lệch thứ tự ô của .ini kiểu cũ.
 6. Mỗi thay đổi ghi vào `THAY_DOI_VA_SUA_LOI.md`. Chỉ commit hoặc push khi Sandy yêu cầu.
+7. Mọi file .md đặc tả/review/phân tích sửa lỗi (SPEC, REVIEW, PHANTICH) đều lưu trong thư mục `SUA_LOI/`, tên `yyyy-MM-dd_LOAI_TEN.md`, và thêm 1 dòng vào mục lục `SUA_LOI/README.md`. Không để file sửa lỗi ở thư mục gốc.

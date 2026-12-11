@@ -1,0 +1,34 @@
+# SUA_LOI – Lưu trữ đặc tả, review và phân tích sửa lỗi
+
+## Mục đích
+
+Mọi file đặc tả, review và phân tích sửa lỗi mà Claude viết cho agy đều lưu ở thư mục này.
+Gom một chỗ để sau này xem lại và phân tích các đợt chỉnh sửa: lỗi gì, ai đề xuất, agy sửa ra sao, review lần mấy.
+Không để file sửa lỗi ở thư mục gốc `Auto/`.
+
+## Quy tắc đặt tên
+
+`yyyy-MM-dd_LOAI_TEN.md`
+
+- `yyyy-MM-dd`: ngày viết file (giờ máy).
+- `LOAI`:
+  - `SPEC`: đặc tả để agy code.
+  - `REVIEW`: kết quả review code agy đã làm.
+  - `PHANTICH`: phân tích lỗi (log, nguyên nhân) trước khi ra đặc tả.
+- `TEN`: tên ngắn, viết HOA, không dấu, nối bằng `_`.
+
+Mỗi file phải ghi rõ mục changelog liên quan trong `THAY_DOI_VA_SUA_LOI.md` (ví dụ `44y`).
+Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
+
+## Mục lục
+
+| File | Loại | Mục changelog | Mô tả |
+|---|---|---|---|
+| [2026-12-10_REVIEW_CHO_AGY.md](2026-12-10_REVIEW_CHO_AGY.md) | REVIEW | 44a–44g (L1–L7) | Rà soát code bản trên máy E:, các mục 42j → 43z |
+| [2026-12-11_REVIEW_LAN2_CHO_AGY.md](2026-12-11_REVIEW_LAN2_CHO_AGY.md) | REVIEW | 44a–44g | Review lần 2 các thay đổi agy làm theo REVIEW_CHO_AGY |
+| [2026-12-11_SPEC_POPUP_HUONG_NAO.md](2026-12-11_SPEC_POPUP_HUONG_NAO.md) | SPEC | 44l | Nút "Hướng nào?" mở pop-up ghi rõ lộ trình chi tiết |
+| [2026-12-11_SPEC_TN_MO_SHOP_THANH_BAN.md](2026-12-11_SPEC_TN_MO_SHOP_THANH_BAN.md) | SPEC | 44m (TN-20) | Thương nhân tới thành bạn 279 không mở được shop |
+| [2026-12-11_SPEC_KET_CUNG_CUNG_MAP.md](2026-12-11_SPEC_KET_CUNG_CUNG_MAP.md) | SPEC | 44x (MV-02) | Hà Nhi "đi đi lại" mãi ở Võ Đương, chống kẹt cứng cùng map |
+| [2026-12-11_SPEC_RESET_BO_NHO_TAM.md](2026-12-11_SPEC_RESET_BO_NHO_TAM.md) | SPEC | 44y (MEM-01) | Dọn bộ nhớ tạm khi Bắt đầu/Dừng + chống "đứng cạnh NPC vẫn chạy đi chạy về" |
+| [2026-12-11_SPEC_AN_GAME_Q_BANG.md](2026-12-11_SPEC_AN_GAME_Q_BANG.md) | SPEC | 44z (HIDE-01 / QB-05) | Q bang chậm/treo khi ẩn game + Ngũ Thần Động không tìm đệ tử |
+| [2026-12-11_REVIEW_LAN3_CHO_AGY.md](2026-12-11_REVIEW_LAN3_CHO_AGY.md) | REVIEW | 44x, 44y, 44z | Review lần 3 các mục 44x/44y/44z |
