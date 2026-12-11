@@ -83,6 +83,9 @@ local function Every(key, nowMs, ms)
 end
 
 function ModKyNangSong.ResetKhoangDuoc()
+    if ModKyNangSong._def or (ModKyNangSong._st8 and ModKyNangSong._st8.autoTrainOn) then
+        pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+    end
     ModKyNangSong.Patrol = GAutoAdapter.Patrol.New("KNS")
     ModKyNangSong._fixed = nil
     ModKyNangSong.Gather = { cur = nil, taken = {}, bad = {} }
@@ -91,6 +94,10 @@ function ModKyNangSong.ResetKhoangDuoc()
     ModKyNangSong._bagLogged = nil
     ModKyNangSong._waitEnergy = nil
     ModKyNangSong._hasMine = nil
+    ModKyNangSong._st8 = nil
+    ModKyNangSong._def = nil
+    ModKyNangSong._hpHist = nil
+    ModKyNangSong._defCooldownUntil = nil
 end
 
 function ModKyNangSong.ResetTrongTrot()
@@ -782,6 +789,237 @@ local function GatherAtPoint(nowMs)
     if LootOpen() then PickAll() end
 end
 
+-- KK-02a: Canh kẹt trạng thái thu thập (KL3D_ActionState() == 8 quá 20 s).
+-- Chỉ can thiệp sau 20 s (thu bình thường <= 9 s giữ nguyên luồng cũ).
+local function GatherStateWatch(nowMs)
+    local act = ActionState()
+    if act ~= 8 then
+        local st8 = ModKyNangSong._st8
+        if st8 then
+            if st8.autoTrainOn then
+                pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+            end
+            if st8.intervened then
+                local sec = math.max(0, math.floor((nowMs - (st8.since or nowMs)) / 1000))
+                GAutoAdapter.Log(string.format("Khai khoang: da thoat trang thai thu thap sau %d giay (buoc %s).",
+                    sec, tostring(st8.lastStep or st8.step or 0)))
+                ModKyNangSong._noRideUntil = nowMs + 8000
+                if GAutoAdapter then GAutoAdapter._noRideUntil = nowMs + 8000 end
+                if GAutoAdapter and GAutoAdapter.ResetStuck then pcall(GAutoAdapter.ResetStuck) end
+            end
+            ModKyNangSong._st8 = nil
+        end
+        return nil
+    end
+
+    local st8 = ModKyNangSong._st8
+    if not st8 then
+        ModKyNangSong._st8 = { since = nowMs, step = 0, stepAt = nowMs }
+        return nil
+    end
+    if nowMs < st8.since then st8.since = nowMs end
+    local elapsed = nowMs - st8.since
+    if elapsed < 20000 then return nil end
+
+    st8.intervened = true
+    if st8.autoTrainOn then
+        if not st8.autoTrainOffAt or nowMs >= st8.autoTrainOffAt or (st8.autoTrainOffAt - nowMs) > 60000 then
+            pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+            st8.autoTrainOn = nil
+            st8.autoTrainOffAt = nil
+        end
+    end
+
+    local sec = math.floor(elapsed / 1000)
+    if st8.stepAt and (st8.stepAt - nowMs) > 180000 then st8.stepAt = nowMs end
+
+    if not st8.stepAt or nowMs >= st8.stepAt then
+        st8.waitingRetry = nil
+        local px, py = 0, 0
+        pcall(function() if U() and U().GetPos then px, py = U().GetPos() end end)
+        local ix, iy = math.floor(px or 0), math.floor(py or 0)
+
+        if st8.step == 0 then
+            st8.step = 1
+            st8.lastStep = 1
+            st8.stepAt = nowMs + 5000
+            local G = ModKyNangSong.Gather
+            if G and G.cur then
+                if G.cur.n then MarkTaken(G.cur.n, nowMs) end
+                G.cur = nil
+                Claim(nil)
+            end
+            if LootOpen() then pcall(PickAll) end
+            GAutoAdapter.Log(string.format("Khai khoang: ket trang thai thu thap (act=8) %d giay tai (%d,%d), thu ngat: nhat do.",
+                sec, ix, iy))
+        elseif st8.step == 1 then
+            st8.step = 2
+            st8.lastStep = 2
+            st8.stepAt = nowMs + 5000
+            local okm, r1, r2 = pcall(function()
+                if U() and U().ToggleMount then return U().ToggleMount() end
+                return false, "NOAPI"
+            end)
+            local res = okm and (tostring(r1) .. "/" .. tostring(r2 or "")) or ("ERR:" .. tostring(r1))
+            GAutoAdapter.Log(string.format("Khai khoang: ket trang thai thu thap (act=8) %d giay tai (%d,%d), thu ngat: bam ky nang thu cuoi (%s).",
+                sec, ix, iy, res))
+        elseif st8.step == 2 then
+            st8.step = 3
+            st8.lastStep = 3
+            st8.stepAt = nowMs + 5000
+            pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(true) end end)
+            st8.autoTrainOn = true
+            st8.autoTrainOffAt = nowMs + 4000
+            GAutoAdapter.Log(string.format("Khai khoang: ket trang thai thu thap (act=8) %d giay tai (%d,%d), thu ngat: bat tu danh 4 giay.",
+                sec, ix, iy))
+        else
+            if st8.autoTrainOn then
+                pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+                st8.autoTrainOn = nil
+                st8.autoTrainOffAt = nil
+            end
+            st8.step = 0
+            st8.stepAt = nowMs + 120000
+            st8.waitingRetry = true
+            if not st8.lastWarnAt or nowMs < st8.lastWarnAt or (nowMs - st8.lastWarnAt) >= 60000 then
+                st8.lastWarnAt = nowMs
+                GAutoAdapter.Log(string.format("Khai khoang: KET trang thai thu thap %d giay, chua ngat duoc - cho game tu het, 2 phut thu lai.", sec))
+            end
+        end
+    elseif st8.waitingRetry then
+        if not st8.lastWarnAt or nowMs < st8.lastWarnAt or (nowMs - st8.lastWarnAt) >= 60000 then
+            st8.lastWarnAt = nowMs
+            GAutoAdapter.Log(string.format("Khai khoang: KET trang thai thu thap %d giay, chua ngat duoc - cho game tu het, 2 phut thu lai.", sec))
+        end
+    end
+
+    return "KET_THU_THAP"
+end
+
+-- KK-02b: Tự vệ khi bị đánh và không đi được (ví dụ bị quái đánh lúc đang cưỡi).
+local function FinishDefend(nowMs, whyLog, startUnstick)
+    pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+    ModKyNangSong._def = nil
+    if GAutoAdapter and GAutoAdapter.ResetStuck then pcall(GAutoAdapter.ResetStuck) end
+    if LootOpen() then pcall(PickAll) end
+    ModKyNangSong._noRideUntil = nowMs + 8000
+    if GAutoAdapter then GAutoAdapter._noRideUntil = nowMs + 8000 end
+    ModKyNangSong._defCooldownUntil = nowMs + 60000
+    if startUnstick then
+        if ModKyNangSong.Patrol then ModKyNangSong.Patrol.unsticking = true end
+        if GAutoAdapter then GAutoAdapter._unstick = nil end
+    end
+    if whyLog then GAutoAdapter.Log(whyLog) end
+end
+
+local function DefendWatch(nowMs)
+    local isDead = false
+    pcall(function() if U() and U().IsDead then isDead = U().IsDead() end end)
+    if isDead then
+        if ModKyNangSong._def then FinishDefend(nowMs, nil, false) end
+        return nil
+    end
+    if not (GAutoAdapter and GAutoAdapter.GetPlayerInfo) then return nil end
+
+    local okInfo, info = pcall(GAutoAdapter.GetPlayerInfo)
+    if not okInfo or not info then return nil end
+    local hp = tonumber(info.HPPercent)
+    local px, py = tonumber(info.X), tonumber(info.Y)
+    if not hp or not px or not py then return nil end
+
+    ModKyNangSong._hpHist = ModKyNangSong._hpHist or {}
+    local hist = ModKyNangSong._hpHist
+    local hn = table.getn(hist)
+    if hn > 0 and nowMs < hist[hn].at then
+        hist = {}
+        ModKyNangSong._hpHist = hist
+        hn = 0
+    end
+    if hn == 0 or (nowMs - hist[hn].at) >= 1000 then
+        table.insert(hist, { at = nowMs, hp = hp, x = px, y = py })
+        while table.getn(hist) > 12 do table.remove(hist, 1) end
+        hn = table.getn(hist)
+    end
+
+    local def = ModKyNangSong._def
+    if def then
+        if nowMs < def.since then def.since = nowMs end
+        if nowMs < def.lastDrop then def.lastDrop = nowMs end
+        if def.lastHp and hp < def.lastHp then
+            def.lastDrop = nowMs
+        end
+        def.lastHp = hp
+        if (nowMs - def.lastDrop) >= 8000 then
+            FinishDefend(nowMs, "Khai khoang: het bi danh, tat tu danh, dao tiep.", false)
+            return nil
+        end
+        if (nowMs - def.since) >= 45000 then
+            FinishDefend(nowMs, "Khai khoang: tu ve 45 giay van bi danh - tat tu danh, thu thoat ket.", true)
+            return nil
+        end
+        return "TU_VE"
+    end
+
+    if ModKyNangSong._defCooldownUntil then
+        if nowMs < ModKyNangSong._defCooldownUntil and (ModKyNangSong._defCooldownUntil - nowMs) <= 60000 then
+            return nil
+        end
+        ModKyNangSong._defCooldownUntil = nil
+    end
+
+    if ActionState() == 8 then return nil end
+    local G = ModKyNangSong.Gather
+    if G and G.cur and G.cur.busy then return nil end
+
+    local maxHp10s = hp
+    local has6s = false
+    local maxDist6s = 0
+    local stillSince = nowMs
+    local i = hn
+    while i >= 1 do
+        local s = hist[i]
+        local age = nowMs - s.at
+        if age <= 10500 then
+            if s.hp > maxHp10s then maxHp10s = s.hp end
+        end
+        local d = U().Dist(s.x, s.y, px, py)
+        if age <= 6500 then
+            if d > maxDist6s then maxDist6s = d end
+        end
+        if age >= 6000 then has6s = true end
+        i = i - 1
+    end
+    i = hn
+    while i >= 1 do
+        local s = hist[i]
+        if U().Dist(s.x, s.y, px, py) < 1.5 then
+            stillSince = s.at
+        else
+            break
+        end
+        i = i - 1
+    end
+
+    if has6s and maxDist6s < 1.5 and (maxHp10s - hp) >= 3 then
+        local mounted = 0
+        pcall(function() if U() and U().IsMounted and U().IsMounted() then mounted = 1 end end)
+        local stillSec = math.max(0, math.floor((nowMs - stillSince) / 1000))
+        ModKyNangSong._def = { since = nowMs, lastDrop = nowMs, lastHp = hp }
+        GAutoAdapter.Log(string.format("Khai khoang: bi danh tai (%d,%d), HP %d%% -> %d%%, dung yen %d giay (cuoi=%d) - bat tu danh de danh tra.",
+            math.floor(px), math.floor(py), math.floor(maxHp10s + 0.5), math.floor(hp + 0.5), stillSec, mounted))
+        if G and G.cur then
+            G.cur = nil
+            Claim(nil)
+        end
+        ModKyNangSong._noRideUntil = nowMs + 20000
+        if GAutoAdapter then GAutoAdapter._noRideUntil = nowMs + 20000 end
+        pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(true) end end)
+        return "TU_VE"
+    end
+
+    return nil
+end
+
 local function StepKhoangDuoc(nowMs)
     local map = C.MapId
     if not map or map < 0 then map = (U() and U().GetScene()) or -1 end
@@ -811,6 +1049,11 @@ local function StepKhoangDuoc(nowMs)
         local ok, st = GAutoAdapter.GoToMap(map, nowMs)
         return "KNS_CHUYEN_MAP_" .. tostring(st)
     end
+
+    local w1 = GatherStateWatch(nowMs)
+    if w1 then return "KNS_" .. w1 end
+    local w2 = DefendWatch(nowMs)
+    if w2 then return "KNS_" .. w2 end
 
     if C.DungIm then
         if not ModKyNangSong._fixed or ModKyNangSong._fixed.map ~= map then
@@ -1675,6 +1918,11 @@ end
 -- ---------------------------------------------------------------------------
 function ModKyNangSong.Step(nowMs)
     local mining = C.Enabled or C.KhaiKhoang or C.HaiDuoc
+    if not mining and (ModKyNangSong._def or (ModKyNangSong._st8 and ModKyNangSong._st8.autoTrainOn)) then
+        pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+        ModKyNangSong._def = nil
+        ModKyNangSong._st8 = nil
+    end
     if C.TrongTrot or C.Mode == "TRONG_TROT" then
         local st, waiting = StepTrongTrot(nowMs)
         -- GAutoFree chạy Trồng trọt song song với chế độ chính: trong lúc chờ cây chín

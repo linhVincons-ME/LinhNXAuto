@@ -2113,3 +2113,25 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - Nâng `KL3DUI.Version = "45b1 / NM-03b N6 cast chieu qua tam:DoAction + log cach dung (12/12)"`.
   - Trong `FindAndCastSkill`: khi `hit` mà không có `act.DoAction`, log ≤ 1 lần/60s `"Buff Nga My: thấy <id>-<tên> nhưng không có DoAction (kiểu ...)"`, rồi thử lần lượt `act:DoSubAction()`, `tam:DoAction` (`GetAnyActionButton():SetActionItem(actId)` + `DoAction()`), `tam:DoSubAction`; trả về `(ok, via)`.
   - `CastNmHeal` và `RunNgaMyBuff` (P.Quang) ghi kèm `[<via>]` trong dòng log khi tung chiêu thành công, và log thất bại (≤ 1 lần/60s) nếu mọi cách đều không bấm được.
+
+### 45c. [TN-22] Thương nhân: xác nhận mua thật & tự đóng/mở lại cửa hàng khi nội dung thay đổi (`SUA_LOI/2026-12-12_SPEC_TN_MO_LAI_SHOP_KHI_DOI_NOI_DUNG.md`, 12/12/2026)
+- **Nguyên nhân:** `BuyGoods` ghi log `"mua ..."` ngay khi gọi `City:DoCityShop`, không kiểm tra hàng có vào túi thật không; khi cửa sổ cửa hàng vẫn mở nhưng game đã đổi chu kỳ/nội dung cửa hàng, Auto bấm trên trang cũ bị server bỏ qua mà không mở lại cửa hàng.
+- **Sửa:**
+  - **T1 (`lua/modules/mod_thuong_nhan.lua`):** trước khi mua lưu `st.pendingBuy` (`count` hàng trong túi + `cash` ngân phiếu); sau ~900 ms kiểm tra lại `goodsNow > count` hoặc `cash < pb.cash` mới ghi log `"Thương nhân: mua ..."` và lưu `origin`/`buyFloor`.
+  - **T2 (`lua/modules/mod_thuong_nhan.lua`):** khi mua hụt (còn đủ tiền) hoặc bán hụt (`sellNeedReopen`), đóng cửa hàng (`ShopClose`) + đóng hội thoại (`NpcClose`), log `"Thương nhân: nội dung cửa hàng thay đổi (...) -> mở lại cửa hàng (lần k/10)"` và gọi lại `TalkOption(OPTS_SHOP, KEY_SHOP)` để mở lại trang mới (tối đa 10 lần liên tiếp, cách ≥ 1 s; quá 10 lần đi bước kế, không kẹt).
+  - **T3 (`lua/kl3d_ui_helpers.lua`):** nâng `KL3DUI.Version = "45c / TN-22 xac nhan mua that + mo lai shop khi doi noi dung (12/12)"`; bọc nhẹ `PushDebugMessage` / `ShowSystemInfo` / `ShowSystemTipInfo` ghi câu cuối vào `KL3DUI._lastSysMsg`, thêm `KL3DUI.HasRecentSysMsg("thay đổi", 5)` để kích hoạt mở lại cửa hàng ngay nếu bắt được thông báo từ game.
+- **Chỉnh sau review (45c1 / TN-22b):** xoá `KL3DUI._lastSysMsg.text = ""` ngay khi xử lý thông báo `"thay đổi"` và trong `ReopenShop` (`lua/modules/mod_thuong_nhan.lua`) để tránh một thông báo làm mở lại cửa hàng nhiều lần liên tiếp (kể cả khi `os.time` không có). Nâng `KL3DUI.Version = "45c1 / TN-22b xoa _lastSysMsg sau khi mo lai shop (12/12)"`.
+
+### 45d. [KK-02] Khai khoáng: thoát kẹt trạng thái thu thập (`act=8`) & tự vệ khi bị đánh lúc đứng yên (`SUA_LOI/2026-12-12_SPEC_KK02_KET_THU_THAP_VA_BI_DANH_TREN_NGUA.md`, 12/12/2026)
+- **Nguyên nhân (log Tiểu Linh, Nhạn Nam map 18, chiều 11/12):**
+  - Bị quái đánh khi đang cưỡi: gọi xuống ngựa bị ngắt do đang chiến đấu, `AutoRunToTarget` bị bỏ qua ~8 phút; Khai khoáng không có bước tự vệ đánh trả.
+  - Kẹt trong trạng thái thu thập (`KL3D_ActionState() == 8`) suốt 14 phút sau khi `StepGather` bỏ bọc quá giờ (`GATHER_MAX_MS = 12 s`), mọi lệnh chạy bị game bỏ qua và `GAutoAdapter.Ride(true)` cố ý bỏ qua khi `act == 8`.
+- **Sửa:**
+  - `lua/modules/mod_ky_nang_song.lua`:
+    - **KK-02a (`GatherStateWatch`):** gọi ở đầu `StepKhoangDuoc` (sau chuyển map). Chỉ can thiệp khi `act == 8` kéo dài ≥ 20 s (không đổi luồng thu bình thường ≤ 9 s); mỗi 5 s thử lần lượt 3 bước ngắt: (1) huỷ bọc + `PickAll()` nếu bảng "Vật phẩm" mở, (2) bấm thẳng `KL3DUI.ToggleMount()` (không qua `GAutoAdapter.Ride`), (3) bật `KL3DUI.SetAutoTrain(true)` trong 4 s rồi tắt. Nếu vẫn `act == 8` thì ghi log 1 lần/60 s và thử lại sau 2 phút; suốt lúc kẹt trả `KNS_KET_THU_THAP` để không dồn lệnh chạy / không báo `KET_CUNG` sai. Khi thoát `act ~= 8`, đặt `_noRideUntil = nowMs + 8000` (cả `ModKyNangSong` và `GAutoAdapter`) và gọi `GAutoAdapter.ResetStuck()`.
+    - **KK-02b (`DefendWatch`):** gọi sau `GatherStateWatch`. Lưu mẫu `{ at, hp, x, y }` mỗi 1 s (tối đa 12 mẫu) từ `GAutoAdapter.GetPlayerInfo()`. Khi trong 10 s máu giảm ≥ 3 điểm phần trăm, đứng yên `< 1,5` ô suốt 6 s, `act ~= 8`, chưa vào thanh thu và không trong 60 s chờ: huỷ bọc, chặn lên ngựa 20 s, bật `KL3DUI.SetAutoTrain(true)` và trả `KNS_TU_VE`. Kết thúc khi máu không giảm 8 s, đủ 45 s (chuyển sang `Patrol.unsticking = true`, `GAutoAdapter._unstick = nil`), hoặc chết: tắt `SetAutoTrain(false)`, `ResetStuck()`, nhặt đồ nếu bảng mở, giữ `_noRideUntil` 8 s và chờ 60 s.
+    - Tắt `KL3DUI.SetAutoTrain(false)` và dọn trạng thái `_def` / `_st8` trong `ResetKhoangDuoc()` và khi Khai khoáng bị tắt trong `ModKyNangSong.Step`.
+  - `lua/kl3d_ui_helpers.lua`: nâng `KL3DUI.Version = "45d / KK-02 ket thu thap + tu ve khi bi danh (12/12)"`.
+- **Ghi chú kiến trúc (không dùng Core.dll) & việc còn mở:**
+  - Mọi thao tác đều gọi hàm có sẵn của chính game (`KL3D_ActionState`, `KL3DUI.ToggleMount`, `KL3DUI.SetAutoTrain` = `AutoHit`, `PickAll`) qua `pcall`, không thêm hàm vào `KL3DAuto.Core.dll` vì chưa dò được hàm "dừng hành động" của `CAI_MySelf`.
+  - **Còn mở:** nếu bước ngắt bằng `ToggleMount` / `AutoHit` vẫn không ngắt được trạng thái `act == 8` trong game, bước tiếp theo sẽ là dò hàm dừng hành động của `CAI_MySelf` trong `KL3DAuto.Core.dll`.

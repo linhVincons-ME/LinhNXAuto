@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45b1 / NM-03b N6 cast chieu qua tam:DoAction + log cach dung (12/12)"
+KL3DUI.Version = "45d / KK-02 ket thu thap + tu ve khi bi danh (12/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -3001,4 +3001,39 @@ function KL3DUI.HiddenSleepProbe()
     end
     __KL3D_OUT = string.format("%d|%.2f|%.2f|%d", tickMs, tonumber(px) or 0, tonumber(py) or 0, act)
     return __KL3D_OUT
+end
+
+-- ---------------------------------------------------------------------------
+-- SPEC_TN_MO_LAI_SHOP_KHI_DOI_NOI_DUNG (T3): Bọc nhẹ hàm thông báo hệ thống để bắt câu "thay đổi".
+-- ---------------------------------------------------------------------------
+KL3DUI._lastSysMsg = KL3DUI._lastSysMsg or { text = "", at = 0 }
+KL3DUI._sysMsgHooked = KL3DUI._sysMsgHooked or {}
+function KL3DUI.HookSysMsg()
+    local names = { "PushDebugMessage", "ShowSystemInfo", "ShowSystemTipInfo" }
+    for _, fnName in ipairs(names) do
+        local orig = _G[fnName]
+        if type(orig) == "function" and not KL3DUI._sysMsgHooked[fnName] then
+            KL3DUI._sysMsgHooked[fnName] = true
+            _G[fnName] = function(a1, a2, a3, a4)
+                if type(a1) == "string" and a1 ~= "" then
+                    local tNow = 0
+                    if os and type(os.time) == "function" then pcall(function() tNow = os.time() end) end
+                    KL3DUI._lastSysMsg = { text = a1, at = tNow }
+                end
+                return orig(a1, a2, a3, a4)
+            end
+        end
+    end
+end
+pcall(KL3DUI.HookSysMsg)
+
+function KL3DUI.HasRecentSysMsg(keyUtf8, maxSec)
+    local m = KL3DUI._lastSysMsg
+    if not m or not m.text or m.text == "" then return false end
+    local tNow = 0
+    if os and type(os.time) == "function" then pcall(function() tNow = os.time() end) end
+    if tNow > 0 and m.at > 0 and (tNow - m.at) > (tonumber(maxSec) or 5) then return false end
+    local k = GL(ToGame(keyUtf8 or ""))
+    if k == "" then return false end
+    return string.find(GL(m.text), k, 1, true) ~= nil
 end

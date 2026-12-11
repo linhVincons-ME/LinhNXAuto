@@ -96,6 +96,10 @@ local function ResetSellState(st)
     st.sellLogged = nil
     st.sellSwitch = 0
     st.sellStuck = false
+    st.pendingBuy = nil
+    st.buyMiss = 0
+    st.shopReopenCount = 0
+    st.shopReopenAt = nil
 end
 
 --- Dọn bước tạm (đích đang chạy, đếm kẹt, lần thử shop), KHÔNG xoá phiếu/lượt hay lịch sử giá.
@@ -761,6 +765,7 @@ local function SellGoods(here, other, nowMs)
         if anyConfirmed then
             st.sellRounds = 0
             st.sellSwitch = 0
+            st.shopReopenCount = 0
             st.sellTry = {}
             st.sellTryDef = {}
             st.sellTryNum = {}
@@ -787,6 +792,9 @@ local function SellGoods(here, other, nowMs)
                 st.sellTryDef = st.sellTryDef or {}
                 st.sellTryNum = st.sellTryNum or {}
                 st.sellLogged = st.sellLogged or {}
+                if (st.sellTry[g.slot] or 0) == 2 and st.sellTryDef[g.slot] == g.def then
+                    st.sellNeedReopen = true
+                end
                 if (st.sellTry[g.slot] or 0) >= 3 and st.sellTryDef[g.slot] == g.def then
                     local oldM = tonumber(st.sellM) or 1
                     if oldM < 1 or oldM > 5 then oldM = 1 end
@@ -917,9 +925,10 @@ local function BuyGoods(here, other, cash)
     local it = PickBuy(items, here, other, cash)
     if not it then return 0 end
     local n = 0
+    local slot1 = 0
     if it.city then
         -- Hàm của game City:DoCityShop(ô) - phải gọi với self = City (như iAuto), ô đếm từ 1.
-        local slot1 = it.idx + 1
+        slot1 = it.idx + 1
         local okCall = false
         if type(City) == "table" and type(City.DoCityShop) == "function" then
             okCall = pcall(City.DoCityShop, City, slot1)
@@ -927,22 +936,14 @@ local function BuyGoods(here, other, cash)
             local f = U().Fn("DoCityShop")
             if f then okCall = pcall(f, slot1) end
         end
-        if okCall then
-            n = 1
-            Log(string.format("Thương nhân: mua %s giá %d (ô %d)", tostring(it.name), tonumber(it.price) or 0, slot1))
-        end
+        if okCall then n = 1 end
     else
+        slot1 = it.idx + 1
         for k = 1, 3 do
             if U().ClickAction(it.act, C.BuyClick) then n = n + 1 end
         end
     end
-    ModThuongNhan.State.origin = ModThuongNhan.State.origin or {}
-    if n > 0 then
-        ModThuongNhan.State.origin[it.def] = here
-        SaveState()
-    end
-    if C.BuyMode == 1 and it.price > (ModThuongNhan.State.buyFloor or 0) then ModThuongNhan.State.buyFloor = it.price end
-    return n, it
+    return n, it, slot1
 end
 
 -- ---------------------------------------------------------------------------
@@ -1235,12 +1236,49 @@ function ModThuongNhan.Step(nowMs)
     st.shopStoppedScene = nil
     st.shopDiagScene = nil
     local other = (scene == home) and friend or home
+    -- T2 helper: đóng cửa hàng + nói chuyện lại NPC + mở lại cửa hàng (tối đa 10 lần liên tiếp, cách >= 1s)
+    local function ReopenShop(whyTag)
+        if st.shopReopenAt and nowMs >= st.shopReopenAt and (nowMs - st.shopReopenAt) < 1000 then
+            return true
+        end
+        st.shopReopenCount = (st.shopReopenCount or 0) + 1
+        st.shopReopenAt = nowMs
+        if st.shopReopenCount > 10 then
+            Log("Thương nhân: đã mở lại cửa hàng quá 10 lần liên tiếp (" .. tostring(whyTag or "") .. "), đi bước kế.")
+            return false
+        end
+        if U().ShopClose then U().ShopClose() end
+        if U().NpcClose then U().NpcClose() end
+        if KL3DUI and KL3DUI._lastSysMsg then KL3DUI._lastSysMsg.text = "" end
+        st.pendingBuy = nil
+        st.shopWait = 0
+        st.shopClickAt = nil
+        st.maxAfford = nil
+        if st.shopLogged then st.shopLogged[scene] = nil end
+        Log(string.format("Thương nhân: nội dung cửa hàng thay đổi (%s) -> mở lại cửa hàng (lần %d/10)", tostring(whyTag or "mua/bán hụt"), st.shopReopenCount))
+        TalkOption(OPTS_SHOP, KEY_SHOP, nowMs)
+        return true
+    end
+
+    -- T3: nếu vừa bắt được câu thông báo "thay đổi" từ game trong 5s gần nhất -> mở lại shop ngay rồi xoá câu đã xử lý
+    if U().HasRecentSysMsg and U().HasRecentSysMsg("thay đổi", 5) then
+        if KL3DUI and KL3DUI._lastSysMsg then KL3DUI._lastSysMsg.text = "" end
+        if not st.shopReopenAt or nowMs < st.shopReopenAt or (nowMs - st.shopReopenAt) >= 1500 then
+            if ReopenShop("thông báo game") then return "TN_MO_LAI_SHOP" end
+        end
+    end
+
     if Every("trade", nowMs, 600) then
         -- Bước A: Bán hết hàng mang từ thành kia với GIÁ MAX (sellPrice / buyPrice > 3.0)
         -- Chưa đạt max giá => đứng chờ vô thời hạn; mỗi 60s đóng/mở lại Hiệu buôn 1 lần để cập nhật chu kỳ giá mới.
         st.sellRounds = st.sellRounds or 0
+        st.sellNeedReopen = nil
         if not st.sellStuck and st.sellRounds < 25 then
             local sold, waiting = SellGoods(scene, other, nowMs)
+            if st.sellNeedReopen then
+                st.sellNeedReopen = nil
+                if ReopenShop("bán hụt") then return "TN_MO_LAI_SHOP" end
+            end
             if not st.sellStuck and sold > 0 then
                 st.sellRounds = st.sellRounds + 1
                 st.noGain = 0
@@ -1276,31 +1314,55 @@ function ModThuongNhan.Step(nowMs)
             end
         end
 
-        -- Bước B: Mua đồ FULL phiếu (ưu tiên bảng giá vàng / món giá cao nhất -> tự hạ trần giá vét tiền lẻ)
+        -- Bước B: Mua đồ FULL phiếu + xác nhận mua thật (T1) + mở lại shop khi mua hụt (T2)
         local goodsNow = 0
         for _, g in ipairs(GoodsInBag()) do
             local n = U().ItemNum(g.act)
             goodsNow = goodsNow + ((n > 0) and n or 1)
         end
-        if st.buyCount ~= nil then
-            if goodsNow <= st.buyCount then
+        if st.pendingBuy then
+            local pb = st.pendingBuy
+            if nowMs >= pb.at and (nowMs - pb.at) < 900 then
+                return "TN_CHO_XAC_NHAN_MUA"
+            end
+            st.pendingBuy = nil
+            local confirmed = (goodsNow > pb.count) or (pb.cash ~= nil and cash ~= nil and cash < pb.cash)
+            if confirmed then
+                st.buyMiss = 0
+                st.noGain = 0
+                st.shopReopenCount = 0
+                st.origin = st.origin or {}
+                if pb.def and pb.def > 0 then st.origin[pb.def] = pb.here end
+                if C.BuyMode == 1 and pb.price and pb.price > (st.buyFloor or 0) then st.buyFloor = pb.price end
+                Log(string.format("Thương nhân: mua %s giá %d (ô %d)", tostring(pb.name), tonumber(pb.price) or 0, tonumber(pb.slot1) or 0))
+                SaveState()
+            else
+                st.buyMiss = (st.buyMiss or 0) + 1
+                local canAfford = (cash == nil) or (pb.price == nil) or (cash >= pb.price)
+                if canAfford and ReopenShop("mua hụt " .. tostring(pb.name)) then
+                    return "TN_MO_LAI_SHOP"
+                end
                 st.noGain = (st.noGain or 0) + 1
-                if C.BuyMode == 0 and st.lastBuyPrice and st.lastBuyPrice > 0 then
-                    st.maxAfford = st.lastBuyPrice - 1
+                if C.BuyMode == 0 and pb.price and pb.price > 0 then
+                    st.maxAfford = pb.price - 1
                     st.noGain = 0
                 end
-            else
-                st.noGain = 0
             end
         end
-        st.buyCount = nil
-        st.lastBuyPrice = nil
-        local bought, it = 0, nil
-        if (st.noGain or 0) < 2 then bought, it = BuyGoods(scene, other, cash) end
-        if bought and bought > 0 then
-            st.buyCount = goodsNow
-            st.lastBuyPrice = it and it.price or nil
-            return "TN_MUA " .. tostring(it and it.name or "")
+        local bought, it, slot1 = 0, nil, 0
+        if (st.noGain or 0) < 2 then bought, it, slot1 = BuyGoods(scene, other, cash) end
+        if bought and bought > 0 and it then
+            st.pendingBuy = {
+                count = goodsNow,
+                cash = cash,
+                name = it.name,
+                price = it.price,
+                slot1 = slot1,
+                def = it.def,
+                here = scene,
+                at = nowMs,
+            }
+            return "TN_MUA " .. tostring(it.name or "")
         end
         st.noGain = 0
         st.maxAfford = nil
