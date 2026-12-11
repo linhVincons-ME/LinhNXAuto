@@ -1921,3 +1921,76 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - **Chống bấm đè:** tăng khoảng cách bấm dòng mở shop từ 2,5s lên **4s**.
   - **Dừng sau 3 vòng (~45s):** ghi log rõ `"Thương nhân: thành bạn <id> không mở cửa hàng cho mình, hãy đổi thành bạn."` kèm chẩn đoán, **giữ nguyên chiều ĐI** (không tự quay về khi còn hàng), trả `"TN_KHONG_MO_SHOP_DUNG"`. Tự chạy lại ngay khi người dùng đổi ID thành bạn hoặc bấm **ĐI** / **VỀ**.
 - **Kiểm tra:** Lua 5.0.1 `PASS` (chỉ sửa Lua, game tự nạp lại không cần build).
+
+### 44n. [KK-01] Đào khoáng bị kẹt dưới vực: chặn học hệ số sai, vệt đường thoát kẹt & danh sách đen bọc 30 phút (11/12/2026)
+- **Nguyên nhân (log 11/12, ZzTiểuLinhzZ, map 18 Nhạn Nam):** Mỏ nằm trên vực khiến nhân vật chạy xuống dưới vực, chạm không thu được rồi mọi lệnh `AutoRunToTarget` sau đó đều trả `ok` nhưng nhân vật đứng yên; đồng thời `MoveTo` học nhầm hệ số tọa độ map 18 = `0.632` làm lệch toàn bộ tọa độ đọc sau đó.
+- **Lý do làm bằng Lua (quy tắc 1):** Di chuyển hiện đã dùng hàm của chính game `AutoRunToTarget`; `Core.dll` chưa có hàm đi thẳng (click-move) và việc dò hàm đó cần thử trực tiếp trên game, để bước sau.
+- **Sửa:**
+  - `lua/gauto_adapter.lua`:
+    - **Chặn học hệ số sai (`MoveTo`):** bỏ qua nếu `f < 0.95`; làm tròn `f = 1` nếu `0.95 <= f <= 1.05`.
+    - **Vệt đường đi & thoát kẹt:** thêm `GAutoAdapter._trail`, `TrailRecord(nowMs)` (ghi tối đa 12 điểm cách nhau `>= 4` ô mỗi 3s, gọi đầu `MoveTo`) và `Unstick(nowMs)` (ghi log chẩn đoán, xuống ngựa bằng `Ride(false)` không gọi `Ride(true)`, lùi theo vệt từ mới tới cũ từng đoạn `<= 4` ô bằng `AutoRunToTarget` 2 tham số, hết vệt thì thử 8 hướng `0°..315°`, luật đổi vị trí `>= 1.5` ô / `4500ms`, cách điểm bắt đầu `>= 8` ô là `UNSTICK_OK`).
+    - **`Patrol.Step`:** thêm cờ `st.unsticking` chạy `Unstick` trước khi vào `st.ketCung` khi `ketRun >= 3`; khi `st.ketCung` đang bật thì cứ mỗi `120000ms` thử lại `Unstick` 1 lần.
+    - **Log chẩn đoán (`MoveTo`):** thêm `act=%s cuoi=%d` vào dòng log `"Ket tai (...)"`.
+  - `lua/modules/mod_ky_nang_song.lua`:
+    - Nâng `KD_VER` lên `"KD-3 vuc + thoat ket (11/12)"`.
+    - Thêm danh sách đen dài hạn `Gather.bad` theo tọa độ `scene:x:y` (`BAD_TTL_MS = 1800000` / 30 phút), lưu file `%TEMP%\KL3DAuto_BocKhongToi.txt` (`BadLoad`/`BadSave`/`IsBad`/`MarkBad`), lọc bỏ trong `StepGather`.
+    - Theo dõi tiến độ `G.goBest`/`G.goBestAt`: nếu khoảng cách không giảm `>= 1` ô trong `6000ms` khi `dTarget < 15` thì `MarkBad(..., "khong lai gan duoc (vuc?)")` và trả `"BO_BOC_KET"`.
+    - Hạ ngưỡng kẹt trong `CheckMoveStuck` từ `sc >= 6` xuống `sc >= 2` và gọi `MarkBad`; thêm `MarkBad(..., "cham 3 lan khong thu duoc")` tại nhánh `BOC_KHONG_THU_DUOC`.
+    - Thêm `ModKyNangSong._noRideUntil` (chặn `RideIfFar` trong `8000ms` sau `BO_BOC_KET` / `BOC_KHONG_THU_DUOC`).
+    - Khi `Patrol.unsticking` đang bật, `StepKhoangDuoc` bỏ qua `StepGather` và gọi thẳng `GAutoAdapter.Patrol.Step`.
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44n / KK-01 dao khoang ket vuc (11/12)"`.
+- **Chỉnh sau review (KK-01b):**
+  - `lua/gauto_adapter.lua`: thêm `GAutoAdapter._noRideUntil` chặn gọi ngựa trong `RideFirst` (đặt 8s khi `Unstick` bắt đầu / `UNSTICK_OK`, đồng bộ từ `mod_ky_nang_song.lua`).
+  - `lua/modules/mod_ky_nang_song.lua`: giới hạn `IsBad`/`MarkBad`/`goBest`/`sc >= 2`/`_noRideUntil` trong `StepGather` chỉ cho Khoáng/Dược (`opts.touch`, Trồng trọt giữ `sc >= 6` + log cũ); `StepKhoangDuoc` bỏ qua `StepGather` cả khi `P.ketCung`.
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` ngoài `string.format`, `gmatch`/`match`, `...`, `select`, `:` trên chuỗi, `L[`, dấu `\` trong chuỗi; mọi lời gọi hàm game bọc `pcall`). Chưa chạy lệnh terminal kiểm tra biên dịch theo yêu cầu brief.
+
+### 44o. [QB-01] Q Khuếch Trương: tuần tra 5 điểm cho mọi phó bản trừ danh sách loại trừ (`PB_KT_NO_PATROL`) (11/12/2026)
+- **Nguyên nhân (hồi quy của 44h, log 11/12 ZzTiểuLinhzZ):** Mục 44h chỉ bật `PB_POINT.KhuyechTruong` khi tên map chứa `"Trường võ"`, khiến các phó bản Khuếch Trương khác như `"Cái Bang Tửu Diếu"` rơi vào nhánh đánh quanh chỗ vào (`P.x, P.y, rad=30`) và đứng yên 15 phút không đi tìm NPC đệ tử.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`:
+    - Thêm `ModQBang.PB_KT_NO_PATROL = ModQBang.PB_KT_NO_PATROL or { "Ngũ Thần Động" }` ngay cạnh `ModQBang.PB_POINT.KhuyechTruong` (danh sách phó bản Khuếch Trương không dùng bộ điểm tuần tra).
+    - Trong `InstanceFight`: đổi điều kiện chọn `wantCfg` cho `chu.id == "KhuyechTruong"` sang tuần tra 5 điểm mặc định cho mọi phó bản, chỉ đặt `wantCfg = nil` khi tên map khớp tên trong `PB_KT_NO_PATROL` (so bằng `U().GL(U().ToGame(ten))` + `string.find(..., 1, true)`). Giữ nguyên `P.cfgDisabled` và cơ chế bỏ điểm không tới được.
+    - Ghi log 1 lần khi chọn cấu hình: `"Q bang: phó bản Khuếch Trương - <tên map>: tuần tra 5 điểm tìm đệ tử"` hoặc `"đánh quanh chỗ vào (danh sách loại trừ)"` qua hàm `Log` sẵn có (giữ nguyên mã VISCII cho tên map và chuyển `U().ToGame` cho phần chữ tiếng Việt phía sau).
+    - Cập nhật comment phía trên khối chọn `wantCfg`.
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44o / QB-01 Khuech Truong tuan tra moi pho ban (11/12)"`.
+- **Kiểm tra:** Đã rà soát thủ công đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44p. [QB-02] Q Khuếch Trương: nhớ vị trí đệ tử 30 giây tránh chạy đi chạy lại giữa map (11/12/2026)
+- **Nguyên nhân (log 09:32:54–09:33:22, Cái Bang Tửu Diếu, sau QB-01):** Trong `InstanceFight`, `escortNpc` chỉ đọc từ `ListNpcs()` của chu kỳ hiện tại. Khi danh sách NPC chập chờn / đệ tử lúc thấy lúc không, trạng thái đổi liên tục mỗi ~3,5s giữa `PB_DETU_DI` (chạy tới đệ tử) và `PB_DANH_LENBAI_MOVING` (chạy về điểm tuần tra `(48,48)`), khiến nhân vật chạy qua lại giữa map.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`: trong `InstanceFight` (khối `if chu and chu.id == "KhuyechTruong" then`):
+    - Khi thấy `escortNpc` trong `ListNpcs()`: bật cờ cục bộ `liveDetu = true`; nếu `P.detuSeen` trước đó là `nil` thì ghi log `"Q bang: phó bản Khuếch Trương - thấy đệ tử <tên> tại (x,y)"` (dùng `Log`, tên giữ nguyên mã game); lưu `P.detuSeen = { x, y, name, sid, at = nowMs }`.
+    - Khi chu kỳ hiện tại không thấy nhưng `P.detuSeen` còn trong 30s (`nowMs - P.detuSeen.at <= 30000`, nếu `nowMs < at` thì đặt lại `at = nowMs`): dùng `escortNpc = P.detuSeen` và tính `bd = U().Dist(pxD, pyD, escortNpc.x, escortNpc.y)` để tiếp tục tiến về phía đệ tử thay vì quay về điểm tuần tra.
+    - Chặn gọi `NpcTalk` từ vị trí nhớ: nhánh `PB_DETU_NOI` chỉ chạy khi `liveDetu` là `true`; nếu không thấy thật mà `bd <= 4` thì rơi xuống nhánh hộ tống gọi `Fight({ x, y, scene, rad = 15 })`.
+    - Quá 30s không thấy lại: xóa `P.detuSeen = nil`, ghi log `"Q bang: phó bản Khuếch Trương - mất dấu đệ tử, tuần tra tiếp"` và quay lại tuần tra điểm như cũ.
+    - Kiểm tra lại nhánh `if escortNpc then ... return r end` đứng trước phần tuần tra điểm: không cần đổi.
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44p / QB-02 nho vi tri de tu (11/12)"`.
+- **Kiểm tra:** Đã rà soát thủ công đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44q. [QB-03] Q Khuếch Trương: hộ tống đệ tử ra cửa theo `sid`, tránh cửa phó bản & luôn hủy Q hỏng (11/12/2026)
+- **Nguyên nhân (log 09:52–09:54, Ngũ Thần Động, xác nhận Sandy 11/12):** Sau khi nói chuyện, đệ tử tự đi ra cửa nhưng biến mất khỏi `ListNpcs()` (có thể do tên rỗng hoặc đổi trạng thái), sau 30s mất dấu nhân vật quay về đánh quanh chỗ vào (ngay cửa) khiến nhân vật đi qua cửa ra khỏi phó bản khi đệ tử còn sống => Q hỏng (`600026 HONG`). Sau khi Q hỏng, Auto không hủy Q vì khối hủy Q thất bại đang bị giới hạn bởi `C.HuyNguyenLieu or C.HuyQP600032`, dẫn đến lặp nói chuyện Đinh Xuân Thu 18 phút.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`:
+    - **Bám đệ tử theo `sid`:** thêm `ListNpcsRaw()` cạnh `ListNpcs()` (giữ cả đối tượng tên rỗng `name = ""`). Trong `InstanceFight` khối Khuếch Trương, khi đã có `P.detuSeen.sid`, duyệt `ListNpcsRaw()` tìm đúng `sid` trước (giữ lại `P.detuSeen.name` nếu tên đọc ra rỗng, đặt `liveDetu = true`), không thấy mới tìm theo tên `"đệ tử"` qua `ListNpcs()`.
+    - **Chế độ hộ tống sau khi nói chuyện:** nhánh `PB_DETU_NOI` đặt `P.detuTalkAt = nowMs` (chỉ lần đầu) và ghi log `"Q bang: phó bản Khuếch Trương - bắt đầu hộ tống đệ tử ra cửa"`. Khi `P.detuTalkAt` đã có: không gọi lại `NpcTalk`; đếm quái quanh đệ tử trong bán kính 12 (`PbMobsNear`); có quái thì `Fight` bán kính 10 quanh vị trí an toàn; không quái và cách đệ tử > 5 ô thì tắt auto đánh + `MoveTo` trả `"PB_HOTONG_DI"`; không quái và trong 5 ô thì tắt auto đánh trả `"PB_HOTONG_CHO"`. Khi mất dấu trong chế độ hộ tống, giữ vị trí nhớ tới 120s (thay vì 30s) và ở lần chuyển đầu từ thấy sang không thấy (`P.detuWasLive`) gọi 1 lần `LogNpcsNear("hộ tống - không thấy đệ tử", x, y, 30)` với tọa độ nhớ làm tròn.
+    - **Tránh đi vào cửa phó bản khi Q chưa xong:** thêm hàm cục bộ `AwayFromDoor(P, x, y, minD)` (cửa = `(P.x, P.y)`, nếu gần cửa `< minD` thì đẩy ra cách cửa đúng `minD` trên đường thẳng từ cửa qua `(x,y)`, trùng cửa thì đẩy theo hướng tới `(32,32)`). Mọi đích `MoveTo` và tâm `Fight` của Khuếch Trương trong `InstanceFight` đều đi qua `AwayFromDoor(P, ..., 8)`; riêng nhánh đánh quanh chỗ vào đổi tâm thành `AwayFromDoor(P, P.x, P.y, 10)` (bán kính giữ 30). Các Q khác giữ nguyên.
+    - **Log chẩn đoán hộ tống:** mỗi 5s (`P.hotongLogAt`) khi `P.detuTalkAt` đã có, ghi log `"Q bang: hộ tống - tôi (x,y) đệ tử (x,y) sid=.. thật/nhớ, cửa (x,y), quái quanh đệ tử=n"` (tọa độ làm tròn).
+    - **Luôn hủy Q hỏng:** bỏ điều kiện `(C.HuyNguyenLieu or C.HuyQP600032)` ở khối hủy Q thất bại trong `StepInner`, giữ chống lặp 5s (`st.failAt`), thêm log `"Q bang: Q hỏng - hủy rồi làm Q bang tiếp: "` + tên Q trước khi gọi `Abandon` và comment lý do theo yêu cầu Sandy 11/12. Kiểm tra luồng sau hủy khi đang trong phó bản: `m` không còn => tự đi vào `LeaveInstance(nowMs)` (không sửa `LeaveInstance`).
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44q / QB-03 ho tong de tu + huy Q hong (11/12)"`.
+- **Chỉnh sau review (QB-03b):** trong `StepInner` (`lua/modules/mod_q_bang.lua`), khối hủy Q hỏng chỉ hủy Q thuộc Q bang (có `c` trong `ModQBang.CHU` sao cho `MissionOf(c, { m }) ~= nil`), gọi `Abandon({ m }, function() return false end, "thất bại")` để chỉ hủy đúng Q đó và bỏ qua Q hỏng ngoài Q bang (không hủy, không log).
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44r. [TN-21] Thương nhân: tách chuột phải bán Hiệu buôn thành thị, xác nhận bán thật & dừng không đổi chiều khi kẹt bán (11/12/2026)
+- **Nguyên nhân (log ZzTiểuLinhzZ 11:10:53–11:11:21, thành bạn 225, Hiệu buôn thành thị):** `KL3D_ShopSell` trả `NO_SHOP` nên `SellOne` fallback sang `ActivateBagItem`, dùng chung `KL3DUI._useMethod` đang xoay vòng 5 cách của Tự hồi phục (có thể rơi vào cách không phải chuột phải). `ActivateBagItem` vẫn trả `true` khi gọi không lỗi nên `SellGoods` log lặp `"bán MAX ..."` 100 lần (4 ô x 25 vòng), hết `sellRounds < 25` thì bỏ bước bán và tự đổi sang Chiều VỀ dù hàng chưa bán.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`:
+    - Cập nhật `KL3DUI.Version = "44r / TN-21 ban hieu buon thanh thi (11/12)"`.
+    - Thêm `KL3DUI.RightClickBagItem(act, slotIdx, m)` ngay sau `ActivateBagItem`: chỉ nhận `m = 2` (`goc:DoSubAction`) hoặc `m = 4` (`tam:DoSubAction`), gọi `RunUseMethod(m, act, itemId)` và trả `ok, USE_METHODS[m]`, hoàn toàn không đọc/ghi `KL3DUI._useMethod`, `_useConfirmed`, `_useFails`.
+  - `lua/modules/mod_thuong_nhan.lua`:
+    - `SellOne(g)`: nhánh fallback sau gói tin gọi `KL3DUI.RightClickBagItem(g.act, g.slot, st.sellM or 2)` (giữ `U().ActivateBagItem` nếu chưa có hàm mới; giữ nguyên nhánh gói tin).
+    - `SellGoods`: xác nhận bán thật ở nhánh `ratio > SellRatio` bằng `st.sellTry` / `st.sellTryDef` / `st.sellTryNum` và `st.sellLogged` (chỉ log `"bán MAX ..."` lần đầu mỗi ô). Khi một ô đã thử bán biến mất / đổi `def` / giảm số lượng thì đặt `st.sellSwitch = 0`, giữ `st.sellM` và log 1 lần `"Thương nhân: bán được bằng ..."`. Khi một ô vẫn còn nguyên `def` với `st.sellTry[slot] >= 3` thì đảo `st.sellM` (`2 -> 4 -> 2`), đặt lại `st.sellTry = {}`, log 1 lần `"Thương nhân: bán ô N chưa được (cách X) - thử cách Y"`; sau `st.sellSwitch >= 2` lần đổi không có ô nào biến mất thì đặt `st.sellStuck = true`.
+    - Bước A trong `ModThuongNhan.Step`: nếu `st.sellStuck` hoặc `st.sellRounds >= 25` mà kiểm tra lại `BagItemParam` vẫn còn hàng `ratio > SellRatio` (`HasMaxPriceGoods()`) thì đóng shop (`U().ShopClose`), ghi log `"Thương nhân: được giá nhưng KHÔNG bán được hàng (đã thử chuột phải 2 cách) - DỪNG để bán tay, không đổi chiều."`, lưu `st.sellStoppedScene` / `st.sellStoppedFriend` và trả `"TN_KHONG_BAN_DUOC_DUNG"` (tương tự cơ chế dừng `st.shopStoppedScene` -> `"TN_KHONG_MO_SHOP_DUNG"`), không sang Bước B/C và không đổi `st.mode`.
+    - Thêm `ResetSellState(st)` reset `st.sellRounds`, `st.sellTry`, `st.sellTryDef`, `st.sellTryNum`, `st.sellLogged`, `st.sellSwitch`, `st.sellStuck` tại mọi chỗ rời shop / đổi chiều / trả phiếu / `StartGo` / `StartBack` (và xóa `st.sellStoppedScene` / `st.sellStoppedFriend` khi đổi thành bạn hoặc bấm ĐI/VỀ).
+- **Chỉnh sau review (TN-21b):** đổi `ModThuongNhan.TN_VER = "TN-21 ban hieu buon thanh thi (11/12)"` và trong `SellGoods` (`lua/modules/mod_thuong_nhan.lua`) đặt `st.sellRounds = 0` khi `anyConfirmed` để tránh chạm mốc 25 vòng dừng nhầm khi túi nhiều ô bán chậm.
+- **Cập nhật (44s / TN-21c):** mở rộng `KL3DUI.RightClickBagItem` nhận đủ 5 cách `1..5` (mặc định `1` = `goc:DoAction`) và xuất `KL3DUI.USE_METHODS`; `mod_thuong_nhan.lua` (`TN_VER = "TN-21c ban thu 5 cach (11/12)"`) xoay vòng `1 -> 2 -> 3 -> 4 -> 5 -> 1`, dừng sau 5 lần đổi cách (`"đã thử 5 cách kích hoạt"`), và lưu/khôi phục `st.sellM` bền vững qua `SaveState()`/`LoadState()` sau khi xác nhận bán được (không xóa `st.sellM` trong `ResetSellState`).
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` toán tử, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.

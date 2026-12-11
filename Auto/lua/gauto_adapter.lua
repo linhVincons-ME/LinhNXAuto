@@ -378,6 +378,197 @@ function GAutoAdapter.FindPathBetweenMaps(fromMapId, toMapId)
 end
 
 -- Theo dõi đứng yên để phát hiện kẹt
+local function ReadActionState()
+    if type(KL3D_ActionState) ~= "function" then return -1 end
+    local ok, v = pcall(KL3D_ActionState)
+    if not ok then return -1 end
+    return tonumber(v) or -1
+end
+
+local function IsMountedBit()
+    if KL3DUI and KL3DUI.IsMounted then
+        local ok, m = pcall(KL3DUI.IsMounted)
+        if ok and m then return 1 end
+    end
+    return 0
+end
+
+-- Vệt đường đi (breadcrumb, tối đa 12 điểm) để thoát kẹt bằng cách quay lại đường cũ (KK-01)
+GAutoAdapter._trail = GAutoAdapter._trail or { pts = {}, at = 0 }
+function GAutoAdapter.TrailRecord(nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local tr = GAutoAdapter._trail
+    if tr.at and tr.at ~= 0 and nowMs >= tr.at and (nowMs - tr.at) < 3000 then return end
+    tr.at = nowMs
+    local p = GAutoAdapter.GetPlayerInfo()
+    if not p then return end
+    local pts = tr.pts
+    local n = table.getn(pts)
+    if n > 0 and pts[n].scene ~= p.SceneID then
+        pts = {}
+        tr.pts = pts
+        n = 0
+    end
+    if n == 0 or GAutoAdapter.Distance(pts[n].x, pts[n].y, p.X, p.Y) >= 4.0 then
+        table.insert(pts, { x = p.X, y = p.Y, scene = p.SceneID })
+        while table.getn(pts) > 12 do
+            table.remove(pts, 1)
+        end
+    end
+end
+
+-- Thoát kẹt: xuống ngựa, lùi theo vệt đường vừa đi (từ mới tới cũ, từng đoạn <= 4 ô),
+-- hết vệt thì thử 8 hướng (0..315 độ). Cách vị trí bắt đầu >= 8 ô là xong.
+GAutoAdapter._unstick = nil
+function GAutoAdapter.Unstick(nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local p = GAutoAdapter.GetPlayerInfo()
+    if not p then
+        GAutoAdapter._unstick = nil
+        return "UNSTICK_FAIL"
+    end
+    local u = GAutoAdapter._unstick
+    if not u then
+        GAutoAdapter._noRideUntil = nowMs + 8000
+        local act = ReadActionState()
+        local cuoi = IsMountedBit()
+        local hpPct = math.floor((tonumber(p.HPPercent) or 0) + 0.5)
+        GAutoAdapter.Log(string.format("Thoat ket: bat dau tai (%d,%d) map %d, cuoi=%d, act=%s, HP=%d%%",
+            math.floor(p.X), math.floor(p.Y), p.SceneID, cuoi, tostring(act), hpPct))
+        local cands = {}
+        local trPts = (GAutoAdapter._trail and GAutoAdapter._trail.pts) or {}
+        local i = table.getn(trPts)
+        while i >= 1 do
+            local pt = trPts[i]
+            if pt.scene == p.SceneID then
+                table.insert(cands, { kind = "trail", x = pt.x, y = pt.y })
+            end
+            i = i - 1
+        end
+        local pi = math.pi
+        for k = 0, 7 do
+            local ang = k * pi / 4
+            table.insert(cands, { kind = "dir", dx = math.cos(ang), dy = math.sin(ang) })
+        end
+        u = {
+            startX = p.X,
+            startY = p.Y,
+            scene = p.SceneID,
+            cands = cands,
+            idx = 1,
+            dismountDone = false,
+            segStartX = nil,
+            segStartY = nil,
+            segAt = nil,
+            lastCmd = nil,
+            targetX = nil,
+            targetY = nil,
+        }
+        GAutoAdapter._unstick = u
+    end
+
+    if not u.dismountDone then
+        if IsMountedBit() == 1 and GAutoAdapter.Ride then
+            local rs = GAutoAdapter.Ride(false, nowMs)
+            if rs == "CASTING" then return "UNSTICK_XUONG_NGUA" end
+        end
+        u.dismountDone = true
+    end
+
+    if p.SceneID ~= u.scene or GAutoAdapter.Distance(p.X, p.Y, u.startX, u.startY) >= 8.0 then
+        GAutoAdapter.Log(string.format("Thoat ket: OK, da ra (%d,%d)", math.floor(p.X), math.floor(p.Y)))
+        GAutoAdapter.ResetStuck()
+        GAutoAdapter._noRideUntil = nowMs + 8000
+        GAutoAdapter._unstick = nil
+        return "UNSTICK_OK"
+    end
+
+    if type(AutoRunToTarget) ~= "function" then
+        GAutoAdapter.Log("Thoat ket: that bai, nhan vat khong di chuyen duoc")
+        GAutoAdapter._unstick = nil
+        return "UNSTICK_FAIL"
+    end
+
+    local total = table.getn(u.cands)
+    if u.segAt ~= nil then
+        if nowMs < u.segAt then u.segAt = nowMs end
+        local moved = GAutoAdapter.Distance(p.X, p.Y, u.segStartX, u.segStartY)
+        if moved >= 1.5 then
+            local c = u.cands[u.idx]
+            local prevTx, prevTy = u.targetX, u.targetY
+            u.segStartX, u.segStartY = p.X, p.Y
+            u.segAt = nowMs
+            local nextAx, nextAy = nil, nil
+            if c and c.kind == "trail" then
+                local dist = GAutoAdapter.Distance(p.X, p.Y, c.x, c.y)
+                if dist < 3.0 then
+                    u.idx = u.idx + 1
+                    u.segAt = nil
+                else
+                    local step = (dist > 4.0) and 4.0 or dist
+                    nextAx, nextAy = GAutoAdapter.NormalizeCoords(p.X + (c.x - p.X) / dist * step, p.Y + (c.y - p.Y) / dist * step)
+                end
+            elseif c and c.kind == "dir" then
+                nextAx, nextAy = GAutoAdapter.NormalizeCoords(p.X + c.dx * 4.0, p.Y + c.dy * 4.0)
+                if GAutoAdapter.Distance(p.X, p.Y, nextAx, nextAy) < 1.0 then
+                    u.idx = u.idx + 1
+                    u.segAt = nil
+                    nextAx, nextAy = nil, nil
+                end
+            else
+                u.idx = u.idx + 1
+                u.segAt = nil
+            end
+            if u.segAt ~= nil and nextAx and nextAy then
+                u.targetX, u.targetY = nextAx, nextAy
+                local nearOld = prevTx and prevTy and GAutoAdapter.Distance(p.X, p.Y, prevTx, prevTy) <= 1.5
+                if nearOld or not u.lastCmd or nowMs < u.lastCmd or (nowMs - u.lastCmd) >= 1500 then
+                    u.lastCmd = nowMs
+                    pcall(AutoRunToTarget, u.targetX, u.targetY)
+                end
+                return "UNSTICK_DANG_THU"
+            end
+        elseif (nowMs - u.segAt) >= 4500 then
+            u.idx = u.idx + 1
+            u.segAt = nil
+        else
+            if not u.lastCmd or nowMs < u.lastCmd or (nowMs - u.lastCmd) >= 1500 then
+                u.lastCmd = nowMs
+                pcall(AutoRunToTarget, u.targetX, u.targetY)
+            end
+            return "UNSTICK_DANG_THU"
+        end
+    end
+
+    while u.idx <= total do
+        local c = u.cands[u.idx]
+        local ax, ay = nil, nil
+        if c.kind == "trail" then
+            local dist = GAutoAdapter.Distance(p.X, p.Y, c.x, c.y)
+            if dist >= 3.0 then
+                local step = (dist > 4.0) and 4.0 or dist
+                ax, ay = GAutoAdapter.NormalizeCoords(p.X + (c.x - p.X) / dist * step, p.Y + (c.y - p.Y) / dist * step)
+            end
+        elseif c.kind == "dir" then
+            ax, ay = GAutoAdapter.NormalizeCoords(p.X + c.dx * 4.0, p.Y + c.dy * 4.0)
+            if GAutoAdapter.Distance(p.X, p.Y, ax, ay) < 1.0 then ax, ay = nil, nil end
+        end
+        if ax and ay then
+            u.segStartX, u.segStartY = p.X, p.Y
+            u.segAt = nowMs
+            u.targetX, u.targetY = ax, ay
+            u.lastCmd = nowMs
+            pcall(AutoRunToTarget, ax, ay)
+            return "UNSTICK_DANG_THU"
+        end
+        u.idx = u.idx + 1
+    end
+
+    GAutoAdapter.Log("Thoat ket: that bai, nhan vat khong di chuyen duoc")
+    GAutoAdapter._unstick = nil
+    return "UNSTICK_FAIL"
+end
+
 function GAutoAdapter.ResetStuck()
     local mv = GAutoAdapter._mv
     mv.stuckCount = 0
@@ -434,7 +625,16 @@ end
 --- Lên ngựa trước khi chạy xa (iAuto Class106.method_324: xa hơn ngưỡng / khác bản đồ mà chưa cưỡi thì
 --- gọi thú cưỡi rồi THOÁT, không ra lệnh chạy lúc đang niệm). Bật bằng GAutoAdapter.Config.RideDist > 0
 --- (KL3DAuto.Step đặt theo module: Q bang + Khai khoáng dùng ô "Ngựa khi xa", Thương nhân = 0).
+GAutoAdapter._noRideUntil = nil
 local function RideFirst(far, nowMs)
+    if GAutoAdapter._noRideUntil then
+        local untilMs = GAutoAdapter._noRideUntil
+        nowMs = tonumber(nowMs) or 0
+        if nowMs < untilMs and (untilMs - nowMs) <= 60000 then
+            return false
+        end
+        GAutoAdapter._noRideUntil = nil
+    end
     local d = tonumber(GAutoAdapter.Config.RideDist) or 0
     if d <= 0 or not far or not GAutoAdapter.Ride then return false end
     return GAutoAdapter.Ride(true, nowMs) == "CASTING"
@@ -557,6 +757,7 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     GAutoAdapter._now = nowMs
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
+    GAutoAdapter.TrailRecord(nowMs)
     if type(AutoRunToTarget) ~= "function" then return false, "NO_AUTORUN_API" end
     local destScene = tonumber(targetSceneId) or p.SceneID
     if destScene < 0 then destScene = p.SceneID end
@@ -599,7 +800,9 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
             end
         end
         if stuck then
-            GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d -> dich (%d,%d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount))
+            GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d -> dich (%d,%d), lan %d act=%s cuoi=%d",
+                math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount,
+                tostring(ReadActionState()), IsMountedBit()))
             -- 06/12 23:00 log: thành bang 295 kẹt ở (166,91) -> (100,55) 74 lần, đi vòng lần 1-3 cũng đứng yên =>
             -- lệnh không có tác dụng chứ không phải vướng địa hình. Thành bang (map phụ bản) có thể không nằm trong dữ
             -- liệu tìm đường liên map của game, nên gọi AutoRunToTarget(x, y, scene) thì game bỏ qua. Nay xoay vòng
@@ -612,11 +815,14 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
                 local avg = (rx + ry) / 2
                 if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 8) or (avg > 0.12 and avg < 0.87)) then
                     local f = KL3DUI.SceneScale(p.SceneID) * avg
-                    if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, f) else KL3DUI.SCENE_SCALE[p.SceneID] = f end
-                    GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
-                        p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
-                    mv.stuckCount = 0
-                    return true, "HOC_TOA_DO"
+                    if f >= 0.95 then
+                        if f <= 1.05 then f = 1 end
+                        if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, f) else KL3DUI.SCENE_SCALE[p.SceneID] = f end
+                        GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
+                            p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
+                        mv.stuckCount = 0
+                        return true, "HOC_TOA_DO"
+                    end
                 end
             end
             local k = math.mod(mv.stuckCount - 1, 6) + 1
@@ -1288,16 +1494,57 @@ end
 function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave, tol)
     local n = table.getn(points or {})
     if n == 0 then st.status = "NO_POINTS" return st.status end
+    if st.unsticking then
+        local us = GAutoAdapter.Unstick(nowMs)
+        if us == "UNSTICK_OK" then
+            st.unsticking = nil
+            st.unstickFails = 0
+            st.ketRun = 0
+            st.ketX = nil
+            st.ketY = nil
+            st.ketScene = nil
+            st.status = us
+            return st.status
+        elseif us == "UNSTICK_FAIL" then
+            st.unsticking = nil
+            st.unstickFails = (st.unstickFails or 0) + 1
+            local p = GAutoAdapter.GetPlayerInfo()
+            if p then st.ketX, st.ketY, st.ketScene = p.X, p.Y, p.SceneID end
+            st.ketCung = true
+            st.ketCungAt = nowMs
+            st.ketLogAt = nowMs
+            local px = p and math.floor(p.X) or math.floor(st.ketX or 0)
+            local py = p and math.floor(p.Y) or math.floor(st.ketY or 0)
+            local ps = p and p.SceneID or (st.ketScene or -1)
+            GAutoAdapter.Log(GN(string.format("Nhân vật kẹt cứng tại (%d,%d) map %d, hãy kéo ra bằng tay.", px, py, ps)))
+            GAutoAdapter.ResetStuck()
+            st.status = "KET_CUNG"
+            return st.status
+        else
+            st.status = us
+            return st.status
+        end
+    end
     if st.ketCung then
         local p = GAutoAdapter.GetPlayerInfo()
         if p and (p.SceneID ~= st.ketScene or GAutoAdapter.Distance(p.X, p.Y, st.ketX or 0, st.ketY or 0) >= 3.0) then
             st.ketCung = nil
+            st.ketCungAt = nil
             st.ketRun = 0
             st.ketX = nil
             st.ketY = nil
             st.ketScene = nil
             GAutoAdapter.ResetStuck()
         else
+            if not st.ketCungAt or nowMs < st.ketCungAt then st.ketCungAt = nowMs end
+            if (nowMs - st.ketCungAt) >= 120000 then
+                st.ketCung = nil
+                st.ketCungAt = nil
+                st.unsticking = true
+                GAutoAdapter._unstick = nil
+                st.status = "UNSTICK_DANG_THU"
+                return st.status
+            end
             if not st.ketLogAt or nowMs < st.ketLogAt or (nowMs - st.ketLogAt) >= 60000 then
                 st.ketLogAt = nowMs
                 local px = p and math.floor(p.X) or math.floor(st.ketX or 0)
@@ -1327,6 +1574,7 @@ function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave,
         st.arrivedAt = nowMs
         st.ketRun = 0
         st.ketCung = nil
+        st.ketCungAt = nil
         st.ketX = nil
         st.ketY = nil
         st.ketScene = nil
@@ -1340,14 +1588,11 @@ function GAutoAdapter.Patrol.Step(st, points, dwellMs, nowMs, onArrive, onLeave,
             if p then st.ketX, st.ketY, st.ketScene = p.X, p.Y, p.SceneID end
         end
         if (st.ketRun or 0) >= 3 then
-            st.ketCung = true
-            st.ketLogAt = nowMs
-            local px = p and math.floor(p.X) or math.floor(st.ketX or 0)
-            local py = p and math.floor(p.Y) or math.floor(st.ketY or 0)
-            local ps = p and p.SceneID or (st.ketScene or -1)
-            GAutoAdapter.Log(GN(string.format("Nhân vật kẹt cứng tại (%d,%d) map %d, hãy kéo ra bằng tay.", px, py, ps)))
+            st.unsticking = true
+            st.ketRun = 0
+            GAutoAdapter._unstick = nil
             GAutoAdapter.ResetStuck()
-            st.status = "KET_CUNG"
+            st.status = "UNSTICK_DANG_THU"
             return st.status
         end
         GAutoAdapter.Log(GN(string.format("Tuần tra: bỏ điểm (%d,%d) không tới được.", math.floor(pt.x or 0), math.floor(pt.y or 0))))
