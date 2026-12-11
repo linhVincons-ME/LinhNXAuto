@@ -1994,3 +1994,49 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - **Chỉnh sau review (TN-21b):** đổi `ModThuongNhan.TN_VER = "TN-21 ban hieu buon thanh thi (11/12)"` và trong `SellGoods` (`lua/modules/mod_thuong_nhan.lua`) đặt `st.sellRounds = 0` khi `anyConfirmed` để tránh chạm mốc 25 vòng dừng nhầm khi túi nhiều ô bán chậm.
 - **Cập nhật (44s / TN-21c):** mở rộng `KL3DUI.RightClickBagItem` nhận đủ 5 cách `1..5` (mặc định `1` = `goc:DoAction`) và xuất `KL3DUI.USE_METHODS`; `mod_thuong_nhan.lua` (`TN_VER = "TN-21c ban thu 5 cach (11/12)"`) xoay vòng `1 -> 2 -> 3 -> 4 -> 5 -> 1`, dừng sau 5 lần đổi cách (`"đã thử 5 cách kích hoạt"`), và lưu/khôi phục `st.sellM` bền vững qua `SaveState()`/`LoadState()` sau khi xác nhận bán được (không xóa `st.sellM` trong `ResetSellState`).
 - **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` toán tử, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44t. [NM-01] Buff máu Nga My: bổ sung chiêu Hồi Thiên Thuật (411) / Trị Liệu (245), luôn chọn bản thân & thêm log (11/12/2026)
+- **Nguyên nhân (ZzTiểuLinhzZ, 11/12):** `KL3DUI.RunNgaMyBuff` chỉ tìm chiêu hồi máu bằng `NM_HEAL_KEYS = { "thanh tâm", "thanh tam", "tĩnh tâm" }` nên không khớp chiêu hồi máu thực tế của Nga My (411 "Hồi Thiên Thuật", 245 "Trị Liệu Sơ Cấp"), luôn trả `false` và không có log chẩn đoán. Ngoài ra, hồi máu bản thân khi tắt "Chọn mục tiêu" (`cboxNMChonMucTieu=0`) không gọi `SelectMyselfAsTarget` nên có thể nhắm nhầm quái đang đánh.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`:
+    - Cập nhật `KL3DUI.Version = "44t / NM-01 buff mau Nga My (11/12)"`.
+    - Thêm từ khóa `NM_HTT_KEYS`, `NM_TL_KEYS` và hàm cục bộ `CastNmHeal()` ngay trên `KL3DUI.RunNgaMyBuff`: thử lần lượt `FindAndCastSkill(NM_HTT_KEYS, 411)` ("Hồi Thiên Thuật"), `FindAndCastSkill(NM_TL_KEYS, 245)` ("Trị Liệu"), rồi `FindAndCastSkill(NM_HEAL_KEYS)` ("Thanh Tâm"), trả `true, tên` ở nhánh đầu tiên thành công. Đổi cả 3 chỗ gọi `FindAndCastSkill(NM_HEAL_KEYS)` trong `RunNgaMyBuff` (bản thân, pet, tổ đội) sang `CastNmHeal()` (giữ nguyên `FindAndCastSkill`).
+    - Hồi máu bản thân: luôn gọi `SelectMyselfAsTarget` (nếu là hàm) trước khi cast bất kể `selectTarget`; pet và tổ đội giữ nguyên theo `selectTarget`. Cập nhật thêm `bestHp = pct` ở nhánh `not uuTienBoc` để ghi đúng `%HP` tổ đội khi log.
+    - Thêm `LogNmHeal` và `LogNmMiss` (dùng `Notify`, chuyển tiếng Việt UTF-8 sang VISCII qua `ToGame`, giữ nguyên mã VISCII tên thành viên tổ đội từ game): ghi tối đa 1 dòng/10s (`"nmlog"`) khi cast được (`"Buff Nga My: <tên chiêu> cho <bản thân|pet|tổ đội: tên> (HP x%)"`) và tối đa 1 dòng/60s (`"nmmiss"`) khi cần hồi mà không dùng được chiêu nào.
+- **Cập nhật (44u / NM-01b):** `KL3DUI.Version = "44u / NM-01b Xung Hu Duong Khi (11/12)"`; bỏ hẳn Hồi Thiên Thuật / Trị Liệu (`NM_HTT_KEYS`, `NM_TL_KEYS`), đổi thứ tự `CastNmHeal()` sang ưu tiên Thanh Tâm (`NM_HEAL_KEYS`) rồi Xung Hư Dưỡng Khí (`NM_XHDK_KEYS`, id `407`), và cập nhật câu log `LogNmMiss` thành `"(Thanh Tâm / Xung Hư Dưỡng Khí)"`.
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` toán tử, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44v. [NM-02] Ô chọn chiêu buff máu Nga My cho từng nhân vật (11/12/2026)
+- **Mục tiêu (Sandy chọn 11/12):** Cho phép chọn riêng chiêu hồi máu Nga My theo từng nhân vật trong hộp "Buff Nga My" (tương tự ô nhập mã chiêu buff của GAuto), mặc định giữ `"Tự động"` (Thanh Tâm nếu đã học, không thì Xung Hư Dưỡng Khí id `407`).
+- **Sửa:**
+  - `src/KL3DAuto.Gui/MainForm.cs`:
+    - Khai báo `private ComboBox _cboNMSkill;` cạnh các ô Nga My khác (tự động gắn khóa lưu riêng từng nhân vật `ui.cboNMSkill` qua `BuildControlKeyIndex`).
+    - Thêm `_cboNMSkill` (`DropDownList`, vị trí `(312, 86)`, `Width = 96`, `DropDownWidth = 240`, `BackColor = blueBg`, không nhãn, không đổi chiều cao `grpNM` / `_tabMain`) vào CUỐI mảng `grpNM.Controls.AddRange(...)` (giữ nguyên thứ tự ô `.ini` cũ); mục 0 cố định là `"Tự động"`, gắn tooltip hướng dẫn.
+    - Trong `RefreshSkillListsUi()`: bọc `_suppressUiSync = true`, đọc mục ưu tiên từ `ActiveAccount.Settings` (mẫu `PetPref`), đổ lại `_cboNMSkill` gồm `"Tự động"` và các mục `"<id> - <tên>"` lọc từ `S:<id>` trong `list.attackSkills` (bỏ `F:`), giữ lại mục đang chọn (khớp nguyên chuỗi hoặc theo id), không còn thì về mục 0.
+    - Thêm `NMSkillId` vào `AccountRuntimeConfig`, đọc qua `TNItemId(_cboNMSkill)` trong `ReadConfigFromUi` và `ParseMapComboId(GetS(map, _cboNMSkill), 0)` trong `ReadConfigFromDict` (giữ nguyên id đã lưu kể cả khi chưa nạp danh sách kỹ năng).
+    - Truyền thêm tham số thứ 17 `cfg.NMSkillId` ở cuối lời gọi `KL3DUI.RunNgaMyBuff`.
+  - `lua/kl3d_ui_helpers.lua`:
+    - Cập nhật `KL3DUI.Version = "44v / NM-02 chon chieu buff Nga My (11/12)"`.
+    - `KL3DUI.RunNgaMyBuff(..., reviveOn, skillId)`: thêm tham số cuối `skillId` và truyền vào cả 3 chỗ gọi `CastNmHeal(skillId)` (bản thân, pet, tổ đội).
+    - `CastNmHeal(skillId)`: nếu `tonumber(skillId) > 0` thì thử trước `FindAndCastSkill(nil, id)`, thành công trả `true, "chiêu #" .. tostring(id)` (UTF-8, giữ nguyên `LogNmHeal`); không được thì rơi về thứ tự tự động Thanh Tâm > Xung Hư Dưỡng Khí (`407`).
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ phần C# và Lua 5.0.1 (không dùng `#`, toán tử `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+### 44w. [QB-04] Q Khuếch Trương: tách chế độ hộ tống khỏi Q chỉ điểm nhiều đệ tử, khoá hệ số toạ độ phó bản & chờ chuyển map khi danh sách NPC rỗng (11/12/2026)
+- **Nguyên nhân (log ZzHàNhizZ 11/12):**
+  1. Q Khuếch Trương `id 600025` ("Chỉ điểm tất cả đệ tử bang này trong trận", map "Trường võ") có nhiều đệ tử cần nói chuyện từng người, nhưng QB-03 bật chế độ hộ tống (`P.detuTalkAt`) và bám `sid` của đệ tử đầu tiên sau lần nói đầu tiên => không nói thêm đệ tử khác, kẹt tới quá 15 phút (`16:39:34`).
+  2. Lúc `16:38:48`, `GAutoAdapter.MoveTo` khi kẹt trong phó bản đã tự học đè `"Hoc he so toa do map 59 = 3.394"` lên hệ số 5 mà `InstanceFight` đã đoán theo `GetSceneSize`, khiến vị trí khớp giả với đích.
+  3. Lúc `17:13:23`, ngay khi game đang chuyển map vào trận nên `ListNpcs()` rỗng hoàn toàn, `TalkGiver` dừng ngay `KHONG_THAY_NPC_GIAO_Q_KhuyechTruong (scene 295)`.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`:
+    - Cập nhật `KL3DUI.Version = "44w / QB-04 chi diem de tu + khoa he so PB (11/12)"`.
+    - Thêm `KL3DUI._scaleLocked`, `KL3DUI.LockSceneScale(sc)` và `KL3DUI.IsSceneScaleLocked(sc)` (lưu tên map hiện tại khi khoá để tự mở khoá nếu ID scene phó bản được tái sử dụng cho map khác; đồng thời xoá khoá trong `SceneScale` khi tên map đổi).
+  - `lua/gauto_adapter.lua`:
+    - Trong `GAutoAdapter.MoveTo`: trước khi tự học hệ số toạ độ, nếu `KL3DUI.IsSceneScaleLocked(p.SceneID)` là `true` thì bỏ qua (không học, không log `"Hoc he so toa do"`), chỉ ghi 1 dòng log mỗi scene `"Khong hoc he so map %d: da khoa (pho ban)"` (`GAutoAdapter._scaleLockLogged`).
+  - `lua/modules/mod_q_bang.lua`:
+    - `InstanceFight(chu, nowMs, m)`: nhận thêm tham số `m` từ chỗ gọi trong `StepInner`.
+    - Khoá hệ số phó bản: sau đoạn chọn/đoán hệ số theo `GetSceneSize` (kể cả khi đã có hệ số hoặc giữ hệ số 1 vì vị trí nằm trong kích thước map), gọi `U().LockSceneScale(scene)`.
+    - Tách Q cứu viện (`rescueQ = isKT and m and (m.id == 600026 or HasAny(U().GL(m.memo or ""), { "cứu viện" }))`): chỉ khi `rescueQ` mới bám `sid` qua `ListNpcsRaw`, bật `P.detuTalkAt` hộ tống, giữ nhớ 120s và log hộ tống mỗi 5s.
+    - Khi không phải `rescueQ` (vd 600025 chỉ điểm): không đặt `P.detuTalkAt`, không bám `sid`, giữ nhớ vị trí 30s; lưu `P.talked[sid] = nowMs` khi nói chuyện, bỏ qua đệ tử có `P.talked[sid]` trong 60s gần đây (nếu mọi đệ tử thấy được đều đã nói trong 60s thì chọn người gần nhất); giữ nhịp nói 10s (`st.detuAt`) và điều kiện `mobNear == 0`; log nói NPC đệ tử kèm `sid` và tổng số người đã nói (`"đã nói N người"`). Giữ nguyên `AwayFromDoor` cho mọi Q Khuếch Trương.
+    - `TalkGiver`: khi `TalkAt` trả `"KHONG_THAY_NPC"` mà `table.getn(ListNpcs()) == 0`, coi như đang chuyển map và trả `"WAIT"` tối đa 15s liên tục theo `st0.noNpcSince`; quá 15s vẫn rỗng hoặc danh sách có NPC nhưng không thấy NPC giao Q mới ghi `LogNpcsNear`, đặt `noGiver` và trả `"STOP"`. Reset `noNpcSince` khi `OPEN` / trạng thái khác / tạo `Queue` mới / nạp lại module.
+- **Chỉnh sau review (QB-04b):** trong `InstanceFight` (`lua/modules/mod_q_bang.lua`), trước khi tính `scalePicked`, nếu `KL3DUI.SCENE_SCALE_NAME[scene]` có giá trị (hệ số động tự học / đặt bằng `SetSceneScale`) thì xoá `SCENE_SCALE[scene]`, `SCENE_SCALE_NAME[scene]`, `_scaleLocked[scene]` và ghi log bỏ hệ số cũ để đoán lại từ đầu (không đụng hệ số cố định và `SCALE_BY_NAME`).
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ các đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, toán tử `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.

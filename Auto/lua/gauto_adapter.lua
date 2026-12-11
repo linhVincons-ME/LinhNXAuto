@@ -816,12 +816,20 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
                 if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 8) or (avg > 0.12 and avg < 0.87)) then
                     local f = KL3DUI.SceneScale(p.SceneID) * avg
                     if f >= 0.95 then
-                        if f <= 1.05 then f = 1 end
-                        if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, f) else KL3DUI.SCENE_SCALE[p.SceneID] = f end
-                        GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
-                            p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
-                        mv.stuckCount = 0
-                        return true, "HOC_TOA_DO"
+                        if KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(p.SceneID) then
+                            GAutoAdapter._scaleLockLogged = GAutoAdapter._scaleLockLogged or {}
+                            if not GAutoAdapter._scaleLockLogged[p.SceneID] then
+                                GAutoAdapter._scaleLockLogged[p.SceneID] = true
+                                GAutoAdapter.Log(string.format("Khong hoc he so map %d: da khoa (pho ban)", p.SceneID))
+                            end
+                        else
+                            if f <= 1.05 then f = 1 end
+                            if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, f) else KL3DUI.SCENE_SCALE[p.SceneID] = f end
+                            GAutoAdapter.Log(string.format("Hoc he so toa do map %d = %.3f (vi tri doc (%d,%d) / dich (%d,%d))",
+                                p.SceneID, f, math.floor(p.X), math.floor(p.Y), math.floor(nx), math.floor(ny)))
+                            mv.stuckCount = 0
+                            return true, "HOC_TOA_DO"
+                        end
                     end
                 end
             end
