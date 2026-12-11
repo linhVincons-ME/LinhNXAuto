@@ -250,6 +250,10 @@ local function RunQueue(nowMs)
         st.qLogTag = tag
         Log("Q bang: buoc " .. tag)
     end
+    if st.ketCung or wait == "KET_CUNG" then
+        st.q = nil st.qMove = 0 st.qWait = 0
+        return false
+    end
     if wait == "MOVE" then
         -- đang chạy tới NPC: không tính vào 60 s chờ. Giới hạn riêng ~12 phút (06/12: đi liên map qua dịch trạm / ra
         -- thành bang tới NPC ở map xa mất vài phút; MoveTo tự báo KET_LO_TRINH nếu kẹt thật)
@@ -338,8 +342,12 @@ local function TalkAt(x, y, scene, name, nowMs, key, near)
     st0.qStep = "Dist"
     if cur ~= scene or U().Dist(px, py, x, y) > (near or 4) then
         st0.qStep = "MoveTo"
-        local _, st = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3)
+        local _, st = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3, name)
         ModQBang.State.qTalk = "di toi " .. math.floor(x) .. "," .. math.floor(y) .. " map " .. tostring(scene) .. " " .. tostring(st)
+        if st == "KET_CUNG" then
+            st0.ketCung = true
+            return "DI_KET_CUNG"
+        end
         if st ~= "ARRIVED" then return "DI_" .. tostring(st) end
     end
     ModQBang.State.qTalk = "o NPC " .. math.floor(x) .. "," .. math.floor(y)
@@ -1698,11 +1706,15 @@ local function InstanceFight(chu, nowMs, m)
         -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
         -- Đã chọn hệ số cho phó bản thì khoá lại để MoveTo không tự học đè sai khi kẹt.
         w, h = tonumber(w) or -1, tonumber(h) or -1
-        if KL3DUI and KL3DUI.SCENE_SCALE_NAME and KL3DUI.SCENE_SCALE_NAME[scene] then
-            local oldScale = KL3DUI.SCENE_SCALE and KL3DUI.SCENE_SCALE[scene]
-            if KL3DUI.SCENE_SCALE then KL3DUI.SCENE_SCALE[scene] = nil end
-            KL3DUI.SCENE_SCALE_NAME[scene] = nil
-            if KL3DUI._scaleLocked then KL3DUI._scaleLocked[scene] = nil end
+        if KL3DUI and ((KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE_NAME and KL3DUI.SCENE_SCALE_NAME[scene])) then
+            local oldScale = (KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE and KL3DUI.SCENE_SCALE[scene])
+            if KL3DUI.ClearSceneScaleLearned then
+                KL3DUI.ClearSceneScaleLearned(scene)
+            else
+                if KL3DUI.SCENE_SCALE_LEARNED then KL3DUI.SCENE_SCALE_LEARNED[scene] = nil end
+                if KL3DUI.SCENE_SCALE_NAME then KL3DUI.SCENE_SCALE_NAME[scene] = nil end
+                if KL3DUI._scaleLocked then KL3DUI._scaleLocked[scene] = nil end
+            end
             Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
         end
         local scalePicked = (U().SceneScale(scene) ~= 1)
@@ -1727,7 +1739,7 @@ local function InstanceFight(chu, nowMs, m)
         end
         Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
         local px, py = U().GetPos()
-        st.pb = { scene = scene, x = px, y = py, tried = {}, talked = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
+        st.pb = { scene = scene, x = px, y = py, enterAt = nowMs, mapW = w, mapH = h, tried = {}, talked = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
         local mCnt, mFirst = PbMobsNear(px, py, 60)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. "), quái dò thấy=" .. tostring(mCnt) .. (mFirst and " - " or ""), mFirst or "")
     end
@@ -1748,6 +1760,7 @@ local function InstanceFight(chu, nowMs, m)
     -- để tìm đệ tử, trừ phó bản thuộc danh sách loại trừ PB_KT_NO_PATROL (đánh quanh chỗ vào P.x, P.y, rad=30).
     local wantCfg = ModQBang.PB_POINT[chu.id]
     local ktSceneName = nil
+    local isNoPatrolMap = false
     if P.cfgDisabled then
         wantCfg = nil
     elseif chu.id == "KhuyechTruong" then
@@ -1756,9 +1769,28 @@ local function InstanceFight(chu, nowMs, m)
         for _, ten in ipairs(ModQBang.PB_KT_NO_PATROL or {}) do
             local keyEx = U().GL(U().ToGame(ten))
             if keyEx ~= "" and string.find(lowSn, keyEx, 1, true) then
-                wantCfg = nil
+                isNoPatrolMap = true
                 break
             end
+        end
+        if isNoPatrolMap then
+            if not P.enterAt or nowMs < P.enterAt then P.enterAt = nowMs end
+            if not P.ntdPatrol and not P.detuSeen and (nowMs - P.enterAt) >= 60000 then
+                P.ntdPatrol = true
+                local baseCfg = ModQBang.PB_POINT.KhuyechTruong
+                local mw = tonumber(P.mapW) or 64
+                local mh = tonumber(P.mapH) or 64
+                local sx = (mw > 4) and (mw / 64) or 1
+                local sy = (mh > 4) and (mh / 64) or 1
+                local scaledPts = {}
+                for _, pt in ipairs(baseCfg.pts) do
+                    table.insert(scaledPts, { x = math.floor(pt.x * sx + 0.5), y = math.floor(pt.y * sy + 0.5) })
+                end
+                P.ntdCfg = { rad = baseCfg.rad, pts = scaledPts }
+                local snRaw = (ktSceneName and ktSceneName ~= "") and ktSceneName or "?"
+                Log("Q bang: phó bản Khuếch Trương - ", snRaw .. U().ToGame(": sau 60s chưa thấy đệ tử, chuyển sang tuần tra 5 điểm tìm đệ tử"))
+            end
+            wantCfg = P.ntdPatrol and P.ntdCfg or nil
         end
     end
     if not P.ph or P.cfg ~= wantCfg then
@@ -1893,8 +1925,9 @@ local function InstanceFight(chu, nowMs, m)
                 end
                 if bd > 5 then
                     KL3DUI.SetAutoTrain(false)
-                    GAutoAdapter.MoveTo(ex, ey, scene, nowMs)
+                    local _, ms = GAutoAdapter.MoveTo(ex, ey, scene, nowMs)
                     gc.RideDist = oldRide
+                    if ms == "KET_CUNG" then return "KET_CUNG" end
                     return "PB_HOTONG_DI"
                 end
                 KL3DUI.SetAutoTrain(false)
@@ -1907,8 +1940,9 @@ local function InstanceFight(chu, nowMs, m)
             if mobNear == 0 and (not st.detuAt or nowMs < st.detuAt or nowMs - st.detuAt >= 10000) then
                 if bd > 4 then
                     local mx, my = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
-                    GAutoAdapter.MoveTo(mx, my, scene, nowMs)
+                    local _, ms = GAutoAdapter.MoveTo(mx, my, scene, nowMs)
                     gc.RideDist = oldRide
+                    if ms == "KET_CUNG" then return "KET_CUNG" end
                     return "PB_DETU_DI"
                 end
                 if liveDetu then
@@ -2143,14 +2177,43 @@ function ModQBang.Reset()
     Log("Q bang: đã xoá trạng thái.")
 end
 
+function ModQBang.ResetTam()
+    local old = ModQBang.State or {}
+    ModQBang.State = {
+        out = old.out,
+        cityScene = old.cityScene,
+        citySpawn = old.citySpawn,
+    }
+end
+
 local StepInner
 -- Ghi log mỗi khi trạng thái đổi (bỏ qua QB_THAO_TAC) + nội dung Q mới, để đọc LoiDuLieu.txt biết Q bang kẹt ở bước nào.
 function ModQBang.Step(nowMs)
     local s = tostring(StepInner(nowMs))
-    -- Lộ trình liên map kẹt 4 lần (dữ liệu cổng không khớp Kiếm Long): dừng, không chạy lung tung
+    local st = ModQBang.State
+    -- M4: Lộ trình liên map kẹt -> thử về thành bang (VE_GATE / phù) 1 lần trước khi DỪNG
     if string.find(s, "KET_LO_TRINH", 1, true) then
+        local curSc = U().GetScene()
+        if not InCity(curSc) and st.ketGateTried ~= curSc then
+            st.ketGateTried = curSc
+            st.ketGateMode = true
+            st.q = nil
+            if GAutoAdapter then
+                if GAutoAdapter._dt then GAutoAdapter._dt.bad = {} GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1 end
+                if GAutoAdapter._mv then GAutoAdapter._mv.noPathKey = nil end
+                if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+            end
+            Log("Q bang: KET_LO_TRINH tại map " .. tostring(curSc) .. " - thử về thành bang (VE_GATE / phù) trước khi dừng.")
+            local rGate = GoCity(nowMs)
+            s = "QB_VE_GATE_" .. tostring(rGate)
+        else
+            st.ketGateMode = nil
+            local px, py = U().GetPos()
+            s = Stop("KET_LO_TRINH tai map " .. tostring(curSc) .. " (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+        end
+    elseif string.find(s, "KET_CUNG", 1, true) then
         local px, py = U().GetPos()
-        s = Stop("KET_LO_TRINH tai map " .. tostring(U().GetScene()) .. " (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+        s = Stop("KET_CUNG tai (" .. math.floor(px) .. "," .. math.floor(py) .. ") map " .. tostring(U().GetScene()))
     elseif string.find(s, "KHONG_RA_DUOC_THANH_BANG", 1, true) then
         s = Stop("KHONG_RA_DUOC_THANH_BANG tai map " .. tostring(U().GetScene()) .. " - xem log NPC / dong hoi thoai, cho biet NPC ra thanh")
     elseif string.find(s, "KHONG_VAO_DUOC_THANH_BANG", 1, true) then
@@ -2207,6 +2270,27 @@ StepInner = function(nowMs)
         st.q = nil
     end
     if RunQueue(nowMs) then return "QB_THAO_TAC" end
+    if st.ketCung then
+        st.ketCung = nil
+        local px, py = U().GetPos()
+        return Stop("KET_CUNG tai (" .. math.floor(px) .. "," .. math.floor(py) .. ") map " .. tostring(scene))
+    end
+    -- M4: đang thử về thành bang sau khi bị KET_LO_TRINH
+    if st.ketGateMode then
+        if InCity(scene) then
+            st.ketGateMode = nil
+            st.ketGateTried = nil
+            Log("Q bang: đã về thành bang thành công sau khi thử VE_GATE.")
+        else
+            local rGate = GoCity(nowMs)
+            if string.find(tostring(rGate), "KET_LO_TRINH", 1, true) or string.find(tostring(rGate), "KHONG_VAO_DUOC", 1, true) then
+                st.ketGateMode = nil
+                local px, py = U().GetPos()
+                return Stop("KET_LO_TRINH tai map " .. tostring(scene) .. " (" .. math.floor(px) .. "," .. math.floor(py) .. ")")
+            end
+            return "QB_VE_" .. tostring(rGate)
+        end
+    end
     if st.noGiver then
         local id = st.noGiver
         st.noGiver = nil

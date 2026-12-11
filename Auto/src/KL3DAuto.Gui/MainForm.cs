@@ -147,7 +147,7 @@ namespace KL3DAuto.Gui
         private ComboBox _cboEncoding;
         private NumericUpDown _numSpeed;
         // Tab Tiện ích theo GAutoFree (06/12)
-        private CheckBox _cboxTuUpLevel, _cboxChayNhanh;
+        private CheckBox _cboxTuUpLevel, _cboxChayNhanh, _cboxAnKhongThuNho;
         private NumericUpDown _numUpLevel, _numShutdownH, _numShutdownM;
         private ComboBox _cboKenhChat, _cboTrainExpMode, _cboThanhQuayVe;
         private Label _lblNextChat, _lbChatTimes, _lblTimeOnline, _lblTrainSpeed, _lblTrainSpeed2, _lblTrainSpeed3, _lblTrainSpeed4;
@@ -176,6 +176,17 @@ namespace KL3DAuto.Gui
             return null;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_APPWINDOW = 0x00040000;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+
         [DllImport("user32.dll")]
         private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
@@ -184,6 +195,18 @@ namespace KL3DAuto.Gui
 
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll")]
+        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
         [DllImport("kernel32.dll")]
         private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, int minSize, int maxSize);
@@ -357,7 +380,11 @@ namespace KL3DAuto.Gui
                 if (e.Item.Tag is int)
                 {
                     var acc = GetAccountByPid((int)e.Item.Tag);
-                    if (acc != null) acc.IsAutoEnabled = e.Item.Checked;
+                    if (acc != null)
+                    {
+                        acc.IsAutoEnabled = e.Item.Checked;
+                        ResetTempMemory(acc, e.Item.Checked ? "bat" : "dung");
+                    }
                 }
                 AppendLog(e.Item.Checked
                     ? "Đã BẬT auto cho nhân vật " + e.Item.Text
@@ -868,7 +895,7 @@ namespace KL3DAuto.Gui
             };
             var btnHuong = new Button { Text = "Hướng nào?", Location = new Point(58, 56), Size = new Size(82, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
             var btnDung = new Button { Text = "Dừng", Location = new Point(144, 56), Size = new Size(56, 28), BackColor = Color.OrangeRed, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; PushModuleConfig(true); RefreshThuongNhanGuiInfo(ActiveAccount); LogT("Thương nhân: DỪNG (giữ chiều hiện tại)."); };
+            btnDung.Click += (s, e) => { _cboxTNFullAuto.Checked = false; ResetTempMemory(ActiveAccount, "dung"); PushModuleConfig(true); RefreshThuongNhanGuiInfo(ActiveAccount); LogT("Thương nhân: DỪNG (giữ chiều hiện tại)."); };
             btnHuong.Click += (s, e) =>
             {
                 var acc = ActiveAccount;
@@ -1383,7 +1410,7 @@ namespace KL3DAuto.Gui
             _cboxAutoChat.BringToFront();
 
             // ---------------- Tùy chọn ----------------
-            var gOpt = TiGroup("Tùy chọn", 182, true, false);
+            var gOpt = TiGroup("Tùy chọn", 205, true, false);
             _cboxTuUpLevel = new CheckBox { Text = "Tự lên cấp", Location = new Point(6, 19), AutoSize = true };
             _numUpLevel = new NumericUpDown { Location = new Point(84, 18), Width = 42, Minimum = 1, Maximum = 150, Value = 89, BackColor = Color.FromArgb(215, 232, 248) };
             tt.SetToolTip(_cboxTuUpLevel, "(demo) Đủ kinh nghiệm (EXP >= NEEDEXP) và cấp còn nhỏ hơn số bên cạnh thì gọi hàm lên cấp của game (AskLevelUp), 30 giây / lần.\nGame có bảng mã xác nhận khi lên cấp thì người chơi tự nhập - auto không trả lời thay.");
@@ -1419,9 +1446,11 @@ namespace KL3DAuto.Gui
             cbClickYes.CheckedChanged += (s, e) => { if (_mAutoConfirmScene != null && _mAutoConfirmScene.Checked != cbClickYes.Checked) _mAutoConfirmScene.Checked = cbClickYes.Checked; };
             if (_mAutoConfirmScene != null) _mAutoConfirmScene.CheckedChanged += (s, e) => { if (cbClickYes.Checked != _mAutoConfirmScene.Checked) cbClickYes.Checked = _mAutoConfirmScene.Checked; };
             tt.SetToolTip(cbClickYes, "Cùng ô với menu Thiết lập > \"Tự bấm đồng ý chuyển cảnh\" (DoConfirm của game).");
+            _cboxAnKhongThuNho = new CheckBox { Text = "Ẩn game kiểu không thu nhỏ (giữ game chạy đủ nhịp)", Checked = true, Location = new Point(6, 178), AutoSize = true };
+            tt.SetToolTip(_cboxAnKhongThuNho, "Bật: dời cửa sổ game ra ngoài màn hình thay vì thu nhỏ để Direct3D không ngủ khi chạy Q bang/đánh quái. Tắt: thu nhỏ + ẩn kiểu cũ.");
             gOpt.Controls.AddRange(new Control[] { _cboxTuUpLevel, _numUpLevel, cboxAnHien, cbTNAlert, cbCaptcha, cbAlertPK, cbPass2, txtPass2,
                 lblTat, _numShutdownH, lblH, _numShutdownM, lblM, _btnShutdown, cbKhongReset, btnResetGio, lblOnl, _lblTimeOnline,
-                _cboxChayNhanh, cbX2, cbX4, cbTLC, cbClickYes });
+                _cboxChayNhanh, cbX2, cbX4, cbTLC, cbClickYes, _cboxAnKhongThuNho });
 
             // ---------------- Tốc độ train ----------------
             var gSpeed = TiGroup("Tốc độ train", 100, true, false);
@@ -1511,7 +1540,16 @@ namespace KL3DAuto.Gui
             _cboAutoStat = new ComboBox { Location = new Point(164, 113), Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
             _cboAutoStat.Items.AddRange(new object[] { "Thể lực", "Cường lực", "Nội lực", "Trí lực", "Thân pháp" });
             _cboAutoStat.SelectedIndex = 0;
-            gKhac.Controls.AddRange(new Control[] { lblDir, _txtGameDir, btnGameDir, btnSync, lblEnc, _cboEncoding, _cboxAutoStat, _cboAutoStat });
+            var btnDonBoNhoTam = new Button { Text = "Dọn bộ nhớ tạm", Location = new Point(256, 62), Size = new Size(130, 24), BackColor = Color.FromArgb(255, 243, 224), FlatStyle = FlatStyle.Flat };
+            btnDonBoNhoTam.Click += (s, e) =>
+            {
+                var acc = ActiveAccount;
+                if (acc == null || !acc.Mem.IsCoreInjected()) { AppendLog("Dọn bộ nhớ tạm: chưa gắn vào game."); return; }
+                ResetTempMemory(acc, "thu_cong");
+                AppendLog("[" + acc.CharName + "] Đã dọn bộ nhớ tạm (giữ lượt trong ngày).");
+            };
+            tt.SetToolTip(btnDonBoNhoTam, "Xoá trạng thái tạm trong game (điểm kẹt, hệ số toạ độ tự học, bước dở Q bang/KNS/Thương nhân), vẫn giữ số lượt đã làm trong ngày.");
+            gKhac.Controls.AddRange(new Control[] { lblDir, _txtGameDir, btnGameDir, btnSync, lblEnc, _cboEncoding, _cboxAutoStat, _cboAutoStat, btnDonBoNhoTam });
 
             foreach (var g in _tiGroups) tab.Controls.Add(g);
             TiRelayout();
@@ -1838,7 +1876,16 @@ namespace KL3DAuto.Gui
             AppendLog(acc.LuaBootstrapped
                 ? string.Format("[PID {0}] Đã nạp AutoLua (dữ liệu GAuto + module) vào game.", acc.Pid)
                 : string.Format("[PID {0}] Nạp AutoLua thất bại ({1}).", acc.Pid, chk));
-            if (acc.LuaBootstrapped) { acc.AutoLuaRetryAt = 0; acc.LastModuleCfg = string.Empty; }
+            if (acc.LuaBootstrapped)
+            {
+                acc.AutoLuaRetryAt = 0;
+                acc.LastModuleCfg = string.Empty;
+                if (!acc.ResetTamOnFirstLoadDone)
+                {
+                    acc.ResetTamOnFirstLoadDone = true;
+                    ResetTempMemory(acc, "hot_reload");
+                }
+            }
             return acc.LuaBootstrapped;
         }
 
@@ -3089,7 +3136,7 @@ namespace KL3DAuto.Gui
             public int KDNguaDist = 25;
             public string TTPlantName = "Lúa mì", TTNpc1Name = "", TTNpc2Name = "";
             public bool TTEarly, TTHarvest;
-            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood;
+            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood, AnKhongThuNho = true;
             public int ChatChannel = 1, UpLevel = 89, VeThanhCity, BuyHpMin = 1, BuyMpMin = 1;
             public int ChatSec, DeathMode, ThoatXacSec;
             public string ChatMsg = "";
@@ -3238,6 +3285,7 @@ namespace KL3DAuto.Gui
                 TuUpLevel = _cboxTuUpLevel.Checked,
                 UpLevel = (int)_numUpLevel.Value,
                 ChayNhanh = _cboxChayNhanh.Checked,
+                AnKhongThuNho = _cboxAnKhongThuNho == null || _cboxAnKhongThuNho.Checked,
                 VeThanhCity = _cboThanhQuayVe.SelectedIndex < 0 ? 0 : _cboThanhQuayVe.SelectedIndex,
                 BuyHpMp = _cboxBuyHpMp.Checked,
                 BuyHpMin = (int)_numBuyHpMin.Value,
@@ -3456,6 +3504,7 @@ namespace KL3DAuto.Gui
                 TuUpLevel = GetB(map, _cboxTuUpLevel),
                 UpLevel = GetI(map, _numUpLevel, 89),
                 ChayNhanh = GetB(map, _cboxChayNhanh),
+                AnKhongThuNho = GetB(map, _cboxAnKhongThuNho, true),
                 VeThanhCity = ComboIdx(GetS(map, _cboThanhQuayVe), _cboThanhQuayVe, 0),
                 BuyHpMp = GetB(map, _cboxBuyHpMp, false),
                 BuyHpMin = GetI(map, _numBuyHpMin, 1),
@@ -3634,15 +3683,64 @@ namespace KL3DAuto.Gui
 
         private void TickAccount(AccountContext acc, KL3DPlayerSnapshot snap, AccountRuntimeConfig cfg, int now)
         {
-            // Giữ trạng thái Ẩn cửa sổ game kể cả khi nhân vật Tạm dừng (chống game tự hiện lại khi đổi map/reset D3D) + tối ưu RAM
+            // Giữ trạng thái Ẩn cửa sổ game kể cả khi nhân vật Tạm dừng (chống game tự hiện lại khi đổi map/reset D3D)
+            // Bỏ nén RAM định kỳ (160 tick) để tránh khựng khi đang Q bang/đánh; chỉ nén 1 lần lúc ẩn.
             if (acc.GameHidden && acc.Mem.WindowHandle != IntPtr.Zero)
             {
-                if (_tickCount % 8 == 0 && IsWindowVisible(acc.Mem.WindowHandle))
+                if (_tickCount % 8 == 0)
                 {
-                    ShowWindow(acc.Mem.WindowHandle, 7);
-                    ShowWindow(acc.Mem.WindowHandle, 0);
+                    if (acc.HiddenOffscreenMode)
+                    {
+                        RECT r;
+                        if (GetWindowRect(acc.Mem.WindowHandle, out r) && r.Left > -10000 && r.Top > -10000)
+                        {
+                            SetWindowPos(acc.Mem.WindowHandle, IntPtr.Zero, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                            AppendLog("[" + acc.CharName + "] Ẩn game");
+                        }
+                    }
+                    else if (IsWindowVisible(acc.Mem.WindowHandle))
+                    {
+                        ShowWindow(acc.Mem.WindowHandle, 7);
+                        ShowWindow(acc.Mem.WindowHandle, 0);
+                        AppendLog("[" + acc.CharName + "] Ẩn game");
+                    }
                 }
-                if (_tickCount % 160 == 17) TrimGameMemory(acc);
+                // C2: đo xem game có bị "ngủ" khi ẩn không (mỗi 30s)
+                if (acc.UiHelperBootstrapped && acc.Mem.IsCoreInjected() &&
+                    (acc.HiddenLastRealTick == 0 || unchecked(now - acc.HiddenLastRealTick) >= 30000))
+                {
+                    string pr = acc.Mem.QueryLua("if KL3DUI and KL3DUI.HiddenSleepProbe then pcall(KL3DUI.HiddenSleepProbe) end");
+                    if (!string.IsNullOrEmpty(pr))
+                    {
+                        string[] ps = pr.Split('|');
+                        long gTick; double px, py; int act;
+                        if (ps.Length >= 4 &&
+                            long.TryParse(ps[0], out gTick) &&
+                            double.TryParse(ps[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out px) &&
+                            double.TryParse(ps[2], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out py) &&
+                            int.TryParse(ps[3], out act))
+                        {
+                            if (acc.HiddenLastRealTick != 0)
+                            {
+                                int dReal = unchecked(now - acc.HiddenLastRealTick);
+                                long dGame = gTick - acc.HiddenLastGameTick;
+                                double dx = px - acc.HiddenLastPosX, dy = py - acc.HiddenLastPosY;
+                                double dPos = Math.Sqrt(dx * dx + dy * dy);
+                                AppendLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "[{0}] Ẩn: cpu +{1} ms / thực +{2} ms, vị trí đổi {3:0.1} ô, act={4}",
+                                    acc.CharName, dGame, dReal, dPos, act));
+                                if (act == 2 && dPos < 0.5) acc.HiddenAct2StuckCount++;
+                                else acc.HiddenAct2StuckCount = 0;
+                                if (acc.HiddenAct2StuckCount >= 2)
+                                    AppendLog("[" + acc.CharName + "] Game ngủ khi ẩn");
+                            }
+                            acc.HiddenLastRealTick = now;
+                            acc.HiddenLastGameTick = gTick;
+                            acc.HiddenLastPosX = px;
+                            acc.HiddenLastPosY = py;
+                        }
+                    }
+                }
             }
 
             string modeText = cfg.TNFullAuto ? "T.Nhân"
@@ -3916,7 +4014,7 @@ namespace KL3DAuto.Gui
                     else if (st != null && st.StartsWith("SEH_ERR:")) AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH trong Lua Step: " + st.Substring(8));
                     if (!string.IsNullOrEmpty(st)) acc.ModuleStatus = st;
                     if (st != null && st.StartsWith("QB_DUNG")) StopQBang(acc, st);
-                    if (st != null && st.StartsWith("TN_XONG")) StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", st);
+                    if (st != null && (st.StartsWith("TN_XONG") || st.StartsWith("TN_DUNG"))) StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", st);
                     if (_tickCount % 15 == 0 && acc == ActiveAccount) RefreshThuongNhanGuiInfo(acc);
                     if (st != null && st.StartsWith("TA_DUNG")) StopQuestBox(acc, _cboxTrungAc, "ModTrungAc", "Trừng Ác", st);
                     if (st != null && st.StartsWith("SM_DUNG")) StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", st);
@@ -4976,23 +5074,92 @@ namespace KL3DAuto.Gui
             catch { }
         }
 
+        private void ResetTempMemory(AccountContext acc, string why)
+        {
+            if (acc == null || acc.Mem == null || !acc.Mem.IsCoreInjected() || !acc.UiHelperBootstrapped) return;
+            try
+            {
+                acc.Mem.ExecuteLua("if KL3DUI and KL3DUI.ResetTamThoi then pcall(KL3DUI.ResetTamThoi, " + LuaStr(why) + ") end");
+            }
+            catch { }
+        }
+
+        private bool GetHideOffscreenMode(AccountContext acc)
+        {
+            if (_cboxAnKhongThuNho == null) return true;
+            if (acc != null && acc != ActiveAccount && acc.HasLoadedSavedProfile)
+                return GetB(acc.Settings, _cboxAnKhongThuNho, true);
+            return _cboxAnKhongThuNho.Checked;
+        }
+
         private void ToggleGameWindow(AccountContext acc, bool? hide)
         {
             if (acc == null || acc.Mem.WindowHandle == IntPtr.Zero) return;
+            bool wasHidden = acc.GameHidden;
             acc.GameHidden = hide.HasValue ? hide.Value : !acc.GameHidden;
+            IntPtr hwnd = acc.Mem.WindowHandle;
             if (acc.GameHidden)
             {
-                // Giống iAuto (Class534): thu nhỏ trước (SW_SHOWMINNOACTIVE=7) để Direct3D giảm tải GPU/CPU, rồi mới ẩn (SW_HIDE=0) + nén RAM.
-                ShowWindow(acc.Mem.WindowHandle, 7);
-                ShowWindow(acc.Mem.WindowHandle, 0);
-                TrimGameMemory(acc);
+                acc.HiddenLastRealTick = 0;
+                acc.HiddenAct2StuckCount = 0;
+                if (GetHideOffscreenMode(acc))
+                {
+                    if (!acc.HasSavedWinPos)
+                    {
+                        RECT r;
+                        if (GetWindowRect(hwnd, out r) && r.Left > -10000 && r.Top > -10000)
+                        {
+                            acc.SavedWinX = r.Left;
+                            acc.SavedWinY = r.Top;
+                        }
+                        else
+                        {
+                            acc.SavedWinX = 100;
+                            acc.SavedWinY = 100;
+                        }
+                        acc.SavedExStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                        acc.HasSavedWinPos = true;
+                    }
+                    int newEx = (acc.SavedExStyle | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+                    SetWindowLong(hwnd, GWL_EXSTYLE, newEx);
+                    SetWindowPos(hwnd, IntPtr.Zero, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                    acc.HiddenOffscreenMode = true;
+                    TrimGameMemory(acc);
+                }
+                else
+                {
+                    acc.HiddenOffscreenMode = false;
+                    // Kiểu cũ (iAuto Class534): thu nhỏ trước (SW_SHOWMINNOACTIVE=7), rồi ẩn (SW_HIDE=0) + nén RAM 1 lần.
+                    ShowWindow(hwnd, 7);
+                    ShowWindow(hwnd, 0);
+                    TrimGameMemory(acc);
+                }
             }
             else
             {
-                ShowWindow(acc.Mem.WindowHandle, 5);
-                ShowWindow(acc.Mem.WindowHandle, 9);
-                SetForegroundWindow(acc.Mem.WindowHandle);
+                acc.HiddenLastRealTick = 0;
+                acc.HiddenAct2StuckCount = 0;
+                if (acc.HiddenOffscreenMode)
+                {
+                    if (acc.HasSavedWinPos)
+                    {
+                        SetWindowLong(hwnd, GWL_EXSTYLE, acc.SavedExStyle);
+                        SetWindowPos(hwnd, IntPtr.Zero, acc.SavedWinX, acc.SavedWinY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+                    }
+                    acc.HiddenOffscreenMode = false;
+                    acc.HasSavedWinPos = false;
+                    ShowWindow(hwnd, 5);
+                    SetForegroundWindow(hwnd);
+                }
+                else
+                {
+                    ShowWindow(hwnd, 5);
+                    ShowWindow(hwnd, 9);
+                    SetForegroundWindow(hwnd);
+                }
             }
+            if (acc.GameHidden != wasHidden)
+                AppendLog("[" + acc.CharName + "] " + (acc.GameHidden ? "Ẩn game" : "Hiện game"));
         }
 
         /// <summary>Phím tắt Ctrl+PageDown: ẩn / hiện game của các dòng đang chọn (không chọn dòng nào = mọi game).
@@ -5050,6 +5217,20 @@ namespace KL3DAuto.Gui
             try { SaveSettings(); } catch { }
             foreach (var acc in _accounts)
             {
+                try
+                {
+                    if (acc.GameHidden && acc.HiddenOffscreenMode && acc.Mem.WindowHandle != IntPtr.Zero)
+                    {
+                        if (acc.HasSavedWinPos)
+                        {
+                            SetWindowLong(acc.Mem.WindowHandle, GWL_EXSTYLE, acc.SavedExStyle);
+                            SetWindowPos(acc.Mem.WindowHandle, IntPtr.Zero, acc.SavedWinX, acc.SavedWinY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+                        }
+                        acc.HiddenOffscreenMode = false;
+                        acc.GameHidden = false;
+                    }
+                }
+                catch { }
                 try { if (acc.FightWasOn && acc.Mem.IsCoreInjected()) acc.Mem.ExecuteLua("if KL3DUI and KL3DUI.SetAutoTrain then pcall(KL3DUI.SetAutoTrain, false) end"); } catch { }
                 acc.Dispose();
             }

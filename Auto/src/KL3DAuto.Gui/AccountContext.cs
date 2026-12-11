@@ -27,6 +27,16 @@ namespace KL3DAuto.Gui
         public bool IsDead = false;
         public bool AutoTrainOn = false;
         public bool GameHidden = false;
+        // Ẩn game kiểu không thu nhỏ (SPEC_AN_GAME_Q_BANG C3) & đo ngủ khi ẩn (C2)
+        public bool HiddenOffscreenMode = false;
+        public bool HasSavedWinPos = false;
+        public int SavedWinX = 0, SavedWinY = 0;
+        public int SavedExStyle = 0;
+        public int HiddenLastRealTick = 0;
+        public long HiddenLastGameTick = 0;
+        public double HiddenLastPosX = 0, HiddenLastPosY = 0;
+        public int HiddenAct2StuckCount = 0;
+        public bool ResetTamOnFirstLoadDone = false;
         // Tab Tiện ích (06/12): giờ online, tốc độ train, số lần rao chat, tự lên cấp
         public DateTime OnlineSince = DateTime.Now, TrainResetAt = DateTime.Now;
         public long ExpGainReset, ExpGainTotal, NeedExp, CurExp;

@@ -2040,3 +2040,57 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
     - `TalkGiver`: khi `TalkAt` trả `"KHONG_THAY_NPC"` mà `table.getn(ListNpcs()) == 0`, coi như đang chuyển map và trả `"WAIT"` tối đa 15s liên tục theo `st0.noNpcSince`; quá 15s vẫn rỗng hoặc danh sách có NPC nhưng không thấy NPC giao Q mới ghi `LogNpcsNear`, đặt `noGiver` và trả `"STOP"`. Reset `noNpcSince` khi `OPEN` / trạng thái khác / tạo `Queue` mới / nạp lại module.
 - **Chỉnh sau review (QB-04b):** trong `InstanceFight` (`lua/modules/mod_q_bang.lua`), trước khi tính `scalePicked`, nếu `KL3DUI.SCENE_SCALE_NAME[scene]` có giá trị (hệ số động tự học / đặt bằng `SetSceneScale`) thì xoá `SCENE_SCALE[scene]`, `SCENE_SCALE_NAME[scene]`, `_scaleLocked[scene]` và ghi log bỏ hệ số cũ để đoán lại từ đầu (không đụng hệ số cố định và `SCALE_BY_NAME`).
 - **Kiểm tra:** Đã rà soát thủ công toàn bộ các đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, toán tử `%`, `gmatch`/`match`, `...`, `select`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không chạy lệnh terminal theo yêu cầu brief.
+
+
+### 44x. [MV-02] Chống kẹt cứng cùng map (`KET_CUNG`) + xuống ngựa thử thoát (`SPEC_KET_CUNG_CUNG_MAP.md`, 11/12/2026)
+- **Nguyên nhân (log ZzHàNhizZ 11/12, map 12 Võ Đương):** `MoveTo` cùng map lặp vô hạn vòng `KET_HAN` -> chờ 30s -> thử lại 12 cách đi vòng khi toạ độ đứng yên tại `(171,121)` suốt gần 30 phút.
+- **Sửa:**
+  - `lua/gauto_adapter.lua`:
+    - Lưu `mv.ketPos` và đếm `mv.ketRounds` mỗi lần vào `KET_HAN` ở trong bán kính `< 3` ô; reset khi `ARRIVED`, đổi `destKey`, hoặc dịch xa `ketPos >= 3` ô.
+    - Vòng `KET_HAN` đầu tiên: nếu đang cưỡi thì gọi `GAutoAdapter.Ride(false, nowMs)` và đặt `mv.noRideDest = destKey` (không lên ngựa lại cho đích này); ghi log chẩn đoán 1 lần so `Player:GetPos()` với Core `KL3D_ListNpcs`.
+    - Từ `mv.ketRounds >= 2`: không thử lại sau 30s nữa, trả `false, "KET_CUNG"`, ghi log 1 lần/60s yêu cầu kéo tay hoặc thoát vào lại.
+  - `lua/modules/mod_q_bang.lua`, `lua/modules/kl_quest.lua`, `lua/modules/mod_thuong_nhan.lua`, `src/KL3DAuto.Gui/MainForm.cs`:
+    - Dừng Q bang ngay (`Stop("KET_CUNG ...")`, không huỷ Q) khi `TalkAt` / `RunQueue` / `InstanceFight` nhận `KET_CUNG`; `KLQuest.TalkAt`/`TalkAtRaw`/`EnterVia`/`FollowAim` và Thương nhân `GoNpc`/`Step` trả `KET_CUNG` / `TN_DUNG_KET_CUNG` để dừng tương tự.
+
+### 44y. [MEM-01] Dọn bộ nhớ tạm khi Bắt đầu/Dừng + thử nói chuyện NPC khi kẹt lần đầu (`SPEC_RESET_BO_NHO_TAM.md`, 11/12/2026)
+- **Nguyên nhân:** Trạng thái tạm Lua sống trong VM của game nên tắt/bật Auto không xoá được; hệ số toạ độ tự học sai bị giữ tới khi tắt game; nhân vật đứng cạnh NPC nhưng toạ độ đọc lệch vẫn đi vòng mãi.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`:
+    - Tách bảng `KL3DUI.SCENE_SCALE` (mặc định: 295, 181) khỏi `KL3DUI.SCENE_SCALE_LEARNED` (tự học/khoá); thêm `KL3DUI.ClearSceneScaleLearned(sc)` và `KL3DUI.SceneScaleInfo(sc)`.
+    - Thêm `KL3DUI.ResetTamThoi(why)` (mỗi lệnh bọc `pcall`): dọn `_mv`, `_trail`, `_unstick`, `_tpCache`, `_gate`, `_ride`, `_dt.bad`, `_phu.fail`, `_gameRoute`, `SCENE_SCALE_LEARNED`, Patrol, `ModQBang.ResetTam()`, `ModKyNangSong.ResetKhoangDuoc()`, `ModKyNangSong.ResetTrongTrot()`, `ModThuongNhan.ResetTam()`; giữ nguyên lượt ngày (`ModQBang.State.out`, `ModThuongNhan` phiếu/lượt/giá) và `_learnedGates`/`_xp.learned`/`CITY_SCENES`; log `"Đã dọn bộ nhớ tạm (<why>)"`.
+  - `lua/modules/mod_q_bang.lua` & `lua/modules/mod_thuong_nhan.lua`: thêm `ResetTam()` chỉ dọn bước tạm, giữ lượt ngày và thành bang đã học.
+  - `lua/gauto_adapter.lua`:
+    - Thêm tham số tùy chọn `npcName` cho `MoveTo`: ở lần kẹt đầu tiên (`stuckCount == 1`), thử `NpcFind(npcName, nx, ny, 6)` + `NpcTalk`; nếu hộp thoại mở trong ~3s thì coi như `ARRIVED`, `ResetStuck()` và log `"Đứng gần NPC (theo game) dù toạ độ đọc lệch, nói chuyện luôn"`.
+    - Log chẩn đoán `KET_HAN` lần đầu (raw `Player:GetPos()`, `SceneScaleInfo`, `act`, `cuoi`, `NpcFind`).
+    - Nếu map dùng hệ số tự học mà `KET_HAN` 2 lần liên tiếp cùng map thì xoá hệ số học đó và thử lại với `1.0`.
+  - `src/KL3DAuto.Gui/MainForm.cs`: gọi `KL3DUI.ResetTamThoi` khi tích/bỏ tích Bắt đầu/Dừng nhân vật, bấm `Dừng` Thương nhân, và lần nạp Lua đầu tiên trong phiên GUI; thêm nút `"Dọn bộ nhớ tạm"` ở cuối nhóm `Khác (LinhNXAuto)`.
+
+### 44z. [HIDE-01 / QB-05] Ẩn game không thu nhỏ, log ẩn/hiện, đo game ngủ khi ẩn & Ngũ Thần Động tuần tra sau 60s (`SPEC_AN_GAME_Q_BANG.md`, 11/12/2026)
+- **Nguyên nhân:** Ẩn game kiểu cũ thu nhỏ (`ShowWindow(7)`) + ẩn (`ShowWindow(0)`) kèm nén RAM mỗi 160 tick nghi làm Direct3D giảm/ngừng nhịp cập nhật khi chạy Q bang; phó bản Ngũ Thần Động có đệ tử (17,20) nhưng bị loại khỏi tuần tra.
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`: cập nhật `KL3DUI.Version = "44z / reset bo nho tam + ket cung + an game + NTD (11/12)"`; thêm `KL3DUI.HiddenSleepProbe()` trả `gameTickMs|x|y|act`.
+  - `src/KL3DAuto.Gui/AccountContext.cs` & `src/KL3DAuto.Gui/MainForm.cs`:
+    - Log `"[Tên] Ẩn game"` / `"[Tên] Hiện game"` mỗi lần đổi trạng thái ẩn/hiện (kể cả khi ép ẩn lại).
+    - Khi `acc.GameHidden`, cứ 30s gọi `KL3DUI.HiddenSleepProbe()` để log `game tick` so với thời gian thực, độ dịch vị trí, `act`; cảnh báo `"Game ngủ khi ẩn"` nếu game tick `< 50%` thực hoặc `act=2` đứng yên 2 lần liên tiếp.
+    - Thêm checkbox cuối nhóm Tùy chọn (tab Tiện ích, mặc định bật): `"Ẩn game kiểu không thu nhỏ (giữ game chạy đủ nhịp)"` — dời cửa sổ ra `(-32000, -32000)` + `WS_EX_TOOLWINDOW` thay vì `ShowWindow(7)`, khôi phục vị trí/kiểu cũ khi hiện lại hoặc đóng Auto; giữ kiểu cũ khi bỏ tích.
+    - Bỏ nén RAM định kỳ mỗi 160 tick trong `TickAccount`, chỉ nén 1 lần lúc ẩn.
+  - `lua/modules/mod_q_bang.lua`: phó bản trong `PB_KT_NO_PATROL` (Ngũ Thần Động) vẫn đánh quanh chỗ vào trước, nhưng nếu sau 60s chưa thấy đệ tử thì chuyển sang tuần tra 5 điểm `KhuyechTruong` nhân theo kích thước map (64x64 -> 16/32/48), thấy đệ tử thì nói chuyện/hộ tống như Trường võ.
+
+### 44z1. [REVIEW-3] Giữ ruộng đã trồng khi dọn bộ nhớ tạm, sửa đo "Game ngủ khi ẩn" & gọn log chẩn đoán (11/12/2026)
+- **Sửa theo `REVIEW_LAN3_CHO_AGY.md`:**
+  - **R5-1 (`lua/modules/mod_ky_nang_song.lua`, `lua/kl3d_ui_helpers.lua`):** thêm `ModKyNangSong.ResetTrongTrotTam()` chỉ xoá `tt.last`, `tt.stopped`, `tt.hv`, `tt.verify`, `tt.fails=0`, `tt.talkTries=0`, `tt.noReply=0`, `tt.pauseUntil`, `Gather.cur=nil` và **giữ nguyên `slots` (ruộng đang trồng) + `activeIdx`**. `KL3DUI.ResetTamThoi` gọi `ResetTrongTrotTam()` thay cho `ResetTrongTrot()` (nút Reset riêng của Trồng trọt giữ nguyên). Nâng `KL3DUI.Version = "44z1 / giu ruong trong trot + sua do game ngu (11/12)"`.
+  - **R5-2 (`src/KL3DAuto.Gui/MainForm.cs`):** bỏ điều kiện báo sai `dGame < dReal / 2` (vì `os.clock()` là thời gian CPU, không phải đồng hồ vòng lặp game); chỉ báo `"Game ngủ khi ẩn"` khi `act=2` mà vị trí không đổi 2 lần liên tiếp; đổi nhãn log thành `"Ẩn: cpu +X ms / thực +Y ms, ..."`.
+  - **R5-3 (`lua/gauto_adapter.lua`):** bỏ đoạn đọc `CoreSelf` thừa trong log chẩn đoán `KET_HAN`.
+
+### 45a. [MV-03] Đọc vị trí nhân vật từ Core (`KL3D_SelfPos`) cho bản đồ cố định + nói chuyện dịch trạm khi kẹt + thử `VE_GATE` trước khi dừng (`SUA_LOI/2026-12-11_SPEC_MAP12_TOA_DO_DONG_BANG.md`, 11/12/2026)
+- **Nguyên nhân (log map 12 Núi Võ Đương 10–11/12):** Ở bản đồ môn phái, `Player:GetPos()/1.6` bị lệch khác tỉ lệ theo từng trục (`X × 2.22`, `Y × 1.42`: đứng cạnh Mạc Thái Xung `(101,136)` đọc `(224,194)`, cạnh Trương Huyền Tố `(77,85)` đọc `(171,121)`). Auto tưởng còn xa ~130 ô, ra lệnh chạy tại chỗ rồi báo kẹt / bỏ dịch trạm / `QB_DUNG_KET_LO_TRINH`.
+- **Sửa:**
+  - **M1 (`src/KL3DAuto.Core/dllmain.cpp`):** thêm hàm Lua `KL3D_SelfPos()` đọc trực tiếp `fvPosition` (`OFF_OBJ_POS_X 0x44`, `OFF_OBJ_POS_Z 0x4C`) của `PlayerMySelf` (`CObjectManager + 0x3C`) trong khối `__try` (cùng hệ toạ độ với `KL3D_FindNpc`/`KL3D_ListNpcs`), trả `"x|z"` (lỗi trả `""`), đăng ký trong `RegisterTripperFunctions`.
+  - **M2 (`lua/kl3d_ui_helpers.lua`):** nâng `KL3DUI.Version = "45a / MV-03 Core KL3D_SelfPos + DT early talk + VE_GATE (11/12)"`. `KL3DUI.GetPos()` dùng trực tiếp `KL3D_SelfPos()` cho mọi bản đồ cố định (`KLMapGraph.Scenes` và thành bang, trừ phó bản bị khoá hệ số / `SCALE_BY_NAME`); phó bản giữ cách cũ; lần đầu vào mỗi map ghi 1 dòng log so sánh `"Map X: GetPos cu (a,b) / Core (c,d)"`. Fallback về cách cũ nếu Core chưa có `KL3D_SelfPos`.
+  - **M3 (`lua/gauto_adapter.lua`):** ở nhánh `UseDichTram` (dịch trạm/xa phu/NPC môn phái) và cổng NPC, khi kẹt lần 1 (`stuckCount == 1`) gọi `NpcFind(..., 6)` + `NpcTalk`; hộp thoại mở trong 3s thì đi tiếp bước bấm dòng dịch chuyển.
+  - **M4 (`lua/modules/mod_q_bang.lua`):** khi `ModQBang.Step` gặp `KET_LO_TRINH` ngoài thành bang, xoá cạnh hỏng và thử về thành bang qua `GoCity` (`VE_GATE` / phù) 1 lần trước khi `Stop("KET_LO_TRINH")`.
+
+### 45a1. [REVIEW-4] So tên map tránh phó bản trùng ID & bỏ tự học hệ số khi đang dùng Core (`SUA_LOI/2026-12-11_REVIEW_LAN4_45A.md`, 11/12/2026)
+- **R6-1 (`lua/kl3d_ui_helpers.lua`):** trong `IsFixedSceneForCorePos(sc)`, khi `sc == KL3DUI.GetScene()` và có `GetCurrentSceneNameById`, so sánh tên map hiện tại với `GetCurrentSceneNameById(sc)` (bỏ số cuối như `InInstance`); khác tên => coi là phó bản (`false`), tránh dùng nhầm toạ độ Core trong vài nhịp đầu trước khi Q bang khoá hệ số. Thêm `KL3DUI.UsingCorePos(sc)`. Nâng `KL3DUI.Version = "45a1 / MV-03b so ten map PB + bo hoc he so khi dung Core (11/12)"`.
+- **R6-2 (`lua/gauto_adapter.lua`):** trong `GAutoAdapter.MoveTo`, bỏ qua khối tự học hệ số toạ độ (`Hoc he so toa do`) khi `KL3DUI.UsingCorePos(p.SceneID)` là `true`.
+- **Changelog:** gộp mục `45a` + `45a1` vào `SUA_LOI\THAY_DOI_VA_SUA_LOI.md` và xoá file lẻ ở thư mục gốc.

@@ -98,6 +98,26 @@ local function ResetSellState(st)
     st.sellStuck = false
 end
 
+--- Dọn bước tạm (đích đang chạy, đếm kẹt, lần thử shop), KHÔNG xoá phiếu/lượt hay lịch sử giá.
+function ModThuongNhan.ResetTam()
+    local st = ModThuongNhan.State
+    if not st then return end
+    st.phase = ""
+    st.tradedAt = nil
+    st.shopEmptyAt = nil
+    st.inferred = nil
+    ResetSellState(st)
+    st.maxAfford = nil
+    st.shopWait = 0
+    st.shopClickAt = nil
+    st.shopFailRounds = 0
+    st.shopStoppedScene = nil
+    st.shopStoppedFriend = nil
+    st.shopDiagScene = nil
+    st.sellStoppedScene = nil
+    st.sellStoppedFriend = nil
+end
+
 function ModThuongNhan.StartGo()
     local st = ModThuongNhan.State
     st.mode = "GO"
@@ -950,7 +970,10 @@ local function GoNpc(mapId, nowMs)
     end
     local x, y = Pos()
     if U().Dist(x, y, tx, ty) <= 3 then return true, "ARRIVED" end
-    local ok, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs)
+    local ok, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs, nil, (npc and npc.name and npc.name ~= "") and npc.name or nil)
+    if st == "KET_CUNG" then
+        return false, "KET_CUNG"
+    end
     if st == "KET_HAN" then
         if Every("tn_ket_han", nowMs, 30000) then
             Log(string.format("Thương nhân: kẹt hẳn khi đi tới NPC (%d,%d) map %d, dừng thử đi vòng.", math.floor(tx), math.floor(ty), tonumber(mapId) or -1))
@@ -1089,6 +1112,7 @@ function ModThuongNhan.Step(nowMs)
                 return "TN_CHUA_PHIEU"
             end
             local at, mv = GoNpc(home, nowMs)
+            if mv == "KET_CUNG" then return "TN_DUNG_KET_CUNG" end
             if not at then return "TN_VE_NHAN_PHIEU_" .. tostring(mv) end
             if Every("nhan", nowMs, 3000) then
                 if TalkOption(OPTS_NHAN, KEY_NHAN, nowMs) then
@@ -1117,6 +1141,7 @@ function ModThuongNhan.Step(nowMs)
         end
     end
     local at, mv = GoNpc(target, nowMs)
+    if mv == "KET_CUNG" then return "TN_DUNG_KET_CUNG" end
     if not at then return "TN_" .. st.mode .. "_" .. tostring(mv) end
 
     if cfg.RunOnly then

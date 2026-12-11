@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "44w / QB-04 chi diem de tu + khoa he so PB (11/12)"
+KL3DUI.Version = "45a1 / MV-03b so ten map PB + bo hoc he so khi dung Core (11/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -404,13 +404,8 @@ KL3DUI.COORD_SCALE = 1.6
 -- ở map này đơn vị toạ độ của game = vị trí/1.6/1.66). Mọi toạ độ Auto dùng (GetPos, NpcFind, danh sách NPC, bọc)
 -- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
-KL3DUI.SCENE_SCALE = KL3DUI.SCENE_SCALE or { [295] = 1.66 }
--- 08/12: KHÔNG ghi cứng SCENE_SCALE[100] nữa. ID scene của phó bản (Công địa) là ô cấp động của máy chủ (06/12 vào
--- được 100; 08/12 log game: tài nguyên "gongdi" scene 153, mỗi nhân vật / mỗi lần vào có thể khác) => hệ số 5 bám
--- theo TÊN map (GetCurrentSceneName) thay cho ID. Hệ số tự học / đặt động ghi kèm tên map lúc đặt; vào map khác
--- cùng ID (ô phó bản được dùng lại) thì bỏ hệ số cũ.
-KL3DUI.SCENE_SCALE[100] = nil
-KL3DUI.SCENE_SCALE[181] = KL3DUI.SCENE_SCALE[181] or 2.5   -- Tiền Trang Lạc Dương (xác minh từ log 09/12 17:51)
+KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5 }
+KL3DUI.SCENE_SCALE_LEARNED = KL3DUI.SCENE_SCALE_LEARNED or {}
 KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 } }
 KL3DUI.SCENE_SCALE_NAME = KL3DUI.SCENE_SCALE_NAME or {}   -- scene -> tên map lúc đặt hệ số động
 function KL3DUI.SceneName()
@@ -420,10 +415,23 @@ function KL3DUI.SceneName()
     end
     return nm
 end
---- Đặt hệ số động cho scene đang đứng, nhớ tên map (ID phó bản dùng lại thì tự bỏ).
+--- Đặt hệ số động cho scene đang đứng (vào bảng SCENE_SCALE_LEARNED), nhớ tên map (ID phó bản dùng lại thì tự bỏ).
 function KL3DUI.SetSceneScale(sc, f)
-    KL3DUI.SCENE_SCALE[sc] = f
+    if sc == nil then return end
+    KL3DUI.SCENE_SCALE_LEARNED[sc] = f
     KL3DUI.SCENE_SCALE_NAME[sc] = KL3DUI.SceneName()
+end
+--- Xoá hệ số tự học/khoá (sc == nil: xoá tất cả; sc ~= nil: xoá riêng scene đó). Luôn giữ hệ số mặc định.
+function KL3DUI.ClearSceneScaleLearned(sc)
+    if sc ~= nil then
+        KL3DUI.SCENE_SCALE_LEARNED[sc] = nil
+        KL3DUI.SCENE_SCALE_NAME[sc] = nil
+        if KL3DUI._scaleLocked then KL3DUI._scaleLocked[sc] = nil end
+    else
+        KL3DUI.SCENE_SCALE_LEARNED = {}
+        KL3DUI.SCENE_SCALE_NAME = {}
+        KL3DUI._scaleLocked = {}
+    end
 end
 KL3DUI._scaleLocked = KL3DUI._scaleLocked or {}
 --- Khoá hệ số toạ độ cho scene (phó bản đã chọn hệ số, không cho MoveTo tự học đè).
@@ -445,33 +453,43 @@ function KL3DUI.IsSceneScaleLocked(sc)
     return true
 end
 KL3DUI.SceneScaleHook = KL3DUI.SceneScaleHook  -- function(scene) -> số hoặc nil (mod Q bang: thành bang)
-function KL3DUI.SceneScale(sc)
+--- Trả về (hệ số, nguồn: "khoa" | "hoc" | "mac_dinh" | "hook").
+function KL3DUI.SceneScaleInfo(sc)
     local cur = KL3DUI.GetScene()
     sc = sc or cur
-    local f = KL3DUI.SCENE_SCALE[sc]
+    local fLearned = KL3DUI.SCENE_SCALE_LEARNED[sc]
     local nmSet = KL3DUI.SCENE_SCALE_NAME[sc]
-    if f and nmSet and sc == cur and nmSet ~= KL3DUI.SceneName() then
-        KL3DUI.SCENE_SCALE[sc] = nil
+    if fLearned and nmSet and sc == cur and nmSet ~= KL3DUI.SceneName() then
+        KL3DUI.SCENE_SCALE_LEARNED[sc] = nil
         KL3DUI.SCENE_SCALE_NAME[sc] = nil
         KL3DUI._scaleLocked[sc] = nil
-        f = nil
+        fLearned = nil
     end
-    if f then return f end
+    if fLearned then
+        local src = KL3DUI.IsSceneScaleLocked(sc) and "khoa" or "hoc"
+        return fLearned, src
+    end
+    local fDef = KL3DUI.SCENE_SCALE[sc]
+    if fDef then return fDef, "mac_dinh" end
     -- Mọi thành bang (205..312 và 597..704) đều dùng chung bản đồ thành thị bang hội hệ số 1.66
-    if sc and ((sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704)) then return 1.66 end
+    if sc and ((sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704)) then return 1.66, "mac_dinh" end
     if sc == cur then
         local low = GL(KL3DUI.SceneName())
         if low ~= "" then
             for _, e in ipairs(KL3DUI.SCALE_BY_NAME) do
-                if string.find(low, GL(ToGame(e.k)), 1, true) then return e.f end
+                if string.find(low, GL(ToGame(e.k)), 1, true) then return e.f, "mac_dinh" end
             end
         end
     end
     if KL3DUI.SceneScaleHook then
         local ok, v = pcall(KL3DUI.SceneScaleHook, sc)
-        if ok and tonumber(v) and tonumber(v) > 0 then return tonumber(v) end
+        if ok and tonumber(v) and tonumber(v) > 0 then return tonumber(v), "hook" end
     end
-    return 1
+    return 1, "mac_dinh"
+end
+function KL3DUI.SceneScale(sc)
+    local f = KL3DUI.SceneScaleInfo(sc)
+    return f
 end
 --- Vị trí Player:GetPos()/1.6 -> toạ độ game hiện ở map đang đứng. CHỈ dùng cho Player:GetPos: toạ độ NPC/bọc
 --- của Core đã đúng đơn vị game hiện (log 23:26: Core trả Trịnh Vô Danh ~ (100,55)).
@@ -484,7 +502,46 @@ function KL3DUI.MapToRaw(x, y)
     return (tonumber(x) or 0) * f, (tonumber(y) or 0) * f
 end
 
-function KL3DUI.GetPos()
+KL3DUI._posCmpLogged = KL3DUI._posCmpLogged or {}
+
+local function IsScaleByNameScene(sc)
+    local cur = KL3DUI.GetScene()
+    if sc ~= cur then return false end
+    local low = GL(KL3DUI.SceneName())
+    if low == "" then return false end
+    for _, e in ipairs(KL3DUI.SCALE_BY_NAME or {}) do
+        if string.find(low, GL(ToGame(e.k)), 1, true) then return true end
+    end
+    return false
+end
+
+local function IsFixedSceneForCorePos(sc)
+    if sc == nil or sc < 0 then return false end
+    if KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(sc) then return false end
+    if IsScaleByNameScene(sc) then return false end
+    local isCity = ((sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704) or (ModQBang and ModQBang.CITY_SCENES and ModQBang.CITY_SCENES[sc]))
+    local inGraph = (KLMapGraph and KLMapGraph.Scenes and KLMapGraph.Scenes[sc] ~= nil)
+    if not inGraph and not isCity then return false end
+    -- R6-1: phó bản trùng ID bản đồ cố định -> so tên map hiện tại với GetCurrentSceneNameById(sc)
+    if sc == KL3DUI.GetScene() and type(GetCurrentSceneNameById) == "function" then
+        local nm = KL3DUI.SceneName()
+        local byId = ""
+        pcall(function() byId = tostring(GetCurrentSceneNameById(sc) or "") end)
+        if nm ~= "" and byId ~= "" then
+            local b1 = (string.gsub(GL(nm), "[%s%d]+$", ""))
+            local b2 = (string.gsub(GL(byId), "[%s%d]+$", ""))
+            if b1 ~= b2 then return false end
+        end
+    end
+    return true
+end
+
+function KL3DUI.UsingCorePos(sc)
+    if type(KL3D_SelfPos) ~= "function" then return false end
+    return IsFixedSceneForCorePos(sc or KL3DUI.GetScene())
+end
+
+local function ReadOldPos()
     local x, y = 0, 0
     if Player and type(Player.GetPos) == "function" then
         pcall(function()
@@ -494,6 +551,32 @@ function KL3DUI.GetPos()
         end)
     end
     return KL3DUI.RawToMap(x, y)
+end
+
+local function ReadCoreSelfPos()
+    if type(KL3D_SelfPos) ~= "function" then return nil, nil end
+    local ok, raw = pcall(KL3D_SelfPos)
+    if not ok or type(raw) ~= "string" or raw == "" then return nil, nil end
+    local _, _, sx, sy = string.find(raw, "^([%-%d%.]+)|([%-%d%.]+)$")
+    local cx, cy = tonumber(sx), tonumber(sy)
+    if cx and cy and (cx ~= 0 or cy ~= 0) then return cx, cy end
+    return nil, nil
+end
+
+function KL3DUI.GetPos()
+    local sc = KL3DUI.GetScene()
+    local cx, cy = ReadCoreSelfPos()
+    if cx and cy then
+        if sc >= 0 and not KL3DUI._posCmpLogged[sc] and GAutoAdapter and GAutoAdapter.Log then
+            local ox, oy = ReadOldPos()
+            KL3DUI._posCmpLogged[sc] = true
+            GAutoAdapter.Log(string.format("Map %d: GetPos cu (%.1f,%.1f) / Core (%.1f,%.1f)", sc, ox, oy, cx, cy))
+        end
+        if IsFixedSceneForCorePos(sc) then
+            return cx, cy
+        end
+    end
+    return ReadOldPos()
 end
 
 function KL3DUI.GetScene()
@@ -2733,5 +2816,105 @@ function KL3DUI.AutoBuyZengDian(hpMin, mpMin, buyPetFood, nowMs)
     HideYuanbaoShop()
     st.cooldownUntil = nowMs + 12000
     __KL3D_OUT = (okBuy and "MUA_OK: " or "MUA_LOI: ") .. wantName .. " (" .. via .. ", slot=" .. tostring(foundIdx) .. ")"
+    return __KL3D_OUT
+end
+
+-- ---------------------------------------------------------------------------
+-- SPEC_RESET_BO_NHO_TAM (A1): Dọn bộ nhớ tạm trong Lua VM của game, giữ lượt ngày & dữ liệu học tốt.
+-- ---------------------------------------------------------------------------
+function KL3DUI.ResetTamThoi(why)
+    local tag = tostring(why or "auto")
+    pcall(function()
+        if GAutoAdapter then
+            if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+            GAutoAdapter._mv = { x = 0, y = 0, scene = -1, since = nil, stuckCount = 0, destKey = "", lastCmd = nil, ketLogged = nil, ketAt = nil, ketPos = nil, ketRounds = 0 }
+            GAutoAdapter._trail = { pts = {}, at = 0 }
+            GAutoAdapter._unstick = nil
+            GAutoAdapter._tpCache = { scene = -1, at = -999999, list = {} }
+            GAutoAdapter._gate = { at = 0, step = 0, key = "" }
+            GAutoAdapter._noRideUntil = nil
+            GAutoAdapter._ketMapId = nil
+            GAutoAdapter._ketMapCount = 0
+            if GAutoAdapter._ride then
+                GAutoAdapter._ride.fails = 0
+                GAutoAdapter._ride.failUntil = 0
+                GAutoAdapter._ride.castWant = false
+                GAutoAdapter._ride.castUntil = 0
+                GAutoAdapter._ride.castAt = 0
+                GAutoAdapter._ride.lastWhy = ""
+            end
+            if GAutoAdapter._dt then
+                GAutoAdapter._dt.bad = {}
+                GAutoAdapter._dt.lastSt = nil
+                GAutoAdapter._dt.key = nil
+                GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1
+            end
+            if GAutoAdapter._phu then
+                GAutoAdapter._phu.fail = {}
+            end
+            GAutoAdapter._gameRoute = nil
+            GAutoAdapter._scaleLockLogged = {}
+        end
+    end)
+    pcall(function()
+        if KL3DUI.ClearSceneScaleLearned then KL3DUI.ClearSceneScaleLearned(nil) end
+        KL3DUI._posCmpLogged = {}
+    end)
+    pcall(function()
+        if ModQBang then
+            if ModQBang.ResetTam then ModQBang.ResetTam()
+            elseif ModQBang.Reset then ModQBang.Reset() end
+        end
+    end)
+    pcall(function()
+        if ModKyNangSong then
+            if ModKyNangSong.ResetKhoangDuoc then ModKyNangSong.ResetKhoangDuoc() end
+            if ModKyNangSong.ResetTrongTrotTam then ModKyNangSong.ResetTrongTrotTam() end
+        end
+    end)
+    pcall(function()
+        if ModAcTacAcBa and GAutoAdapter and GAutoAdapter.Patrol and GAutoAdapter.Patrol.New then
+            if ModAcTacAcBa.Patrol then ModAcTacAcBa.Patrol = GAutoAdapter.Patrol.New("ATAB") end
+        end
+    end)
+    pcall(function()
+        if ModThuongNhan and ModThuongNhan.ResetTam then
+            ModThuongNhan.ResetTam()
+        end
+    end)
+    pcall(function()
+        local msg = "Đã dọn bộ nhớ tạm (" .. tag .. ")"
+        if GAutoAdapter and GAutoAdapter.Log then
+            GAutoAdapter.Log(KL3DUI.ToGame(msg))
+        end
+    end)
+    __KL3D_OUT = "OK"
+    return __KL3D_OUT
+end
+
+-- ---------------------------------------------------------------------------
+-- SPEC_AN_GAME_Q_BANG (C2): Đo đồng hồ game + vị trí + act khi cửa sổ game đang ẩn.
+-- Trả về: "<gameTickMs>|<x>|<y>|<act>"
+-- ---------------------------------------------------------------------------
+function KL3DUI.HiddenSleepProbe()
+    local tickMs = -1
+    if type(GetTickCount) == "function" then
+        pcall(function() tickMs = math.floor(tonumber(GetTickCount()) or -1) end)
+    end
+    if tickMs < 0 and os and type(os.clock) == "function" then
+        pcall(function() tickMs = math.floor((tonumber(os.clock()) or 0) * 1000) end)
+    end
+    if tickMs < 0 and os and type(os.time) == "function" then
+        pcall(function() tickMs = math.floor((tonumber(os.time()) or 0) * 1000) end)
+    end
+    local px, py = 0, 0
+    pcall(function()
+        px, py = KL3DUI.GetPos()
+    end)
+    local act = -1
+    if type(KL3D_ActionState) == "function" then
+        pcall(function() act = tonumber(KL3D_ActionState()) or -1 end)
+    end
+    __KL3D_OUT = string.format("%d|%.2f|%.2f|%d", tickMs, tonumber(px) or 0, tonumber(py) or 0, act)
     return __KL3D_OUT
 end

@@ -114,6 +114,21 @@ function ModKyNangSong.ResetTrongTrot()
     ModKyNangSong.Gather.cur = nil
 end
 
+--- Dọn bước tạm Trồng trọt (chỉ xoá bộ đếm/lỗi tạm), GIỮ nguyên slots (ruộng đã trồng) và activeIdx.
+function ModKyNangSong.ResetTrongTrotTam()
+    local tt = ModKyNangSong.TTState
+    if not tt then return end
+    tt.last = {}
+    tt.stopped = nil
+    tt.hv = nil
+    tt.verify = nil
+    tt.fails = 0
+    tt.talkTries = 0
+    tt.noReply = 0
+    tt.pauseUntil = nil
+    if ModKyNangSong.Gather then ModKyNangSong.Gather.cur = nil end
+end
+
 --- Lấy thông tin Người Rơm cho nút Lấy NPC 1/2: tên + tọa độ của chính NPC (không phải của nhân vật).
 --- Thứ tự dò (đọc bộ nhớ qua Core.dll):
 ---   1. Mục tiêu chính của game (khung mục tiêu trên màn hình) - KL3D_MainTargetNpc().

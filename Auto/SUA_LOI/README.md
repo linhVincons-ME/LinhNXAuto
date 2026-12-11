@@ -32,3 +32,5 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-11_SPEC_RESET_BO_NHO_TAM.md](2026-12-11_SPEC_RESET_BO_NHO_TAM.md) | SPEC | 44y (MEM-01) | Dọn bộ nhớ tạm khi Bắt đầu/Dừng + chống "đứng cạnh NPC vẫn chạy đi chạy về" |
 | [2026-12-11_SPEC_AN_GAME_Q_BANG.md](2026-12-11_SPEC_AN_GAME_Q_BANG.md) | SPEC | 44z (HIDE-01 / QB-05) | Q bang chậm/treo khi ẩn game + Ngũ Thần Động không tìm đệ tử |
 | [2026-12-11_REVIEW_LAN3_CHO_AGY.md](2026-12-11_REVIEW_LAN3_CHO_AGY.md) | REVIEW | 44x, 44y, 44z | Review lần 3 các mục 44x/44y/44z |
+| [2026-12-11_SPEC_MAP12_TOA_DO_DONG_BANG.md](2026-12-11_SPEC_MAP12_TOA_DO_DONG_BANG.md) | SPEC | 45a (MV-03, agy đặt) | Bản đồ môn phái: toạ độ Auto lệch tỉ lệ X/Y, đứng cạnh NPC dịch chuyển mà không bấm được |
+| [2026-12-11_REVIEW_LAN4_45A.md](2026-12-11_REVIEW_LAN4_45A.md) | REVIEW | 45a (MV-03) | Review 45a: vị trí Core, nói chuyện NPC dịch trạm khi kẹt, VE_GATE trước khi dừng |

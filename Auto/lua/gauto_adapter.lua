@@ -575,6 +575,13 @@ function GAutoAdapter.ResetStuck()
     mv.ketLogged = nil
     mv.ketAt = nil
     mv.since = nil
+    mv.ketPos = nil
+    mv.ketRounds = 0
+    mv.ketCungLogAt = nil
+    mv.diagLogged = nil
+    mv.noRideDest = nil
+    mv.earlyNpcTry = nil
+    mv.earlyNpcAt = nil
 end
 
 local function TrackStuck(p, destKey, nowMs)
@@ -586,6 +593,18 @@ local function TrackStuck(p, destKey, nowMs)
         mv.lastCmd = nil
         mv.ketLogged = nil
         mv.ketAt = nil
+        mv.ketPos = nil
+        mv.ketRounds = 0
+        mv.ketCungLogAt = nil
+        mv.diagLogged = nil
+        mv.noRideDest = nil
+        mv.earlyNpcTry = nil
+        mv.earlyNpcAt = nil
+    end
+    if mv.ketPos and (mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.ketPos.x, mv.ketPos.y, p.X, p.Y) >= 3.0) then
+        mv.ketPos = nil
+        mv.ketRounds = 0
+        mv.ketCungLogAt = nil
     end
     if mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.x, mv.y, p.X, p.Y) > 0.8 then
         mv.x, mv.y, mv.scene = p.X, p.Y, p.SceneID
@@ -752,7 +771,7 @@ local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
 --- Trả về: ok, trạng thái ("ARRIVED" | "MOVING" | "LEN_NGUA" | "GATE" | "STUCK" | "DI_VONG" | "NO_PATH" | ...)
 --- Kẹt (đứng yên 4,5 s): lần 1 gửi lại lệnh; lần 2-3 đi vòng 1 điểm lệch; từ lần 4 trên đường cổng dữ liệu
 --- thì nhờ auto-path liên map của game (iAuto AutoRunToTargetEx(x,y,scene)). Mỗi lần kẹt ghi log.
-function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
+function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     nowMs = tonumber(nowMs) or 0
     GAutoAdapter._now = nowMs
     local p = GAutoAdapter.GetPlayerInfo()
@@ -769,33 +788,137 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     local destKey = destScene .. ":" .. math.floor(nx) .. ":" .. math.floor(ny)
     local mv = GAutoAdapter._mv
     local rideDist = tonumber(GAutoAdapter.Config.RideDist) or 0
+    if mv.noRideDest == destKey then rideDist = 0 end
 
     if p.SceneID == destScene then
         local d = GAutoAdapter.Distance(p.X, p.Y, nx, ny)
         if d <= (tonumber(tol) or GAutoAdapter.Config.MoveTolerance) then
             GAutoAdapter._mv.destKey = ""
-            GAutoAdapter._mv.stuckCount = 0
-            GAutoAdapter._mv.ketLogged = nil
-            GAutoAdapter._mv.ketAt = nil
+            GAutoAdapter.ResetStuck()
             return true, "ARRIVED"
+        end
+        -- B2: đang chờ hộp thoại mở sau khi thử nói chuyện NPC lúc kẹt lần 1
+        if mv.earlyNpcAt then
+            if nowMs < mv.earlyNpcAt then mv.earlyNpcAt = nowMs end
+            if KL3DUI and KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen() then
+                mv.earlyNpcAt = nil
+                local msg = "Đứng gần NPC (theo game) dù toạ độ đọc lệch, nói chuyện luôn"
+                GAutoAdapter.Log((KL3DUI and KL3DUI.ToGame) and KL3DUI.ToGame(msg) or msg)
+                GAutoAdapter.ResetStuck()
+                return true, "ARRIVED"
+            end
+            if (nowMs - mv.earlyNpcAt) < 3000 then
+                return true, "CHO_NPC_GAN"
+            end
+            mv.earlyNpcAt = nil
         end
         if RideFirst(rideDist > 0 and d > rideDist, nowMs) then return true, "LEN_NGUA" end
         local stuck = TrackStuck(p, destKey, nowMs)
+        -- B2: khi kẹt lần đầu (stuckCount == 1) và có tên NPC đích, thử nói chuyện luôn (game tự kiểm khoảng cách)
+        if stuck and mv.stuckCount == 1 and npcName and npcName ~= "" and mv.earlyNpcTry ~= destKey
+           and KL3DUI and KL3DUI.NpcFind and KL3DUI.NpcTalk then
+            mv.earlyNpcTry = destKey
+            local npcNear = KL3DUI.NpcFind(npcName, nx, ny, 6)
+            if npcNear then
+                local okt, why = KL3DUI.NpcTalk(npcNear, nowMs, "early_stuck")
+                if okt or (KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen()) then
+                    local msg = "Đứng gần NPC (theo game) dù toạ độ đọc lệch, nói chuyện luôn"
+                    GAutoAdapter.Log((KL3DUI and KL3DUI.ToGame) and KL3DUI.ToGame(msg) or msg)
+                    GAutoAdapter.ResetStuck()
+                    return true, "ARRIVED"
+                elseif why == "OK" then
+                    mv.earlyNpcAt = nowMs
+                    return true, "CHO_NPC_GAN"
+                end
+            end
+        end
         local maxStuck = tonumber(GAutoAdapter.Config.MaxStuck) or 0
         if maxStuck > 0 and mv.stuckCount >= maxStuck then
             if mv.ketAt and nowMs < mv.ketAt then mv.ketAt = nowMs end
+            if mv.ketLogged ~= destKey then
+                mv.ketLogged = destKey
+                mv.ketAt = nowMs
+                if mv.ketPos and GAutoAdapter.Distance(mv.ketPos.x, mv.ketPos.y, p.X, p.Y) < 3.0 then
+                    mv.ketRounds = (mv.ketRounds or 0) + 1
+                else
+                    mv.ketPos = { x = p.X, y = p.Y }
+                    mv.ketRounds = 1
+                end
+                GAutoAdapter.Log(string.format("Ket han tai (%d,%d) map %d -> dich (%d,%d) sau %d lan (vong %d), dung di vong.",
+                    math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount, mv.ketRounds))
+                -- B1 + SPEC_KET_CUNG_CUNG_MAP #2: log chẩn đoán 1 lần cho đích này
+                if mv.diagLogged ~= destKey then
+                    mv.diagLogged = destKey
+                    local rawX, rawY = -1, -1
+                    pcall(function()
+                        if Player and Player.GetPos then
+                            local a, b = Player:GetPos()
+                            rawX, rawY = tonumber(a) or -1, tonumber(b) or -1
+                        end
+                    end)
+                    local scVal, scSrc = 1, "mac_dinh"
+                    if KL3DUI and KL3DUI.SceneScaleInfo then
+                        scVal, scSrc = KL3DUI.SceneScaleInfo(p.SceneID)
+                    elseif KL3DUI and KL3DUI.SceneScale then
+                        scVal = KL3DUI.SceneScale(p.SceneID)
+                    end
+                    local npcInfo = ""
+                    if npcName and npcName ~= "" and KL3DUI and KL3DUI.NpcFind then
+                        local fn = KL3DUI.NpcFind(npcName, nx, ny, 6)
+                        if fn then
+                            npcInfo = string.format(", NpcFind=thay(%.1f,%.1f,sid=%s)", tonumber(fn.x) or 0, tonumber(fn.y) or 0, tostring(fn.sid or "?"))
+                        else
+                            npcInfo = ", NpcFind=khong_thay"
+                        end
+                    end
+                    GAutoAdapter.Log(string.format("Chan doan KET_HAN map %d: rawPos=(%.1f,%.1f), scale=%.3f(%s), act=%s, cuoi=%d%s",
+                        p.SceneID, rawX, rawY, tonumber(scVal) or 1, tostring(scSrc),
+                        tostring(ReadActionState()), IsMountedBit(), npcInfo))
+                end
+                -- B3: hệ số tự học sai thì bỏ sau 2 lần KET_HAN liên tiếp ở cùng map
+                if GAutoAdapter._ketMapId == p.SceneID then
+                    GAutoAdapter._ketMapCount = (GAutoAdapter._ketMapCount or 0) + 1
+                else
+                    GAutoAdapter._ketMapId = p.SceneID
+                    GAutoAdapter._ketMapCount = 1
+                end
+                if GAutoAdapter._ketMapCount >= 2 and KL3DUI and KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[p.SceneID] then
+                    local oldF = KL3DUI.SCENE_SCALE_LEARNED[p.SceneID]
+                    if KL3DUI.ClearSceneScaleLearned then KL3DUI.ClearSceneScaleLearned(p.SceneID) else KL3DUI.SCENE_SCALE_LEARNED[p.SceneID] = nil end
+                    GAutoAdapter._ketMapCount = 0
+                    mv.ketRounds = 0
+                    mv.ketPos = nil
+                    mv.stuckCount = 0
+                    mv.ketLogged = nil
+                    mv.ketAt = nil
+                    mv.since = nowMs
+                    GAutoAdapter.Log(string.format("Bo he so toa do tu hoc %.3f cua map %d do KET_HAN 2 lan lien tiep, thu lai voi 1.0.", tonumber(oldF) or 1, p.SceneID))
+                    return true, "BO_HE_SO_HOC"
+                end
+                -- SPEC_KET_CUNG_CUNG_MAP #2: vòng KET_HAN đầu tiên -> xuống ngựa và cấm lên ngựa lại cho đích này
+                if mv.ketRounds == 1 then
+                    mv.noRideDest = destKey
+                    if IsMountedBit() == 1 and GAutoAdapter.Ride then
+                        GAutoAdapter.Ride(false, nowMs)
+                    end
+                end
+            end
+            -- SPEC_KET_CUNG_CUNG_MAP #1: từ vòng 2 trở đi đứng nguyên chỗ (<3 ô) => KET_CUNG, không thử lại nữa
+            if (mv.ketRounds or 0) >= 2 then
+                if not mv.ketCungLogAt or nowMs < mv.ketCungLogAt or (nowMs - mv.ketCungLogAt) >= 60000 then
+                    mv.ketCungLogAt = nowMs
+                    local msgKC = string.format("Nhân vật kẹt cứng tại (%d,%d) map %d (act=%s, cưỡi=%d), đã thử 24 cách. Hãy kéo ra bằng tay hoặc thoát vào lại.",
+                        math.floor(p.X), math.floor(p.Y), p.SceneID, tostring(ReadActionState()), IsMountedBit())
+                    GAutoAdapter.Log((KL3DUI and KL3DUI.ToGame) and KL3DUI.ToGame(msgKC) or msgKC)
+                end
+                return false, "KET_CUNG"
+            end
             if mv.ketAt and (nowMs - mv.ketAt) >= 30000 then
                 mv.stuckCount = 0
                 mv.ketLogged = nil
                 mv.ketAt = nil
                 mv.since = nowMs
             else
-                if mv.ketLogged ~= destKey then
-                    mv.ketLogged = destKey
-                    mv.ketAt = nowMs
-                    GAutoAdapter.Log(string.format("Ket han tai (%d,%d) map %d -> dich (%d,%d) sau %d lan, dung di vong.",
-                        math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount))
-                end
                 return false, "KET_HAN"
             end
         end
@@ -810,7 +933,8 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
             -- (4) chữ L qua (đích x, đang y), (5) chữ L qua (đang x, đích y), (6) lùi 10 ô rồi đi lại. Ghi kết quả gọi.
             -- Tự học hệ số toạ độ của map (06/12 23:03: thành bang đứng đúng NPC mà vị trí đọc = đích x 1.66): kẹt lần 2+
             -- mà vị trí/đích cùng một tỉ lệ (lệch < 3%) trong khoảng 1.15-3 hoặc 0.33-0.87 => nhân vào hệ số scene.
-            if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale then
+            if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale
+               and not (KL3DUI.UsingCorePos and KL3DUI.UsingCorePos(p.SceneID)) then
                 local rx, ry = p.X / nx, p.Y / ny
                 local avg = (rx + ry) / 2
                 if math.abs(rx - ry) < 0.03 * avg and ((avg > 1.15 and avg < 8) or (avg > 0.12 and avg < 0.87)) then
@@ -980,6 +1104,14 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol)
     end
     if stuck then
         GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d tren duong toi cong (%d,%d) -> map %s, lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(gx), math.floor(gy), tostring(hop.tomapid), mv.stuckCount))
+        -- M3: kẹt lần 1 ở cổng NPC mà NPC đang sát bên -> nói chuyện luôn
+        if mv.stuckCount == 1 and hop.gatetype == "npc" and KL3DUI and KL3DUI.NpcFind then
+            local npcGate = KL3DUI.NpcFind("", gx, gy, 6)
+            if npcGate then
+                GAutoAdapter.Log("Cong NPC: ket lan 1 nhung thay NPC sat ben, noi chuyen luon.")
+                return true, GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+            end
+        end
         if mv.stuckCount >= 1 and mv.stuckCount <= 3 then
             local ax, ay = Detour(p.X, p.Y, gx, gy, mv.stuckCount)
             mv.lastCmd = nowMs
@@ -1056,7 +1188,7 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs)
     -- Log 22:40-22:42: hộp của Lý Thừa Phong CÓ mở (Sandy thấy) nhưng NpcDialogOpen() (xem khung Quest_Env) trả false,
     -- Auto nói lại lần nữa => hộp đóng. Nay: vừa nói (<= 8 s) mà danh sách dòng của game đã có dòng => coi như đang mở.
     local open = ui.NpcDialogOpen()
-    if not open and D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000 and ui.NpcDialogCount() > 0 then
+    if not open and ((D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000) or (D.earlyAt and nowMs >= D.earlyAt and nowMs - D.earlyAt < 3000)) and ui.NpcDialogCount() > 0 then
         open = true
         if not D.loggedVis then
             D.loggedVis = true
@@ -1064,6 +1196,10 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs)
         end
     end
     if not open then
+        if D.earlyAt and nowMs >= D.earlyAt and nowMs - D.earlyAt < 3000 and not D.clickAt then
+            return "DT_CHO_MO_HOI_THOAI"
+        end
+        D.earlyAt = nil
         if D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000 and not D.clickAt then
             return "DT_CHO_MO_HOI_THOAI"   -- đã nói: chờ server mở hộp, KHÔNG nói lại (nói lại làm đóng hộp)
         end
@@ -1083,6 +1219,21 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs)
             local stuck = TrackStuck(p, "dt:" .. key .. ":" .. D.ci, nowMs)
             if stuck then
                 GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d tren duong toi %s (%d,%d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, GN(c.name), c.x, c.y, mv.stuckCount))
+                -- M3: kẹt lần 1 gần NPC dịch chuyển -> thử nói chuyện luôn, hộp mở trong 3s thì coi như tới
+                if mv.stuckCount == 1 and D.earlyTried ~= (key .. ":" .. tostring(D.ci)) then
+                    D.earlyTried = key .. ":" .. tostring(D.ci)
+                    local npcNear = ui.NpcFind(ui.ToGame(c.name), c.x, c.y, 6)
+                    if npcNear then
+                        local okt, why = ui.NpcTalk(npcNear, nowMs, "dt_stuck")
+                        if okt or ui.NpcDialogOpen() or why == "OK" then
+                            D.at = nil
+                            D.earlyAt = nowMs
+                            GAutoAdapter.ResetStuck()
+                            GAutoAdapter.Log("Dich tram: dung gan NPC " .. GN(c.name) .. " du toa do lech, noi chuyen luon.")
+                            return "DT_CHO_MO_HOI_THOAI"
+                        end
+                    end
+                end
                 if mv.stuckCount >= 4 then DtNext(D, "ket duong") return "DT_KET" end
                 if mv.stuckCount >= 1 and mv.stuckCount <= 3 then
                     local ax, ay = Detour(p.X, p.Y, c.x, c.y, mv.stuckCount)

@@ -131,7 +131,9 @@ function KLQuest.TalkAt(x, y, scene, name, nowMs, key, near)
     if ui.NpcDialogOpen() then return "OPEN" end
     local px, py = ui.GetPos()
     if ui.GetScene() ~= scene or ui.Dist(px, py, x, y) > (near or 4) then
-        local _, m = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3)
+        local npcG = (name and name ~= "") and ui.ToGame(name) or nil
+        local _, m = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3, npcG)
+        if m == "KET_CUNG" then return "KET_CUNG" end
         if m ~= "ARRIVED" then return "DI_" .. tostring(m) end
     end
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
@@ -151,7 +153,8 @@ function KLQuest.TalkAtRaw(x, y, scene, rawName, nowMs, key, near)
     if ui.NpcDialogOpen() then return "OPEN" end
     local px, py = ui.GetPos()
     if ui.GetScene() ~= scene or ui.Dist(px, py, x, y) > (near or 4) then
-        local _, m = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3)
+        local _, m = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3, (rawName and rawName ~= "") and rawName or nil)
+        if m == "KET_CUNG" then return "KET_CUNG" end
         if m ~= "ARRIVED" then return "DI_" .. tostring(m) end
     end
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
@@ -273,6 +276,7 @@ function KLQuest.EnterVia(st, n, keys1, keys2, inside, nowMs, name, waitMs)
         return "FAIL"
     end
     local r = KLQuest.TalkAt(n.x, n.y, n.scene, n.npc, nowMs, tostring(name))
+    if r == "KET_CUNG" then return "KET_CUNG" end
     if r ~= "OPEN" then return "DI_" .. r end
     st.lastOpts = KLQuest.OptionsText()
     st.lastOpts2 = nil
@@ -336,7 +340,9 @@ function KLQuest.FollowAim(st, m, radius, nowMs, key)
         local target = KLQuest.Between(m.memo, "#R", "#W") or ""
         if m.done then target = "" end
         local r = KLQuest.TalkAtRaw(aim.x, aim.y, aim.scene, target, nowMs, key or "follow_aim", 6)
-        if r == "KHONG_THAY_NPC" then
+        if r == "KET_CUNG" then
+            return "KET_CUNG"
+        elseif r == "KHONG_THAY_NPC" then
             st.aimTalk = 2
         elseif r ~= "OPEN" then
             if string.sub(r, 1, 3) == "MO_" then st.talkTry = (st.talkTry or 0) + 1 end

@@ -1289,6 +1289,32 @@ static int __cdecl Lua_KL3D_ListMapObjs(void* L, int npc)
 static int __cdecl Lua_KL3D_ListNpcs(void* L) { return Lua_KL3D_ListMapObjs(L, 1); }
 static int __cdecl Lua_KL3D_ListTransports(void* L) { return Lua_KL3D_ListMapObjs(L, 0); }
 
+// KL3D_SelfPos() -> "x|z" (vị trí thật của PlayerMySelf từ fvPosition, cùng hệ toạ độ với NPC/KL3D_FindNpc)
+static void SelfPosSafe(char* out, size_t cap)
+{
+    out[0] = '\0';
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) return;
+    float x = *(float*)(me + OFF_OBJ_POS_X);
+    float z = *(float*)(me + OFF_OBJ_POS_Z);
+    if (x != x || z != z) return;
+    sprintf_s(out, cap, "%.2f|%.2f", x, z);
+}
+static int __cdecl Lua_KL3D_SelfPos(void* L)
+{
+    NpcInit();
+    char buf[64];
+    buf[0] = '\0';
+    if (g_npcInit == 1)
+    {
+        __try { SelfPosSafe(buf, sizeof(buf)); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { buf[0] = '\0'; }
+    }
+    g_luaPushString(L, buf);
+    return 1;
+}
+
 // ---------------------------------------------------------------------------
 // G-Login (06/12, Sandy): mật khẩu KHÔNG nằm trong chuỗi lệnh Lua (chuỗi lệnh có thể hiện trong thông báo lỗi /
 // Client.log). GUI ghi mật khẩu vào 256 byte cuối vùng nhớ chung ngay trước lệnh; Lua gọi KL3D_TakeSecret()
@@ -1333,6 +1359,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_MissionContinue", Lua_KL3D_MissionContinue);
     RegisterOne(L, "KL3D_MissionSubmit", Lua_KL3D_MissionSubmit);
     RegisterOne(L, "KL3D_ListNpcs", Lua_KL3D_ListNpcs);
+    RegisterOne(L, "KL3D_SelfPos", Lua_KL3D_SelfPos);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
     RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);
 }
