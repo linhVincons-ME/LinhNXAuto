@@ -502,6 +502,16 @@ local function ListNpcs()
     return out
 end
 
+local function ListNpcsRaw()
+    local out = {}
+    if type(KL3D_ListNpcs) ~= "function" then return out end
+    local ok, s = pcall(KL3D_ListNpcs)
+    for sid, x2, y2, nm in string.gfind(tostring(ok and s or ""), "(%-?%d+),([%d%.]+),([%d%.]+),([^;]*)") do
+        table.insert(out, { sid = tonumber(sid), x = tonumber(x2), y = tonumber(y2), name = nm or "" })
+    end
+    return out
+end
+
 -- Danh sách NPC thử ra thành (đã xếp): CITY_EXIT, NPC tên khớp EXIT_NAME_KEYS, rồi NPC gần điểm vào thành (<= 25 ô)
 local function ExitCandidates()
     local st = ModQBang.State
@@ -1613,6 +1623,8 @@ ModQBang.PB_POINT.CongTrinh = { rad = 15, pts = { { x = 34, y = 24 }, { x = 30, 
 ModQBang.PB_POINT.KyThuat = { rad = 15, pts = { { x = 31, y = 21 }, { x = 31, y = 41 } } }
 ModQBang.PB_POINT.NghienCuu = { rad = 15, pts = { { x = 49, y = 48 } } }
 ModQBang.PB_POINT.KhuyechTruong = { rad = 8, pts = { { x = 32, y = 32 }, { x = 16, y = 16 }, { x = 48, y = 16 }, { x = 48, y = 48 }, { x = 16, y = 48 } } }
+-- Phó bản Khuếch Trương KHÔNG dùng bộ điểm tuần tra (đánh quanh chỗ vào)
+ModQBang.PB_KT_NO_PATROL = ModQBang.PB_KT_NO_PATROL or { "Ngũ Thần Động" }
 -- 07/12 00:23 Sandy chọn "2 bên rồi giữa, kiểu iAuto" (iAuto Class106 method_10/423/424: đánh quái gần, chỉ khi
 -- > 2 s không có gì để đánh mới đi điểm kế). Đổi điểm: 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s/điểm;
 -- ở giữa 60 s liền không có quái mà Q chưa xong => đánh lại 2 bên.
@@ -1639,6 +1651,25 @@ local function PbMobsNear(x, y, r)
         end
     end
     return cnt, first
+end
+
+-- Tránh đi sát cửa phó bản (giả định cửa ở chỗ vào P.x, P.y) khi Q Khuếch Trương chưa xong:
+-- nếu khoảng cách (x,y) tới cửa < minD thì trả điểm trên đường thẳng từ cửa qua (x,y) cách cửa đúng minD;
+-- nếu (x,y) trùng cửa thì dùng hướng từ cửa tới (32,32).
+local function AwayFromDoor(P, x, y, minD)
+    minD = tonumber(minD) or 8
+    if not P or not P.x or not P.y then return x, y end
+    local dx = (x or P.x) - P.x
+    local dy = (y or P.y) - P.y
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d >= minD then return x, y end
+    if d < 0.001 then
+        dx = 32 - P.x
+        dy = 32 - P.y
+        d = math.sqrt(dx * dx + dy * dy)
+        if d < 0.001 then dx, dy, d = 1, 0, 1 end
+    end
+    return P.x + dx * (minD / d), P.y + dy * (minD / d)
 end
 
 local function InstanceFight(chu, nowMs)
@@ -1684,16 +1715,21 @@ local function InstanceFight(chu, nowMs)
         GAutoAdapter.Ride(false, nowMs)
     end
     -- nạp lại Lua khi đang trong phó bản: st.pb cũ chưa có pha => lấy lại cấu hình điểm
-    -- Q Khuếch Trương có nhiều loại phó bản với scene ID động: chọn bộ điểm theo TÊN map ("Trường võ"),
-    -- các phó bản khác (vd "Ngũ Thần Động") đánh quanh chỗ vào (P.x, P.y, rad=30).
+    -- Q Khuếch Trương có nhiều loại phó bản với scene ID động: mọi phó bản đều dùng bộ điểm tuần tra 5 điểm
+    -- để tìm đệ tử, trừ phó bản thuộc danh sách loại trừ PB_KT_NO_PATROL (đánh quanh chỗ vào P.x, P.y, rad=30).
     local wantCfg = ModQBang.PB_POINT[chu.id]
+    local ktSceneName = nil
     if P.cfgDisabled then
         wantCfg = nil
     elseif chu.id == "KhuyechTruong" then
-        local sn = U().SceneName and U().SceneName() or ""
-        local keyTV = U().GL(U().ToGame("Trường võ"))
-        if keyTV == "" or not string.find(U().GL(sn), keyTV, 1, true) then
-            wantCfg = nil
+        ktSceneName = U().SceneName and U().SceneName() or ""
+        local lowSn = U().GL(ktSceneName)
+        for _, ten in ipairs(ModQBang.PB_KT_NO_PATROL or {}) do
+            local keyEx = U().GL(U().ToGame(ten))
+            if keyEx ~= "" and string.find(lowSn, keyEx, 1, true) then
+                wantCfg = nil
+                break
+            end
         end
     end
     if not P.ph or P.cfg ~= wantCfg then
@@ -1704,6 +1740,11 @@ local function InstanceFight(chu, nowMs)
         P.atPt = nil
         P.idleSince = nil
         P.goSince = nil
+        if chu.id == "KhuyechTruong" and not P.cfgDisabled then
+            local modeMsg = wantCfg and "tuần tra 5 điểm tìm đệ tử" or "đánh quanh chỗ vào (danh sách loại trừ)"
+            local snRaw = (ktSceneName and ktSceneName ~= "") and ktSceneName or "?"
+            Log("Q bang: phó bản Khuếch Trương - ", snRaw .. ": " .. U().ToGame(modeMsg))
+        end
         if P.cfg and P.cfg.pts then
             local px0, py0 = U().GetPos()
             local bd = 99999
@@ -1716,9 +1757,11 @@ local function InstanceFight(chu, nowMs)
     end
     -- Q Khuếch Trương (iAuto Class106.method_12): trong phó bản (kể cả Tháp Lâm scene 48/53 trên Kiếm Long),
     -- tìm NPC "đệ tử" (vd "Đệ tử của Thiếu Lâm"), nói bấm dòng loại 10 để bắt đầu, rồi BÁM SÁT tọa độ đệ tử
-    -- để hộ tống bảo kê (lấy chính vị trí đệ tử làm tâm đánh quái, không bỏ rơi đi góc khác).
+    -- để hộ tống bảo kê (bám theo sid qua ListNpcsRaw, không đuổi quái xa, không đi sát cửa phó bản).
+    local isKT = (chu and chu.id == "KhuyechTruong")
     local escortNpc = nil
-    if chu and chu.id == "KhuyechTruong" then
+    local liveDetu = false
+    if isKT then
         if U().NpcDialogOpen() then
             if not ClickKind(10) then ClickAll() end
             U().NpcClose()
@@ -1726,29 +1769,108 @@ local function InstanceFight(chu, nowMs)
             return "PB_DETU_BAM"
         end
         local pxD, pyD = U().GetPos()
-        local detuKey = U().GL(U().ToGame("đệ tử"))
         local bd = 60
-        for _, n in ipairs(ListNpcs()) do
-            local ln = U().GL(n.name)
-            if detuKey ~= "" and string.find(ln, detuKey, 1, true) then
-                local d = U().Dist(pxD, pyD, n.x, n.y)
-                if d < bd then bd = d escortNpc = n end
+        if P.detuSeen and P.detuSeen.sid then
+            for _, n in ipairs(ListNpcsRaw()) do
+                if n.sid == P.detuSeen.sid then
+                    if (not n.name or n.name == "") and P.detuSeen.name then
+                        n.name = P.detuSeen.name
+                    end
+                    escortNpc = n
+                    bd = U().Dist(pxD, pyD, n.x, n.y)
+                    break
+                end
+            end
+        end
+        if not escortNpc then
+            local detuKey = U().GL(U().ToGame("đệ tử"))
+            for _, n in ipairs(ListNpcs()) do
+                local ln = U().GL(n.name)
+                if detuKey ~= "" and string.find(ln, detuKey, 1, true) then
+                    local d = U().Dist(pxD, pyD, n.x, n.y)
+                    if d < bd then bd = d escortNpc = n end
+                end
             end
         end
         if escortNpc then
+            liveDetu = true
+            if not P.detuSeen then
+                Log("Q bang: phó bản Khuếch Trương - thấy đệ tử ", tostring(escortNpc.name or "") .. U().ToGame(" tại (") .. math.floor(escortNpc.x or 0) .. "," .. math.floor(escortNpc.y or 0) .. ")")
+            end
+            P.detuSeen = { x = escortNpc.x, y = escortNpc.y, name = escortNpc.name, sid = escortNpc.sid, at = nowMs }
+            P.detuWasLive = true
+        elseif P.detuSeen then
+            if P.detuTalkAt and P.detuWasLive then
+                P.detuWasLive = false
+                LogNpcsNear("hộ tống - không thấy đệ tử", math.floor((P.detuSeen.x or 0) + 0.5), math.floor((P.detuSeen.y or 0) + 0.5), 30)
+            end
+            if nowMs < P.detuSeen.at then
+                P.detuSeen.at = nowMs
+            end
+            local keepMs = P.detuTalkAt and 120000 or 30000
+            if nowMs - P.detuSeen.at <= keepMs then
+                escortNpc = P.detuSeen
+                bd = U().Dist(pxD, pyD, escortNpc.x, escortNpc.y)
+            else
+                P.detuSeen = nil
+                P.detuWasLive = false
+                Log("Q bang: phó bản Khuếch Trương - mất dấu đệ tử, tuần tra tiếp")
+            end
+        end
+        if P.detuTalkAt then
+            local mobNearHT = escortNpc and PbMobsNear(escortNpc.x, escortNpc.y, 12) or 0
+            if not P.hotongLogAt or nowMs < P.hotongLogAt or nowMs - P.hotongLogAt >= 5000 then
+                P.hotongLogAt = nowMs
+                local rx = math.floor((pxD or 0) + 0.5)
+                local ry = math.floor((pyD or 0) + 0.5)
+                local cx = math.floor((P.x or 0) + 0.5)
+                local cy = math.floor((P.y or 0) + 0.5)
+                if escortNpc then
+                    local dx = math.floor((escortNpc.x or 0) + 0.5)
+                    local dy = math.floor((escortNpc.y or 0) + 0.5)
+                    Log("Q bang: hộ tống - tôi (" .. rx .. "," .. ry .. ") đệ tử (" .. dx .. "," .. dy .. ") sid=" .. tostring(escortNpc.sid or "?") .. " " .. (liveDetu and "thật" or "nhớ") .. ", cửa (" .. cx .. "," .. cy .. "), quái quanh đệ tử=" .. tostring(mobNearHT))
+                else
+                    Log("Q bang: hộ tống - tôi (" .. rx .. "," .. ry .. ") đệ tử (mất dấu) sid=-, cửa (" .. cx .. "," .. cy .. "), quái quanh đệ tử=0")
+                end
+            end
+            if escortNpc then
+                local ex, ey = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
+                if mobNearHT > 0 then
+                    local r = Fight({ x = ex, y = ey, scene = scene, rad = 10 }, nowMs)
+                    gc.RideDist = oldRide
+                    return r
+                end
+                if bd > 5 then
+                    KL3DUI.SetAutoTrain(false)
+                    GAutoAdapter.MoveTo(ex, ey, scene, nowMs)
+                    gc.RideDist = oldRide
+                    return "PB_HOTONG_DI"
+                end
+                KL3DUI.SetAutoTrain(false)
+                gc.RideDist = oldRide
+                return "PB_HOTONG_CHO"
+            end
+        elseif escortNpc then
             local mobNear = PbMobsNear(escortNpc.x, escortNpc.y, 15)
-            -- Chỉ nói chuyện kích hoạt đệ tử khi quanh đệ tử không có quái (hoặc lần đầu) mỗi 10s
+            -- Chỉ nói chuyện kích hoạt đệ tử khi chưa vào chế độ hộ tống và quanh đệ tử không có quái mỗi 10s
             if mobNear == 0 and (not st.detuAt or nowMs < st.detuAt or nowMs - st.detuAt >= 10000) then
                 if bd > 4 then
-                    GAutoAdapter.MoveTo(escortNpc.x, escortNpc.y, scene, nowMs)
+                    local mx, my = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
+                    GAutoAdapter.MoveTo(mx, my, scene, nowMs)
                     gc.RideDist = oldRide
                     return "PB_DETU_DI"
                 end
-                st.detuAt = nowMs
-                U().NpcTalk(escortNpc, nowMs, "qb_detu")
-                Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (" .. tostring(escortNpc.name or "") .. ") mở đợt quái.")
-                gc.RideDist = oldRide
-                return "PB_DETU_NOI"
+                if liveDetu then
+                    st.detuAt = nowMs
+                    U().NpcTalk(escortNpc, nowMs, "qb_detu")
+                    Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (" .. tostring(escortNpc.name or "") .. ") mở đợt quái.")
+                    if not P.detuTalkAt then
+                        P.detuTalkAt = nowMs
+                        Log("Q bang: phó bản Khuếch Trương - bắt đầu hộ tống đệ tử ra cửa")
+                    end
+                    gc.RideDist = oldRide
+                    return "PB_DETU_NOI"
+                end
             end
         elseif not P.noDetuLogged and U().Dist(pxD, pyD, 32, 32) <= 20 then
             P.noDetuLogged = true
@@ -1757,9 +1879,11 @@ local function InstanceFight(chu, nowMs)
     end
     if U().NpcDialogOpen() then U().NpcClose() end
     local tx, ty, rad = P.x, P.y, 30
+    if isKT then tx, ty = AwayFromDoor(P, P.x, P.y, 10) end
     if escortNpc then
-        -- Đang hộ tống đệ tử: bám sát tọa độ hiện tại của đệ tử (bán kính 15 ô khớp PbMobsNear) để bảo kê đánh quái quanh đệ tử
-        tx, ty, rad = escortNpc.x, escortNpc.y, 15
+        -- Chưa vào chế độ hộ tống (đang dọn quái quanh đệ tử trước khi nói chuyện): bám sát đệ tử nhưng tránh cửa
+        tx, ty = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
+        rad = 15
         local r = Fight({ x = tx, y = ty, scene = scene, rad = rad }, nowMs)
         gc.RideDist = oldRide
         return r
@@ -1793,6 +1917,7 @@ local function InstanceFight(chu, nowMs)
             if P.pi > n then P.pi = 1 end
             local pt = cfg.pts[P.pi]
             tx, ty, rad = pt.x, pt.y, (cfg.rad or 20)
+            if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
             if U().Dist(px, py, tx, ty) <= rad then
                 P.goSince = nil
                 if not P.atPt then P.atPt = nowMs end
@@ -1839,6 +1964,7 @@ local function InstanceFight(chu, nowMs)
                         P.cfg = nil
                         P.cfgDisabled = true
                         tx, ty, rad = P.x, P.y, 30
+                        if isKT then tx, ty = AwayFromDoor(P, P.x, P.y, 10) end
                     end
                     if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck()
                     elseif GAutoAdapter and GAutoAdapter._mv then GAutoAdapter._mv.stuckCount = 0 end
@@ -1846,6 +1972,7 @@ local function InstanceFight(chu, nowMs)
             end
         end
     end
+    if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
     local old = C.BanKinh
     C.BanKinh = rad
     local okf, r = pcall(Fight, { x = tx, y = ty, scene = scene }, nowMs)
@@ -2033,13 +2160,23 @@ StepInner = function(nowMs)
     if not chu then return Stop("HET_LUOT") end
 
     local list = ReadMissions()
-    -- Q thất bại: iAuto chỉ hủy khi bật 1 trong 2 ô hủy
-    if (C.HuyNguyenLieu or C.HuyQP600032) and (not st.failAt or nowMs - st.failAt > 5000) then
+    -- Q bang thất bại: luôn hủy rồi làm Q bang tiếp (Sandy yêu cầu 11/12: "Q hỏng thì hủy và về làm Q bang tiếp"; chỉ hủy Q thuộc Q bang).
+    if not st.failAt or nowMs < st.failAt or nowMs - st.failAt > 5000 then
         for _, m in ipairs(list) do
             if m.fail then
-                st.failAt = nowMs
-                Abandon(list, function() return false end, "thất bại")
-                return "QB_HUY_Q_THAT_BAI"
+                local isQBang = false
+                for _, c in ipairs(ModQBang.CHU) do
+                    if MissionOf(c, { m }) ~= nil then
+                        isQBang = true
+                        break
+                    end
+                end
+                if isQBang then
+                    st.failAt = nowMs
+                    Log("Q bang: Q hỏng - hủy rồi làm Q bang tiếp: ", m.name)
+                    Abandon({ m }, function() return false end, "thất bại")
+                    return "QB_HUY_Q_THAT_BAI"
+                end
             end
         end
     end

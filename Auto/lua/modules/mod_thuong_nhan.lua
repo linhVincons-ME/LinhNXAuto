@@ -40,7 +40,7 @@ C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng
 -- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
 if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
 if C.SellRatio == nil then C.SellRatio = 3.0 end    -- tỷ lệ bán max giá (sellPrice / buyPrice > 3.0, giống iAuto)
-ModThuongNhan.TN_VER = "TN-20 chan doan mo shop + dung sau 3 vong (11/12)"
+ModThuongNhan.TN_VER = "TN-21c ban thu 5 cach (11/12)"
 
 local NOTE_ID = 40002000                    -- Ngân phiếu thương nhân
 local GOODS_MIN, GOODS_MAX = 20400001, 20400999 -- Hàng thương nhân (bảng TNItem)
@@ -88,6 +88,16 @@ function ModThuongNhan.Reset()
     if SaveState then SaveState() end
 end
 
+local function ResetSellState(st)
+    st.sellRounds = 0
+    st.sellTry = nil
+    st.sellTryDef = nil
+    st.sellTryNum = nil
+    st.sellLogged = nil
+    st.sellSwitch = 0
+    st.sellStuck = false
+end
+
 function ModThuongNhan.StartGo()
     local st = ModThuongNhan.State
     st.mode = "GO"
@@ -96,7 +106,7 @@ function ModThuongNhan.StartGo()
     st.shopEmptyAt = nil
     st.inferred = true
     st.sessionTurns = 0
-    st.sellRounds = 0
+    ResetSellState(st)
     st.maxAfford = nil
     st.shopWait = 0
     st.shopClickAt = nil
@@ -104,6 +114,8 @@ function ModThuongNhan.StartGo()
     st.shopStoppedScene = nil
     st.shopStoppedFriend = nil
     st.shopDiagScene = nil
+    st.sellStoppedScene = nil
+    st.sellStoppedFriend = nil
     if SaveState then SaveState() end
 end
 
@@ -115,7 +127,7 @@ function ModThuongNhan.StartBack()
     st.shopEmptyAt = nil
     st.inferred = true
     st.sessionTurns = 0
-    st.sellRounds = 0
+    ResetSellState(st)
     st.maxAfford = nil
     st.shopWait = 0
     st.shopClickAt = nil
@@ -123,6 +135,8 @@ function ModThuongNhan.StartBack()
     st.shopStoppedScene = nil
     st.shopStoppedFriend = nil
     st.shopDiagScene = nil
+    st.sellStoppedScene = nil
+    st.sellStoppedFriend = nil
     if SaveState then SaveState() end
 end
 
@@ -317,6 +331,9 @@ SaveState = function()
         f:write("date=" .. tostring(st.todayDate or TodayKey()) .. nl)
         f:write("today=" .. tostring(tonumber(st.todayTurns) or 0) .. nl)
         f:write("done=" .. tostring(tonumber(st.doneTurns) or 0) .. nl)
+        if st.sellM and tonumber(st.sellM) then
+            f:write("sellM=" .. tostring(math.floor(tonumber(st.sellM))) .. nl)
+        end
         local op = {}
         for def, sc in pairs(st.origin or {}) do
             table.insert(op, tostring(def) .. ":" .. tostring(sc))
@@ -359,6 +376,9 @@ local function LoadState()
                 savedToday = tonumber(v)
             elseif k == "done" and tonumber(v) then
                 st.doneTurns = tonumber(v)
+            elseif k == "sellM" and tonumber(v) then
+                local sm = math.floor(tonumber(v))
+                if sm >= 1 and sm <= 5 then st.sellM = sm end
             elseif k == "origin" and v ~= "" then
                 for d, s in string.gfind(v, "(%d+):(%d+)") do
                     st.origin[tonumber(d)] = tonumber(s)
@@ -612,6 +632,24 @@ local function HistSpread(def, here, other)
     return nil
 end
 
+local SELL_METHODS_FALLBACK = { "goc:DoAction", "goc:DoSubAction", "tam:DoAction", "tam:DoSubAction", "Packet_Use_Clicked" }
+local function SellMethodName(m)
+    local idx = tonumber(m) or 1
+    local tbl = (KL3DUI and KL3DUI.USE_METHODS) or SELL_METHODS_FALLBACK
+    return tbl[idx] or ("cach_" .. tostring(idx))
+end
+
+local function HasMaxPriceGoods()
+    local ratioNeed = C.SellRatio or 3.0
+    for _, g in ipairs(GoodsInBag()) do
+        local _, buyP, sellP = BagItemParam(g.slot)
+        if buyP and buyP > 0 and sellP and sellP > 0 and (sellP / buyP) > ratioNeed then
+            return true
+        end
+    end
+    return false
+end
+
 -- Bán: chỉ bán hàng mua ở thành kia. Hàng không rõ nơi mua (mua tay) thì bán ở thành bạn.
 -- Ở thành mình chỉ bán khi có lãi so với giá đã mua (GAutoFree: SellingPrice > BuyingPrice).
 -- Bán 1 món: gói tin (Core KL3D_ShopSell, cùng nội dung gói Booth_SellItem của game) hoặc chuột phải.
@@ -643,6 +681,9 @@ local function SellOne(g)
     elseif C.SellPacket and type(KL3D_ShopSell) ~= "function" and not st.packetWarned then
         st.packetWarned = true
         Log("Thương nhân: Core.dll cũ chưa có KL3D_ShopSell - tắt game, chạy Build_Auto.bat rồi mở lại. Tạm bán bằng chuột phải.")
+    end
+    if KL3DUI and type(KL3DUI.RightClickBagItem) == "function" then
+        return KL3DUI.RightClickBagItem(g.act, g.slot, st.sellM or 1)
     end
     return U().ActivateBagItem(g.act, g.slot)
 end
@@ -676,21 +717,89 @@ local function SellGoods(here, other, nowMs)
         end
     end
     local cgHere = st.cityGoods[here]
-    for _, g in ipairs(GoodsInBag()) do
+    local bagGoods = GoodsInBag()
+    -- Xác nhận các ô đã từng thử bán: ô nào không còn hàng / đổi def / giảm số lượng => bán thật sự thành công
+    if st.sellTry then
+        local curDef, curNum = {}, {}
+        for _, g in ipairs(bagGoods) do
+            curDef[g.slot] = g.def
+            curNum[g.slot] = U().ItemNum(g.act)
+        end
+        local anyConfirmed = false
+        for slot, cnt in pairs(st.sellTry) do
+            if cnt and cnt > 0 then
+                local oldDef = st.sellTryDef and st.sellTryDef[slot]
+                local oldNum = st.sellTryNum and st.sellTryNum[slot]
+                local nowDef = curDef[slot]
+                local nowNum = curNum[slot]
+                if nowDef == nil or (oldDef and nowDef ~= oldDef) or (oldNum and oldNum > 0 and nowNum and nowNum >= 0 and nowNum < oldNum) then
+                    anyConfirmed = true
+                    if st.sellLogged then st.sellLogged[slot] = nil end
+                end
+            end
+        end
+        if anyConfirmed then
+            st.sellRounds = 0
+            st.sellSwitch = 0
+            st.sellTry = {}
+            st.sellTryDef = {}
+            st.sellTryNum = {}
+            if st.sellLastName ~= "goi_tin" then
+                st.sellM = st.sellM or 1
+            end
+            local usedName = st.sellLastName or SellMethodName(st.sellM or 1)
+            if st.sellConfirmedName ~= usedName then
+                st.sellConfirmedName = usedName
+                Log("Thương nhân: bán được bằng " .. usedName)
+            end
+            SaveState()
+        end
+    end
+    local ratioNeed = C.SellRatio or 3.0
+    for _, g in ipairs(bagGoods) do
         local _, buyP, sellP = BagItemParam(g.slot)
         if buyP and buyP > 0 and sellP and sellP > 0 then
             -- Có giá thật từ Core.dll (KL3D_BagItemParam): dùng thẳng quy tắc iAuto (không phụ thuộc origin cũ,
             -- vì hàng mua tại chính thành này luôn có sellP <= buyP, chỉ hàng từ thành kia mới có sellP > buyP).
             local ratio = sellP / buyP
-            if ratio > (C.SellRatio or 3.0) then
-                if SellOne(g) then
-                    sold = sold + 1
+            if ratio > ratioNeed then
+                st.sellTry = st.sellTry or {}
+                st.sellTryDef = st.sellTryDef or {}
+                st.sellTryNum = st.sellTryNum or {}
+                st.sellLogged = st.sellLogged or {}
+                if (st.sellTry[g.slot] or 0) >= 3 and st.sellTryDef[g.slot] == g.def then
+                    local oldM = tonumber(st.sellM) or 1
+                    if oldM < 1 or oldM > 5 then oldM = 1 end
+                    local newM = (oldM >= 5) and 1 or (oldM + 1)
+                    st.sellSwitch = (st.sellSwitch or 0) + 1
+                    st.sellM = newM
+                    st.sellTry = {}
+                    st.sellTryDef = {}
+                    st.sellTryNum = {}
+                    if st.sellSwitch >= 5 then
+                        st.sellStuck = true
+                        return 0, false
+                    end
+                    Log(string.format("Thương nhân: bán ô %d chưa được (cách %s) - thử cách %s", g.slot, SellMethodName(oldM), SellMethodName(newM)))
+                end
+                local okSell, mName = SellOne(g)
+                if mName and mName ~= "" then
+                    st.sellLastName = mName
+                elseif okSell then
+                    st.sellLastName = "goi_tin"
+                end
+                st.sellTry[g.slot] = (st.sellTry[g.slot] or 0) + 1
+                st.sellTryDef[g.slot] = g.def
+                st.sellTryNum[g.slot] = U().ItemNum(g.act)
+                sold = sold + 1
+                if okSell and st.sellLogged[g.slot] ~= g.def then
+                    st.sellLogged[g.slot] = g.def
                     Log(string.format("Thương nhân: bán MAX %s (mua %d, bán %d, x%.2f)", g.name, buyP, sellP, ratio))
                 end
             elseif sellP > buyP then
                 waiting = true
                 if Every("waitPrice", nowMs or 0, 15000) then
-                    Log(string.format("Thương nhân: chờ max giá %s (mua %d, bán %d, x%.2f / cần >%.1f)", g.name, buyP, sellP, ratio, C.SellRatio or 3.0))
+                    Log(string.format("Thương nhân: chờ max giá %s (mua %d, bán %d, x%.2f / cần >%.1f)", g.name, buyP, sellP, ratio, ratioNeed))
                 end
             end
         else
@@ -955,6 +1064,14 @@ function ModThuongNhan.Step(nowMs)
         st.shopWait = 0
         st.shopClickAt = nil
     end
+    if st.sellStoppedScene then
+        if st.sellStoppedFriend == friend then
+            return "TN_KHONG_BAN_DUOC_DUNG"
+        end
+        st.sellStoppedScene = nil
+        st.sellStoppedFriend = nil
+        ResetSellState(st)
+    end
     if cfg.RunOnly then
         if Every("warnRunOnly", nowMs, 60000) then
             Log("Thương nhân: đang tích \"Chỉ chạy\" => KHÔNG lĩnh phiếu, KHÔNG mua bán, KHÔNG trả phiếu.")
@@ -1032,6 +1149,7 @@ function ModThuongNhan.Step(nowMs)
             st.shopEmptyAt = nil
             st.forceSubmit = nil
             st.mode = "GO"
+            ResetSellState(st)
             Log(string.format("Thương nhân: hoàn trả phiếu %d/%d -> xong lượt %d (hôm nay %d/8)", cash, fullNeed or minNeed or 0, st.sessionTurns, st.todayTurns))
             SaveState()
         end
@@ -1096,15 +1214,15 @@ function ModThuongNhan.Step(nowMs)
         -- Bước A: Bán hết hàng mang từ thành kia với GIÁ MAX (sellPrice / buyPrice > 3.0)
         -- Chưa đạt max giá => đứng chờ vô thời hạn; mỗi 60s đóng/mở lại Hiệu buôn 1 lần để cập nhật chu kỳ giá mới.
         st.sellRounds = st.sellRounds or 0
-        if st.sellRounds < 25 then
+        if not st.sellStuck and st.sellRounds < 25 then
             local sold, waiting = SellGoods(scene, other, nowMs)
-            if sold > 0 then
+            if not st.sellStuck and sold > 0 then
                 st.sellRounds = st.sellRounds + 1
                 st.noGain = 0
                 st.waitPriceSince = nil
                 return "TN_BAN"
             end
-            if waiting then
+            if not st.sellStuck and waiting then
                 if not st.waitPriceSince then st.waitPriceSince = nowMs end
                 if nowMs - st.waitPriceSince >= 60000 then
                     st.waitPriceSince = nowMs
@@ -1113,6 +1231,14 @@ function ModThuongNhan.Step(nowMs)
                 return "TN_CHO_GIA"
             end
         end
+        if (st.sellStuck or st.sellRounds >= 25) and HasMaxPriceGoods() then
+            if U().ShopClose then U().ShopClose() end
+            st.sellStoppedScene = scene
+            st.sellStoppedFriend = friend
+            st.waitPriceSince = nil
+            Log("Thương nhân: được giá nhưng KHÔNG bán được hàng (đã thử 5 cách kích hoạt) - DỪNG để bán tay, không đổi chiều.")
+            return "TN_KHONG_BAN_DUOC_DUNG"
+        end
         st.waitPriceSince = nil
 
         -- Đã bán sạch hàng thành bạn tại thành mình: kiểm tra lại ngay xem tiền phiếu đã FULL chưa!
@@ -1120,7 +1246,7 @@ function ModThuongNhan.Step(nowMs)
             local cNow, fNow = NoteMoney(noteSlot, noteAct)
             if cNow and fNow and cNow >= fNow then
                 if U().ShopClose then U().ShopClose() end
-                st.sellRounds = 0
+                ResetSellState(st)
                 return "TN_DU_PHIEU_TRA"
             end
         end
@@ -1161,14 +1287,14 @@ function ModThuongNhan.Step(nowMs)
         -- mà đã đủ mức tối thiểu (minNeed) => trả phiếu luôn!
         if scene == home and st.mode == "BACK" and finalGoods == 0 and cash and minNeed and cash >= minNeed then
             st.forceSubmit = true
-            st.sellRounds = 0
+            ResetSellState(st)
             Log(string.format("Thương nhân: không mua thêm được hàng để đi vòng nữa (%d/%d) -> hoàn trả phiếu.", cash, fullNeed or minNeed))
             return "TN_TRA_PHIEU_MIN"
         end
 
         st.tradedAt = scene
         if finalGoods == 0 then st.shopEmptyAt = scene else st.shopEmptyAt = nil end
-        st.sellRounds = 0
+        ResetSellState(st)
         if scene == home then
             st.mode = "GO"
             st.buyFloor = nil

@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "44l / pop-up Huong nao + R1-R4 (11/12)"
+KL3DUI.Version = "44s / TN-21c ban thu 5 cach (11/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -691,6 +691,7 @@ end
 -- vật phẩm giảm hoặc HP/MP tăng (xem KL3DUI.VerifyUse).
 local USE_METHODS = { "goc:DoAction", "goc:DoSubAction", "tam:DoAction", "tam:DoSubAction", "Packet_Use_Clicked" }
 local USE_METHOD_COUNT = 5
+KL3DUI.USE_METHODS = USE_METHODS
 KL3DUI._useMethod = KL3DUI._useMethod or 1     -- cách đang dùng (hoặc đang thử)
 KL3DUI._useConfirmed = KL3DUI._useConfirmed or false
 KL3DUI._useFails = KL3DUI._useFails or 0
@@ -742,6 +743,18 @@ local function ActivateBagItem(act, slotIdx)
     return false, ""
 end
 KL3DUI.ActivateBagItem = ActivateBagItem
+
+-- Kích hoạt vật phẩm để bán, cách m (1..USE_METHOD_COUNT); tách hoàn toàn khỏi
+-- KL3DUI._useMethod / _useConfirmed / _useFails của Tự hồi phục.
+local function RightClickBagItem(act, slotIdx, m)
+    local itemId = ActionId(act)
+    if itemId <= 0 then return false, "" end
+    if m == nil then m = 1 end
+    if type(m) ~= "number" or m < 1 or m > USE_METHOD_COUNT or not USE_METHODS[m] then return false, "" end
+    local ok = RunUseMethod(m, act, itemId)
+    return ok, USE_METHODS[m]
+end
+KL3DUI.RightClickBagItem = RightClickBagItem
 
 local function ItemNum(act)
     local n = -1
