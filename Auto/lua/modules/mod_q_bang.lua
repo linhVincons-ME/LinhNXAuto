@@ -32,7 +32,7 @@ ModQBang.QB_VER = "QB-8 tra Q dung chung + log (06/12)"
 
 ModQBang.State = ModQBang.State or {}
 -- Nạp lại module (mở lại Auto): bỏ mốc 15 phút và thao tác dở của phiên trước
-ModQBang.State.stepAt = nil ModQBang.State.memoAt = nil ModQBang.State.q = nil ModQBang.State.lastLogStatus = nil
+ModQBang.State.stepAt = nil ModQBang.State.memoAt = nil ModQBang.State.q = nil ModQBang.State.lastLogStatus = nil ModQBang.State.noNpcSince = nil
 local function U() return KL3DUI end
 -- GUI đọc log Lua theo VISCII (mã game). Chữ có dấu viết trong file này là UTF-8 => ToGame trước khi ghi.
 -- Chữ lấy từ game (memo, tên NPC) đã là VISCII => ghi thẳng (tham số raw).
@@ -226,6 +226,7 @@ local function Queue(list, nowMs)
     st.qAt = nowMs
     st.qWait = 0
     st.qMove = 0
+    st.noNpcSince = nil
     st.qScene = U().GetScene()
 end
 local function RunQueue(nowMs)
@@ -784,13 +785,27 @@ local function TalkGiver(chu)
         local sc = U().GetScene()
         st0.qStep = "TG_TalkAt"
         local r = TalkAt(chu.x, chu.y, sc, nm, n, "qb_" .. chu.id)
-        if r == "OPEN" then return nil end
+        if r == "OPEN" then
+            st0.noNpcSince = nil
+            return nil
+        end
         if r == "KHONG_THAY_NPC" then
+            local now = tonumber(n) or 0
+            if table.getn(ListNpcs()) == 0 then
+                if not st0.noNpcSince or now < st0.noNpcSince then
+                    st0.noNpcSince = now
+                end
+                if (now - st0.noNpcSince) < 15000 then
+                    return "WAIT"
+                end
+            end
+            st0.noNpcSince = nil
             -- Toạ độ NPC chữ là của iAuto/TLBB: Kiếm Long có thể khác => ghi NPC quanh đó rồi dừng, không lặp mãi
             LogNpcsNear("không thấy NPC giao Q " .. chu.chu .. " (" .. chu.ten .. ")", chu.x, chu.y, 40)
             ModQBang.State.noGiver = chu.id
             return "STOP"
         end
+        st0.noNpcSince = nil
         if string.sub(r, 1, 3) == "DI_" or r == "XUONG_NGUA" then return "MOVE" end
         return "WAIT"
     end
@@ -1672,7 +1687,7 @@ local function AwayFromDoor(P, x, y, minD)
     return P.x + dx * (minD / d), P.y + dy * (minD / d)
 end
 
-local function InstanceFight(chu, nowMs)
+local function InstanceFight(chu, nowMs, m)
     local st = ModQBang.State
     local scene = U().GetScene()
     if not st.pb or st.pb.scene ~= scene then
@@ -1681,8 +1696,16 @@ local function InstanceFight(chu, nowMs)
         local w, h = -1, -1
         if type(GetSceneSize) == "function" then pcall(function() w, h = GetSceneSize() end) end
         -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
-        -- Sai thì MoveTo vẫn tự học khi kẹt (tỉ lệ tới 8).
+        -- Đã chọn hệ số cho phó bản thì khoá lại để MoveTo không tự học đè sai khi kẹt.
         w, h = tonumber(w) or -1, tonumber(h) or -1
+        if KL3DUI and KL3DUI.SCENE_SCALE_NAME and KL3DUI.SCENE_SCALE_NAME[scene] then
+            local oldScale = KL3DUI.SCENE_SCALE and KL3DUI.SCENE_SCALE[scene]
+            if KL3DUI.SCENE_SCALE then KL3DUI.SCENE_SCALE[scene] = nil end
+            KL3DUI.SCENE_SCALE_NAME[scene] = nil
+            if KL3DUI._scaleLocked then KL3DUI._scaleLocked[scene] = nil end
+            Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
+        end
+        local scalePicked = (U().SceneScale(scene) ~= 1)
         if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
             local rx, ry = 0, 0
             pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
@@ -1690,15 +1713,21 @@ local function InstanceFight(chu, nowMs)
                 for _, f in ipairs({ 1.66, 5, 8 }) do
                     if rx / f <= w and ry / f <= h then
                         U().SetSceneScale(scene, f)
+                        scalePicked = true
                         Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
                         break
                     end
                 end
+            elseif rx > 0 or ry > 0 then
+                scalePicked = true
             end
+        end
+        if scalePicked and U().LockSceneScale then
+            U().LockSceneScale(scene)
         end
         Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
         local px, py = U().GetPos()
-        st.pb = { scene = scene, x = px, y = py, tried = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
+        st.pb = { scene = scene, x = px, y = py, tried = {}, talked = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
         local mCnt, mFirst = PbMobsNear(px, py, 60)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. "), quái dò thấy=" .. tostring(mCnt) .. (mFirst and " - " or ""), mFirst or "")
     end
@@ -1755,10 +1784,11 @@ local function InstanceFight(chu, nowMs)
             Log("Q bang: phó bản - bắt đầu từ điểm gần nhất (" .. P.cfg.pts[P.pi].x .. "," .. P.cfg.pts[P.pi].y .. ")")
         end
     end
-    -- Q Khuếch Trương (iAuto Class106.method_12): trong phó bản (kể cả Tháp Lâm scene 48/53 trên Kiếm Long),
-    -- tìm NPC "đệ tử" (vd "Đệ tử của Thiếu Lâm"), nói bấm dòng loại 10 để bắt đầu, rồi BÁM SÁT tọa độ đệ tử
-    -- để hộ tống bảo kê (bám theo sid qua ListNpcsRaw, không đuổi quái xa, không đi sát cửa phó bản).
+    -- Q Khuếch Trương (iAuto Class106.method_12): trong phó bản, tìm NPC "đệ tử".
+    -- Q cứu viện (id 600026 / "cứu viện"): 1 đệ tử, nói xong bám theo sid hộ tống ra cửa (QB-03).
+    -- Q khác (vd 600025 chỉ điểm nhiều đệ tử): không hộ tống, ghi nhớ sid đã nói trong 60 s để nói lần lượt từng người.
     local isKT = (chu and chu.id == "KhuyechTruong")
+    local rescueQ = isKT and m and (m.id == 600026 or HasAny(U().GL(m.memo or ""), { "cứu viện" }))
     local escortNpc = nil
     local liveDetu = false
     if isKT then
@@ -1770,7 +1800,7 @@ local function InstanceFight(chu, nowMs)
         end
         local pxD, pyD = U().GetPos()
         local bd = 60
-        if P.detuSeen and P.detuSeen.sid then
+        if rescueQ and P.detuSeen and P.detuSeen.sid then
             for _, n in ipairs(ListNpcsRaw()) do
                 if n.sid == P.detuSeen.sid then
                     if (not n.name or n.name == "") and P.detuSeen.name then
@@ -1784,12 +1814,33 @@ local function InstanceFight(chu, nowMs)
         end
         if not escortNpc then
             local detuKey = U().GL(U().ToGame("đệ tử"))
+            local talked = P.talked
+            local bestFresh, bdFresh = nil, 60
+            local bestAny, bdAny = nil, 60
             for _, n in ipairs(ListNpcs()) do
                 local ln = U().GL(n.name)
                 if detuKey ~= "" and string.find(ln, detuKey, 1, true) then
                     local d = U().Dist(pxD, pyD, n.x, n.y)
-                    if d < bd then bd = d escortNpc = n end
+                    if d < bdAny then bdAny = d bestAny = n end
+                    if not rescueQ then
+                        local recent = false
+                        if talked and n.sid and talked[n.sid] then
+                            local t = talked[n.sid]
+                            if nowMs < t then
+                                talked[n.sid] = nowMs
+                                recent = true
+                            elseif (nowMs - t) < 60000 then
+                                recent = true
+                            end
+                        end
+                        if not recent and d < bdFresh then bdFresh = d bestFresh = n end
+                    end
                 end
+            end
+            if not rescueQ and bestFresh then
+                escortNpc, bd = bestFresh, bdFresh
+            elseif bestAny then
+                escortNpc, bd = bestAny, bdAny
             end
         end
         if escortNpc then
@@ -1800,14 +1851,14 @@ local function InstanceFight(chu, nowMs)
             P.detuSeen = { x = escortNpc.x, y = escortNpc.y, name = escortNpc.name, sid = escortNpc.sid, at = nowMs }
             P.detuWasLive = true
         elseif P.detuSeen then
-            if P.detuTalkAt and P.detuWasLive then
+            if rescueQ and P.detuTalkAt and P.detuWasLive then
                 P.detuWasLive = false
                 LogNpcsNear("hộ tống - không thấy đệ tử", math.floor((P.detuSeen.x or 0) + 0.5), math.floor((P.detuSeen.y or 0) + 0.5), 30)
             end
             if nowMs < P.detuSeen.at then
                 P.detuSeen.at = nowMs
             end
-            local keepMs = P.detuTalkAt and 120000 or 30000
+            local keepMs = (rescueQ and P.detuTalkAt) and 120000 or 30000
             if nowMs - P.detuSeen.at <= keepMs then
                 escortNpc = P.detuSeen
                 bd = U().Dist(pxD, pyD, escortNpc.x, escortNpc.y)
@@ -1817,7 +1868,7 @@ local function InstanceFight(chu, nowMs)
                 Log("Q bang: phó bản Khuếch Trương - mất dấu đệ tử, tuần tra tiếp")
             end
         end
-        if P.detuTalkAt then
+        if rescueQ and P.detuTalkAt then
             local mobNearHT = escortNpc and PbMobsNear(escortNpc.x, escortNpc.y, 12) or 0
             if not P.hotongLogAt or nowMs < P.hotongLogAt or nowMs - P.hotongLogAt >= 5000 then
                 P.hotongLogAt = nowMs
@@ -1862,11 +1913,22 @@ local function InstanceFight(chu, nowMs)
                 end
                 if liveDetu then
                     st.detuAt = nowMs
-                    U().NpcTalk(escortNpc, nowMs, "qb_detu")
-                    Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (" .. tostring(escortNpc.name or "") .. ") mở đợt quái.")
-                    if not P.detuTalkAt then
-                        P.detuTalkAt = nowMs
-                        Log("Q bang: phó bản Khuếch Trương - bắt đầu hộ tống đệ tử ra cửa")
+                    local okt, why = U().NpcTalk(escortNpc, nowMs, "qb_detu")
+                    if rescueQ then
+                        Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (", tostring(escortNpc.name or "") .. ", sid=" .. tostring(escortNpc.sid or "?") .. U().ToGame(") mở đợt quái."))
+                        if not P.detuTalkAt then
+                            P.detuTalkAt = nowMs
+                            Log("Q bang: phó bản Khuếch Trương - bắt đầu hộ tống đệ tử ra cửa")
+                        end
+                    else
+                        P.talked = P.talked or {}
+                        local talkedOk = okt or (why ~= "CORE_CU" and why ~= "KHONG_THAY_NPC" and why ~= "CHO" and why ~= "ERR")
+                        if talkedOk and escortNpc.sid then
+                            P.talked[escortNpc.sid] = nowMs
+                        end
+                        local nTalked = 0
+                        for sidKey in pairs(P.talked) do nTalked = nTalked + 1 end
+                        Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (", tostring(escortNpc.name or "") .. ", sid=" .. tostring(escortNpc.sid or "?") .. U().ToGame(") - đã nói " .. tostring(nTalked) .. " người"))
                     end
                     gc.RideDist = oldRide
                     return "PB_DETU_NOI"
@@ -2208,7 +2270,7 @@ StepInner = function(nowMs)
             if it.id == 600037 and it.done then subDone = true break end
         end
         if m and not m.done and not subDone then
-            return "QB_" .. chu.id .. "_PB_" .. InstanceFight(chu, nowMs)
+            return "QB_" .. chu.id .. "_PB_" .. InstanceFight(chu, nowMs, m)
         end
         return "QB_" .. chu.id .. "_" .. LeaveInstance(nowMs)
     end

@@ -60,6 +60,7 @@ namespace KL3DAuto.Gui
         private string _nmBuffList = "";
         private string _nmCustomBuffList = "";
         private NumericUpDown _numNMPhamVi, _numNMBanThan, _numNMParty, _numNMPet, _numNMPQuangSec, _numPetMaxLv;
+        private ComboBox _cboNMSkill;
         private CheckBox _cboxDungItem, _cboxTuSuaDo, _cboxAutoStat, _cboxPTLv, _cboxPTTuVao, _cboxPTChoVao, _cboxPTMoiCungMay;
         private ComboBox _cboAutoStat;
         private NumericUpDown _numPTLv;
@@ -637,12 +638,16 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(_cboxNMRevive, "Phát hiện thành viên tổ đội tử vong (HP = 0) thì tự chọn mục tiêu và dùng Khởi Tử Hồi Sinh.");
             _cboxNMCungMay = new CheckBox { Text = "Ưu tiên acc cùng máy", Location = new Point(168, 88), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMCungMay, "Tự động ưu tiên buff máu & hồi sinh cho các nhân vật khác đang chạy trên cùng Auto này.");
+            _cboNMSkill = new ComboBox { Location = new Point(312, 86), Width = 96, DropDownWidth = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboNMSkill.Items.Add("Tự động");
+            _cboNMSkill.SelectedIndex = 0;
+            _toolTip.SetToolTip(_cboNMSkill, "Chiêu dùng để buff máu. Tự động = Thanh Tâm nếu đã học, không thì Xung Hư Dưỡng Khí. Danh sách lấy từ kỹ năng đã học (nút Nạp từ game ở tab Kỹ năng).");
 
             grpNM.Controls.AddRange(new Control[] {
                 _cboxNMBuff, _cboxNMChonMucTieu, lblPV, _numNMPhamVi,
                 _cboxNMBanThan, _numNMBanThan, lblPty, _numNMParty, _cboxNMPet, _numNMPet, _cboxNMCustomList, btnNmCustom,
                 _cboxNMDanhSach, btnNmDs, _cboxNMPQuang, _numNMPQuangSec, lblSec, _cboxNMUuTienBoc,
-                _cboxNMRevive, _cboxNMCungMay
+                _cboxNMRevive, _cboxNMCungMay, _cboNMSkill
             });
             tab.Controls.Add(grpNM);
 
@@ -3062,7 +3067,7 @@ namespace KL3DAuto.Gui
             public bool CongSinh, HuyetTe, TuAOE;
             public int PetCS, PetHT, XuatPet, PetMaxLv;
             public bool NMBuff, NMChonMucTieu, NMBanThan, NMPet, NMPQuang, NMDanhSach, NMCustomList, NMUuTienBoc, NMRevive, NMCungMay;
-            public int NMPhamVi, NMBanThanPct, NMPartyPct, NMPetPct, NMPQuangSec;
+            public int NMPhamVi, NMBanThanPct, NMPartyPct, NMPetPct, NMPQuangSec, NMSkillId;
             public string NMBuffList = "", NMCustomBuffList = "";
             public bool DungItem, TuSuaDo, AutoStat, PTLvOn, PTTuVao, PTChoVao, PTMoiCungMay;
             public int PTLvMin = 1, AutoStatIdx = 3;
@@ -3140,6 +3145,7 @@ namespace KL3DAuto.Gui
                 NMCungMay = _cboxNMCungMay.Checked,
                 NMBuffList = _nmBuffList,
                 NMCustomBuffList = _nmCustomBuffList,
+                NMSkillId = TNItemId(_cboNMSkill),
                 DungItem = _cboxDungItem.Checked,
                 TuSuaDo = _cboxTuSuaDo.Checked,
                 AutoStat = _cboxAutoStat.Checked,
@@ -3357,6 +3363,7 @@ namespace KL3DAuto.Gui
                 NMCungMay = GetB(map, _cboxNMCungMay),
                 NMBuffList = GetL(map, "list.nmBuff"),
                 NMCustomBuffList = GetL(map, "list.nmCustom"),
+                NMSkillId = ParseMapComboId(GetS(map, _cboNMSkill), 0),
                 DungItem = GetB(map, _cboxDungItem),
                 TuSuaDo = GetB(map, _cboxTuSuaDo),
                 AutoStat = GetB(map, _cboxAutoStat),
@@ -3798,10 +3805,10 @@ namespace KL3DAuto.Gui
                     }
                 }
                 acc.Mem.ExecuteLua(string.Format(
-                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}) end",
+                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}) end",
                     B(cfg.NMChonMucTieu), cfg.NMPhamVi, B(cfg.NMBanThan), cfg.NMBanThanPct, cfg.NMPartyPct,
                     B(cfg.NMPet), cfg.NMPetPct, B(cfg.NMPQuang), cfg.NMPQuangSec, now,
-                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(customOn), LuaStr(customCsv), B(cfg.NMUuTienBoc), B(cfg.NMRevive)));
+                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(customOn), LuaStr(customCsv), B(cfg.NMUuTienBoc), B(cfg.NMRevive), cfg.NMSkillId));
             }
 
             // 4b. Hỗ trợ tổ đội (Tự đồng ý lời mời, tự duyệt xin vào PT, tự lập đội & mời acc cùng máy)
@@ -4306,6 +4313,37 @@ namespace KL3DAuto.Gui
                         if (prevKey != null && pk.Key == prevKey) selIdx = idx;
                     }
                     if (_cboBuffPick.Items.Count > 0) _cboBuffPick.SelectedIndex = selIdx >= 0 ? selIdx : 0;
+                }
+
+                if (_cboNMSkill != null)
+                {
+                    bool oldSync = _suppressUiSync;
+                    _suppressUiSync = true;
+                    try
+                    {
+                        string prev = PetPref(ActiveAccount, _cboNMSkill, "Tự động");
+                        int prevId = ParseMapComboId(prev, 0);
+                        _cboNMSkill.Items.Clear();
+                        _cboNMSkill.Items.Add("Tự động");
+                        var seenNm = new HashSet<int>();
+                        int selIdx = -1;
+                        int idMatchIdx = -1;
+                        for (int i = 0; i < atk.Count; i++)
+                        {
+                            var e = atk[i];
+                            if (string.IsNullOrEmpty(e.Key) || !e.Key.StartsWith("S:")) continue;
+                            int skId;
+                            if (!int.TryParse(e.Key.Substring(2), out skId) || skId <= 0 || !seenNm.Add(skId)) continue;
+                            string label = skId + " - " + (e.Name ?? "");
+                            int idx = _cboNMSkill.Items.Add(label);
+                            if (label == prev) selIdx = idx;
+                            else if (prevId > 0 && skId == prevId && idMatchIdx < 0) idMatchIdx = idx;
+                        }
+                        if (selIdx >= 0) _cboNMSkill.SelectedIndex = selIdx;
+                        else if (idMatchIdx >= 0) _cboNMSkill.SelectedIndex = idMatchIdx;
+                        else _cboNMSkill.SelectedIndex = 0;
+                    }
+                    finally { _suppressUiSync = oldSync; }
                 }
 
                 var buffs = ParseSkillEntries(_buffSkillsList);
