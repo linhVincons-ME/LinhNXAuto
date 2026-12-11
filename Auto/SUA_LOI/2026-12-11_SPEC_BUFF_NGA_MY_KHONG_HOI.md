@@ -33,3 +33,12 @@ luac -p + quét Lua 5.0; build GUI (N3). Tiểu Linh HP < 80%: có dòng "Buff N
 - So khớp tên: thêm từ khoá ngắn "dưỡng khí", "duong khi" vào NM_XHDK_KEYS (vẫn đủ riêng cho Nga My).
 ### N5. Phật Quang Phổ Chiếu
 - RunNgaMyBuff đang dùng K{"phật quang","phat quang"} theo ô P.Quang: giữ nguyên (khớp "Phật Quang Phổ Chiếu"). Thêm log khi cast được / khi tick P.Quang mà không tìm thấy chiêu (1 lần/60 s).
+
+## Cập nhật 12/12 00:2x – log 45b
+- "Buff Nga My: chiêu đang có: ... 406-Phật Quang Phổ Chiếu, 407-Xung Hư Dưỡng Khí, ... 411-Hồi Thiên Thuật ..." → id 407 ĐÚNG, Tiểu Linh có chiêu.
+- Nhưng vẫn "không tìm thấy/không dùng được" (00:05–00:14) và KHÔNG có dòng "DoAction lỗi".
+  Trong FindAndCastSkill (kl3d_ui_helpers.lua ~1585) chỉ còn 1 đường trả false im lặng: khớp (hit) nhưng `type(act.DoAction) ~= "function"`.
+### N6
+- Khi hit mà không có act.DoAction: log 1 lần/60 s "Buff Nga My: thấy <id>-<tên> nhưng không có DoAction (kiểu <type(act)>)",
+  rồi thử lần lượt act:DoSubAction(), và cách dùng chiêu theo nút phím tắt như CastSkillKey (gắn chiêu vào ô tạm rồi DoAction như bên dùng vật phẩm "tam:DoAction", ~795–814).
+- Log mỗi lần cast Xung Hư Dưỡng Khí thành công/thất bại kèm cách đã dùng.

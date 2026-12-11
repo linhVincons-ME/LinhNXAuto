@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45b / NM-03 chan doan buff Nga My + loai Hoi Thien Thuat (11/12)"
+KL3DUI.Version = "45b1 / NM-03b N6 cast chieu qua tam:DoAction + log cach dung (12/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -1559,13 +1559,14 @@ end
 -- Kỹ năng
 -- ---------------------------------------------------------------------------
 local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
-    if type(EnumAction) ~= "function" then return false end
+    if type(EnumAction) ~= "function" then return false, "" end
     local maxN = 59
     if type(GetActionNum) == "function" then
         local okN, n = pcall(GetActionNum, "skill")
         if okN and tonumber(n) and tonumber(n) > maxN then maxN = tonumber(n) end
     end
     if maxN > 120 then maxN = 120 end
+    local tNow = tonumber(nowMs) or 0
     for i = 0, maxN do
         local ok, act = pcall(EnumAction, i, "skill")
         if ok and act and ActionId(act) > 0 then
@@ -1582,17 +1583,52 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
             if not hit and keywords then
                 hit = MatchAny(GL(name), keywords)
             end
-            if hit and type(act.DoAction) == "function" then
-                local okD, errD = pcall(function() act:DoAction() end)
-                if okD then return true end
-                if diagNm and Ready("nmdoerr", tonumber(nowMs) or 0, 60000) then
-                    Mark("nmdoerr", tonumber(nowMs) or 0)
-                    Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng DoAction lỗi: ") .. tostring(errD))
+            if hit then
+                local actId = ActionId(act)
+                if type(act.DoAction) == "function" then
+                    local okD, errD = pcall(function() act:DoAction() end)
+                    if okD then return true, "act:DoAction" end
+                    if diagNm and Ready("nmdoerr", tNow, 60000) then
+                        Mark("nmdoerr", tNow)
+                        Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng DoAction lỗi: ") .. tostring(errD))
+                    end
+                elseif diagNm and Ready("nmnodo", tNow, 60000) then
+                    Mark("nmnodo", tNow)
+                    Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng không có DoAction (kiểu ") .. tostring(type(act)) .. ")")
+                end
+                if type(act.DoSubAction) == "function" then
+                    local okS = pcall(function() act:DoSubAction() end)
+                    if okS then return true, "act:DoSubAction" end
+                end
+                -- N6: gắn chiêu vào nút hành động tạm rồi DoAction/DoSubAction (như tam:DoAction bên dùng vật phẩm)
+                if actId > 0 then
+                    local btn = GetAnyActionButton()
+                    if btn then
+                        local okT = pcall(function()
+                            btn:SetActionItem(actId)
+                            btn:DoAction()
+                        end)
+                        if okT then return true, "tam:DoAction" end
+                        KL3DUI._cachedBtn = nil
+                        local btn2 = GetAnyActionButton()
+                        if btn2 then
+                            local okT2 = pcall(function()
+                                btn2:SetActionItem(actId)
+                                btn2:DoSubAction()
+                            end)
+                            if okT2 then return true, "tam:DoSubAction" end
+                            KL3DUI._cachedBtn = nil
+                        end
+                    end
+                end
+                if diagNm and Ready("nmcastfail", tNow, 60000) then
+                    Mark("nmcastfail", tNow)
+                    Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" (actId=") .. tostring(actId) .. ToGame(") nhưng thử mọi cách đều thất bại"))
                 end
             end
         end
     end
-    return false
+    return false, ""
 end
 KL3DUI.FindAndCastSkill = FindAndCastSkill
 
@@ -1701,14 +1737,17 @@ local function CastNmHeal(skillId, nowMs)
     local id = tonumber(skillId) or 0
     -- Loại trừ hẳn Hồi Thiên Thuật (411) kể cả khi chọn tay
     if id > 0 and id ~= 411 then
-        if FindAndCastSkill(nil, id, true, nowMs) then return true, "chiêu #" .. tostring(id) end
+        local okC, viaC = FindAndCastSkill(nil, id, true, nowMs)
+        if okC then return true, "chiêu #" .. tostring(id) .. " [" .. tostring(viaC or "?") .. "]" end
         if Ready("nmselmiss", tonumber(nowMs) or 0, 60000) then
             Mark("nmselmiss", tonumber(nowMs) or 0)
             Notify(ToGame("Buff Nga My: chiêu #" .. tostring(id) .. " đã chọn không dùng được (chưa học / hết MP / đang hồi chiêu)"))
         end
     end
-    if FindAndCastSkill(NM_HEAL_KEYS, nil, true, nowMs) then return true, "Thanh Tâm" end
-    if FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs) then return true, "Xung Hư Dưỡng Khí" end
+    local ok1, via1 = FindAndCastSkill(NM_HEAL_KEYS, nil, true, nowMs)
+    if ok1 then return true, "Thanh Tâm [" .. tostring(via1 or "?") .. "]" end
+    local ok2, via2 = FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs)
+    if ok2 then return true, "Xung Hư Dưỡng Khí [" .. tostring(via2 or "?") .. "]" end
     return false, ""
 end
 
@@ -1780,10 +1819,11 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
     if pqOn then
         local pqMs = math.max(2, tonumber(pqSec) or 80) * 1000
         if Ready("nmpq", nowMs, pqMs) then
-            if FindAndCastSkill(NM_PQ_KEYS, nil, true, nowMs) then
+            local okPq, viaPq = FindAndCastSkill(NM_PQ_KEYS, nil, true, nowMs)
+            if okPq then
                 Mark("nmpq", nowMs)
                 Mark("nmheal", nowMs)
-                Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu"))
+                Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu [" .. tostring(viaPq or "?") .. "]"))
                 return
             elseif Ready("nmpqmiss", nowMs, 60000) then
                 Mark("nmpqmiss", nowMs)

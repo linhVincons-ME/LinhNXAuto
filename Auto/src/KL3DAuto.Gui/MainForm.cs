@@ -1784,6 +1784,15 @@ namespace KL3DAuto.Gui
             _selectedPid = 0;
         }
 
+        private static string ResolveCoreDllPath()
+        {
+            string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.Core.dll");
+            if (File.Exists(local)) return local;
+            if (!string.IsNullOrEmpty(EmbeddedRuntime.CoreDllPath) && File.Exists(EmbeddedRuntime.CoreDllPath))
+                return EmbeddedRuntime.CoreDllPath;
+            return local;
+        }
+
         /// <summary>Tìm thư mục lua của Auto theo vị trí tương đối với thư mục chạy.</summary>
         private string FindLuaDir()
         {
@@ -1792,12 +1801,14 @@ namespace KL3DAuto.Gui
             {
                 Path.Combine(baseDir, @"..\lua"),
                 Path.Combine(baseDir, "lua"),
+                EmbeddedRuntime.LuaDir ?? "",
                 Path.Combine(baseDir, @"..\..\lua"),
                 Path.Combine(baseDir, @"..\..\..\lua"),
                 Path.Combine(_txtGameDir != null ? _txtGameDir.Text.Trim() : "", @"BinRelease\AutoLua")
             };
             foreach (string c in candidates)
             {
+                if (string.IsNullOrEmpty(c)) continue;
                 try
                 {
                     string full = Path.GetFullPath(c);
@@ -3804,7 +3815,7 @@ namespace KL3DAuto.Gui
 
             if (snap.PlayerMySelfPtr == IntPtr.Zero) return;
 
-            string coreDll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.Core.dll");
+            string coreDll = ResolveCoreDllPath();
             if (!acc.Mem.EnsureCoreInjected(coreDll)) return;
 
             if (_tickCount % 5 == 1)
@@ -4851,7 +4862,7 @@ namespace KL3DAuto.Gui
                 GetLuaDir = FindLuaDir,
                 Log = AppendLog,
                 PauseRow = GLoginPauseRow,
-                CoreDll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.Core.dll")
+                CoreDll = ResolveCoreDllPath()
             };
         }
 
@@ -5243,6 +5254,7 @@ namespace KL3DAuto.Gui
         [STAThread]
         private static void Main()
         {
+            EmbeddedRuntime.EnsureExtracted();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());

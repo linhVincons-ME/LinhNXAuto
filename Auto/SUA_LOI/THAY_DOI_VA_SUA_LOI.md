@@ -2106,3 +2106,10 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
     - **N5 (`RunNgaMyBuff`):** thêm log khi tung thành công `"Buff Nga My: Phật Quang Phổ Chiếu"` và log ≤ 1 lần/60s khi tích P.Quang mà không tìm thấy/không dùng được chiêu.
   - `src/KL3DAuto.Gui/MainForm.cs`:
     - **N3 (`RefreshSkillListsUi`):** lọc bỏ Hồi Thiên Thuật (`id == 411` hoặc tên chứa `"hồi thiên"`/`"hoi thien"`) khỏi ô chọn `_cboNMSkill`.
+
+### 45b1. [NM-03b / N6] Bấm chiêu Nga My qua `tam:DoAction` khi `act` không có `DoAction` + log cách đã dùng (`SUA_LOI/2026-12-11_SPEC_BUFF_NGA_MY_KHONG_HOI.md`, 12/12/2026)
+- **Nguyên nhân (log 45b 00:05–00:14):** Tiểu Linh có `407-Xung Hư Dưỡng Khí` và `406-Phật Quang Phổ Chiếu`, nhưng `EnumAction(i, "skill")` trả về đối tượng ActionItem không có trực tiếp `act.DoAction`, nên `FindAndCastSkill` trả `false` im lặng.
+- **Sửa (`lua/kl3d_ui_helpers.lua`):**
+  - Nâng `KL3DUI.Version = "45b1 / NM-03b N6 cast chieu qua tam:DoAction + log cach dung (12/12)"`.
+  - Trong `FindAndCastSkill`: khi `hit` mà không có `act.DoAction`, log ≤ 1 lần/60s `"Buff Nga My: thấy <id>-<tên> nhưng không có DoAction (kiểu ...)"`, rồi thử lần lượt `act:DoSubAction()`, `tam:DoAction` (`GetAnyActionButton():SetActionItem(actId)` + `DoAction()`), `tam:DoSubAction`; trả về `(ok, via)`.
+  - `CastNmHeal` và `RunNgaMyBuff` (P.Quang) ghi kèm `[<via>]` trong dòng log khi tung chiêu thành công, và log thất bại (≤ 1 lần/60s) nếu mọi cách đều không bấm được.

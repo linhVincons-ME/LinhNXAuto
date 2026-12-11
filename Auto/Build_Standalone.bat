@@ -1,0 +1,71 @@
+@echo off
+chcp 65001 >nul
+title Build LinhNXAuto Standalone (.exe duy nhat)
+cd /d "%~dp0"
+
+set "CSC=%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+set "OUT_DIR=%~dp0..\Release"
+set "OUT_EXE=%OUT_DIR%\LinhNXAuto.exe"
+set "PAYLOAD=%TEMP%\LinhNXAuto.payload.gz"
+
+if not exist "%CSC%" (
+    echo [LOI] Khong tim thay csc.exe tai %CSC%
+    pause
+    exit /b 1
+)
+
+if not exist "%~dp0bin\KL3DAuto.Core.dll" (
+    echo [INFO] Chua co bin\KL3DAuto.Core.dll, chay Build_Auto.bat truoc...
+    call "%~dp0Build_Auto.bat"
+    if errorlevel 1 exit /b 1
+)
+
+if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+
+echo [1/2] Dang dong goi KL3DAuto.Core.dll va toan bo thu muc lua/ vao payload...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$root = '%~dp0'; $out = '%PAYLOAD%';" ^
+    "$items = @();" ^
+    "$items += [pscustomobject]@{ Rel = 'KL3DAuto.Core.dll'; Full = (Join-Path $root 'bin\KL3DAuto.Core.dll') };" ^
+    "$luaRoot = Join-Path $root 'lua';" ^
+    "Get-ChildItem -Path $luaRoot -Recurse -File -Filter '*.lua' | ForEach-Object {" ^
+    "  $rel = 'lua\' + $_.FullName.Substring($luaRoot.Length + 1);" ^
+    "  $items += [pscustomobject]@{ Rel = $rel; Full = $_.FullName };" ^
+    "};" ^
+    "$fs = [System.IO.File]::Create($out);" ^
+    "$gz = New-Object System.IO.Compression.GZipStream($fs, [System.IO.Compression.CompressionMode]::Compress);" ^
+    "$bw = New-Object System.IO.BinaryWriter($gz, [System.Text.Encoding]::UTF8);" ^
+    "$bw.Write([int]$items.Count);" ^
+    "foreach ($it in $items) { $bytes = [System.IO.File]::ReadAllBytes($it.Full); $bw.Write([string]$it.Rel); $bw.Write([int]$bytes.Length); $bw.Write($bytes); }" ^
+    "$bw.Flush(); $bw.Close(); $gz.Close(); $fs.Close();" ^
+    "Write-Host ('[INFO] Da dong goi ' + $items.Count + ' file (' + (Get-Item $out).Length + ' bytes).')"
+if errorlevel 1 (
+    echo [LOI] Dong goi payload that bai!
+    pause
+    exit /b 1
+)
+
+echo [2/2] Dang build 1 file .exe duy nhat: "%OUT_EXE%" ...
+"%CSC%" /nologo /optimize+ /platform:x86 /target:winexe ^
+    /win32manifest:"%~dp0src\app.manifest" ^
+    /win32icon:"%~dp0src\LinhNXAuto.ico" ^
+    /resource:"%~dp0src\LinhNXAuto.ico",LinhNXAuto.ico ^
+    /resource:"%PAYLOAD%",LinhNXAuto.payload.gz ^
+    /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Security.dll ^
+    /out:"%OUT_EXE%" ^
+    "%~dp0src\KL3DAuto.Gui\MainForm.cs" ^
+    "%~dp0src\KL3DAuto.Gui\AccountContext.cs" ^
+    "%~dp0src\KL3DAuto.Gui\LoginProfiles.cs" ^
+    "%~dp0src\KL3DAuto.Gui\GLogin.cs" ^
+    "%~dp0src\KL3DAuto.Gui\EmbeddedRuntime.cs" ^
+    "%~dp0src\KL3DAuto.Bridge\KL3DMemory.cs"
+set "ERR=%ERRORLEVEL%"
+del /q "%PAYLOAD%" 2>nul
+if not "%ERR%"=="0" (
+    echo [LOI] Build LinhNXAuto.exe that bai!
+    pause
+    exit /b 1
+)
+
+echo [OK] Da xuat phan mem doc lap tai: "%OUT_EXE%"
+exit /b 0
