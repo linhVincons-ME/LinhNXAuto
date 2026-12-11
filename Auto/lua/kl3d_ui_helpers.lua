@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45a1 / MV-03b so ten map PB + bo hoc he so khi dung Core (11/12)"
+KL3DUI.Version = "45b / NM-03 chan doan buff Nga My + loai Hoi Thien Thuat (11/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -1558,7 +1558,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Kỹ năng
 -- ---------------------------------------------------------------------------
-local function FindAndCastSkill(keywords, skillId)
+local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
     if type(EnumAction) ~= "function" then return false end
     local maxN = 59
     if type(GetActionNum) == "function" then
@@ -1570,22 +1570,25 @@ local function FindAndCastSkill(keywords, skillId)
         local ok, act = pcall(EnumAction, i, "skill")
         if ok and act and ActionId(act) > 0 then
             local hit = false
+            local defId = 0
+            local name = ""
+            pcall(function()
+                if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
+                if type(act.GetName) == "function" then name = tostring(act:GetName() or "") end
+            end)
             if skillId and skillId > 0 then
-                local defId = 0
-                pcall(function()
-                    if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
-                end)
                 hit = (defId == skillId)
             end
             if not hit and keywords then
-                local name = ""
-                pcall(function()
-                    if type(act.GetName) == "function" then name = tostring(act:GetName() or "") end
-                end)
                 hit = MatchAny(GL(name), keywords)
             end
             if hit and type(act.DoAction) == "function" then
-                if pcall(function() act:DoAction() end) then return true end
+                local okD, errD = pcall(function() act:DoAction() end)
+                if okD then return true end
+                if diagNm and Ready("nmdoerr", tonumber(nowMs) or 0, 60000) then
+                    Mark("nmdoerr", tonumber(nowMs) or 0)
+                    Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng DoAction lỗi: ") .. tostring(errD))
+                end
             end
         end
     end
@@ -1690,14 +1693,22 @@ end
 -- Buff Nga My (GAutoFree NgaMyBuffModes / CharStatuses.NMBUFFMAU)
 -- ---------------------------------------------------------------------------
 local NM_HEAL_KEYS = K{ "thanh tâm", "thanh tam", "tĩnh tâm" }
-local NM_XHDK_KEYS = K{ "xung hư dưỡng khí", "xung hu duong khi" }
+local NM_XHDK_KEYS = K{ "xung hư dưỡng khí", "xung hu duong khi", "dưỡng khí", "duong khi" }
+local NM_PQ_KEYS = K{ "phật quang", "phat quang" }
 local NM_REVIVE_KEYS = K{ "khởi tử", "khoi tu", "hồi sinh", "hoi sinh" }
 
-local function CastNmHeal(skillId)
+local function CastNmHeal(skillId, nowMs)
     local id = tonumber(skillId) or 0
-    if id > 0 and FindAndCastSkill(nil, id) then return true, "chiêu #" .. tostring(id) end
-    if FindAndCastSkill(NM_HEAL_KEYS) then return true, "Thanh Tâm" end
-    if FindAndCastSkill(NM_XHDK_KEYS, 407) then return true, "Xung Hư Dưỡng Khí" end
+    -- Loại trừ hẳn Hồi Thiên Thuật (411) kể cả khi chọn tay
+    if id > 0 and id ~= 411 then
+        if FindAndCastSkill(nil, id, true, nowMs) then return true, "chiêu #" .. tostring(id) end
+        if Ready("nmselmiss", tonumber(nowMs) or 0, 60000) then
+            Mark("nmselmiss", tonumber(nowMs) or 0)
+            Notify(ToGame("Buff Nga My: chiêu #" .. tostring(id) .. " đã chọn không dùng được (chưa học / hết MP / đang hồi chiêu)"))
+        end
+    end
+    if FindAndCastSkill(NM_HEAL_KEYS, nil, true, nowMs) then return true, "Thanh Tâm" end
+    if FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs) then return true, "Xung Hư Dưỡng Khí" end
     return false, ""
 end
 
@@ -1711,10 +1722,39 @@ local function LogNmHeal(nowMs, skillName, targetUtf8, targetGame, hpPct)
 end
 
 local function LogNmMiss(nowMs, hpPct)
-    if not Ready("nmmiss", nowMs, 60000) then return end
-    Mark("nmmiss", nowMs)
-    local hp = math.floor((tonumber(hpPct) or 0) + 0.5)
-    Notify(ToGame("Buff Nga My: cần hồi máu (HP " .. tostring(hp) .. "%) nhưng không tìm thấy/không dùng được chiêu hồi (Thanh Tâm / Xung Hư Dưỡng Khí)"))
+    if Ready("nmmiss", nowMs, 60000) then
+        Mark("nmmiss", nowMs)
+        local hp = math.floor((tonumber(hpPct) or 0) + 0.5)
+        Notify(ToGame("Buff Nga My: cần hồi máu (HP " .. tostring(hp) .. "%) nhưng không tìm thấy/không dùng được chiêu hồi (Thanh Tâm / Xung Hư Dưỡng Khí)"))
+    end
+    -- N1: log danh sách toàn bộ chiêu nhân vật đang có (<= 1 lần/10 phút) để chẩn đoán ID/tên thật
+    if Ready("nmskills", nowMs, 600000) and type(EnumAction) == "function" then
+        Mark("nmskills", nowMs)
+        local maxN = 59
+        if type(GetActionNum) == "function" then
+            local okN, n = pcall(GetActionNum, "skill")
+            if okN and tonumber(n) and tonumber(n) > maxN then maxN = tonumber(n) end
+        end
+        if maxN > 120 then maxN = 120 end
+        local parts, seen = {}, {}
+        for i = 0, maxN do
+            local ok, act = pcall(EnumAction, i, "skill")
+            if ok and act and ActionId(act) > 0 then
+                local defId, nm = 0, ""
+                pcall(function()
+                    if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
+                    if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+                end)
+                if defId > 0 and nm ~= "" and not seen[defId] then
+                    seen[defId] = true
+                    table.insert(parts, tostring(defId) .. "-" .. SafeStr(nm))
+                end
+            end
+        end
+        local s = table.concat(parts, ", ")
+        if string.len(s) > 600 then s = string.sub(s, 1, 600) .. "..." end
+        Notify(ToGame("Buff Nga My: chiêu đang có: ") .. s)
+    end
 end
 
 local function TeamMemberName(idx)
@@ -1740,10 +1780,14 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
     if pqOn then
         local pqMs = math.max(2, tonumber(pqSec) or 80) * 1000
         if Ready("nmpq", nowMs, pqMs) then
-            if FindAndCastSkill(K{ "phật quang", "phat quang" }) then
+            if FindAndCastSkill(NM_PQ_KEYS, nil, true, nowMs) then
                 Mark("nmpq", nowMs)
                 Mark("nmheal", nowMs)
+                Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu"))
                 return
+            elseif Ready("nmpqmiss", nowMs, 60000) then
+                Mark("nmpqmiss", nowMs)
+                Notify(ToGame("Buff Nga My: đã tích P.Quang nhưng không tìm thấy/không dùng được Phật Quang Phổ Chiếu"))
             end
         end
     end
@@ -1752,7 +1796,7 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
         local hpPct = KL3DUI.HpPct()
         if hpPct > 0 and hpPct < (selfPct or 80) then
             if type(SelectMyselfAsTarget) == "function" then pcall(SelectMyselfAsTarget) end
-            local okHeal, skName = CastNmHeal(skillId)
+            local okHeal, skName = CastNmHeal(skillId, nowMs)
             if okHeal then
                 Mark("nmheal", nowMs)
                 LogNmHeal(nowMs, skName, "bản thân", nil, hpPct)
@@ -1768,7 +1812,7 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
             local phpPct = PetHpPct(i)
             if phpPct > 0 and phpPct < (petPct or 65) then
                 if selectTarget and type(SetFightPetAsMainTarget) == "function" then pcall(SetFightPetAsMainTarget) end
-                local okHeal, skName = CastNmHeal(skillId)
+                local okHeal, skName = CastNmHeal(skillId, nowMs)
                 if okHeal then
                     Mark("nmheal", nowMs)
                     LogNmHeal(nowMs, skName, "pet", nil, phpPct)
@@ -1822,7 +1866,7 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
                     if selectTarget and type(SetMainTargetFromList) == "function" then
                         pcall(SetMainTargetFromList, bestIdx)
                     end
-                    local okHeal, skName = CastNmHeal(skillId)
+                    local okHeal, skName = CastNmHeal(skillId, nowMs)
                     if okHeal then
                         Mark("nmheal", nowMs)
                         local mName = SafeStr(TeamMemberName(bestIdx))

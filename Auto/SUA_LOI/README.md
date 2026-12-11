@@ -34,3 +34,4 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-11_REVIEW_LAN3_CHO_AGY.md](2026-12-11_REVIEW_LAN3_CHO_AGY.md) | REVIEW | 44x, 44y, 44z | Review lần 3 các mục 44x/44y/44z |
 | [2026-12-11_SPEC_MAP12_TOA_DO_DONG_BANG.md](2026-12-11_SPEC_MAP12_TOA_DO_DONG_BANG.md) | SPEC | 45a (MV-03, agy đặt) | Bản đồ môn phái: toạ độ Auto lệch tỉ lệ X/Y, đứng cạnh NPC dịch chuyển mà không bấm được |
 | [2026-12-11_REVIEW_LAN4_45A.md](2026-12-11_REVIEW_LAN4_45A.md) | REVIEW | 45a (MV-03) | Review 45a: vị trí Core, nói chuyện NPC dịch trạm khi kẹt, VE_GATE trước khi dừng |
+| [2026-12-11_SPEC_BUFF_NGA_MY_KHONG_HOI.md](2026-12-11_SPEC_BUFF_NGA_MY_KHONG_HOI.md) | SPEC | 45b (NM-03) | Tiểu Linh Nga My không buff máu: chế độ Tự động không có chiêu dùng được, Xung Hư Dưỡng Khí không bấm được; loại Hồi Thiên Thuật; log danh sách chiêu |

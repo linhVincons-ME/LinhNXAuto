@@ -4431,7 +4431,9 @@ namespace KL3DAuto.Gui
                             var e = atk[i];
                             if (string.IsNullOrEmpty(e.Key) || !e.Key.StartsWith("S:")) continue;
                             int skId;
-                            if (!int.TryParse(e.Key.Substring(2), out skId) || skId <= 0 || !seenNm.Add(skId)) continue;
+                            if (!int.TryParse(e.Key.Substring(2), out skId) || skId <= 0 || skId == 411 || !seenNm.Add(skId)) continue;
+                            string skNameLow = (e.Name ?? "").ToLowerInvariant();
+                            if (skNameLow.Contains("hồi thiên") || skNameLow.Contains("hoi thien")) continue;
                             string label = skId + " - " + (e.Name ?? "");
                             int idx = _cboNMSkill.Items.Add(label);
                             if (label == prev) selIdx = idx;

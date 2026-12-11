@@ -2094,3 +2094,15 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - **R6-1 (`lua/kl3d_ui_helpers.lua`):** trong `IsFixedSceneForCorePos(sc)`, khi `sc == KL3DUI.GetScene()` và có `GetCurrentSceneNameById`, so sánh tên map hiện tại với `GetCurrentSceneNameById(sc)` (bỏ số cuối như `InInstance`); khác tên => coi là phó bản (`false`), tránh dùng nhầm toạ độ Core trong vài nhịp đầu trước khi Q bang khoá hệ số. Thêm `KL3DUI.UsingCorePos(sc)`. Nâng `KL3DUI.Version = "45a1 / MV-03b so ten map PB + bo hoc he so khi dung Core (11/12)"`.
 - **R6-2 (`lua/gauto_adapter.lua`):** trong `GAutoAdapter.MoveTo`, bỏ qua khối tự học hệ số toạ độ (`Hoc he so toa do`) khi `KL3DUI.UsingCorePos(p.SceneID)` là `true`.
 - **Changelog:** gộp mục `45a` + `45a1` vào `SUA_LOI\THAY_DOI_VA_SUA_LOI.md` và xoá file lẻ ở thư mục gốc.
+
+### 45b. [NM-03] Chẩn đoán buff Nga My (danh sách chiêu + lỗi DoAction), loại hẳn Hồi Thiên Thuật & log Phật Quang (`SUA_LOI/2026-12-11_SPEC_BUFF_NGA_MY_KHONG_HOI.md`, 11/12/2026)
+- **Nguyên nhân:** Tiểu Linh có Xung Hư Dưỡng Khí nhưng chế độ "Tự động" báo không tìm thấy/không dùng được chiêu hồi; cần biết chính xác ID/tên chiêu và lỗi `DoAction` nếu có. Loại trừ hẳn Hồi Thiên Thuật (411).
+- **Sửa:**
+  - `lua/kl3d_ui_helpers.lua`:
+    - Nâng `KL3DUI.Version = "45b / NM-03 chan doan buff Nga My + loai Hoi Thien Thuat (11/12)"`.
+    - **N1 (`LogNmMiss`):** ghi thêm 1 dòng danh sách toàn bộ `EnumAction(i, "skill")` (`"Buff Nga My: chiêu đang có: <id>-<tên>, ..."`, tối đa 600 ký tự, ≤ 1 lần/10 phút, khoá `"nmskills"`).
+    - **N2 (`CastNmHeal`):** loại trừ hẳn `id == 411`; nếu chiêu đã chọn (`id > 0`) không dùng được thì log ≤ 1 lần/60s (`"Buff Nga My: chiêu #id đã chọn không dùng được..."`).
+    - **N4 (`FindAndCastSkill`, `NM_XHDK_KEYS`):** thêm từ khoá ngắn `"dưỡng khí"`, `"duong khi"`; khi khớp chiêu từ `CastNmHeal`/`P.Quang` mà `DoAction()` ném lỗi thì log ≤ 1 lần/60s (`"Buff Nga My: thấy <id>-<tên> nhưng DoAction lỗi: <err>"`).
+    - **N5 (`RunNgaMyBuff`):** thêm log khi tung thành công `"Buff Nga My: Phật Quang Phổ Chiếu"` và log ≤ 1 lần/60s khi tích P.Quang mà không tìm thấy/không dùng được chiêu.
+  - `src/KL3DAuto.Gui/MainForm.cs`:
+    - **N3 (`RefreshSkillListsUi`):** lọc bỏ Hồi Thiên Thuật (`id == 411` hoặc tên chứa `"hồi thiên"`/`"hoi thien"`) khỏi ô chọn `_cboNMSkill`.
