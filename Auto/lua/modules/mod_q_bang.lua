@@ -28,6 +28,8 @@ if C.DungPhu == nil then C.DungPhu = true end    -- dùng phù dịch chuyển k
 if C.XaPhu == nil then C.XaPhu = false end       -- dùng xa phu (map xa, tốn tiền) - Sandy 06/12 "thêm option"
 if C.LuonCuoi == nil then C.LuonCuoi = true end  -- luôn lên ngựa khi chạy Q bang xa > 8 ô (chỉ xuống khi đánh quái)
 if C.DuongGame == nil then C.DuongGame = true end -- lộ trình Auto kẹt thì thử đường của game
+if C.ChoSauHuyMs == nil then C.ChoSauHuyMs = 300000 end           -- chờ tối đa 5 phút sau khi hủy Q (game ẩn dòng nhận Q)
+if C.ChoSauHuyThuLaiMs == nil then C.ChoSauHuyThuLaiMs = 30000 end -- thử nói NPC nhận lại mỗi 30 s trong lúc chờ
 ModQBang.QB_VER = "QB-8 tra Q dung chung + log (06/12)"
 
 ModQBang.State = ModQBang.State or {}
@@ -853,6 +855,47 @@ local function CountMiss(chu)
     return false
 end
 
+-- Chữ đang trong thời gian chờ sau khi hủy Q (game ẩn dòng nhận Q vài phút)
+local function DangChoHuy(chu, nowMs)
+    local st = ModQBang.State
+    local huyAt = st.huyAt and st.huyAt[chu.id]
+    if not huyAt then return false, 0 end
+    local now = tonumber(nowMs) or tonumber(st.stepAt) or 0
+    local maxMs = tonumber(C.ChoSauHuyMs) or 300000
+    if now < huyAt or (now - huyAt) >= maxMs then
+        st.huyAt[chu.id] = nil
+        if st.huyTry then st.huyTry[chu.id] = nil end
+        if st.huyLogAt then st.huyLogAt[chu.id] = nil end
+        return false, 0
+    end
+    local remSec = math.floor((maxMs - (now - huyAt) + 999) / 1000)
+    return true, remSec
+end
+
+-- Kiểm tra chờ sau khi hủy Q (không tính hụt) hoặc đếm nhận hụt. Trả nil để chạy tiếp hàng đợi nhận Q.
+local function CheckChoHuyOrMiss(chu, nowMs)
+    local st = ModQBang.State
+    local waiting, remSec = DangChoHuy(chu, nowMs)
+    if waiting then
+        st.huyLogAt = st.huyLogAt or {}
+        if not st.huyLogAt[chu.id] then
+            st.huyLogAt[chu.id] = nowMs
+            local maxSec = math.floor((tonumber(C.ChoSauHuyMs) or 300000) / 1000)
+            Log("Q bang: chữ " .. chu.chu .. " (" .. chu.ten .. ") vừa hủy Q - game ẩn dòng nhận Q, chờ tối đa " .. tostring(maxSec) .. " s rồi nhận lại (không tính hụt).")
+        end
+        st.huyTry = st.huyTry or {}
+        local retryMs = tonumber(C.ChoSauHuyThuLaiMs) or 30000
+        local lastTry = st.huyTry[chu.id] or 0
+        if nowMs >= lastTry and (nowMs - lastTry) < retryMs then
+            return "CHO_SAU_HUY_" .. tostring(remSec) .. "s"
+        end
+        st.huyTry[chu.id] = nowMs
+        return nil
+    end
+    if CountMiss(chu) then return "HET_LUOT_CHU" end
+    return nil
+end
+
 -- ---------------------------------------------------------------------------
 -- TRẢ Q DÙNG CHUNG cho mọi NPC Q bang (Sandy 06/12 22:52 "đã bấm vào NPC rồi => còn bước trả nhiệm vụ",
 -- "đồng bộ với tất cả các NPC q bang khác"). Bản cũ bấm mù: tên Q -> loại 1 -> Continue -> Complete, mỗi bước 1 s,
@@ -940,7 +983,10 @@ end
 local function Cycle(chu, m, nowMs)
     KL3DUI.SetAutoTrain(false)
     if not InCity(U().GetScene()) then return "VE_" .. GoCity(nowMs) end
-    if not m and CountMiss(chu) then return "HET_LUOT_CHU" end
+    if not m then
+        local stCho = CheckChoHuyOrMiss(chu, nowMs)
+        if stCho then return stCho end
+    end
     local function pick() ClickName(chu) end
     local function k1() ClickKind(1) end
     local list = { TalkGiver(chu) }
@@ -951,7 +997,23 @@ local function Cycle(chu, m, nowMs)
         table.insert(list, TalkGiver(chu))
     end
     table.insert(list, pick)
-    table.insert(list, function() LogOptions("sau khi bam dong Q " .. chu.ten) end)
+    table.insert(list, function()
+        LogOptions("sau khi bam dong Q " .. chu.ten)
+        if chu.id == "XayDung" then
+            for _, o in ipairs(Options()) do
+                if HasAny(U().GL(o.text), { "không có xây dựng" }) then
+                    local st = ModQBang.State
+                    st.out = st.out or {}
+                    st.outLyDo = st.outLyDo or {}
+                    st.out[chu.id] = true
+                    st.outLyDo[chu.id] = "XAY_DUNG_BANG_KHONG_CO_CONG_TRINH"
+                    Log("Q bang: Xây Dựng - bang không có công trình đang xây, bỏ chữ này.")
+                    U().NpcClose()
+                    return "STOP"
+                end
+            end
+        end
+    end)
     table.insert(list, k1)
     if not m then
         -- không thấy Q trong sổ (có thể đọc sổ sai): vẫn thử Tiếp / Hoàn thành trước khi Nhận, vô hại nếu là trang nhận
@@ -1122,20 +1184,40 @@ end
 
 -- Hủy Q: ưu tiên gói CGMissionAbandon qua Core.dll (không cần hộp xác nhận), dự phòng UI Mission_Abnegate_Popup.
 local function Abandon(list, pred, why)
+    local st = ModQBang.State
+    local now = tonumber(st.stepAt) or 0
+    st.huyIdAt = st.huyIdAt or {}
+    st.huyAt = st.huyAt or {}
+    st.huyTry = st.huyTry or {}
+    st.tries = st.tries or {}
     local n = 0
     local usedUi = false
     for _, m in ipairs(list) do
         if m.fail or pred(m) then
-            local okCore = false
-            if m.id and m.id > 0 and U().MissionAbandon then
-                okCore = U().MissionAbandon(m.id)
+            local hKey = (m.id and m.id > 0) and m.id or ("idx_" .. tostring(m.idx))
+            local lastHuy = st.huyIdAt[hKey]
+            if not (lastHuy and now >= lastHuy and (now - lastHuy) < 5000) then
+                st.huyIdAt[hKey] = now
+                local okCore = false
+                if m.id and m.id > 0 and U().MissionAbandon then
+                    okCore = U().MissionAbandon(m.id)
+                end
+                if not okCore then
+                    pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
+                    usedUi = true
+                end
+                for _, c in ipairs(ModQBang.CHU) do
+                    if MissionOf(c, { m }) ~= nil then
+                        st.huyAt[c.id] = now
+                        st.huyTry[c.id] = now
+                        st.tries[c.id] = 0
+                        if st.huyLogAt then st.huyLogAt[c.id] = nil end
+                        break
+                    end
+                end
+                n = n + 1
+                Log("Q bang: hủy Q (" .. why .. (okCore and ", Core" or ", UI") .. "): ", m.name)
             end
-            if not okCore then
-                pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
-                usedUi = true
-            end
-            n = n + 1
-            Log("Q bang: hủy Q (" .. why .. (okCore and ", Core" or ", UI") .. "): ", m.name)
         end
     end
     if usedUi then Call("MessageBox_Self_OK_Clicked") end
@@ -1499,7 +1581,8 @@ local function QuocPhong(chu, m, list, nowMs)
     if not m then
         KL3DUI.SetAutoTrain(false)
         if not InCity(U().GetScene()) then return "VE_" .. GoCity(nowMs) end
-        if CountMiss(chu) then return "HET_LUOT_CHU" end
+        local stCho = CheckChoHuyOrMiss(chu, nowMs)
+        if stCho then return stCho end
         Queue({ TalkGiver(chu), function() ClickAllKind(1) end, function() ClickAllKind(3) end, Close() }, nowMs)
         st.qp = nil
         return "NHAN"
@@ -2167,7 +2250,19 @@ function ModQBang.Scan()
     end
     local ord = {}
     local outSt = ModQBang.State.out or {}
-    for _, c in ipairs(OrderedChu()) do table.insert(ord, c.id .. (outSt[c.id] and "(het)" or "")) end
+    local huyAtSt = ModQBang.State.huyAt or {}
+    local nowScan = tonumber(ModQBang.State.stepAt) or 0
+    local maxHuyMs = tonumber(C.ChoSauHuyMs) or 300000
+    for _, c in ipairs(OrderedChu()) do
+        local suf = ""
+        if outSt[c.id] then
+            suf = "(het)"
+        elseif huyAtSt[c.id] and nowScan >= huyAtSt[c.id] and (nowScan - huyAtSt[c.id]) < maxHuyMs then
+            local remSec = math.floor((maxHuyMs - (nowScan - huyAtSt[c.id]) + 999) / 1000)
+            suf = "(cho_huy " .. tostring(remSec) .. "s)"
+        end
+        table.insert(ord, c.id .. suf)
+    end
     return "scene=" .. tostring(U().GetScene()) .. " city=" .. tostring(InCity(U().GetScene())) .. " missions=" .. table.getn(list)
         .. " thu_tu=" .. table.concat(ord, ">") .. " " .. table.concat(out, " ; ")
 end
@@ -2181,6 +2276,8 @@ function ModQBang.ResetTam()
     local old = ModQBang.State or {}
     ModQBang.State = {
         out = old.out,
+        outLyDo = old.outLyDo,
+        huyAt = old.huyAt,
         cityScene = old.cityScene,
         citySpawn = old.citySpawn,
     }
@@ -2301,11 +2398,44 @@ StepInner = function(nowMs)
     if table.getn(chus) == 0 then return "QB_CHUA_CHON_CHU" end
     st.out = st.out or {}
     st.tries = st.tries or {}
-    local chu = nil
-    for _, c in ipairs(chus) do if not st.out[c.id] then chu = c break end end
-    if not chu then return Stop("HET_LUOT") end
-
     local list = ReadMissions()
+    local chu = nil
+    local chuSan = nil
+    local chuCho = nil
+    for _, c in ipairs(chus) do
+        if not st.out[c.id] then
+            if MissionOf(c, list) ~= nil then
+                chu = c
+                break
+            elseif not DangChoHuy(c, nowMs) then
+                if not chuSan then chuSan = c end
+            else
+                if not chuCho then chuCho = c end
+            end
+        end
+    end
+    if not chu then chu = chuSan or chuCho end
+    if not chu then
+        local sameReason = nil
+        local allSame = true
+        local lyDo = st.outLyDo or {}
+        for _, c in ipairs(chus) do
+            local r = lyDo[c.id]
+            if not r or r == "" then
+                allSame = false
+                break
+            end
+            if not sameReason then
+                sameReason = r
+            elseif sameReason ~= r then
+                allSame = false
+                break
+            end
+        end
+        if allSame and sameReason then return Stop(sameReason) end
+        return Stop("HET_LUOT")
+    end
+
     -- Q bang thất bại: luôn hủy rồi làm Q bang tiếp (Sandy yêu cầu 11/12: "Q hỏng thì hủy và về làm Q bang tiếp"; chỉ hủy Q thuộc Q bang).
     if not st.failAt or nowMs < st.failAt or nowMs - st.failAt > 5000 then
         for _, m in ipairs(list) do
@@ -2336,12 +2466,25 @@ StepInner = function(nowMs)
     local m = MissionOf(chu, list)
     if m then
         st.tries[chu.id] = 0
+        if st.huyAt and st.huyAt[chu.id] then
+            local hKey = (m.id and m.id > 0) and m.id or ("idx_" .. tostring(m.idx))
+            local lastHuy = st.huyIdAt and st.huyIdAt[hKey]
+            local stillOld = lastHuy and nowMs >= lastHuy and (nowMs - lastHuy) < 5000
+            if not stillOld then
+                local waitedSec = math.floor((nowMs - st.huyAt[chu.id]) / 1000)
+                if waitedSec < 0 then waitedSec = 0 end
+                st.huyAt[chu.id] = nil
+                if st.huyTry then st.huyTry[chu.id] = nil end
+                if st.huyLogAt then st.huyLogAt[chu.id] = nil end
+                Log("Q bang: chữ " .. chu.chu .. " (" .. chu.ten .. ") nhận lại Q sau khi hủy (sau " .. tostring(waitedSec) .. " s).")
+            end
+        end
         if m.memo ~= st.lastMemo then
             st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0
             Log("Q bang: Q " .. chu.ten .. " (id " .. tostring(m.id) .. (m.done and ", XONG" or "") .. "): ", Clean(m.memo))
         end
         if nowMs - (st.memoAt or nowMs) > 900000 then
-            -- Không tự hủy: hủy Q bang thì 15 phút không nhận lại được
+            -- Không tự hủy: hủy Q bang thì game ẩn dòng nhận Q vài phút
             return Stop("QUA_15_PHUT_CUNG_1_Q(" .. chu.id .. " id " .. tostring(m.id) .. ")")
         end
     end
