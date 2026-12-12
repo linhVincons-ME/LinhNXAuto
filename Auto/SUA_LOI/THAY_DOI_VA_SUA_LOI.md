@@ -2135,3 +2135,19 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 - **Ghi chú kiến trúc (không dùng Core.dll) & việc còn mở:**
   - Mọi thao tác đều gọi hàm có sẵn của chính game (`KL3D_ActionState`, `KL3DUI.ToggleMount`, `KL3DUI.SetAutoTrain` = `AutoHit`, `PickAll`) qua `pcall`, không thêm hàm vào `KL3DAuto.Core.dll` vì chưa dò được hàm "dừng hành động" của `CAI_MySelf`.
   - **Còn mở:** nếu bước ngắt bằng `ToggleMount` / `AutoHit` vẫn không ngắt được trạng thái `act == 8` trong game, bước tiếp theo sẽ là dò hàm dừng hành động của `CAI_MySelf` trong `KL3DAuto.Core.dll`.
+
+### 45e. [QB-06] Q bang: chờ rồi nhận lại sau khi hủy Q (game ẩn dòng nhận Q), chống hủy lặp, lý do dừng Xây Dựng (SUA_LOI/2026-12-12_SPEC_QB06_CHO_SAU_KHI_HUY_Q.md, 12/12/2026)
+- **Nguyên nhân (log ZzHàNhizZ 12/12: Khuếch Trương 11:14, 11:38; Thương Nghiệp 13:29; Xây Dựng 08:12):**
+  1. Sau khi hủy Q bang (nguyên liệu, Binh 600032, Q hỏng), máy chủ game tạm ẩn dòng nhận Q ở NPC vài phút (< ~3 phút). Auto nói lại NPC ngay sau 1–4 s, `ClickName` bấm nhầm dòng khác, `CountMiss` ×3 (~20 s) rồi đánh dấu `st.out[chu] = true` và dừng `QB_DUNG_HET_LUOT` dù còn lượt.
+  2. Khi sổ Q chưa kịp cập nhật ở bước kế tiếp, `Abandon` gửi lệnh hủy 2 lần liên tiếp cho cùng 1 Q.
+  3. Chữ Xây Dựng gặp câu `"Trong bang hình như không có xây dựng cái gì"` từ Trịnh Vô Danh (bang không có công trình đang xây) nhưng bị tính như hết lượt (`HET_LUOT`).
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - **Cấu hình:** thêm `C.ChoSauHuyMs = 300000` (5 phút) và `C.ChoSauHuyThuLaiMs = 30000` (30 s).
+  - **Q1 & Q2 (`Abandon`):** lưu `st.huyIdAt[m.id]` (hoặc `"idx_" .. m.idx` khi `id <= 0`) để bỏ qua hủy lặp cùng 1 Q trong 5 s; với mỗi Q bị hủy (áp dụng chung cho cả 3 chỗ gọi: nguyên liệu, Binh 600032, Q hỏng), tìm chữ `c` khớp `MissionOf(c, { m })`, ghi `st.huyAt[c.id] = now`, `st.huyTry[c.id] = now`, reset `st.tries[c.id] = 0` và xoá cờ log chờ cũ.
+  - **Q3 (`DangChoHuy`, `CheckChoHuyOrMiss`, `Cycle`, `QuocPhong`, `StepInner`):**
+    - Trong thời gian `DangChoHuy(chu, nowMs)`, trước `CountMiss` ở cả `Cycle` và nhánh `not m` của `QuocPhong`: log 1 lần `"Q bang: chữ ... vừa hủy Q - game ẩn dòng nhận Q, chờ tối đa N s rồi nhận lại (không tính hụt)."`; chưa tới lượt thử lại (`< C.ChoSauHuyThuLaiMs`) thì trả `"CHO_SAU_HUY_<N>s"` (đứng yên trong thành, không queue); tới lượt thử lại thì cập nhật `st.huyTry[chu.id] = nowMs` và chạy hàng đợi nhận Q mà KHÔNG gọi `CountMiss`.
+    - Hết `C.ChoSauHuyMs` (hoặc `nowMs < huyAt`) thì xoá `st.huyAt[chu.id]` để `CountMiss` chạy bình thường trở lại.
+    - Khi đọc lại được Q của chữ đó trong sổ (và không phải Q cũ vừa gửi hủy `< 5 s` chưa kịp biến mất): xoá `st.huyAt`/`st.huyTry`/`st.huyLogAt` và log `"nhận lại Q sau khi hủy (sau N s)"`.
+  - **Q4 (chọn chữ, `ResetTam`, `Scan`):** vòng chọn chữ ưu tiên chữ đang có Q trong sổ, tiếp theo là chữ đầu tiên chưa `out` và không đang chờ hủy, cuối cùng mới lấy chữ chưa `out` đang chờ hủy; `ModQBang.ResetTam()` giữ thêm `huyAt` (và `outLyDo`); `ModQBang.Scan()` thêm hậu tố `(cho_huy Ns)` ở `thu_tu=`. Sửa chú thích chốt 15 phút (`StepInner`).
+  - **Q5 (Xây Dựng):** trong `Cycle` sau bước bấm dòng Q, nếu `chu.id == "XayDung"` và hội thoại có cụm `"không có xây dựng"` (so qua `U().GL`) thì đặt `st.out[chu.id] = true`, `st.outLyDo[chu.id] = "XAY_DUNG_BANG_KHONG_CO_CONG_TRINH"`, log rõ và đóng hội thoại (`"STOP"`). Khi mọi chữ đã tick đều `out`, nếu toàn bộ có cùng 1 `outLyDo` thì `Stop(lý do đó)` thay vì `HET_LUOT`.
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` toán tử, `gmatch`/`match`, `...`, `s:method()`, `L[`, dấu `\` trong chuỗi, `goto`), cân `if/for/function/end`. Không chạy lệnh terminal theo yêu cầu.
