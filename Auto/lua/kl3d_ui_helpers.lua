@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45h / QB-10 he so pho ban Khoang truong (13/12)"
+KL3DUI.Version = "45i / QB-11 loc ten quai, bo NPC bam nham (13/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.

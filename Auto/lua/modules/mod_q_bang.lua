@@ -1076,18 +1076,22 @@ end
 local function BuildMobSkipSet()
     local skip = (U().MyPetNames and U().MyPetNames()) or {}
     for _, s in ipairs(ModQBang.PB_SKIP_NAMES or {}) do skip[U().ToGame(s)] = true end
+    for k in pairs(ModQBang.State.badMob or {}) do skip[k] = true end
     return skip
 end
 
--- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES và NPC "đệ tử".
-local function FindNearestMob(x, y, r)
+-- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES, badMob và NPC "đệ tử".
+-- Nếu có want (tên quái từ #R..#W trong Q), chỉ chọn con có tên chứa want.
+local function FindNearestMob(x, y, r, want)
     local skip = BuildMobSkipSet()
     local detuKey = U().GL(U().ToGame("đệ tử"))
+    local wantKey = (want and want ~= "") and U().GL(want) or nil
     local best, bd = nil, (tonumber(r) or 15) + 0.001
     for _, n in ipairs(ListNpcs()) do
         local lowN = U().GL(n.name)
         local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
-        if not skip[n.name] and not isDetu then
+        local okName = (wantKey == nil) or (string.find(lowN, wantKey, 1, true) ~= nil)
+        if okName and not skip[n.name] and not isDetu then
             local d = U().Dist(x, y, n.x, n.y)
             if d < bd then bd = d best = n end
         end
@@ -1124,15 +1128,24 @@ local function Fight(aim, nowMs)
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "DANH_XUONG_NGUA" end
     end
     if out == "TRAIN" then
+        if st.lastMob and U().NpcDialogOpen() then
+            st.badMob = st.badMob or {}
+            if not st.badMob[st.lastMob] then
+                st.badMob[st.lastMob] = true
+                Log("Q bang: bỏ NPC (không phải quái): ", tostring(st.lastMob))
+            end
+            st.lastMob = nil
+        end
         -- Đã tới bãi: tìm quái thật gần nhất trong bán kính đánh (bỏ pet của mình + PB_SKIP_NAMES),
         -- bấm Player:TalkToNpc để đánh đúng mục tiêu; dự phòng NpcFind nếu Core không có ListNpcs.
         if not st.fightAt or nowMs - st.fightAt >= 2000 then
             st.fightAt = nowMs
             local px, py = U().GetPos()
-            local npc = FindNearestMob(px, py, bk) or FindNearestMob(aim.x, aim.y, bk)
+            local npc = FindNearestMob(px, py, bk, aim.name) or FindNearestMob(aim.x, aim.y, bk, aim.name)
             -- KHÔNG fallback NpcFind("", ...) vì NpcFind không lọc pet (log 10/12 Tháp Lâm: nhắm đánh nhầm pet Xí Nga Biến Dị!)
             if npc and Player and Player.TalkToNpc then
                 pcall(function() Player:TalkToNpc(npc.sid) end)
+                st.lastMob = npc.name
                 out = out .. "_" .. tostring(npc.name or "")
             end
             if U().PickAll then pcall(U().PickAll) end
@@ -2521,7 +2534,7 @@ StepInner = function(nowMs)
             end
         end
         if m.memo ~= st.lastMemo then
-            st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0
+            st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0 st.badMob = nil st.lastMob = nil
             Log("Q bang: Q " .. chu.ten .. " (id " .. tostring(m.id) .. (m.done and ", XONG" or "") .. "): ", Clean(m.memo))
         end
         if nowMs - (st.memoAt or nowMs) > 900000 then
@@ -2549,6 +2562,10 @@ StepInner = function(nowMs)
     local memo = Clean(m.memo)
     local low = U().GL(memo)
     local aim = ParseAim(m.memo)
+    if aim then
+        local nm = Between(m.memo, "#R", "#W")
+        if nm and nm ~= "" and string.len(nm) <= 40 then aim.name = nm end
+    end
     st.curLow = low
     return "QB_" .. chu.id .. "_" .. tostring(H[chu.id](chu, m, memo, low, aim, list, nowMs))
 end

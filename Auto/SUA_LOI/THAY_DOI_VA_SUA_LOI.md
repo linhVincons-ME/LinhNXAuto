@@ -2163,6 +2163,21 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - **4.3 (`lua/gauto_adapter.lua` — `MoveTo`):** thêm lưới an toàn khi scene đã khoá hệ số và kẹt `>= 3` lần liên tiếp cùng một đích với tỉ lệ `k = (p.X/nx + p.Y/ny)/2` ổn định (`|p.X/nx - k| <= 0.05`, `|p.Y/ny - k| <= 0.05`, `k < 0.9` hoặc `k > 1.1`, 3 lần liền chênh nhau `<= 0.05`): mở khoá và học lại **1 lần/scene** (`GAutoAdapter._qb10Relearned[scene] = true`), `ClearSceneScaleLearned` → `SetSceneScale(scene, fNew)` → `LockSceneScale(scene)` → `ResetStuck()`, log `"QB-10 mo khoa hoc lai he so map <X>: <cu> -> <moi> (ti le <k>)"`, trả `true, "HOC_TOA_DO"`. Lần thứ 2 cùng scene giữ hành vi cũ (`"Khong hoc he so ... da khoa"`). Reset trạng thái theo dõi trong `ResetStuck`/`TrackStuck` và xoá cờ `_qb10Relearned` khi đổi scene (`OnSceneChanged` / `TrackStuck`).
 - **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, toán tử `%`, `gmatch`/`match`, `select`, `...`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không sửa C#/C++, không chạy lệnh terminal theo yêu cầu.
 
+### 45i. [QB-11] Q bang đánh quái bấm nhầm NPC thân thiện (Lương A Bà, Thạch Lâm): lọc theo tên quái `#R..#W` trong Q + tự loại NPC bấm nhầm (`SUA_LOI/2026-12-13_SPEC_QB11_BAM_NHAM_NPC_KHI_DANH_QUAI.md`, 13/12/2026)
+- **Nguyên nhân (log ZzHàNhizZ 13/12, Q Công Trình 600006, Thạch Lâm 49,55):**
+  1. `KL3D_ListNpcs` trả mọi `CObject_PlayerNPC` (cả NPC lẫn quái, chưa có cờ thù địch), nên `FindNearestMob` chọn con gần nhất bất kỳ và bấm `Player:TalkToNpc` liên tục vào NPC thân thiện **Lương A Bà** (~60% lượt).
+  2. Tên quái đích có sẵn trong nội dung Q (`#RHiệt Nham Thạch Nhân#W`) nhưng `ParseAim` / `Fight` không dùng.
+  3. Chưa có cơ chế tự loại đối tượng bấm nhầm mở hội thoại; đóng hội thoại xong 2 s sau lại bấm tiếp cùng NPC.
+- **Sửa:**
+  - `lua/modules/mod_q_bang.lua`:
+    - **3a (`StepInner`):** ngay sau `local aim = ParseAim(m.memo)`, tách `nm = Between(m.memo, "#R", "#W")`; nếu không rỗng và `string.len(nm) <= 40` thì gán `aim.name = nm` (dài hơn hoặc rỗng giữ `nil` như cũ).
+    - **3b (`FindNearestMob`):** thêm tham số tùy chọn `want`, so khớp chứa không phân biệt hoa thường (`string.find(lowN, wantKey, 1, true) ~= nil`). Có `want` mà không có quái khớp thì trả `nil` để đứng chờ quái hồi, không bấm NPC khác; không có `want` (phó bản) giữ hành vi cũ.
+    - **3c (`Fight`):** truyền `aim.name` vào cả hai lệnh `FindNearestMob(px, py, bk, aim.name)` và `FindNearestMob(aim.x, aim.y, bk, aim.name)`.
+    - **3d (`Fight`, `BuildMobSkipSet`, `StepInner`):** đầu khối `if out == "TRAIN"` (trước khi chọn mục tiêu mới và trước `NpcClose`), nếu `st.lastMob` và `U().NpcDialogOpen()` thì thêm `st.lastMob` vào `st.badMob`, ghi log 1 lần `"Q bang: bỏ NPC (không phải quái): <tên>"` và xoá `st.lastMob`; sau `Player:TalkToNpc(npc.sid)` gán `st.lastMob = npc.name`. `BuildMobSkipSet` bỏ qua các tên trong `ModQBang.State.badMob`. Xoá `st.badMob = nil st.lastMob = nil` khi đổi Q (`m.memo ~= st.lastMemo`); `Reset()` / `ResetTam()` tự xoá do không giữ 2 trường này.
+  - `lua/kl3d_ui_helpers.lua`: nâng `KL3DUI.Version = "45i / QB-11 loc ten quai, bo NPC bam nham (13/12)"`.
+- **Ghi chú kiến trúc (quy tắc 1 `CLAUDE.md`):** chưa làm mục 3e (Core chưa có offset đọc cờ phe/thù địch của `CObject_PlayerNPC`); việc chọn mục tiêu vẫn dùng `KL3D_ListNpcs` của Core và `Player:TalkToNpc` của game, Lua chỉ thêm lọc theo tên quái trong Q và tự loại NPC bấm nhầm.
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, toán tử `%`, `gmatch`/`match`, `select`, `...`, `s:method()`, `L[`, dấu `\` trong chuỗi). Không sửa C#/C++, không làm mục 3e, không chạy lệnh terminal theo yêu cầu.
+
 ### 45j. [TN-23] Thương nhân: đồ mua thêm (tiền lẻ) ngưỡng theo shop + bán kèm hàng chính + trả phiếu có xác nhận (`SUA_LOI/2026-12-13_SPEC_TN23_DO_MUA_THEM_BAN_KEM.md`, 13/12/2026)
 - **Nguyên nhân:**
   1. Bảng giá mua gộp chung LV1/LV2 và tầng vét tiền lẻ trộn lẫn với hàng chính; khi nâng cấp shop hoặc mua thêm món lẻ (vd Sơ Thái 5100 ở thành bạn LV2), món mua thêm không được đánh dấu riêng nên gây đứng chờ max giá x3 dù hàng chính đã bán xong.
