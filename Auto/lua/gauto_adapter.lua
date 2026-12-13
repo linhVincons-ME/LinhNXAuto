@@ -582,6 +582,9 @@ function GAutoAdapter.ResetStuck()
     mv.noRideDest = nil
     mv.earlyNpcTry = nil
     mv.earlyNpcAt = nil
+    mv.qb10Dest = nil
+    mv.qb10K = nil
+    mv.qb10KCount = 0
 end
 
 local function TrackStuck(p, destKey, nowMs)
@@ -600,6 +603,9 @@ local function TrackStuck(p, destKey, nowMs)
         mv.noRideDest = nil
         mv.earlyNpcTry = nil
         mv.earlyNpcAt = nil
+        mv.qb10Dest = nil
+        mv.qb10K = nil
+        mv.qb10KCount = 0
     end
     if mv.ketPos and (mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.ketPos.x, mv.ketPos.y, p.X, p.Y) >= 3.0) then
         mv.ketPos = nil
@@ -607,6 +613,10 @@ local function TrackStuck(p, destKey, nowMs)
         mv.ketCungLogAt = nil
     end
     if mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.x, mv.y, p.X, p.Y) > 0.8 then
+        if mv.scene ~= p.SceneID and GAutoAdapter._qb10Relearned then
+            if mv.scene ~= nil then GAutoAdapter._qb10Relearned[mv.scene] = nil end
+            GAutoAdapter._qb10Relearned[p.SceneID] = nil
+        end
         mv.x, mv.y, mv.scene = p.X, p.Y, p.SceneID
         mv.since = nowMs
         return false
@@ -931,6 +941,46 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
             -- liệu tìm đường liên map của game, nên gọi AutoRunToTarget(x, y, scene) thì game bỏ qua. Nay xoay vòng
             -- 6 cách: (1) AutoRunToTarget 2 tham số (cùng map), (2) đoạn 15 ô 2 tham số, (3) đoạn 15 ô có scene,
             -- (4) chữ L qua (đích x, đang y), (5) chữ L qua (đang x, đích y), (6) lùi 10 ô rồi đi lại. Ghi kết quả gọi.
+            -- QB-10 (4.3): lưới an toàn khi scene đã khoá hệ số nhưng kẹt >= 3 lần liên tiếp cùng đích với tỉ lệ ổn định
+            if nx > 5 and ny > 5 and KL3DUI and KL3DUI.SceneScale
+               and KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(p.SceneID)
+               and not (KL3DUI.UsingCorePos and KL3DUI.UsingCorePos(p.SceneID)) then
+                GAutoAdapter._qb10Relearned = GAutoAdapter._qb10Relearned or {}
+                if not GAutoAdapter._qb10Relearned[p.SceneID] then
+                    local rx, ry = p.X / nx, p.Y / ny
+                    local kRatio = (rx + ry) / 2
+                    if math.abs(rx - kRatio) <= 0.05 and math.abs(ry - kRatio) <= 0.05 and (kRatio < 0.9 or kRatio > 1.1) then
+                        if mv.qb10Dest == destKey and mv.qb10K and math.abs(kRatio - mv.qb10K) <= 0.05 then
+                            mv.qb10K = kRatio
+                            mv.qb10KCount = (mv.qb10KCount or 0) + 1
+                        else
+                            mv.qb10Dest = destKey
+                            mv.qb10K = kRatio
+                            mv.qb10KCount = 1
+                        end
+                        if mv.qb10KCount >= 3 then
+                            local fOld = KL3DUI.SceneScale(p.SceneID)
+                            local fNew = fOld * kRatio
+                            if fNew >= 0.95 then
+                                if fNew <= 1.05 then fNew = 1 end
+                                GAutoAdapter._qb10Relearned[p.SceneID] = true
+                                if GAutoAdapter._scaleLockLogged then GAutoAdapter._scaleLockLogged[p.SceneID] = nil end
+                                if KL3DUI.ClearSceneScaleLearned then KL3DUI.ClearSceneScaleLearned(p.SceneID) end
+                                if KL3DUI.SetSceneScale then KL3DUI.SetSceneScale(p.SceneID, fNew) else KL3DUI.SCENE_SCALE[p.SceneID] = fNew end
+                                if KL3DUI.LockSceneScale then KL3DUI.LockSceneScale(p.SceneID) end
+                                GAutoAdapter.ResetStuck()
+                                GAutoAdapter.Log(string.format("QB-10 mo khoa hoc lai he so map %d: %.2f -> %.2f (ti le %.2f)",
+                                    p.SceneID, fOld, fNew, kRatio))
+                                return true, "HOC_TOA_DO"
+                            end
+                        end
+                    else
+                        mv.qb10Dest = nil
+                        mv.qb10K = nil
+                        mv.qb10KCount = 0
+                    end
+                end
+            end
             -- Tự học hệ số toạ độ của map (06/12 23:03: thành bang đứng đúng NPC mà vị trí đọc = đích x 1.66): kẹt lần 2+
             -- mà vị trí/đích cùng một tỉ lệ (lệch < 3%) trong khoảng 1.15-3 hoặc 0.33-0.87 => nhân vào hệ số scene.
             if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale
@@ -1416,6 +1466,7 @@ end
 -- Gọi khi đổi map trong MoveTo: ghi nhận dịch trạm / phù vừa dùng có đưa đúng chỗ không
 function GAutoAdapter.OnSceneChanged(scene)
     GAutoAdapter._gr.cur = nil   -- sang map mới: quay lại lộ trình của Auto
+    GAutoAdapter._qb10Relearned = {}
     local D = GAutoAdapter._dt
     if D.pending then
         if D.pending.to == scene then

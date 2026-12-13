@@ -1800,21 +1800,62 @@ local function InstanceFight(chu, nowMs, m)
             end
             Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
         end
+        if GAutoAdapter and GAutoAdapter._qb10Relearned then
+            GAutoAdapter._qb10Relearned[scene] = nil
+        end
         local scalePicked = (U().SceneScale(scene) ~= 1)
         if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
             local rx, ry = 0, 0
             pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
-            if rx > w or ry > h then
-                for _, f in ipairs({ 1.66, 5, 8 }) do
-                    if rx / f <= w and ry / f <= h then
-                        U().SetSceneScale(scene, f)
-                        scalePicked = true
-                        Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
-                        break
+            -- QB-10 (4.1): đoán hệ số phó bản theo tỉ lệ toạ độ Core KL3D_SelfPos trước luật cũ
+            local coreMatched = false
+            local fx, fy = nil, nil
+            local cx, cy = nil, nil
+            if type(KL3D_SelfPos) == "function" then
+                local okC, rawC = pcall(KL3D_SelfPos)
+                if okC and type(rawC) == "string" and rawC ~= "" then
+                    local _, _, sx, sy = string.find(rawC, "^([%-%d%.]+)|([%-%d%.]+)$")
+                    cx, cy = tonumber(sx), tonumber(sy)
+                end
+            end
+            if cx and cy and cx > 0 and cy > 0 and rx > 0 and ry > 0 then
+                fx = rx / cx
+                fy = ry / cy
+                local bestF, bestErr = nil, 1e9
+                for _, cand in ipairs({ 1, 1.66, 5, 8 }) do
+                    local err = math.abs(fx - cand) + math.abs(fy - cand)
+                    if err < bestErr then
+                        bestErr = err
+                        bestF = cand
                     end
                 end
-            elseif rx > 0 or ry > 0 then
-                scalePicked = true
+                if bestF and math.abs(fx - bestF) <= 0.1 * bestF and math.abs(fy - bestF) <= 0.1 * bestF then
+                    if bestF ~= 1 then
+                        U().SetSceneScale(scene, bestF)
+                    end
+                    scalePicked = true
+                    coreMatched = true
+                    Log(string.format("QB-10 he so tu Core: rx/cx=%.2f ry/cy=%.2f -> %s", fx, fy, tostring(bestF)))
+                end
+            end
+            if not coreMatched then
+                if fx and fy then
+                    Log(string.format("QB-10 doan he so khong co Core, co the sai (fx=%.2f, fy=%.2f)", fx, fy))
+                else
+                    Log("QB-10 doan he so khong co Core, co the sai")
+                end
+                if rx > w or ry > h then
+                    for _, f in ipairs({ 1.66, 5, 8 }) do
+                        if rx / f <= w and ry / f <= h then
+                            U().SetSceneScale(scene, f)
+                            scalePicked = true
+                            Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
+                            break
+                        end
+                    end
+                elseif rx > 0 or ry > 0 then
+                    scalePicked = true
+                end
             end
         end
         if scalePicked and U().LockSceneScale then
