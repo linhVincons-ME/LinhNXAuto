@@ -4018,7 +4018,11 @@ namespace KL3DAuto.Gui
             else if (cfg.AnyModuleOn)
             {
                 // 04/12: mỗi 3 nhịp (~0,5 s) thay vì 5 (~0,9 s) để module phản ứng nhanh khi tới điểm / thu xong bọc.
-                if (_tickCount % 3 == 0 && acc.LuaBootstrapped)
+                // QB-12 (3.3): khi đang đánh quái trong phó bản Q bang (QB_..._PB_DANH), gọi mỗi nhịp (~180 ms) để đổi mục tiêu nhanh.
+                bool qbPbFast = !string.IsNullOrEmpty(acc.ModuleStatus)
+                    && acc.ModuleStatus.StartsWith("QB_")
+                    && acc.ModuleStatus.Contains("_PB_DANH");
+                if (acc.LuaBootstrapped && (_tickCount % 3 == 0 || qbPbFast))
                 {
                     string st = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.Step then local ok, err = pcall(KL3DAuto.Step, {0}); if not ok then __KL3D_OUT = 'LUA_ERR:' .. tostring(err) end end", now));
                     if (st != null && st.StartsWith("LUA_ERR:")) AppendLog("[" + acc.CharName + "] Lỗi Lua Step: " + st.Substring(8));

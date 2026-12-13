@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45i / QB-11 loc ten quai, bo NPC bam nham (13/12)"
+KL3DUI.Version = "45l / QB-12 doi muc tieu nhanh pho ban (13/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -1949,6 +1949,10 @@ KL3DUI._pendingLootFilter = nil
 function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
     mode = tonumber(mode) or 0
     nowMs = tonumber(nowMs)
+    if KL3DUI._qbNoLootUntil and nowMs and nowMs < KL3DUI._qbNoLootUntil then
+        __KL3D_OUT = ""
+        return
+    end
     local pp = _G["PlayerPackage"]
     local canPick = (pp and pp.PickAllItem) or type(_G["PickAllItem"]) == "function"
     if KL3DUI.IsDead() or not canPick then __KL3D_OUT = "" return end
@@ -1974,6 +1978,8 @@ end
 KL3DUI._boxTried = {}
 --- Bọc gần nhất chưa thử quá 2 lần (thử lại sau 20 s). Trả "" nếu không có việc, "NHAT_DI" / "NHAT_MO_<kết quả>".
 function KL3DUI.LootBoxStep(range, nowMs)
+    local nMs = tonumber(nowMs)
+    if KL3DUI._qbNoLootUntil and nMs and nMs < KL3DUI._qbNoLootUntil then return "" end
     if type(KL3D_ListTrippers) ~= "function" or type(KL3D_TripperActive) ~= "function" then return "" end
     local ok, raw = pcall(KL3D_ListTrippers)
     if not ok or not raw or raw == "" then return "" end
@@ -2151,8 +2157,9 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
         return
     end
     KL3DUI._lenbaiSt = nil
-    -- Đang chạy tới / mở bọc (AutoLoot): tạm dừng đánh tối đa 4 s
-    if KL3DUI._lootBusyUntil and nowMs < KL3DUI._lootBusyUntil then
+    -- Đang chạy tới / mở bọc (AutoLoot): tạm dừng đánh tối đa 4 s (bỏ qua khi đang trong phó bản Q bang)
+    local qbNoLoot = KL3DUI._qbNoLootUntil and nowMs > 0 and nowMs < KL3DUI._qbNoLootUntil
+    if not qbNoLoot and KL3DUI._lootBusyUntil and nowMs < KL3DUI._lootBusyUntil then
         __KL3D_OUT = "NHAT"
         return
     end
