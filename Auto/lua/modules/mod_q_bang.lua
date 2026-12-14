@@ -1298,18 +1298,22 @@ end
 local function BuildMobSkipSet()
     local skip = (U().MyPetNames and U().MyPetNames()) or {}
     for _, s in ipairs(ModQBang.PB_SKIP_NAMES or {}) do skip[U().ToGame(s)] = true end
+    for k in pairs(ModQBang.State.badMob or {}) do skip[k] = true end
     return skip
 end
 
--- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES và NPC "đệ tử".
-local function FindNearestMob(x, y, r)
+-- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES, badMob và NPC "đệ tử".
+-- Nếu có want (tên quái từ #R..#W trong Q), chỉ chọn con có tên chứa want.
+local function FindNearestMob(x, y, r, want)
     local skip = BuildMobSkipSet()
     local detuKey = U().GL(U().ToGame("đệ tử"))
+    local wantKey = (want and want ~= "") and U().GL(want) or nil
     local best, bd = nil, (tonumber(r) or 15) + 0.001
     for _, n in ipairs(ListNpcs()) do
         local lowN = U().GL(n.name)
         local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
-        if not skip[n.name] and not isDetu then
+        local okName = (wantKey == nil) or (string.find(lowN, wantKey, 1, true) ~= nil)
+        if okName and not skip[n.name] and not isDetu then
             local d = U().Dist(x, y, n.x, n.y)
             if d < bd then bd = d best = n end
         end
@@ -1346,15 +1350,24 @@ local function Fight(aim, nowMs)
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "DANH_XUONG_NGUA" end
     end
     if out == "TRAIN" then
+        if st.lastMob and U().NpcDialogOpen() then
+            st.badMob = st.badMob or {}
+            if not st.badMob[st.lastMob] then
+                st.badMob[st.lastMob] = true
+                Log("Q bang: bỏ NPC (không phải quái): ", tostring(st.lastMob))
+            end
+            st.lastMob = nil
+        end
         -- Đã tới bãi: tìm quái thật gần nhất trong bán kính đánh (bỏ pet của mình + PB_SKIP_NAMES),
         -- bấm Player:TalkToNpc để đánh đúng mục tiêu; dự phòng NpcFind nếu Core không có ListNpcs.
         if not st.fightAt or nowMs - st.fightAt >= 2000 then
             st.fightAt = nowMs
             local px, py = U().GetPos()
-            local npc = FindNearestMob(px, py, bk) or FindNearestMob(aim.x, aim.y, bk)
+            local npc = FindNearestMob(px, py, bk, aim.name) or FindNearestMob(aim.x, aim.y, bk, aim.name)
             -- KHÔNG fallback NpcFind("", ...) vì NpcFind không lọc pet (log 10/12 Tháp Lâm: nhắm đánh nhầm pet Xí Nga Biến Dị!)
             if npc and Player and Player.TalkToNpc then
                 pcall(function() Player:TalkToNpc(npc.sid) end)
+                st.lastMob = npc.name
                 out = out .. "_" .. tostring(npc.name or "")
             end
             if U().PickAll then pcall(U().PickAll) end
@@ -2022,21 +2035,62 @@ local function InstanceFight(chu, nowMs, m)
             end
             Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
         end
+        if GAutoAdapter and GAutoAdapter._qb10Relearned then
+            GAutoAdapter._qb10Relearned[scene] = nil
+        end
         local scalePicked = (U().SceneScale(scene) ~= 1)
         if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
             local rx, ry = 0, 0
             pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
-            if rx > w or ry > h then
-                for _, f in ipairs({ 1.66, 5, 8 }) do
-                    if rx / f <= w and ry / f <= h then
-                        U().SetSceneScale(scene, f)
-                        scalePicked = true
-                        Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
-                        break
+            -- QB-10 (4.1): đoán hệ số phó bản theo tỉ lệ toạ độ Core KL3D_SelfPos trước luật cũ
+            local coreMatched = false
+            local fx, fy = nil, nil
+            local cx, cy = nil, nil
+            if type(KL3D_SelfPos) == "function" then
+                local okC, rawC = pcall(KL3D_SelfPos)
+                if okC and type(rawC) == "string" and rawC ~= "" then
+                    local _, _, sx, sy = string.find(rawC, "^([%-%d%.]+)|([%-%d%.]+)$")
+                    cx, cy = tonumber(sx), tonumber(sy)
+                end
+            end
+            if cx and cy and cx > 0 and cy > 0 and rx > 0 and ry > 0 then
+                fx = rx / cx
+                fy = ry / cy
+                local bestF, bestErr = nil, 1e9
+                for _, cand in ipairs({ 1, 1.66, 5, 8 }) do
+                    local err = math.abs(fx - cand) + math.abs(fy - cand)
+                    if err < bestErr then
+                        bestErr = err
+                        bestF = cand
                     end
                 end
-            elseif rx > 0 or ry > 0 then
-                scalePicked = true
+                if bestF and math.abs(fx - bestF) <= 0.1 * bestF and math.abs(fy - bestF) <= 0.1 * bestF then
+                    if bestF ~= 1 then
+                        U().SetSceneScale(scene, bestF)
+                    end
+                    scalePicked = true
+                    coreMatched = true
+                    Log(string.format("QB-10 he so tu Core: rx/cx=%.2f ry/cy=%.2f -> %s", fx, fy, tostring(bestF)))
+                end
+            end
+            if not coreMatched then
+                if fx and fy then
+                    Log(string.format("QB-10 doan he so khong co Core, co the sai (fx=%.2f, fy=%.2f)", fx, fy))
+                else
+                    Log("QB-10 doan he so khong co Core, co the sai")
+                end
+                if rx > w or ry > h then
+                    for _, f in ipairs({ 1.66, 5, 8 }) do
+                        if rx / f <= w and ry / f <= h then
+                            U().SetSceneScale(scene, f)
+                            scalePicked = true
+                            Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
+                            break
+                        end
+                    end
+                elseif rx > 0 or ry > 0 then
+                    scalePicked = true
+                end
             end
         end
         if scalePicked and U().LockSceneScale then
@@ -2703,7 +2757,7 @@ StepInner = function(nowMs)
             end
         end
         if m.memo ~= st.lastMemo then
-            st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0
+            st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0 st.badMob = nil st.lastMob = nil
             Log("Q bang: Q " .. chu.ten .. " (id " .. tostring(m.id) .. (m.done and ", XONG" or "") .. "): ", Clean(m.memo))
         end
         if nowMs - (st.memoAt or nowMs) > 900000 then
@@ -2731,6 +2785,10 @@ StepInner = function(nowMs)
     local memo = Clean(m.memo)
     local low = U().GL(memo)
     local aim = ParseAim(m.memo)
+    if aim then
+        local nm = Between(m.memo, "#R", "#W")
+        if nm and nm ~= "" and string.len(nm) <= 40 then aim.name = nm end
+    end
     st.curLow = low
     return "QB_" .. chu.id .. "_" .. tostring(H[chu.id](chu, m, memo, low, aim, list, nowMs))
 end

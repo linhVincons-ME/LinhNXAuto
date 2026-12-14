@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45g / CLEAN-01 don code thua (12/12)"
+KL3DUI.Version = "45i / QB-11 loc ten quai, bo NPC bam nham (13/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -406,7 +406,16 @@ KL3DUI.COORD_SCALE = 1.6
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
 KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5 }
 KL3DUI.SCENE_SCALE_LEARNED = KL3DUI.SCENE_SCALE_LEARNED or {}
-KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 } }
+KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 }, { k = "khoáng trường", f = 5 } }
+do
+    local hasKT = false
+    for _, e in ipairs(KL3DUI.SCALE_BY_NAME) do
+        if e.k == "khoáng trường" then hasKT = true break end
+    end
+    if not hasKT then
+        table.insert(KL3DUI.SCALE_BY_NAME, { k = "khoáng trường", f = 5 })
+    end
+end
 KL3DUI.SCENE_SCALE_NAME = KL3DUI.SCENE_SCALE_NAME or {}   -- scene -> tên map lúc đặt hệ số động
 function KL3DUI.SceneName()
     local nm = ""
@@ -2599,6 +2608,7 @@ function KL3DUI.ResetTamThoi(why)
             end
             GAutoAdapter._gameRoute = nil
             GAutoAdapter._scaleLockLogged = {}
+            GAutoAdapter._qb10Relearned = {}
         end
     end)
     pcall(function()
