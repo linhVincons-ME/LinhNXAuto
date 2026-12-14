@@ -216,20 +216,6 @@ local function BuffCount()
     return n
 end
 
-function GAutoAdapter.HasBuff(key)
-    local ui = KL3DUI
-    local want = (ui and ui.ToGame) and ui.GL(ui.ToGame(key)) or string.lower(key)
-    local r = BuffGuarded(function()
-        for i = 0, BuffCount() - 1 do
-            local t, ic = BuffText(i)
-            local low = (ui and ui.GL) and ui.GL(t .. " " .. ic) or string.lower(t .. " " .. ic)
-            if string.find(low, want, 1, true) then return true end
-        end
-        return false
-    end)
-    return r == true
-end
-
 --- Xuống ngựa bằng gỡ buff cưỡi (iAuto method_366: buff có icon "Ride"/"ThaiIcons" -> Player:DispelBuffByIndex).
 --- Dùng khi không bấm được nút kỹ năng thú cưỡi (log 06/12 22:28 "KHONG_THAY_NUT" ở nhân vật ZzHàNhizZ).
 function GAutoAdapter.DispelRide()
@@ -686,18 +672,6 @@ GAutoAdapter.POINT_OVERRIDES = GAutoAdapter.POINT_OVERRIDES or {}
 GAutoAdapter._tpCache = GAutoAdapter._tpCache or { scene = -1, at = -999999, list = {} }
 GAutoAdapter._learnedGates = GAutoAdapter._learnedGates or {}
 GAutoAdapter._ovLogged = GAutoAdapter._ovLogged or {}
-
-function GAutoAdapter.AddPointOverride(sceneId, x, y, toX, toY, r, note)
-    local sc = tonumber(sceneId)
-    if not sc then return end
-    GAutoAdapter.POINT_OVERRIDES[sc] = GAutoAdapter.POINT_OVERRIDES[sc] or {}
-    table.insert(GAutoAdapter.POINT_OVERRIDES[sc], {
-        x = tonumber(x) or 0, y = tonumber(y) or 0,
-        r = tonumber(r) or 4,
-        toX = tonumber(toX) or 0, toY = tonumber(toY) or 0,
-        note = tostring(note or ""),
-    })
-end
 
 function GAutoAdapter.ResolvePointOverride(sceneId, x, y)
     local list = GAutoAdapter.POINT_OVERRIDES[sceneId]
@@ -1778,18 +1752,6 @@ function GAutoAdapter.GoToMap(mapId, nowMs)
         return GAutoAdapter.MoveTo(last.tomapx, last.tomapy, mapId, nowMs)
     end
     return false, "NO_PATH"
-end
-
---- Mô tả đường đi giữa 2 bản đồ (nút "Hướng nào?")
-function GAutoAdapter.DescribePath(fromId, toId)
-    local path = GAutoAdapter.FindPathBetweenMaps(tonumber(fromId) or -1, tonumber(toId) or -1)
-    if not path then return "Khong co du lieu duong di" end
-    if table.getn(path) == 0 then return "Dang o ban do dich" end
-    local parts = {}
-    for _, e in ipairs(path) do
-        table.insert(parts, string.format("%s(%d,%d)->%s", tostring(e.mapname), e.gateposx or 0, e.gateposy or 0, tostring(e.tomapname)))
-    end
-    return table.concat(parts, " | ")
 end
 
 --- Mô tả lộ trình chi tiết từng bước cho pop-up "Hướng nào?" (11/12).

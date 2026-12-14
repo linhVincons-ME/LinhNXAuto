@@ -114,7 +114,6 @@ namespace KL3DAuto.Gui
         // QB-2 (05/12): thứ tự chạy các chữ như danh sách iAuto + 2 ô hủy của iAuto + tự mua
         private TextBox _txtQBOrder;
         private CheckBox _cboxQBHuyNguyenLieu, _cboxQBTuMua, _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi;
-        private GroupBox _grpQBChu;
         // Ẩn / hiện game: phím tắt Ctrl+PageDown (như iAuto) + nháy đúp dòng nhân vật
         private bool _lvDblClickGuard;
         private const int HOTKEY_HIDE_ID = 0x4B4C;
@@ -1170,7 +1169,6 @@ namespace KL3DAuto.Gui
             _pnlQBDetail = new WheelScrollPanel { Location = new Point(2, 55), Size = new Size(418, 280), BackColor = Color.FromArgb(242, 255, 242), BorderStyle = BorderStyle.FixedSingle, Visible = false, AutoScroll = true };
             // Danh sách chữ như menu "Q Bang" của iAuto: tick chữ cần làm, ▲▼ đổi thứ tự chạy (chữ trên làm trước, hết lượt thì sang chữ dưới).
             var grp = new GroupBox { Text = "Q Bang hội - chọn chữ, thứ tự chạy (theo iAuto)", Location = new Point(6, 4), Size = new Size(384, 22 + QBChuIds.Length * 23) };
-            _grpQBChu = grp;
             _cboxQBChu = new CheckBox[QBChuIds.Length];
             for (int i = 0; i < QBChuIds.Length; i++)
             {
@@ -2847,18 +2845,6 @@ namespace KL3DAuto.Gui
             return cbo.SelectedIndex - 1;
         }
 
-        private int ParseSelectedMapId()
-        {
-            string txt = _cboMap.Text.Trim();
-            var acc = ActiveAccount;
-            int fallback = acc != null ? acc.LastSceneId : -1;
-            if (string.IsNullOrEmpty(txt)) return fallback;
-            int dash = txt.IndexOf('-');
-            string numPart = dash > 0 ? txt.Substring(0, dash).Trim() : txt;
-            int id;
-            return int.TryParse(numPart, out id) ? id : fallback;
-        }
-
         private static int ParseMapComboId(string txt, int fallback)
         {
             if (string.IsNullOrEmpty(txt)) return fallback;
@@ -2999,17 +2985,6 @@ namespace KL3DAuto.Gui
             int petT = _numPetHP.Value > 0 ? (int)_numPetHP.Value : 99;
             string used = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.AutoEat then pcall(KL3DUI.AutoEat, {0}, {1}, {2}, {3}, true) end", hpT, mpT, petT, NowMs()));
             AppendLog(string.IsNullOrEmpty(used) ? "Chưa thấy thuốc hồi phục phù hợp." : "Đã dùng hồi phục: " + used);
-            uint oldTimeout = acc.Mem.LuaTimeoutMs;
-            acc.Mem.LuaTimeoutMs = 15000;
-            string bag = acc.Mem.QueryLua("if KL3DUI and KL3DUI.DebugBagSummary then local ok, e = pcall(KL3DUI.DebugBagSummary) if not ok then __KL3D_OUT = 'LOI chan doan: ' .. tostring(e) end end");
-            acc.Mem.LuaTimeoutMs = oldTimeout;
-            if (string.IsNullOrEmpty(bag))
-            {
-                string why = acc.Mem.LastLuaError;
-                string part = acc.Mem.QueryLua("if KL3DUI and KL3DUI.DiagPartial then pcall(KL3DUI.DiagPartial) end");
-                bag = "(trống) " + why + " | " + part;
-            }
-            AppendLog("Chẩn đoán: " + bag);
         }
 
         private void EditItemListDialog(string title, ref string currentCsv, string listKey)

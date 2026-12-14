@@ -2151,3 +2151,41 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - **Q4 (chọn chữ, `ResetTam`, `Scan`):** vòng chọn chữ ưu tiên chữ đang có Q trong sổ, tiếp theo là chữ đầu tiên chưa `out` và không đang chờ hủy, cuối cùng mới lấy chữ chưa `out` đang chờ hủy; `ModQBang.ResetTam()` giữ thêm `huyAt` (và `outLyDo`); `ModQBang.Scan()` thêm hậu tố `(cho_huy Ns)` ở `thu_tu=`. Sửa chú thích chốt 15 phút (`StepInner`).
   - **Q5 (Xây Dựng):** trong `Cycle` sau bước bấm dòng Q, nếu `chu.id == "XayDung"` và hội thoại có cụm `"không có xây dựng"` (so qua `U().GL`) thì đặt `st.out[chu.id] = true`, `st.outLyDo[chu.id] = "XAY_DUNG_BANG_KHONG_CO_CONG_TRINH"`, log rõ và đóng hội thoại (`"STOP"`). Khi mọi chữ đã tick đều `out`, nếu toàn bộ có cùng 1 `outLyDo` thì `Stop(lý do đó)` thay vì `HET_LUOT`.
 - **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa theo chuẩn Lua 5.0.1 (không dùng `#`, `%` toán tử, `gmatch`/`match`, `...`, `s:method()`, `L[`, dấu `\` trong chuỗi, `goto`), cân `if/for/function/end`. Không chạy lệnh terminal theo yêu cầu.
+
+### 45f. [QB-09] Q bang: chặn bấm nhầm dòng chức năng bang ở NPC giao Q & tự ẩn khung tin tức bang (`SUA_LOI/2026-12-12_SPEC_QB09_BAM_NHAM_TIN_TUC_BANG.md`, 12/12/2026)
+- **Nguyên nhân (log 11–12/12 Hà Nhi ở Trịnh Vô Danh, Đông Phù Dung):** Khi menu NPC giao Q không có dòng Q (hết lượt, đọc sổ sai, hộp chưa đổi trang), các bước bấm mù (`ClickName` nhánh dự phòng không có `"nhiệm vụ"`, `ClickKind(1)`, `ClickAllKind(1|3)`, `ClickAll()`) bấm vào dòng chức năng bang (`805009`/`805013`/`600046/4`, "Xây dựng hiện tại", "Nghiên cứu", `#{BHSJ_081014_05}`, "Tạo đại cờ"...) làm tự mở cửa sổ "Tin tức tỉ mỉ Bang Hội".
+- **Sửa (theo mục CHỐT CỦA SANDY S1–S5):**
+  - `lua/kl3d_ui_helpers.lua`: mở `KL3DUI.EnvVisible = EnvVisible` ngay sau định nghĩa `EnvVisible` (S4); giữ nguyên `KL3DUI.Version` (45g, S5).
+  - `lua/modules/mod_q_bang.lua`:
+    - **S3 (`SafeOpt`):** chỉ thêm chặn script `805009`/`805012`/`805013` và chữ bắt đầu bằng `#{` (áp dụng chung cho cả phó bản / NPC điểm); không thêm từ khoá mới vào `SafeOpt`, không sửa `ClickName` cũ (S1).
+    - **Q1 (`QB_BLOCK_WORDS`, `IsBlockedByQ1`, `IsQuestLine`):** bộ lọc riêng cho NPC giao Q — chặn script `805009`/`805013`/`805012`/`181000`/`18032`, chặn `#{` ngoài dải `600000–600999`, chặn danh sách từ chức năng bang; chỉ nhận khi thuộc dải `600000–600999` với `opt == -1` hoặc `t` là `3`/`10` (loại `600046/4` loại 6), HOẶC có `"nhiệm vụ"` kèm khớp `chu.keys`/`chu.ms`, HOẶC loại `10` khi đang làm Khuếch Trương.
+    - **Q2 & S2 (`IsGiverMainMenu`, `HasAnyQuestLine`, `SkipMainMenuIfNoQuest`, `ClickNameQ`, `ClickKindQ`, `ClickAllKindQ`, `ClickAllQ`):** chỉ đổi đúng 4 chỗ ở NPC giao Q trong thành (`TurnIn`, `Cycle`, `GiverAll`, nhánh None của `QuocPhong`). Đang ở menu chính (còn script `805009`/`805013`/`805012` hoặc dòng loại `6`/`7`/`11`) mà không có dòng Q nào => không bấm, log Q3, đóng hộp và trả `"STOP"` để `CountMiss` tính hụt.
+    - **Q3 (`LogGiverMenuOnce`, `LogBlockedOpt`, `LogBlockedInMenu`):** ghi log menu NPC giao Q 1 lần/NPC/phiên khi `TalkGiver` mở hộp; ghi log khi bỏ qua menu chính không có dòng Q; ghi 1 lần các dòng chức năng bị chặn bởi Q1.
+    - **Q4 (`HideGuildInfoIfOpen`):** gọi trong `StepInner` khi Q bang bật — quét `_G` đúng 1 lần mỗi phiên (`st.guildEnvScanned`) để dò các bảng `*_Env` có `"guild"` + (`"detail"`/`"info"`), nếu `KL3DUI.EnvVisible` là `true` thì log tên khung 1 lần và ẩn bằng `env.this:Hide()`, không bấm nút nào.
+
+### 45g. [CLEAN-01] Dọn code debug cũ và hàm/biến thừa (`SUA_LOI/2026-12-12_SPEC_CLEAN01_DON_CODE_THUA.md`, 12/12/2026)
+- **Mục tiêu:** xoá các hàm/biến không còn ai gọi, gỡ bộ chẩn đoán cũ khỏi nút "Hồi phục" và Q bang, chuyển 2 log chẩn đoán sang chú thích. Không thay đổi hành vi chức năng.
+- **Phần 1 (nhóm A — xoá hàm/biến không ai gọi):**
+  - **A1 (`lua/kl3d_auto_main.lua`):** xoá `KL3DAuto.MapProbe()` và khối chú thích liên quan (giữ `KL3DAuto.MapGraphDump` và `DumpMapGraphNow`).
+  - **A2 (`lua/kl3d_ui_helpers.lua`):** xoá `KL3DUI.MapToRaw(x, y)` (giữ `RawToMap`).
+  - **A3 (`lua/gauto_adapter.lua`):** xoá `GAutoAdapter.HasBuff(key)`.
+  - **A4 (`lua/gauto_adapter.lua`):** xoá `GAutoAdapter.AddPointOverride(...)` (giữ `POINT_OVERRIDES`, `ResolvePointOverride`).
+  - **A5 (`lua/gauto_adapter.lua`):** xoá `GAutoAdapter.DescribePath(...)` (giữ `DescribePathEx`).
+  - **A6 (`lua/modules/mod_thuong_nhan.lua`):** xoá `ModThuongNhan.GoHome()` (giữ `StartBack`).
+  - **A7 (`lua/modules/mod_thuong_nhan.lua`):** xoá `local function NearNpc()` (giữ `GoNpc`).
+  - **A8 (`lua/modules/mod_ky_nang_song.lua`):** xoá `local function NextNpc(idx)` (giữ `HasNpc`, `GetNpcCfg`).
+  - **A9 (`lua/modules/kl_quest.lua`):** xoá `KLQuest.Abandon(m)` (giữ `KLQuest.ById`, `KLQuest.ParseAim`, và `local function Abandon` trong `mod_q_bang.lua`).
+  - **A10 (`src/KL3DAuto.Bridge/KL3DMemory.cs`):** xoá khai báo P/Invoke `FindWindow` (giữ `FindWindowEx`).
+  - **A11 (`src/KL3DAuto.Bridge/KL3DMemory.cs`):** xoá `SendKey(int virtualKey)` cùng các khai báo không còn dùng `PostMessage`, `MapVirtualKey`, `WM_KEYDOWN`, `WM_KEYUP`.
+  - **A12 (`src/KL3DAuto.Bridge/KL3DMemory.cs`):** xoá `RVA_SCENE_MANAGER`, `RVA_SCRIPT_SYSTEM`, `RVA_WORLD_MANAGER`, `RVA_MAIN_HWND` (giữ `RVA_OBJECT_MANAGER`).
+  - **A13 (`src/KL3DAuto.Gui/GLogin.cs`):** xoá `ProfileNameForPid(int pid)` (giữ `StatusForPid`).
+  - **A14 (`src/KL3DAuto.Gui/MainForm.cs`):** xoá `ParseSelectedMapId()` (giữ `ParseMapComboId`).
+  - **A15 (`src/KL3DAuto.Gui/MainForm.cs`):** xoá trường `_grpQBChu` và dòng gán `_grpQBChu = grp;` (giữ biến cục bộ `grp`).
+- **Phần 2 (B3 — gỡ bộ chẩn đoán khỏi nút "Hồi phục"):**
+  - `src/KL3DAuto.Gui/MainForm.cs` (`TriggerManualHeal`): giữ phần gọi `KL3DUI.AutoEat` và log kết quả dùng thuốc; xoá đoạn gọi `DebugBagSummary` / `DiagPartial` và log `"Chẩn đoán: ..."`.
+  - `lua/kl3d_ui_helpers.lua`: xoá `ActPriceOf`, `TN_PAT`, `MatchPat`, `KL3DUI.DebugTN`, `KL3DUI.DiagPartial`, `KL3DUI.DebugNpc`, `KL3DUI.DebugBagSummary`, `GuardBegin`, `GuardEnd`; bỏ `G_sf` khỏi `GuardCall` và khai báo `local G_bad = nil`; cập nhật chú thích phía trên `G_bad`; giữ nguyên `GuardDir`, `GuardLoadBad`, `GuardCall`, `CallAll`, `ScanButtons`, `FindActionButtons`, `IsActionButton`, `SafeStr`, `BagItemName`, `BagItemDefId`, `KL3DUI._fnOwner`. Nâng `KL3DUI.Version = "45g / CLEAN-01 don code thua (12/12)"`.
+- **Phần 3 (B4 — xoá `DiagQuestApi`):**
+  - `lua/modules/mod_q_bang.lua`: xoá `local function DiagQuestApi()`, lời gọi `DiagQuestApi()` trong `TurnIn`, và dòng chú thích mô tả nó.
+- **Phần 4 (comment log chẩn đoán, không xoá):**
+  - **C1 (`lua/modules/mod_thuong_nhan.lua`):** chuyển khối log `Thuong nhan [DIAG] KL3D_BagItemParam` trong `BagItemParam` sang chú thích với ghi chú bật lại.
+  - **C4 (`lua/kl3d_ui_helpers.lua`):** chuyển khối log `Map N: GetPos cu / Core` trong `KL3DUI.GetPos` sang chú thích với ghi chú bật lại (giữ `KL3DUI._posCmpLogged` và dòng reset).

@@ -72,16 +72,6 @@ function KLQuest.ById(list, id)
     for _, m in ipairs(list) do if m.id == id then return m end end
     return nil
 end
---- Hủy 1 nhiệm vụ: ưu tiên gói CGMissionAbandon qua Core.dll, dự phòng UI Mission_Abnegate_Popup.
-function KLQuest.Abandon(m)
-    if not m then return false end
-    if m.id and m.id > 0 and U().MissionAbandon and U().MissionAbandon(m.id) then
-        return true
-    end
-    pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
-    KLQuest.Call("MessageBox_Self_OK_Clicked")
-    return true
-end
 function KLQuest.ParseAim(memo)
     local _, _, x, y, sc = string.find(memo or "", "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)")
     if not x then return nil end
