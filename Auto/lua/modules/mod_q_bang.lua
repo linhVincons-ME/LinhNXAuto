@@ -49,14 +49,22 @@ end
 -- Dữ liệu 8 chữ (iAuto): keys = tên Q để dò sổ và dòng hội thoại; ms = mã #{MS_CL_xx} ở một số server
 -- ---------------------------------------------------------------------------
 ModQBang.CHU = {
-    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
-    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
-    { id = "KhuyechTruong", chu = "Trường", ten = "Khuếch Trương", keys = { "mở rộng", "khuếch trương", "khuyếch trương" }, ms = "MS_CL_33",  x = 148, y = 96, cont = 1 },
-    { id = "ThuongNghiep",  chu = "Thương", ten = "Thương Nghiệp", keys = { "thương nghiệp", "nhiệm vụ chợ" },              ms = "MS_CL_26",  x = 46,  y = 91, cont = 1, npc = "Mộc Dịch", twice = true },
-    { id = "CongTrinh",     chu = "Công",   ten = "Công Trình",    keys = { "công trình" },                                 ms = "MS_CL_01",  x = 66,  y = 55, cont = 0 },
-    { id = "KyThuat",       chu = "Thư",    ten = "Kỹ Thuật",      keys = { "kỹ thuật", "khoa kỹ" },                        ms = "MS_CL_21",  x = 74,  y = 93, cont = 1 },
-    { id = "PhatTrien",     chu = "Lật",    ten = "Phát Triển",    keys = { "phát triển" },                                 ms = "MS_CL_13",  x = 129, y = 99, cont = 1 },
+    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh",
+      missionId = 1111, scriptIds = { 600035, 600036, 600037, 600038, 600039 } },
+    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh",
+      missionId = 1112, scriptIds = { 600040, 600041, 600042, 600043 } },
+    { id = "KhuyechTruong", chu = "Trường", ten = "Khuếch Trương", keys = { "mở rộng", "khuếch trương", "khuyếch trương" }, ms = "MS_CL_33",  x = 148, y = 96, cont = 1,
+      missionId = 1109, scriptIds = { 600023, 600024, 600025, 600026, 600027 } },
+    { id = "ThuongNghiep",  chu = "Thương", ten = "Thương Nghiệp", keys = { "thương nghiệp", "nhiệm vụ chợ" },              ms = "MS_CL_26",  x = 46,  y = 91, cont = 1, npc = "Mộc Dịch", twice = true,
+      missionId = 1108, scriptIds = { 600017, 600018, 600019, 600020, 600021 } },
+    { id = "CongTrinh",     chu = "Công",   ten = "Công Trình",    keys = { "công trình" },                                 ms = "MS_CL_01",  x = 66,  y = 55, cont = 0,
+      missionId = 1105, scriptIds = { 600002, 600003, 600004, 600005, 600006 } },
+    { id = "KyThuat",       chu = "Thư",    ten = "Kỹ Thuật",      keys = { "kỹ thuật", "khoa kỹ" },                        ms = "MS_CL_21",  x = 74,  y = 93, cont = 1,
+      missionId = 1107, scriptIds = { 600012, 600013, 600014, 600015, 600016 } },
+    { id = "PhatTrien",     chu = "Lật",    ten = "Phát Triển",    keys = { "phát triển" },                                 ms = "MS_CL_13",  x = 129, y = 99, cont = 1,
+      missionId = 1106, scriptIds = { 600007, 600008, 600009, 600010, 600011 } },
     { id = "QuocPhong",     chu = "Binh",   ten = "Quốc Phòng",    keys = {},                                               ms = "",          x = 135, y = 50, cont = 1, npc = "Võ Đại Uy",
+      missionId = 1110, scriptIds = { 600030, 600031, 600032, 600033, 600034, 600044 },
       ids = { 600031, 600032, 600033, 600034, 600044 } },
 }
 local CHU_BY_ID = {}

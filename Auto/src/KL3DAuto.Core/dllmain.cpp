@@ -22,8 +22,8 @@ typedef int(__cdecl* fn_lua_isstring)(void* L, int idx);
 typedef const char*(__cdecl* fn_lua_tostring)(void* L, int idx);
 typedef void*(__thiscall* fn_get_luastate)(void* pScriptSystem);
 
-static const DWORD RVA_SCRIPT_SYSTEM = 0x002820E0; // DAT_006820e0 - chỉ còn làm RVA dự phòng, xem g_gsScript (RTTI)
-static const DWORD RVA_MAIN_HWND     = 0x0026F620; // DAT_0066f620
+static const DWORD RVA_SCRIPT_SYSTEM = 0x002850E0; // DAT_006850e0 (v100077, dự phòng cho g_gsScript RTTI)
+static const DWORD RVA_MAIN_HWND     = 0x00272620; // DAT_00672620 (v100077)
 static const int   LUA_GLOBALS_50    = -10001;     // Lua 5.0.1 LUA_GLOBALSINDEX
 static const int   RESULT_OFFSET     = 32768;      // Nửa sau buffer 64KB dùng trả kết quả
 static const int   SECRET_OFFSET     = 65536 - 256; // 256 byte cuối: dữ liệu bí mật (mật khẩu G-Login), đọc 1 lần rồi xoá
@@ -57,7 +57,7 @@ typedef void(__cdecl* fn_lua_settable)(void* L, int idx);
 typedef int(__cdecl* fn_lua_type)(void* L, int idx);
 typedef void(__thiscall* fn_tripper_active)(void* self);
 
-static const DWORD RVA_OBJECT_MANAGER   = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
+static const DWORD RVA_OBJECT_MANAGER   = 0x002727C0; // DAT_006727c0 (CObjectManager*, v100077)
 static const int   OFF_OM_MYSELF        = 0x3C;       // CObjectManager -> PlayerMySelf
 static const int   OFF_OM_SERVER_MAP    = 0x58;       // std::map<int, CObject*> theo server ID (_Myhead)
 static const int   OFF_OBJ_POS_X        = 0x44;       // fvPosition.x (world)

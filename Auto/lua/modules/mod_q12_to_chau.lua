@@ -21,9 +21,15 @@ if C.Tra == nil then C.Tra = true end
 if C.CheDo == nil then C.CheDo = "NHAN_TRA" end
 C.BanKinh = C.BanKinh or 15
 
-ModQ12.VER = "Q12-02 nhan/tra Q To Chau (14/12)"
+ModQ12.VER = "Q12-03 nhan/tra + Tan Tam Hoan ID (15/12)"
 ModQ12.ORDER = { "Q1", "Q2", "Q3" }
 ModQ12.IDS = ModQ12.IDS or {}
+-- Bảng đối chiếu Tân Tam Hoàn từ server gốc (xinsanhuan_1..3.lua)
+ModQ12.TAN_TAM_HOAN = {
+    Q1 = { script = 50220, missionId = 1256, nav = "xuanmuchang.nav", items = { 40004453, 40004460 }, keys = { "hoàng kim chi liên", "hoang kim chi lien" } },
+    Q2 = { script = 50221, missionId = 1257, nav = "dumuchang.nav",   items = { 40004454, 40004455, 40004456, 40004457, 40004458, 40004459 }, keys = { "huyền phật châu", "huyen phat chau" } },
+    Q3 = { script = 50222, missionId = 1258, nav = "huomuchang.nav",  items = { 40004454 }, keys = { "dung nham chi địa", "dung nham chi dia" } },
+}
 ModQ12.NPC = {
     Q1 = {
         scene = 1, npc = "Tiền Hoành Vũ", npcKey = "TIEN",

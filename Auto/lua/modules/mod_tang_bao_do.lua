@@ -16,8 +16,13 @@ local C = ModTangBaoDo.Config
 if C.Enabled == nil then C.Enabled = false end
 C.BanKinh = C.BanKinh or 15
 
-ModTangBaoDo.VER = "BTD-1 demo (06/12)"
+ModTangBaoDo.VER = "BTD-2 server-id (15/12)"
 ModTangBaoDo.ITEM_KEYS = { "tàng bảo đồ", "bảo tàng đồ", "bảo đồ" }
+-- Dữ liệu chuẩn trích từ server gốc (event_chengxiongdatu.lua / event_diaorubaozang.lua)
+ModTangBaoDo.SCRIPT_TRUNG_HUNG = 229020
+ModTangBaoDo.MISSION_TRUNG_HUNG = 1200
+ModTangBaoDo.SCRIPT_KHO_BAU = 229021
+ModTangBaoDo.MAP_ITEM_IDS = { [30000000] = true, [30505205] = true }
 ModTangBaoDo.State = { rounds = 0, noDrop = 0 }
 
 local Q = KLQuest
@@ -66,6 +71,28 @@ local function ParseDesc(desc)
     return nil
 end
 
+local function IsMapItem(ui, act, i)
+    if not act or ui.ActionId(act) <= 0 then return false end
+    if ui.BagItemDefId then
+        local def = ui.BagItemDefId(act, i)
+        if def and ModTangBaoDo.MAP_ITEM_IDS[def] then return true end
+    end
+    return Q.HasKey(ui.BagItemName(act, i), ModTangBaoDo.ITEM_KEYS)
+end
+
+local function FindMapInBag()
+    local ui = U()
+    local mx = 60
+    if ui.BagMax then mx = ui.BagMax() end
+    for i = 0, mx - 1 do
+        local act = ui.BagAction(i)
+        if IsMapItem(ui, act, i) then
+            return i, act, ui.BagItemName(act, i)
+        end
+    end
+    return nil, nil, ""
+end
+
 local function CountMaps()
     local ui = U()
     local n = 0
@@ -73,7 +100,7 @@ local function CountMaps()
     if ui.BagMax then mx = ui.BagMax() end
     for i = 0, mx - 1 do
         local act = ui.BagAction(i)
-        if act and ui.ActionId(act) > 0 and Q.HasKey(ui.BagItemName(act, i), ModTangBaoDo.ITEM_KEYS) then
+        if IsMapItem(ui, act, i) then
             local k = ui.ItemNum(act)
             if k < 1 then k = 1 end
             n = n + k
@@ -116,7 +143,7 @@ function ModTangBaoDo.Step(nowMs)
         return "BTD_XONG_LUOT"
     end
 
-    local slot, act, nm = Q.FindBagItem(ModTangBaoDo.ITEM_KEYS)
+    local slot, act, nm = FindMapInBag()
     if not slot then return Stop("HET_BAN_DO") end
     KL3DUI.SetAutoTrain(false)
 
