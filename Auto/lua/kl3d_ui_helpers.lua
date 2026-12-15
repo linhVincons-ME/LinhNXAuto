@@ -700,6 +700,16 @@ end
 
 local function BagItemDefId(act, i)
     local defId = 0
+    if i ~= nil and type(KL3D_BagItemParam) == "function" then
+        local ok, raw = pcall(KL3D_BagItemParam, tostring(i))
+        if ok and type(raw) == "string" then
+            local _, _, idStr = string.find(raw, "^OK|(%-?%d+)|")
+            if idStr then
+                local v = tonumber(idStr) or 0
+                if v > 0 then return v end
+            end
+        end
+    end
     if PlayerPackage and type(PlayerPackage.GetItemTableIndex) == "function" then
         pcall(function() defId = tonumber(PlayerPackage:GetItemTableIndex(i)) or 0 end)
     elseif type(GetItemTableIndex) == "function" then

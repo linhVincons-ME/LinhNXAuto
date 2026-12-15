@@ -18,25 +18,28 @@ if C.Q2 == nil then C.Q2 = false end
 if C.Q3 == nil then C.Q3 = false end
 if C.Nhan == nil then C.Nhan = true end
 if C.Tra == nil then C.Tra = true end
+if C.SoVong == nil then C.SoVong = 5 end
+if C.Dem1 == nil then C.Dem1 = 0 end
+if C.Dem2 == nil then C.Dem2 = 0 end
+if C.Dem3 == nil then C.Dem3 = 0 end
 if C.CheDo == nil then C.CheDo = "NHAN_TRA" end
 C.BanKinh = C.BanKinh or 15
 
-ModQ12.VER = "Q12-03 nhan/tra + Tan Tam Hoan ID (15/12)"
+ModQ12.VER = "Q12-03 ID server + so vong (15/12)"
 ModQ12.ORDER = { "Q1", "Q2", "Q3" }
+-- Nguồn: Script.dat server TLBB (050100..050102), mission 1260..1262. Kiểm chứng 15/12.
+ModQ12.SERVER = { Q1 = { script = 50100, mission = 1260 }, Q2 = { script = 50101, mission = 1261 }, Q3 = { script = 50102, mission = 1262 } }
 ModQ12.IDS = ModQ12.IDS or {}
--- Bảng đối chiếu Tân Tam Hoàn từ server gốc (xinsanhuan_1..3.lua)
-ModQ12.TAN_TAM_HOAN = {
-    Q1 = { script = 50220, missionId = 1256, nav = "xuanmuchang.nav", items = { 40004453, 40004460 }, keys = { "hoàng kim chi liên", "hoang kim chi lien" } },
-    Q2 = { script = 50221, missionId = 1257, nav = "dumuchang.nav",   items = { 40004454, 40004455, 40004456, 40004457, 40004458, 40004459 }, keys = { "huyền phật châu", "huyen phat chau" } },
-    Q3 = { script = 50222, missionId = 1258, nav = "huomuchang.nav",  items = { 40004454 }, keys = { "dung nham chi địa", "dung nham chi dia" } },
-}
+if not ModQ12.IDS.Q1 or ModQ12.IDS.Q1 <= 0 then ModQ12.IDS.Q1 = 50100 end
+if not ModQ12.IDS.Q2 or ModQ12.IDS.Q2 <= 0 then ModQ12.IDS.Q2 = 50101 end
+if not ModQ12.IDS.Q3 or ModQ12.IDS.Q3 <= 0 then ModQ12.IDS.Q3 = 50102 end
 ModQ12.NPC = {
     Q1 = {
         scene = 1, npc = "Tiền Hoành Vũ", npcKey = "TIEN",
         utf8Names = { "Tiền Hoành Vũ", "Tiền Hồng Vũ" },
         names = { "tien hoanh vu", "tien hong vu" },
         x = 62, y = 162, script = 50100,
-        qKeys = { "diệt gọn", "diet gon", "thẳng tiến biên cương", "thang tien bien cuong" },
+        qKeys = { "một tên cũng không thể thoát", "mot ten cung khong the thoat", "diệt gọn", "diet gon", "thẳng tiến biên cương", "thang tien bien cuong" },
     },
     Q2 = {
         scene = 1, npc = "Hoa Kiếm Vũ", npcKey = "HOA",
@@ -50,12 +53,14 @@ ModQ12.NPC = {
         utf8Names = { "Tiền Hoành Vũ", "Tiền Hồng Vũ" },
         names = { "tien hoanh vu", "tien hong vu" },
         x = 62, y = 162, script = 50102,
-        qKeys = { "diệt phỉ tặc", "diet phi tac", "sơn trại", "son trai" },
+        qKeys = { "sào huyệt của phỉ", "sao huyet cua phi", "diệt phỉ tặc", "diet phi tac", "sơn trại", "son trai" },
     },
 }
 ModQ12.KEYS1 = { { "phó bản", "liên hoàn" }, { "nhận nhiệm vụ", "nhiệm vụ" } }
 ModQ12.KEYS2 = { { "đồng ý", "xác nhận", "tiến vào", "vào" }, { "phó bản", "liên hoàn", "nhận" } }
 ModQ12.FORBID_KEYS = { "tiến vào", "vào phó bản", "tien vao", "vao pho ban" }
+ModQ12.HET_LUOT_KEYS = { "vượt quá", "vuot qua", "ngày mai", "ngay mai" }
+ModQ12.CHO_30P_KEYS = { "30 phút", "30 phut" }
 
 local function NewState()
     return {
@@ -66,6 +71,11 @@ local function NewState()
         traRetry = {},
         npcLogged = {},
         ambigLogged = {},
+        diffIdLogged = {},
+        missCount = {},
+        missLastAt = {},
+        retryAfter = {},
+        wait30pUntil = {},
     }
 end
 
@@ -75,6 +85,11 @@ if not ModQ12.State.hetLuot then ModQ12.State.hetLuot = {} end
 if not ModQ12.State.traRetry then ModQ12.State.traRetry = {} end
 if not ModQ12.State.npcLogged then ModQ12.State.npcLogged = {} end
 if not ModQ12.State.ambigLogged then ModQ12.State.ambigLogged = {} end
+if not ModQ12.State.diffIdLogged then ModQ12.State.diffIdLogged = {} end
+if not ModQ12.State.missCount then ModQ12.State.missCount = {} end
+if not ModQ12.State.missLastAt then ModQ12.State.missLastAt = {} end
+if not ModQ12.State.retryAfter then ModQ12.State.retryAfter = {} end
+if not ModQ12.State.wait30pUntil then ModQ12.State.wait30pUntil = {} end
 
 local LOGGED_SO_Q = false
 
@@ -161,8 +176,17 @@ local function LogNpcOptionsOnce(st, n)
     Log("lần đầu nói NPC " .. tostring(n.npc) .. ", các dòng: ", FormatOptionsDetail())
 end
 
+local function IsQ12Script(sc)
+    local s = tonumber(sc)
+    return s == 50100 or s == 50101 or s == 50102
+end
+
 local function IsEnterOption(o)
     if not o then return true end
+    local sc = tonumber(o.script)
+    local opt = tonumber(o.opt)
+    if sc == 50106 then return true end
+    if opt == 2 and IsQ12Script(sc) then return true end
     if o.t == 10 or tostring(o.kind) == "10" then return true end
     local txt = o.text or ""
     if Q.HasKey(txt, ModQ12.FORBID_KEYS) then return true end
@@ -257,7 +281,8 @@ end
 local function FindMissionFor(missions, qName)
     local knownId = ModQ12.IDS[qName]
     if knownId and knownId > 0 then
-        return Q.ById(missions, knownId)
+        local byId = Q.ById(missions, knownId)
+        if byId then return byId end
     end
     local n = ModQ12.NPC[qName]
     if not n or not n.qKeys then return nil end
@@ -298,13 +323,104 @@ local function MissionState(m)
     return "DANG_LAM"
 end
 
+local function GetDem(qName)
+    if qName == "Q1" then return tonumber(C.Dem1) or 0 end
+    if qName == "Q2" then return tonumber(C.Dem2) or 0 end
+    if qName == "Q3" then return tonumber(C.Dem3) or 0 end
+    return 0
+end
+
+local function IsDuVong(qName)
+    local sv = tonumber(C.SoVong) or 5
+    if sv < 1 then sv = 1 end
+    return GetDem(qName) >= sv
+end
+
+local function IsAnyQ12Id(id)
+    if not id or id <= 0 then return false end
+    if id == 50100 or id == 50101 or id == 50102 then return true end
+    if id >= 1260 and id <= 1269 then return true end
+    for _, k in ipairs(ModQ12.ORDER) do
+        if ModQ12.IDS[k] and ModQ12.IDS[k] == id then return true end
+    end
+    return false
+end
+
+local function HasOtherQ12Mission(missions, states, qName)
+    local myId = ModQ12.IDS[qName]
+    local mySrv = ModQ12.SERVER[qName]
+    local mySrvScript = mySrv and mySrv.script or -1
+    local mySrvMis = mySrv and mySrv.mission or -1
+    if states then
+        for _, k in ipairs(ModQ12.ORDER) do
+            if k ~= qName and (states[k] == "DANG_LAM" or states[k] == "XONG" or states[k] == "THAT_BAI") then
+                return true, k
+            end
+        end
+    end
+    for _, m in ipairs(missions or {}) do
+        if m.id and IsAnyQ12Id(m.id) then
+            local isMine = (myId and m.id == myId) or (m.id == mySrvScript) or (m.id == mySrvMis)
+            if not isMine then
+                return true, tostring(m.id)
+            end
+        end
+    end
+    return false, nil
+end
+
+local function TextMatchesKeys(raw, keys)
+    if not raw or raw == "" then return false end
+    if Q.HasKey(raw, keys) then return true end
+    local low = StripAccent(raw)
+    for _, kw in ipairs(keys) do
+        if string.find(low, kw, 1, true) ~= nil then return true end
+    end
+    return false
+end
+
+local function HasNpcOrSysMsg(st, extraText, keys)
+    if TextMatchesKeys(extraText, keys) then return true end
+    if st and TextMatchesKeys(st.lastOptsAfter, keys) then return true end
+    if st and TextMatchesKeys(st.lastOpts, keys) then return true end
+    local ui = U()
+    if ui and type(ui.HasRecentSysMsg) == "function" then
+        for _, kw in ipairs(keys) do
+            if ui.HasRecentSysMsg(kw, 10) then return true end
+        end
+    end
+    if ui and ui._lastSysMsg and ui._lastSysMsg.text and ui._lastSysMsg.text ~= "" then
+        local m = ui._lastSysMsg
+        local recent = true
+        if os and type(os.time) == "function" and m.at and m.at > 0 then
+            local okT, tNow = pcall(os.time)
+            if okT and tNow and tNow > 0 and (tNow - m.at) > 10 then recent = false end
+        end
+        if recent and TextMatchesKeys(m.text, keys) then return true end
+    end
+    return false
+end
+
+local function AllEnabledDuVong(states)
+    local hasAny = false
+    for _, qName in ipairs(ModQ12.ORDER) do
+        if C[qName] then
+            hasAny = true
+            if states[qName] ~= "KHONG_CO" or not IsDuVong(qName) then
+                return false
+            end
+        end
+    end
+    return hasAny
+end
+
 local function AllEnabledOut(st, states)
     local hasAny = false
     for _, qName in ipairs(ModQ12.ORDER) do
         if C[qName] then
             hasAny = true
             local s = states[qName]
-            if s ~= "KHONG_CO" or not st.hetLuot[qName] then
+            if s ~= "KHONG_CO" or (not st.hetLuot[qName] and not IsDuVong(qName)) then
                 return false
             end
         end
@@ -313,6 +429,12 @@ local function AllEnabledOut(st, states)
 end
 
 local function ClickReturnOption(m, n)
+    if n and n.script and n.script > 0 then
+        local o = Q.ClickWhere(function(x)
+            return (not IsEnterOption(x)) and tonumber(x.script) == n.script and tonumber(x.opt) == 1
+        end)
+        if o then return o end
+    end
     if m and m.name and m.name ~= "" then
         local o = Q.ClickWhere(function(x)
             return (not IsEnterOption(x)) and string.find(x.text or "", m.name, 1, true) ~= nil
@@ -321,7 +443,7 @@ local function ClickReturnOption(m, n)
     end
     if n and n.script and n.script > 0 then
         local o = Q.ClickWhere(function(x)
-            return (not IsEnterOption(x)) and x.script == n.script
+            return (not IsEnterOption(x)) and tonumber(x.script) == n.script
         end)
         if o then return o end
     end
@@ -337,9 +459,13 @@ end
 local function ClickAcceptOption(n)
     if n and n.script and n.script > 0 then
         local o = Q.ClickWhere(function(x)
-            return (not IsEnterOption(x)) and x.script == n.script
+            return (not IsEnterOption(x)) and tonumber(x.script) == n.script and tonumber(x.opt) == 1
         end)
         if o then return o end
+        local o2 = Q.ClickWhere(function(x)
+            return (not IsEnterOption(x)) and tonumber(x.script) == n.script
+        end)
+        if o2 then return o2 end
     end
     for _, g in ipairs(ModQ12.KEYS1) do
         local o = Q.ClickWhere(function(x)
@@ -354,6 +480,58 @@ local function SetIdleWait(st, status, nowMs)
     st.nextCheckAt = nowMs + 2000
     st.lastIdleStatus = status
     return status
+end
+
+local function HandleAcceptNoMission(st, qName, missions, statesNow, afterOpts, nowMs, desc)
+    local tag = "Q12_" .. qName .. "_"
+    if HasOtherQ12Mission(missions, statesNow, qName) then
+        st.missCount[qName] = 0
+        st.retryAfter[qName] = nil
+        return SetIdleWait(st, tag .. "CHO_Q_KHAC", nowMs)
+    end
+    if HasNpcOrSysMsg(st, afterOpts, ModQ12.CHO_30P_KEYS) then
+        st.wait30pUntil[qName] = nowMs + 300000
+        st.missCount[qName] = 0
+        st.retryAfter[qName] = nil
+        Log(qName .. ": NPC báo chờ 30 phút -> chờ 5 phút rồi thử lại.")
+        return SetIdleWait(st, tag .. "CHO_30P", nowMs)
+    end
+    if IsDuVong(qName) then
+        if AllEnabledDuVong(statesNow) then
+            return Stop("Q12_DU_VONG")
+        end
+        return SetIdleWait(st, tag .. "DU_VONG", nowMs)
+    end
+    if HasNpcOrSysMsg(st, afterOpts, ModQ12.HET_LUOT_KEYS) then
+        st.hetLuot[qName] = true
+        st.missCount[qName] = 0
+        st.retryAfter[qName] = nil
+        Log(qName .. " " .. desc .. " (NPC/hệ thống báo hết lượt). Dòng: ",
+            tostring(st.lastOpts or "") .. (afterOpts ~= "" and (" || lời NPC: " .. afterOpts) or ""))
+        if AllEnabledOut(st, statesNow) then
+            return Stop("Q12_HET_LUOT")
+        end
+        return tag .. "HET_LUOT"
+    end
+    local lastAt = st.missLastAt[qName]
+    if not lastAt or nowMs < lastAt or (nowMs - lastAt) >= 10000 then
+        st.missCount[qName] = (st.missCount[qName] or 0) + 1
+        st.missLastAt[qName] = nowMs
+    end
+    if (st.missCount[qName] or 0) >= 3 then
+        st.hetLuot[qName] = true
+        st.retryAfter[qName] = nil
+        Log(qName .. " " .. desc .. " 3 lần liên tiếp (đánh dấu hết lượt). Dòng: ",
+            tostring(st.lastOpts or "") .. (afterOpts ~= "" and (" || lời NPC: " .. afterOpts) or ""))
+        if AllEnabledOut(st, statesNow) then
+            return Stop("Q12_HET_LUOT")
+        end
+        return tag .. "HET_LUOT"
+    end
+    st.retryAfter[qName] = nowMs + 10000
+    Log(qName .. " " .. desc .. " (lần " .. tostring(st.missCount[qName]) .. "/3), chờ 10s thử lại. Dòng: ",
+        tostring(st.lastOpts or "") .. (afterOpts ~= "" and (" || lời NPC: " .. afterOpts) or ""))
+    return SetIdleWait(st, tag .. "THU_LAI_NHAN", nowMs)
 end
 
 -- ---------------------------------------------------------------------------
@@ -447,9 +625,21 @@ local function StepNhanTra(nowMs)
         elseif p.kind == "NHAN" then
             local newM = Q.NewMission(missions, p.before)
             if newM then
-                if newM.id and newM.id > 0 then ModQ12.IDS[p.q] = newM.id end
+                if newM.id and newM.id > 0 then
+                    local srv = ModQ12.SERVER[p.q]
+                    local srvId = srv and srv.script or nil
+                    if srvId and newM.id ~= srvId and not st.diffIdLogged[p.q] then
+                        st.diffIdLogged[p.q] = true
+                        Q.Log("Q12: id so Q khac server: " .. p.q .. "=" .. tostring(newM.id))
+                    end
+                    ModQ12.IDS[p.q] = newM.id
+                end
                 st.lastState[p.q] = MissionState(newM)
                 st.lastReturnedQ = nil
+                st.missCount[p.q] = 0
+                st.missLastAt[p.q] = nil
+                st.retryAfter[p.q] = nil
+                st.wait30pUntil[p.q] = nil
                 st.pending = nil
                 st.nextCheckAt = 0
                 Log("đã nhận " .. p.q .. " (id=" .. tostring(newM.id) .. ") ", newM.name)
@@ -460,21 +650,15 @@ local function StepNhanTra(nowMs)
             end
             local afterOpts = ui.NpcDialogOpen() and FormatOptionsDetail() or tostring(st.lastOptsAfter or "")
             ui.NpcClose()
-            st.hetLuot[p.q] = true
             st.lastReturnedQ = nil
             st.pending = nil
-            Log(p.q .. " nhận không ra Q mới (đánh dấu hết lượt). Dòng lúc bấm: ",
-                tostring(st.lastOpts or "") .. (afterOpts ~= "" and (" || lời NPC: " .. afterOpts) or ""))
             local statesNow = {}
             for _, qName in ipairs(ModQ12.ORDER) do
                 if C[qName] then
                     statesNow[qName] = MissionState(FindMissionFor(missions, qName))
                 end
             end
-            if AllEnabledOut(st, statesNow) then
-                return Stop("Q12_HET_LUOT")
-            end
-            return tag .. "HET_LUOT"
+            return HandleAcceptNoMission(st, p.q, missions, statesNow, afterOpts, nowMs, "nhận không ra Q mới")
         end
     end
 
@@ -503,6 +687,10 @@ local function StepNhanTra(nowMs)
             end
             if s == "DANG_LAM" or s == "XONG" then
                 st.hetLuot[qName] = nil
+                st.missCount[qName] = 0
+                st.missLastAt[qName] = nil
+                st.retryAfter[qName] = nil
+                st.wait30pUntil[qName] = nil
             end
         end
     end
@@ -543,66 +731,67 @@ local function StepNhanTra(nowMs)
         end
     end
 
-    -- B3. Nhận Q (ưu tiên Q vừa trả xong để nhận ngay tại cùng NPC)
+    -- B3. Nhận Q (luật 1 Q: chỉ nhận khi chưa giữ Q khác của Q12; thứ tự Q1 -> Q2 -> Q3, bỏ qua Q đã đủ vòng)
+    local otherQWaiting, waiting30pQ, retryingQ, duVongQ = nil, nil, nil, nil
     if C.Nhan then
-        local order = {}
-        if st.lastReturnedQ and C[st.lastReturnedQ] then
-            table.insert(order, st.lastReturnedQ)
-        end
         for _, qName in ipairs(ModQ12.ORDER) do
-            if C[qName] and qName ~= st.lastReturnedQ then
-                table.insert(order, qName)
-            end
-        end
-        for _, qName in ipairs(order) do
-            if states[qName] == "KHONG_CO" and not st.hetLuot[qName] then
-                local n = ModQ12.NPC[qName]
-                local tag = "Q12_" .. qName .. "_"
-                st.activeOp = "NHAN_" .. qName
-                local t = TalkToNpcNhanTra(n, nowMs, "q12_nhan_" .. qName)
-                if t ~= "OPEN" then return tag .. "NHAN_" .. t end
-                LogNpcOptionsOnce(st, n)
-                local before = Q.Snapshot(Q.ReadMissions())
-                st.lastOpts = FormatOptionsDetail()
-                st.lastOptsAfter = nil
-                local firstOpt = ClickAcceptOption(n)
-                if not firstOpt then
-                    ui.NpcClose()
-                    st.activeOp = nil
-                    st.hetLuot[qName] = true
-                    if st.lastReturnedQ == qName then st.lastReturnedQ = nil end
-                    Log(qName .. ": NPC không có dòng nhận phù hợp (đánh dấu hết lượt). Các dòng: ", st.lastOpts)
-                    if AllEnabledOut(st, states) then
-                        return Stop("Q12_HET_LUOT")
-                    end
-                    return tag .. "KHONG_THAY_DONG_NHAN"
-                end
-                st.activeOp = nil
-                Q.Queue(st, {
-                    function()
-                        if U().NpcDialogOpen() then
-                            st.lastOptsAfter = FormatOptionsDetail()
-                            -- Nếu game mở menu con cấp 2 cùng script (vd opt 2 -> opt 1), bấm tiếp; KHÔNG bấm loại 10 / "vào"
-                            if n.script and n.script > 0 then
-                                Q.ClickWhere(function(x)
-                                    return (not IsEnterOption(x))
-                                        and x.script == n.script
-                                        and (x.opt ~= firstOpt.opt or x.text ~= firstOpt.text)
-                                end)
-                            end
+            if C[qName] and states[qName] == "KHONG_CO" then
+                if IsDuVong(qName) then
+                    duVongQ = duVongQ or qName
+                elseif not st.hetLuot[qName] then
+                    if HasOtherQ12Mission(missions, states, qName) then
+                        otherQWaiting = otherQWaiting or qName
+                    elseif st.wait30pUntil[qName] and nowMs < st.wait30pUntil[qName] and (st.wait30pUntil[qName] - nowMs) <= 300000 then
+                        waiting30pQ = waiting30pQ or qName
+                    elseif st.retryAfter[qName] and nowMs < st.retryAfter[qName] and (st.retryAfter[qName] - nowMs) <= 60000 then
+                        retryingQ = retryingQ or qName
+                    else
+                        st.wait30pUntil[qName] = nil
+                        st.retryAfter[qName] = nil
+                        local n = ModQ12.NPC[qName]
+                        local tag = "Q12_" .. qName .. "_"
+                        st.activeOp = "NHAN_" .. qName
+                        local t = TalkToNpcNhanTra(n, nowMs, "q12_nhan_" .. qName)
+                        if t ~= "OPEN" then return tag .. "NHAN_" .. t end
+                        LogNpcOptionsOnce(st, n)
+                        local before = Q.Snapshot(Q.ReadMissions())
+                        st.lastOpts = FormatOptionsDetail()
+                        st.lastOptsAfter = nil
+                        local firstOpt = ClickAcceptOption(n)
+                        if not firstOpt then
+                            ui.NpcClose()
+                            st.activeOp = nil
+                            if st.lastReturnedQ == qName then st.lastReturnedQ = nil end
+                            return HandleAcceptNoMission(st, qName, missions, states, "", nowMs, "NPC không có dòng nhận phù hợp")
                         end
-                    end,
-                    function()
-                        if U().NpcDialogOpen() then st.lastOptsAfter = FormatOptionsDetail() end
-                        Q.Call("QuestFrameAcceptClicked")
-                    end,
-                    function(tm)
-                        if U().NpcDialogOpen() then st.lastOptsAfter = FormatOptionsDetail() end
-                        U().NpcClose()
-                        st.pending = { kind = "NHAN", q = qName, before = before, at = tm }
-                    end,
-                }, nowMs, qName .. "_NHAN_Q")
-                return tag .. "NHAN_Q"
+                        st.activeOp = nil
+                        Q.Queue(st, {
+                            function()
+                                if U().NpcDialogOpen() then
+                                    st.lastOptsAfter = FormatOptionsDetail()
+                                    -- Nếu game mở menu con cấp 2 cùng script, bấm tiếp; KHÔNG bấm opt 2 / loại 10 / "vào"
+                                    if n.script and n.script > 0 then
+                                        Q.ClickWhere(function(x)
+                                            return (not IsEnterOption(x))
+                                                and tonumber(x.script) == n.script
+                                                and (x.opt ~= firstOpt.opt or x.text ~= firstOpt.text)
+                                        end)
+                                    end
+                                end
+                            end,
+                            function()
+                                if U().NpcDialogOpen() then st.lastOptsAfter = FormatOptionsDetail() end
+                                Q.Call("QuestFrameAcceptClicked")
+                            end,
+                            function(tm)
+                                if U().NpcDialogOpen() then st.lastOptsAfter = FormatOptionsDetail() end
+                                U().NpcClose()
+                                st.pending = { kind = "NHAN", q = qName, before = before, at = tm }
+                            end,
+                        }, nowMs, qName .. "_NHAN_Q")
+                        return tag .. "NHAN_Q"
+                    end
+                end
             end
         end
     end
@@ -616,9 +805,27 @@ local function StepNhanTra(nowMs)
         end
     end
 
-    -- Hết lượt tất cả Q đang tích (khi đang bật Tự nhận Q)
-    if C.Nhan and AllEnabledOut(st, states) then
-        return Stop("Q12_HET_LUOT")
+    -- Đủ số vòng hoặc hết lượt tất cả Q đang tích (khi đang bật Tự nhận Q)
+    if C.Nhan then
+        if AllEnabledDuVong(states) then
+            return Stop("Q12_DU_VONG")
+        end
+        if AllEnabledOut(st, states) then
+            return Stop("Q12_HET_LUOT")
+        end
+    end
+
+    if otherQWaiting then
+        return SetIdleWait(st, "Q12_" .. otherQWaiting .. "_CHO_Q_KHAC", nowMs)
+    end
+    if waiting30pQ then
+        return SetIdleWait(st, "Q12_" .. waiting30pQ .. "_CHO_30P", nowMs)
+    end
+    if retryingQ then
+        return SetIdleWait(st, "Q12_" .. retryingQ .. "_THU_LAI_NHAN", nowMs)
+    end
+    if duVongQ then
+        return SetIdleWait(st, "Q12_" .. duVongQ .. "_DU_VONG", nowMs)
     end
 
     return SetIdleWait(st, "Q12_CHO_CHU_NHOM", nowMs)
