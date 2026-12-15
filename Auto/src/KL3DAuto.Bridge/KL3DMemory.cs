@@ -33,10 +33,6 @@ namespace KL3DAuto.Bridge
         // RVA cũ của bản v100059, chỉ dùng khi dò RTTI thất bại. Bản cập nhật 05/12 đã dời biến này sang 0x6707C0
         // => từ nay dò bằng RTTI (FindObjectManagerGlobal), không ghi cứng.
         public const int RVA_OBJECT_MANAGER = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
-        public const int RVA_SCENE_MANAGER  = 0x0026F698; // DAT_0066f698 (GetSceneID)
-        public const int RVA_SCRIPT_SYSTEM  = 0x002820E0; // DAT_006820e0 (CScriptSystem*)
-        public const int RVA_WORLD_MANAGER  = 0x00282108; // DAT_00682108 (CWorldManager*)
-        public const int RVA_MAIN_HWND      = 0x0026F620; // DAT_0066f620 (HWND)
 
         // Các Offset bên trong đối tượng CObjectManager / CObject_Character:
         public const int OFF_PLAYER_MYSELF  = 0x3C;       // *(CObjectManager + 0x3C)
@@ -50,9 +46,6 @@ namespace KL3DAuto.Bridge
         public IntPtr WindowHandle { get; private set; }
         public IntPtr BaseAddress { get; private set; }
         public string LastErrorMessage { get; private set; }
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
@@ -69,14 +62,6 @@ namespace KL3DAuto.Bridge
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr hObject);
 
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern uint MapVirtualKey(uint uCode, uint uMapType);
-
-        private const uint WM_KEYDOWN = 0x0100;
-        private const uint WM_KEYUP   = 0x0101;
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern IntPtr VirtualAllocEx(IntPtr hProcess, IntPtr lpAddress, uint dwSize, uint flAllocationType, uint flProtect);
 
@@ -426,19 +411,6 @@ namespace KL3DAuto.Bridge
                 }
             }
             return list.ToArray();
-        }
-
-        /// <summary>
-        /// Gửi phím trực tiếp vào cửa sổ Kiếm Long qua PostMessage (hoạt động cả khi chạy nền).
-        /// </summary>
-        public void SendKey(int virtualKey)
-        {
-            if (WindowHandle == IntPtr.Zero) return;
-            uint scan = MapVirtualKey((uint)virtualKey, 0);
-            uint lParamDown = 1 | (scan << 16);
-            uint lParamUp = 1 | (scan << 16) | (1u << 30) | (1u << 31);
-            PostMessage(WindowHandle, WM_KEYDOWN, new IntPtr(virtualKey), new IntPtr(unchecked((int)lParamDown)));
-            PostMessage(WindowHandle, WM_KEYUP, new IntPtr(virtualKey), new IntPtr(unchecked((int)lParamUp)));
         }
 
         /// <summary>

@@ -1373,13 +1373,6 @@ local function HasNpc(idx)
     return n.x > 0 and n.y > 0
 end
 
--- NPC kế tiếp theo kiểu xen kẽ: sau khi xong NPC idx thì sang NPC còn lại (nếu đã cài).
-local function NextNpc(idx)
-    local other = (idx == 1) and 2 or 1
-    if HasNpc(other) then return other end
-    return idx
-end
-
 -- GAutoFree (CheckThuHoach): chín sau 305 s (Sớm) / 4205 s (Muộn); quá 300 s sau giờ chín mà chưa thu
 -- thì coi như mất vụ. Ở đây đọc bộ nhớ là chính, đồng hồ chỉ để biết khi nào quay lại ruộng.
 local TT_HARVEST_WINDOW_MS = 300000

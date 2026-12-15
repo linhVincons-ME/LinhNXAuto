@@ -1,6 +1,33 @@
 # SPEC cho agy: Q bang bấm nhầm dòng chức năng bang ở NPC giao Q (tự mở "Tin tức tỉ mỉ Bang Hội")
-Claude phân tích 12/12 09:1x (giờ VN). Sandy duyệt viết spec 09:14. agy code. Changelog mục mới **45e (QB-9)**.
+Claude phân tích 12/12 09:1x (giờ VN). Sandy duyệt viết spec 09:14. agy code. Changelog mục mới **45f (QB-09)** (45e đã là QB-06).
 Lua 5.0.1 (không `#`, `%`, `gmatch`/`match`, `...`, `s:method()`; không `L[`; chuỗi không có `\`). Mọi bấm vẫn qua hàm game `QuestFrameOptionClicked` (KL3DUI.NpcClick), không thêm gói tin.
+
+## CHỐT CỦA SANDY 12/12 22:42-22:44 (UTC+7) — ƯU TIÊN HƠN mọi chỗ bên dưới nếu khác
+Số dòng dưới đây đã lệch sau CLEAN-01 (45g); luôn dò theo chữ mốc. Mốc hiện tại trong `lua/modules/mod_q_bang.lua`:
+ClickName 293, SafeOpt 307, ClickKind 310, ClickAllKind 311, ClickAll 313, TurnIn 912, Cycle 963, GiverAll 1427, nhánh None ~1560.
+
+**S1. KHÔNG xoá, KHÔNG sửa `ClickName` cũ.** Giữ nguyên 3 bước (vẫn dùng ở `TalkR` và `AimNpcOrFight` = NPC điểm/NPC #R, không phải NPC giao Q).
+Thêm hàm MỚI `ClickNameQ(chu)`: chỉ có bước 1 của ClickName (dòng khớp `chu.keys`/`chu.ms` VÀ có "nhiệm vụ") và dòng phải thoả `IsQuestLine(o, chu)`
+(hoặc: hộp đang là trang Q = không còn dòng script 805xxx, xem Q2). Không có dòng như vậy => trả false, không bấm gì.
+
+**S2. Chỉ đổi ở NPC giao Q trong thành**, đúng 4 chỗ:
+- `TurnIn` (~941-942): `ClickName(chu)` -> `ClickNameQ(chu)`; `ClickKind(2) or ClickKind(3) or ClickKind(1)` -> `ClickKindQ(2, chu) or ClickKindQ(3, chu) or ClickKindQ(1, chu)`.
+- `Cycle` (~970-971): `pick` dùng `ClickNameQ`, `k1` dùng `ClickKindQ(1, chu)`.
+- `GiverAll` (~1428-1430): `ClickNameQ`, `ClickKindQ(1, chu)`, `ClickAllQ(chu)`.
+- Nhánh None (~1566): `ClickAllKind(1)`/`ClickAllKind(3)` -> bản lọc Q (`ClickAllKindQ(k, chu)` hoặc tương đương).
+Ở 4 chỗ này, nếu hộp đang ở menu chính (Q2) mà không có dòng Q nào: không bấm, log Q3 một lần, đóng hộp, để CountMiss tính hụt
+(trong danh sách Queue có thể trả "STOP" như Cycle đang làm ở bước Xây Dựng).
+
+**S3. KHÔNG thêm chữ vào `SafeOpt` dùng chung.** Danh sách chặn mới của Q1 ("thông tin", "tin tức", "hiện tại", "phương pháp", "giới thiệu",
+"tạo đại cờ", "tu luyện", "tháp", "thăng cấp", "rời", "giải tán", "thoát") chỉ nằm trong `IsQuestLine`/`ClickNameQ`/`ClickKindQ`/`ClickAllQ`.
+`SafeOpt` chỉ được thêm: chặn script 805009/805012/805013 và chặn chữ bắt đầu bằng `#{` (áp cho mọi nơi, kể cả phó bản/NPC điểm như Q2 dòng cuối nói).
+Không đụng `TalkR`, `AimNpcOrFight`, `QP` (~1611), `Special` (~1623/1632), Khuếch Trương phó bản (~1891) ngoài phần SafeOpt đó.
+
+**S4. Q4 (ẩn khung tin tức bang):** `EnvVisible` là hàm local trong kl3d_ui_helpers.lua (~2193). Thêm `KL3DUI.EnvVisible = EnvVisible` ngay sau định nghĩa
+(không đổi gì khác trong hàm) để mod_q_bang gọi được. Không tìm thấy khung thì bỏ qua Q4.
+
+**S5.** Không xoá/comment code hay log hiện có. Không đổi `KL3DUI.Version` (giữ 45g). Không đụng file nào ngoài
+`lua/modules/mod_q_bang.lua`, `lua/kl3d_ui_helpers.lua` (chỉ dòng S4), `SUA_LOI/THAY_DOI_VA_SUA_LOI.md` (mục 45f, đặt trước mục 45g).
 
 ## Hiện tượng
 Thi thoảng game tự mở cửa sổ "Tin tức tỉ mỉ Bang Hội" (bang AKASUKI, thành langda/Tây Hồ = bang + thành của chính nhân vật).

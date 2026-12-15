@@ -305,6 +305,9 @@ end
 -- 06/12 23:21: bấm "loại 1" mù (iAuto/TLBB) có thể trúng "Trở về thành thị" của Trịnh Vô Danh (bị đưa về Lạc Dương).
 -- Bấm theo loại không bao giờ chọn dòng chức năng thành/bang.
 local function SafeOpt(o)
+    local sc = tonumber(o.script) or 0
+    if sc == 805009 or sc == 805012 or sc == 805013 then return false end
+    if string.sub(tostring(o.text or ""), 1, 2) == "#{" then return false end
     return not HasAny(U().GL(o.text), { "thành thị", "trở về", "rời khỏi", "rời bang", "giải tán", "cống hiến", "tin nhắn", "thương nghiệp", "thăng cấp" })
 end
 local function ClickKind(k) return ClickWhere(function(o) return Kind(o) == k and SafeOpt(o) end) end    -- iAuto method_4(k)
@@ -377,6 +380,234 @@ local function LogOptions(tag)
         table.insert(t, tostring(o.i) .. ":" .. tostring(o.t) .. ":" .. tostring(o.script) .. "/" .. tostring(o.opt) .. ":" .. tostring(o.text))
     end
     Log("Q bang: " .. tag .. " - các dòng hội thoại: ", table.concat(t, " | "))
+end
+
+-- ---------------------------------------------------------------------------
+-- QB-09: Bộ lọc dòng hội thoại an toàn ở NPC giao Q trong thành (Q1-Q4, S1-S4)
+-- Danh sách từ chặn riêng của Q1 chỉ dùng ở NPC giao Q (không thêm vào SafeOpt dùng chung).
+-- ---------------------------------------------------------------------------
+local QB_BLOCK_WORDS = {
+    "thông tin", "tin tức", "hiện tại", "phương pháp", "giới thiệu",
+    "tạo đại cờ", "tu luyện", "tháp", "thăng cấp", "rời", "giải tán", "thoát",
+    "thành thị", "trở về", "cống hiến", "tin nhắn",
+}
+
+local function IsBlockedByQ1(o)
+    local sc = tonumber(o.script) or 0
+    if sc == 805009 or sc == 805013 or sc == 805012 or sc == 181000 or sc == 18032 then
+        return true
+    end
+    local txt = tostring(o.text or "")
+    if string.sub(txt, 1, 2) == "#{" and not (sc >= 600000 and sc <= 600999) then
+        return true
+    end
+    if HasAny(U().GL(txt), QB_BLOCK_WORDS) then
+        return true
+    end
+    return false
+end
+
+-- Bộ lọc dòng an toàn ở NPC giao Q (Q1).
+-- Lưu ý 600046/4 (#{BHSJ_081014_05}): script 600046 nằm trong dải 600xxx nhưng opt=4, loại t=6 không phải dòng Q
+-- => Quy tắc 1 chỉ nhận khi o.opt == -1 HOẶC loại dòng o.t là 3/10 (đúng dạng dòng Q trong log).
+local function IsQuestLine(o, chu)
+    if IsBlockedByQ1(o) then return false end
+    local sc = tonumber(o.script) or 0
+    local op = tonumber(o.opt)
+    local k = Kind(o)
+    if sc >= 600000 and sc <= 600999 and (op == -1 or k == 3 or k == 10) then
+        return true
+    end
+    local txt = tostring(o.text or "")
+    local low = U().GL(txt)
+    if chu and HasAny(low, { "nhiệm vụ" }) then
+        if (chu.keys and table.getn(chu.keys) > 0 and HasAny(low, chu.keys))
+           or (chu.ms and chu.ms ~= "" and string.find(txt, chu.ms, 1, true)) then
+            return true
+        end
+    end
+    if k == 10 and chu and chu.id == "KhuyechTruong" then
+        return true
+    end
+    return false
+end
+
+-- Nhận biết hộp đang ở menu chính của NPC giao Q (còn dòng chức năng 805009/805013/805012 hoặc loại 6/7/11)
+local function IsGiverMainMenu(opts)
+    local list = opts or Options()
+    for _, o in ipairs(list) do
+        local sc = tonumber(o.script) or 0
+        local k = Kind(o)
+        if sc == 805009 or sc == 805013 or sc == 805012 or k == 6 or k == 7 or k == 11 then
+            return true
+        end
+    end
+    return false
+end
+
+local function HasAnyQuestLine(opts, chu)
+    local list = opts or Options()
+    for _, o in ipairs(list) do
+        if IsQuestLine(o, chu) then return true end
+    end
+    return false
+end
+
+local function LogGiverMenuOnce(chu, opts)
+    local list = opts or Options()
+    if table.getn(list) == 0 then return end
+    local st = ModQBang.State
+    st.giverMenuLogged = st.giverMenuLogged or {}
+    local key = (chu and chu.npc) or (chu and chu.id) or "unknown"
+    if not st.giverMenuLogged[key] then
+        st.giverMenuLogged[key] = true
+        local label = (chu and chu.npc) or (chu and chu.ten) or key
+        LogOptions("menu NPC giao Q " .. tostring(label))
+    end
+end
+
+local function LogBlockedOpt(o)
+    local st = ModQBang.State
+    st.blockedOptLogged = st.blockedOptLogged or {}
+    local sc = tostring(o.script)
+    local op = tostring(o.opt)
+    local txt = tostring(o.text or "")
+    local key = sc .. "/" .. op .. ":" .. txt
+    if not st.blockedOptLogged[key] then
+        st.blockedOptLogged[key] = true
+        Log("Q bang: chặn bấm dòng chức năng bang: " .. sc .. "/" .. op .. ":", txt)
+    end
+end
+
+local function LogBlockedInMenu(opts, chu)
+    for _, o in ipairs(opts) do
+        if not IsQuestLine(o, chu) then
+            local k = Kind(o)
+            local txt = tostring(o.text or "")
+            local low = U().GL(txt)
+            local keyHit = chu and ((chu.keys and table.getn(chu.keys) > 0 and HasAny(low, chu.keys))
+                or (chu.ms and chu.ms ~= "" and string.find(txt, chu.ms, 1, true)))
+            if keyHit or k == 1 or k == 2 or k == 3 then
+                LogBlockedOpt(o)
+            end
+        end
+    end
+end
+
+-- Nếu đang ở menu chính của NPC giao Q mà không có dòng Q nào: không bấm, log 1 lần, đóng hộp.
+local function SkipMainMenuIfNoQuest(chu)
+    local opts = Options()
+    if table.getn(opts) == 0 then return false end
+    LogGiverMenuOnce(chu, opts)
+    if IsGiverMainMenu(opts) and not HasAnyQuestLine(opts, chu) then
+        LogBlockedInMenu(opts, chu)
+        Log("Q bang: " .. tostring(chu and chu.ten or "") .. " - menu chính không có dòng Q, không bấm thử, đóng hộp.")
+        U().NpcClose()
+        return true
+    end
+    return false
+end
+
+-- S1: bản mới riêng cho NPC giao Q, chỉ có bước 1 (khớp keys/ms VÀ có "nhiệm vụ") và thoả IsQuestLine (hoặc trang Q)
+local function ClickNameQ(chu)
+    local opts = Options()
+    local onMain = IsGiverMainMenu(opts)
+    local function keyHit(o)
+        local txt = tostring(o.text or "")
+        local low = U().GL(txt)
+        return (chu.keys and table.getn(chu.keys) > 0 and HasAny(low, chu.keys))
+            or (chu.ms and chu.ms ~= "" and string.find(txt, chu.ms, 1, true))
+    end
+    for _, o in ipairs(opts) do
+        local low = U().GL(o.text)
+        if keyHit(o) and HasAny(low, { "nhiệm vụ" }) then
+            if IsQuestLine(o, chu) or (not onMain and not IsBlockedByQ1(o)) then
+                ClickO(o)
+                return true
+            else
+                LogBlockedOpt(o)
+            end
+        elseif onMain and keyHit(o) and not IsQuestLine(o, chu) then
+            LogBlockedOpt(o)
+        end
+    end
+    return false
+end
+
+local function ClickKindQ(k, chu)
+    local opts = Options()
+    local onMain = IsGiverMainMenu(opts)
+    for _, o in ipairs(opts) do
+        if Kind(o) == k then
+            if IsQuestLine(o, chu) or (not onMain and SafeOpt(o) and not IsBlockedByQ1(o)) then
+                ClickO(o)
+                return true
+            elseif onMain then
+                LogBlockedOpt(o)
+            end
+        end
+    end
+    return false
+end
+
+local function ClickAllKindQ(k, chu)
+    local opts = Options()
+    local onMain = IsGiverMainMenu(opts)
+    for _, o in ipairs(opts) do
+        if Kind(o) == k then
+            if IsQuestLine(o, chu) or (not onMain and SafeOpt(o) and not IsBlockedByQ1(o)) then
+                ClickO(o)
+            elseif onMain then
+                LogBlockedOpt(o)
+            end
+        end
+    end
+end
+
+local function ClickAllQ(chu)
+    local opts = Options()
+    local onMain = IsGiverMainMenu(opts)
+    for _, o in ipairs(opts) do
+        if IsQuestLine(o, chu) or (not onMain and SafeOpt(o) and not IsBlockedByQ1(o)) then
+            ClickO(o)
+        elseif onMain then
+            LogBlockedOpt(o)
+        end
+    end
+end
+
+-- Q4: phòng hờ - nếu khung tin tức bang đang hiện thì ẩn bằng this:Hide(), KHÔNG bấm nút nào trong khung
+local function HideGuildInfoIfOpen()
+    if not (U().EnvVisible) then return end
+    local st = ModQBang.State
+    if not st.guildEnvScanned then
+        local found = {}
+        for k, v in pairs(_G) do
+            if type(k) == "string" and type(v) == "table" and v.this and string.sub(k, -4) == "_Env" then
+                local lk = string.lower(k)
+                if string.find(lk, "guild", 1, true)
+                   and (string.find(lk, "detail", 1, true) or string.find(lk, "info", 1, true)) then
+                    table.insert(found, k)
+                end
+            end
+        end
+        st.guildEnvNames = found
+        st.guildEnvScanned = true
+    end
+    if not st.guildEnvNames or table.getn(st.guildEnvNames) == 0 then return end
+    st.guildEnvLogged = st.guildEnvLogged or {}
+    for _, envName in ipairs(st.guildEnvNames) do
+        if U().EnvVisible(envName) == true then
+            if not st.guildEnvLogged[envName] then
+                st.guildEnvLogged[envName] = true
+                Log("Q bang: phát hiện khung tin tức bang đang mở (" .. envName .. "), tự ẩn bằng this:Hide().")
+            end
+            local env = _G[envName]
+            if type(env) == "table" and env.this then
+                pcall(function() env.this:Hide() end)
+            end
+        end
+    end
 end
 local function LogNpcsNear(tag, x, y, r)
     if type(KL3D_ListNpcs) ~= "function" then return end
@@ -797,6 +1028,7 @@ local function TalkGiver(chu)
         local r = TalkAt(chu.x, chu.y, sc, nm, n, "qb_" .. chu.id)
         if r == "OPEN" then
             st0.noNpcSince = nil
+            LogGiverMenuOnce(chu)
             return nil
         end
         if r == "KHONG_THAY_NPC" then
@@ -903,26 +1135,7 @@ end
 --   1) hộp mở: ghi các dòng, bấm dòng tên Q (ưu tiên loại 1/3/4, rồi loại 2/3/1 như iAuto Quốc Phòng);
 --   2) Continue(cont) rồi Complete(0); sổ vẫn còn Q xong => thử Complete(1), Complete(), DoConfirm, rồi bấm lại;
 --   3) Q biến khỏi sổ (hoặc hết cờ XONG) => trả xong, sang bước nhận Q mới. Quá ~25 s => ghi log để dò.
--- Lần đầu ghi tên các hàm Quest* / Mission* của game và khung *_Env đang hiện để biết Kiếm Long dùng hàm nào.
 -- ---------------------------------------------------------------------------
-local function DiagQuestApi()
-    local st = ModQBang.State
-    if st.qapiLogged then return end
-    st.qapiLogged = true
-    local fn, env = {}, {}
-    for k, v in pairs(_G) do
-        if type(k) == "string" and (string.find(k, "Quest") or string.find(k, "Mission")) then
-            if type(v) == "function" then table.insert(fn, k)
-            elseif type(v) == "table" and string.find(k, "_Env$") and v.this then
-                local ok, vis = pcall(function() return v.this:IsVisible() end)
-                table.insert(env, k .. "=" .. (ok and (vis and "hien" or "an") or "?"))
-            end
-        end
-    end
-    Log("Q bang: ham tra Q cua game: ", table.concat(fn, ","))
-    Log("Q bang: khung Quest/Mission: ", table.concat(env, ","))
-end
-
 local function MissionStillDone(chu)
     local m = MissionOf(chu, ReadMissions())
     return m and m.done, m
@@ -935,7 +1148,6 @@ local function TurnIn(chu)
         if not T or T.chu ~= chu.id or T.q ~= st.q then
             T = { chu = chu.id, q = st.q, ph = 0, at = nowMs, start = nowMs, n = 0 }
             st.ti = T
-            DiagQuestApi()
         end
         local done, m = MissionStillDone(chu)
         if not done then
@@ -958,8 +1170,12 @@ local function TurnIn(chu)
                 return "WAIT"
             end
             LogOptions("tra Q " .. chu.ten)
-            local hit = ClickName(chu)
-            if not hit then hit = ClickKind(2) or ClickKind(3) or ClickKind(1) end
+            if SkipMainMenuIfNoQuest(chu) then
+                st.ti = nil
+                return "STOP"
+            end
+            local hit = ClickNameQ(chu)
+            if not hit then hit = ClickKindQ(2, chu) or ClickKindQ(3, chu) or ClickKindQ(1, chu) end
             Log("Q bang: tra Q " .. chu.ten .. " - bam dong ten Q: " .. (hit and "co" or "KHONG THAY"))
             T.ph = 1
             return "WAIT"
@@ -987,8 +1203,14 @@ local function Cycle(chu, m, nowMs)
         local stCho = CheckChoHuyOrMiss(chu, nowMs)
         if stCho then return stCho end
     end
-    local function pick() ClickName(chu) end
-    local function k1() ClickKind(1) end
+    local function pick()
+        if SkipMainMenuIfNoQuest(chu) then return "STOP" end
+        ClickNameQ(chu)
+    end
+    local function k1()
+        if SkipMainMenuIfNoQuest(chu) then return "STOP" end
+        ClickKindQ(1, chu)
+    end
     local list = { TalkGiver(chu) }
     if m then
         -- có Q XONG: trả bằng bước dùng chung (có kiểm tra sổ Q + log), rồi nói lại để nhận Q mới
@@ -1700,9 +1922,9 @@ end
 -- ---------------------------------------------------------------------------
 local H = {}
 local function GiverAll(chu, nowMs, tag, withK1)
-    local steps = { function() ClickName(chu) end }
-    if withK1 then table.insert(steps, function() ClickKind(1) end) end
-    table.insert(steps, function() ClickAll() end)
+    local steps = { function() if SkipMainMenuIfNoQuest(chu) then return "STOP" end ClickNameQ(chu) end }
+    if withK1 then table.insert(steps, function() if SkipMainMenuIfNoQuest(chu) then return "STOP" end ClickKindQ(1, chu) end) end
+    table.insert(steps, function() if SkipMainMenuIfNoQuest(chu) then return "STOP" end ClickAllQ(chu) end)
     return AtGiver(chu, steps, nowMs, tag)
 end
 
@@ -1838,7 +2060,7 @@ local function QuocPhong(chu, m, list, nowMs)
         if not InCity(U().GetScene()) then return "VE_" .. GoCity(nowMs) end
         local stCho = CheckChoHuyOrMiss(chu, nowMs)
         if stCho then return stCho end
-        Queue({ TalkGiver(chu), function() ClickAllKind(1) end, function() ClickAllKind(3) end, Close() }, nowMs)
+        Queue({ TalkGiver(chu), function() if SkipMainMenuIfNoQuest(chu) then return "STOP" end ClickAllKindQ(1, chu) end, function() if SkipMainMenuIfNoQuest(chu) then return "STOP" end ClickAllKindQ(3, chu) end, Close() }, nowMs)
         st.qp = nil
         return "NHAN"
     end
@@ -2720,6 +2942,7 @@ StepInner = function(nowMs)
     end
     st.stepAt = nowMs
     if not C.Enabled then st.stepAt = nil return "QB_TAT" end
+    HideGuildInfoIfOpen(nowMs)
     if U().IsDead() then return Stop("CHET") end
 
     -- vừa bấm "Vào thành": ghi nhớ scene thành bang

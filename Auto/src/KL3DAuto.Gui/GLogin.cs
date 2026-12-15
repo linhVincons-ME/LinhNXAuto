@@ -90,13 +90,6 @@ namespace KL3DAuto.Gui
             return null;
         }
 
-        public string ProfileNameForPid(int pid)
-        {
-            foreach (var r in _runs.Values)
-                if (r.Pid == pid && r.Phase != GLPhase.Idle) return r.Profile.Name;
-            return null;
-        }
-
         public void Start(LoginProfile p)
         {
             var r = RunOf(p);

@@ -208,8 +208,6 @@ function ModThuongNhan.StartBack()
     if SaveState then SaveState() end
 end
 
-function ModThuongNhan.GoHome() ModThuongNhan.StartBack() end
-
 -- Trả "MODE|todayTurns|sessionTurns|targetTurns" cho GUI hiển thị riêng từng account trên tab Thương nhân
 function ModThuongNhan.GuiInfo()
     local st = ModThuongNhan.State
@@ -292,11 +290,12 @@ end
 local function BagItemParam(slot)
     if type(KL3D_BagItemParam) ~= "function" then return nil, nil, nil end
     local ok, res = pcall(KL3D_BagItemParam, tostring(slot))
-    if not ModThuongNhan._rawParamLog then ModThuongNhan._rawParamLog = {} end
-    if not ModThuongNhan._rawParamLog[slot] then
-        ModThuongNhan._rawParamLog[slot] = true
-        GAutoAdapter.Log(string.format("Thuong nhan [DIAG] KL3D_BagItemParam(%d) => %s", tonumber(slot) or -1, tostring(ok and res or "PCALL_ERR")))
-    end
+    -- [LOG CHAN DOAN - TAT 12/12, CLEAN-01] ghi giá trị thô defId/param0/param1 Core trả về cho từng ô, dùng khi giá/tiền phiếu đọc sai. Bật lại: bỏ "-- " ở các dòng bên dưới.
+    -- if not ModThuongNhan._rawParamLog then ModThuongNhan._rawParamLog = {} end
+    -- if not ModThuongNhan._rawParamLog[slot] then
+    --     ModThuongNhan._rawParamLog[slot] = true
+    --     GAutoAdapter.Log(string.format("Thuong nhan [DIAG] KL3D_BagItemParam(%d) => %s", tonumber(slot) or -1, tostring(ok and res or "PCALL_ERR")))
+    -- end
     if not ok or type(res) ~= "string" then return nil, nil, nil end
     if string.sub(res, 1, 3) ~= "OK|" then return nil, nil, nil end
     local _, _, d, p0, p1 = string.find(res, "^OK|(%-?%d+)|(%-?%d+)|(%-?%d+)$")
@@ -1217,11 +1216,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Vòng lặp chính
 -- ---------------------------------------------------------------------------
-local function NearNpc()
-    local x, y = Pos()
-    return U().Dist(x, y, C.NpcX, C.NpcY) <= 3
-end
-
 local function GoNpc(mapId, nowMs)
     local cur = Scene()
     if cur ~= mapId then

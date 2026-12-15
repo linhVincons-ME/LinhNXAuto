@@ -506,10 +506,6 @@ function KL3DUI.RawToMap(x, y)
     local f = KL3DUI.SceneScale()
     return (tonumber(x) or 0) / f, (tonumber(y) or 0) / f
 end
-function KL3DUI.MapToRaw(x, y)
-    local f = KL3DUI.SceneScale()
-    return (tonumber(x) or 0) * f, (tonumber(y) or 0) * f
-end
 
 KL3DUI._posCmpLogged = KL3DUI._posCmpLogged or {}
 
@@ -576,11 +572,12 @@ function KL3DUI.GetPos()
     local sc = KL3DUI.GetScene()
     local cx, cy = ReadCoreSelfPos()
     if cx and cy then
-        if sc >= 0 and not KL3DUI._posCmpLogged[sc] and GAutoAdapter and GAutoAdapter.Log then
-            local ox, oy = ReadOldPos()
-            KL3DUI._posCmpLogged[sc] = true
-            GAutoAdapter.Log(string.format("Map %d: GetPos cu (%.1f,%.1f) / Core (%.1f,%.1f)", sc, ox, oy, cx, cy))
-        end
+        -- [LOG CHAN DOAN - TAT 12/12, CLEAN-01] so toạ độ cũ với toạ độ Core mỗi map 1 lần, dùng khi toạ độ lệch (45a/MV-03). Bật lại: bỏ "-- " ở các dòng bên dưới.
+        -- if sc >= 0 and not KL3DUI._posCmpLogged[sc] and GAutoAdapter and GAutoAdapter.Log then
+        --     local ox, oy = ReadOldPos()
+        --     KL3DUI._posCmpLogged[sc] = true
+        --     GAutoAdapter.Log(string.format("Map %d: GetPos cu (%.1f,%.1f) / Core (%.1f,%.1f)", sc, ox, oy, cx, cy))
+        -- end
         if IsFixedSceneForCorePos(sc) then
             return cx, cy
         end
@@ -1029,11 +1026,8 @@ function KL3DUI.GetStatusString()
     return __KL3D_OUT
 end
 
--- Gọi hàm game (nếu có) và nối mọi giá trị trả về thành chuỗi
--- Một số hàm C++ của game làm sập cả lệnh (pcall không bắt được) khi gọi sai tham số.
--- Khi chẩn đoán: ghi "B:tên" vào file trước khi gọi và "X:tên" sau khi gọi xong. Lần sau, tên nào có B mà
--- không có X là hàm gây sập: ghi vào kl3d_hong.txt và từ đó luôn bỏ qua (cả khi chạy Auto).
-local G_bad, G_sf = nil, nil
+-- Danh sách hàm gây sập lệnh đọc từ kl3d_hong.txt; GuardCall bỏ qua các hàm này.
+local G_bad = nil
 local function GuardDir()
     if KL3DUI.DumpDir and KL3DUI.DumpDir ~= "" then return KL3DUI.DumpDir end
     local tmp = (os and os.getenv and (os.getenv("TEMP") or os.getenv("TMP"))) or "."
@@ -1046,42 +1040,11 @@ local function GuardLoadBad()
     local fh = io.open(GuardDir() .. "kl3d_hong.txt", "r")
     if fh then for l in fh:lines() do if l ~= "" then G_bad[l] = true end end fh:close() end
 end
-local function GuardBegin()
-    G_bad = nil
-    GuardLoadBad()
-    if not (io and io.open) then return end
-    local stepFile = GuardDir() .. "kl3d_buoc.txt"
-    local begun, done = {}, {}
-    local fh = io.open(stepFile, "r")
-    if fh then
-        for l in fh:lines() do
-            local t, nm = string.sub(l, 1, 2), string.sub(l, 3)
-            if t == "B:" then begun[nm] = true elseif t == "X:" then done[nm] = true end
-        end
-        fh:close()
-    end
-    local newBad = {}
-    for nm in pairs(begun) do if not done[nm] and not G_bad[nm] then G_bad[nm] = true table.insert(newBad, nm) end end
-    if table.getn(newBad) > 0 then
-        fh = io.open(GuardDir() .. "kl3d_hong.txt", "a")
-        if fh then for _, nm in ipairs(newBad) do fh:write(nm .. "\n") end fh:close() end
-    end
-    if G_sf then pcall(function() G_sf:close() end) end
-    G_sf = io.open(stepFile, "w")
-end
-local function GuardEnd()
-    if G_sf then pcall(function() G_sf:close() end) G_sf = nil end
-    local l = {}
-    for nm in pairs(G_bad or {}) do table.insert(l, nm) end
-    return table.concat(l, ",")
-end
 -- Trả về { pcall(f, a1, a2) } hoặc nil nếu hàm này đã biết là gây sập.
 local function GuardCall(label, f, a1, a2)
     GuardLoadBad()
     if G_bad[label] then return nil end
-    if G_sf then G_sf:write("B:" .. label .. "\n") G_sf:flush() end
     local r = { pcall(f, a1, a2) }
-    if G_sf then G_sf:write("X:" .. label .. "\n") G_sf:flush() end
     return r
 end
 
@@ -1096,309 +1059,6 @@ local function CallAll(fname, a1, a2)
     local parts = {}
     for i = 2, table.getn(r) do table.insert(parts, tostring(r[i])) end
     return table.concat(parts, "/")
-end
-
-local function ActPriceOf(a)
-    local p = ""
-    pcall(function() p = tostring(a:GetPrice()) end)
-    return p
-end
-
--- Chẩn đoán sâu cho Thương nhân: tìm hàm/bảng giao diện của Hiệu buôn thành thị và hội thoại NPC
-local TN_PAT = { "City", "Shop", "Trade", "Quest", "Npc", "NPC", "Event", "Commerce", "Business", "Mission", "Talk", "Buy", "Sell" }
-local function MatchPat(k)
-    for _, p in ipairs(TN_PAT) do if string.find(k, p, 1, true) then return true end end
-    return false
-end
-function KL3DUI.DebugTN()
-    local out = {}
-    local fns, envs = {}, {}
-    for k, v in pairs(_G) do
-        if type(k) == "string" and MatchPat(k) then
-            if type(v) == "function" then table.insert(fns, k)
-            elseif type(v) == "table" and string.find(k, "_Env", 1, true) then table.insert(envs, k) end
-        end
-    end
-    table.sort(fns)
-    table.sort(envs)
-    -- Danh sách hàm/_Env rất dài (đã đọc ở log trước): chỉ ghi số lượng để phần Thu không bị cắt
-    table.insert(out, "Ham=" .. table.getn(fns))
-    -- Nội dung các bảng _Env liên quan: hàm và nút
-    for _, e in ipairs(envs) do
-        local t = _G[e]
-        local parts = {}
-        pcall(function()
-            for k, v in pairs(t) do
-                if type(k) == "string" and not string.find(k, "MetaTable", 1, true) then
-                    if type(v) == "function" then table.insert(parts, k .. "()")
-                    elseif type(v) == "userdata" or type(v) == "table" then table.insert(parts, k) end
-                end
-                if table.getn(parts) >= 60 then break end
-            end
-        end)
-        table.sort(parts)
-        if string.find(e, "City", 1, true) or string.find(e, "Quest", 1, true) then
-            table.insert(out, e .. "=" .. string.sub(table.concat(parts, ","), 1, 600))
-        end
-    end
-    -- Thử đọc Hiệu buôn thành thị
-    local probes = {}
-    KL3DUI._tnPart = probes
-    if not G_sf then GuardBegin() end
-    local function P(label, f, a1, a2)
-        KL3DUI._diagStep = "TN:" .. label
-        if type(f) ~= "function" then return end
-        local r = GuardCall(label, f, a1, a2)
-        if not r then table.insert(probes, label .. "=BO_QUA(lam sap lenh)") return end
-        local parts = {}
-        for j = 2, table.getn(r) do table.insert(parts, tostring(r[j])) end
-        local txt = table.concat(parts, "/")
-        if not r[1] then txt = "ERR:" .. string.sub(txt, -60) end
-        table.insert(probes, label .. "=" .. txt)
-    end
-    local F = KL3DUI.Fn
-    P("EnumCityShop()", F("EnumCityShop"))
-    P("Info(total)", F("GetCityShopInfo"), "total")
-    for i = 0, 2 do
-        P("EnumCityShop(" .. i .. ")", F("EnumCityShop"), i)
-        P("Info(" .. i .. ",total)", F("GetCityShopInfo"), i, "total")
-        P("Info(" .. i .. ",tprice)", F("GetCityShopInfo"), i, "tprice")
-        P("Info(" .. i .. ",contribute)", F("GetCityShopInfo"), i, "contribute")
-        P("Info(" .. i .. ")", F("GetCityShopInfo"), i)
-    end
-    P("NpcEvNum", F("GetNPCEventList_Num"))
-    local n = 0
-    pcall(function() n = tonumber(F("GetNPCEventList_Num")()) or 0 end)
-    for i = 0, math.min(n, 10) - 1 do P("Ev" .. i, F("GetNPCEventList_Item"), i) end
-    P("DlgNpc", F("GetDialogNpcName"))
-    P("ShopNpc", F("GetShopNpcName"))
-    P("Gan", F("GetNearestNpc"))
-    P("ShopMo", F("IsNpcShopOpen"))
-    P("CityInfo", F("GetCityInfo"))
-    local own = {}
-    for k, v in pairs(KL3DUI._fnOwner or {}) do table.insert(own, k .. "@" .. v) end
-    table.insert(probes, "Owner=" .. table.concat(own, ","))
-    table.insert(probes, "Hong=" .. GuardEnd())
-    for i = 0, 3 do
-        local ok, a = pcall(EnumAction, i, "boothitem")
-        if ok and a then table.insert(probes, "booth" .. i .. "=" .. tostring(ActionId(a))) end
-    end
-    for _, kind in ipairs({ "cityshop", "cityshopitem", "commerce", "shopitem" }) do
-        local ok, a = pcall(EnumAction, 0, kind)
-        if ok and a then table.insert(probes, kind .. "=" .. tostring(ActionId(a))) end
-    end
-    -- Hàng trong Hiệu buôn thành thị: EnumAction(i, "cityshop")
-    for i = 0, 11 do
-        local ok, a = pcall(EnumAction, i, "cityshop")
-        if ok and a and ActionId(a) > 0 then
-            local nm, pr, df, ds = "", "", "", ""
-            pcall(function() nm = tostring(a:GetName() or "") end)
-            pcall(function() pr = tostring(a:GetPrice()) end)
-            pcall(function() df = tostring(a:GetDefineID()) end)
-            pcall(function() ds = string.sub(string.gsub(tostring(a:GetDesc() or ""), "[\r\n]+", " "), 1, 120) end)
-            table.insert(probes, "cs" .. i .. "=" .. ActionId(a) .. "/" .. SafeStr(nm) .. "/" .. df .. "/" .. pr .. "/" .. tostring(ItemNum(a)) .. "/" .. ds)
-        end
-    end
-    table.insert(out, 1, "Thu=" .. table.concat(probes, ";"))
-    -- Bảng/đối tượng toàn cục (không phải _Env) để tìm nơi chứa hàm NPC/cửa hàng
-    local objs = {}
-    for k, v in pairs(_G) do
-        if type(k) == "string" and (type(v) == "table" or type(v) == "userdata")
-           and k ~= "_G" and k ~= "KL3DUI" and not string.find(k, "_Env", 1, true) and not string.find(k, "MetaTable", 1, true) then
-            local ms = {}
-            pcall(function()
-                local t = v
-                if type(v) == "userdata" then local mt = getmetatable(v) t = mt and mt.__index end
-                if type(t) == "table" then
-                    for mk, mv in pairs(t) do
-                        if type(mk) == "string" and MatchPat(mk) then table.insert(ms, mk) end
-                        if table.getn(ms) >= 40 then break end
-                    end
-                end
-            end)
-            if table.getn(ms) > 0 then table.sort(ms) table.insert(objs, k .. "{" .. table.concat(ms, ",") .. "}") end
-        end
-    end
-    table.insert(out, "Obj=" .. string.sub(table.concat(objs, " "), 1, 1500))
-    -- Lưu mã của các hàm giao diện Thương nhân ra file (để đọc cách game gọi mua/bán/hội thoại)
-    local names = { "QuestOption_Clicked", "Quest_EventListUpdate", "Quest_Open", "Quest_OnEvent", "City_Shop_Act_Clicked",
-        "City_Shop_Act_Set", "City_Shop_Update", "City_Shop_Update_CurPage", "City_Shop_Is_TicketPrice_Idx", "City_Shop_CareEventHandle",
-        "City_Shop_BtnSet", "CityShop_OnEvent", "Carriage_OnEvent", "Carriage_Trade_Shown", "Carriage_Trade_Update",
-        "Carriage_Trade_Update_Price", "Carriage_Quest_GuanPiao_Show", "Carriage_Quest_Shown", "PrepearBuyMult",
-        "MainMenuBar_QuestNpc_Clicked", "MainMenuBar_RefreshNearestNpc" }
-    local dumped = {}
-    if io and io.open and string.dump then
-        for _, nm in ipairs(names) do
-            local f = _G[nm]
-            if type(f) == "function" then
-                local ok, code = pcall(string.dump, f)
-                if not ok then table.insert(dumped, nm .. ":" .. tostring(code)) end
-                if ok and code then
-                    local dir = GuardDir()
-                    local fh = io.open(dir .. "kl3d_dump_" .. nm .. ".luac", "wb") or io.open("kl3d_dump_" .. nm .. ".luac", "wb")
-                    if fh then fh:write(code) fh:close() table.insert(dumped, nm) end
-                end
-            end
-        end
-        table.insert(out, "Dump=" .. table.concat(dumped, ","))
-    else
-        table.insert(out, "Dump=khong co io/string.dump")
-    end
-    return table.concat(out, " || ")
-end
-
-function KL3DUI.DiagPartial()
-    local o = "Dung o buoc: " .. tostring(KL3DUI._diagStep) .. " | " .. table.concat(KL3DUI._diagPart or {}, " | ")
-        .. " | Thu=" .. table.concat(KL3DUI._tnPart or {}, ";")
-    if string.len(o) > 30000 then o = string.sub(o, 1, 30000) end
-    __KL3D_OUT = o
-end
-
--- Chẩn đoán NPC, hội thoại, cửa hàng và nhiệm vụ (để làm Thương nhân)
-function KL3DUI.DebugNpc()
-    local d = {}
-    local function add(label, v) if v ~= nil and v ~= "" then table.insert(d, label .. "=" .. v) end end
-    add("Chon", CallAll("GetCurrentSelectName"))
-    add("ChonId", CallAll("GetCurrentSelect"))
-    add("Gan", CallAll("GetNearestNpc"))
-    add("HoiThoai", CallAll("GetDialogNpcName"))
-    local n = tonumber(CallAll("GetNPCEventList_Num") or "")
-    if n then
-        add("SoDong", tostring(n))
-        for i = 0, math.min(n, 10) - 1 do add("Dong" .. i, CallAll("GetNPCEventList_Item", i)) end
-    end
-    add("Shop", CallAll("GetCurShopType"))
-    add("ShopMo", CallAll("IsNpcShopOpen"))
-    -- Hàng trong cửa hàng NPC đang mở: tên/ID/giá/số lượng
-    if type(EnumAction) == "function" then
-        for i = 0, 5 do
-            local ok, a = pcall(EnumAction, i, "boothitem")
-            if not ok or a == nil or ActionId(a) <= 0 then break end
-            local nm, pr, df = "", "", ""
-            pcall(function() nm = tostring(a:GetName() or "") end)
-            pcall(function() pr = tostring(a:GetPrice()) end)
-            pcall(function() df = tostring(a:GetDefineID()) end)
-            add("Ban" .. i, nm .. "/" .. df .. "/" .. pr .. "/" .. tostring(ItemNum(a)))
-        end
-    end
-    -- Ngân phiếu và hàng thương nhân trong túi: mô tả để đọc tiền phiếu, giá mua
-    for i = 0, BagMax() - 1 do
-        local a = BagAction(i)
-        if ActionId(a) > 0 then
-            local df = BagItemDefId(a, i)
-            if df == 40002000 or (df >= 20400001 and df <= 20400999) then
-                local ds = ""
-                pcall(function() ds = tostring(a:GetDesc() or "") end)
-                if ds == "" then ds = CallAll("GetItemDesc", i) or "" end
-                ds = string.gsub(ds, "[\r\n]+", " ")
-                add("Tui" .. i, df .. "/" .. SafeStr(BagItemName(a, i)) .. "/" .. tostring(ActPriceOf(a)) .. "/" .. string.sub(ds, 1, 160))
-            end
-        end
-    end
-    local m = tonumber(CallAll("GetPlayerMission_Num") or "")
-    if m then
-        add("SoNV", tostring(m))
-        for i = 0, math.min(m, 8) - 1 do add("NV" .. i, CallAll("GetPlayerMission_Name", i)) end
-    end
-    return table.concat(d, ";")
-end
-
-function KL3DUI.DebugBagSummary()
-    local diag = {}
-    -- Nếu lệnh bị hỏng giữa chừng (pcall không bắt được), C# đọc lại phần đã có qua KL3DUI.DiagPartial()
-    KL3DUI._diagPart = diag
-    KL3DUI._diagStep = "dau"
-    table.insert(diag, "Ban=" .. tostring(KL3DUI.Version))
-    table.insert(diag, string.format("HP=%d%% MP=%d%%", math.floor(KL3DUI.HpPct()), math.floor(KL3DUI.MpPct())))
-
-    -- 1. Vật phẩm trong túi: slot:ID/defId/tên (tối đa 6 món đầu)
-    local items = {}
-    local maxSlot = BagMax()
-    for i = 0, maxSlot - 1 do
-        local act = BagAction(i)
-        local id = ActionId(act)
-        if id > 0 then
-            table.insert(items, i .. ":" .. id .. "/" .. BagItemDefId(act, i) .. "/" .. SafeStr(BagItemName(act, i)))
-            if table.getn(items) >= 6 then break end
-        end
-    end
-    table.insert(diag, "Bag(" .. maxSlot .. ")=" .. table.concat(items, ","))
-
-    -- 2. Phương thức của ActionItem (đọc metatable)
-    local act = nil
-    for i = 0, maxSlot - 1 do
-        local a = BagAction(i)
-        if ActionId(a) > 0 then act = a break end
-    end
-    local meths = {}
-    if act then
-        pcall(function()
-            local mt = getmetatable(act)
-            local idx = mt and mt.__index
-            if type(idx) == "table" then
-                for k, v in pairs(idx) do
-                    if type(k) == "string" then table.insert(meths, k) end
-                    if table.getn(meths) >= 25 then break end
-                end
-            elseif mt then
-                for k, v in pairs(mt) do
-                    if type(k) == "string" then table.insert(meths, k) end
-                    if table.getn(meths) >= 25 then break end
-                end
-            end
-        end)
-    end
-    table.insert(diag, "act=" .. type(act) .. " M=" .. table.concat(meths, ","))
-
-    -- 3. Nút ActionButton tìm được
-    local btns = {}
-    for _, e in ipairs(FindActionButtons()) do
-        table.insert(btns, e.name)
-        if table.getn(btns) >= 8 then break end
-    end
-    table.insert(diag, "Btn=" .. table.concat(btns, ","))
-
-    -- 4. Các bảng *_Env và hàm toàn cục liên quan dùng vật phẩm
-    local envs, fns = {}, {}
-    for k, v in pairs(_G) do
-        if type(k) == "string" then
-            if type(v) == "table" and string.find(k, "_Env", 1, true)
-               and (string.find(k, "Packet", 1, true) or string.find(k, "Bag", 1, true) or string.find(k, "MainMenuBar", 1, true)) then
-                table.insert(envs, k)
-            elseif type(v) == "function" and (string.find(k, "Use", 1, true) or string.find(k, "Item", 1, true)) then
-                if table.getn(fns) < 25 then table.insert(fns, k) end
-            end
-        end
-    end
-    -- 5. Nút trong túi đồ đang gắn vật phẩm nào, và cách dùng thuốc hiện tại
-    local pk = {}
-    if type(Packet_Env) == "table" then
-        pcall(function()
-            for k, v in pairs(Packet_Env) do
-                if type(k) == "string" and IsActionButton(v) and type(v.GetActionItem) == "function" then
-                    local okId, id = pcall(function() return v:GetActionItem() end)
-                    if okId and tonumber(id) and tonumber(id) > 0 then
-                        table.insert(pk, k .. "=" .. tostring(id))
-                        if table.getn(pk) >= 6 then break end
-                    end
-                end
-            end
-        end)
-    end
-    table.insert(diag, "Pk=" .. table.concat(pk, ","))
-    table.insert(diag, "Cach=" .. tostring(USE_METHODS[KL3DUI._useMethod]) .. (KL3DUI._useConfirmed and "(da xac nhan)" or "(dang do)"))
-    table.insert(diag, "Env=" .. table.concat(envs, ","))
-    KL3DUI._diagStep = "NPC"
-    GuardBegin()
-    local okNpc, npc = pcall(KL3DUI.DebugNpc)
-    table.insert(diag, "NPC=" .. (okNpc and tostring(npc) or ("loi " .. tostring(npc))))
-    KL3DUI._diagStep = "TN"
-    local okTn, tn = pcall(KL3DUI.DebugTN)
-    table.insert(diag, "TN=" .. (okTn and tostring(tn) or ("loi " .. tostring(tn))))
-    table.insert(diag, "Fn=" .. table.concat(fns, ","))
-    local o = table.concat(diag, " | ")
-    if string.len(o) > 30000 then o = string.sub(o, 1, 30000) .. " ...(cat bot)" end
-    __KL3D_OUT = o
 end
 
 -- ---------------------------------------------------------------------------
@@ -2553,6 +2213,7 @@ local function EnvVisible(envName)
     if not ok then return nil end
     return v and true or false
 end
+KL3DUI.EnvVisible = EnvVisible
 
 --- Hộp hội thoại NPC đang hiện? (GetNPCEventList_Num vẫn giữ số cũ sau khi hộp đã đóng nên phải xem khung.)
 function KL3DUI.NpcDialogOpen()
