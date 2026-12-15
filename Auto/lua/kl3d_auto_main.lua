@@ -79,7 +79,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModChinhTuyen.Step(nowMs)
-    elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2) then
+    elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then
         -- Q1 / Q2 Tô Châu (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
