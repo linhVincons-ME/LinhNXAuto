@@ -15,3 +15,24 @@
 | `GetSceneID` (`DAT_0066f698 -> vtable+0x48`) | `0x004b33c0` (`+0xb33c0`) | `leaf_0x4b33c0.json` (`ev_4ca81d8b02e7a7163e6bcf5758c693f6551265d43deadfb6edb094820e48a6e8`) |
 | `GetPlayerFromList` (danh sách người chơi/NPC) | `0x004b2da0` (`+0xb2da0`) | `leaf_0x4b2da0.json` (`ev_f03bd1374813a2f689e483569e32f9e93cdb7ac267048f6cb3488373caaa5eba`) |
 | `Pet:GetHP` (`piVar2[0xe]` = `+0x38`) | `0x004e5e00` (`+0xe5e00`) | `leaf_0x4e5e00.json` (`ev_256b5222abab47fead7dbca9b454f62660a7156842acaca09ac4bdf757307adc`) |
+
+---
+
+## 3. Cập nhật REA — Phiên bản `ClientVer=100077` (`15/12/2026`)
+- Tệp dữ liệu REA mới đã lưu:
+  - [kl3d_v100077_rvas.json](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/kl3d_v100077_rvas.json) — SHA256 mới và bảng RVA dịch `+0x3000`
+  - [kl3d_v100077_new_strings.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/kl3d_v100077_new_strings.txt) — 145 chuỗi `.rdata` mới so với `v100059`
+  - [config_axp_list_v100077.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/config_axp_list_v100077.txt) — Danh sách 1,611 tệp trong `Config.axp` (`15/12/2026`)
+  - [interface_axp_list_v100077.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/interface_axp_list_v100077.txt) — Danh sách 740 tệp trong `Interface.axp` (`15/12/2026`)
+- **KL3DClient.exe (`2,613,760` bytes, SHA256 `69a1c40c2ee1098e2b21d9d1a51bd20adeabe52739068ce998514c1308808b65`)**:
+  - Toàn bộ `1,250` Lua API cũ vẫn còn nguyên (`0` hàm bị xóa).
+  - Bổ sung: Crash Dump & Memory Telemetry (`stack[%02u] = %p`), phím tắt ẩn người chơi `SHORTCUT_F11F12 apply_hide_other`, `[GuildWarRoute]`, `[ChatHistory085]`, `HUYENSUC_ATTR_*`, `Shop_Fitting`, `PetProcreate`.
+  - Bảng RVA tĩnh dịch `+0x3000` so với `v100059`:
+    - `RVA_OBJECT_MANAGER`: `0x0026F7C0` -> `0x002727C0` (`853` xrefs)
+    - `RVA_SCENE_MANAGER`: `0x0026F698` -> `0x00272698` (`130` xrefs)
+    - `RVA_SCRIPT_SYSTEM`: `0x002820E0` -> `0x002850E0` (`25` xrefs)
+    - `RVA_WORLD_MANAGER`: `0x00282108` -> `0x00285108` (`382` xrefs)
+    - `RVA_MAIN_HWND`: `0x0026F620` -> `0x00272620` (`63` xrefs)
+    - `SELL_PAT` (`Booth_SellItem`): vẫn khớp duy nhất 1 vị trí tại VA `0x004ac9ad`.
+- **Main.dll (`3,927,040` bytes, `11/12/2026`)**: chuyển `FileSystemArchive::open` sang API Unicode (`CreateFileW`, `FindFirstFileW`, `MultiByteToWideChar`) và cập nhật xử lý D3D9 Swap Chain resize.
+- **Config.axp (`62,359,050` bytes, `15/12/2026`)**: `commonitem.txt` tăng lên `0x0041412F` (`4,276,527` B, CRC `72B1C9AC`); `equipbase.txt` tăng lên `0x0088ABFA` (`8,956,922` B, CRC `462D3670`).

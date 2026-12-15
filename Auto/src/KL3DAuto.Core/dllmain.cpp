@@ -22,8 +22,8 @@ typedef int(__cdecl* fn_lua_isstring)(void* L, int idx);
 typedef const char*(__cdecl* fn_lua_tostring)(void* L, int idx);
 typedef void*(__thiscall* fn_get_luastate)(void* pScriptSystem);
 
-static const DWORD RVA_SCRIPT_SYSTEM = 0x002820E0; // DAT_006820e0 - chỉ còn làm RVA dự phòng, xem g_gsScript (RTTI)
-static const DWORD RVA_MAIN_HWND     = 0x0026F620; // DAT_0066f620
+static const DWORD RVA_SCRIPT_SYSTEM = 0x002850E0; // DAT_006850e0 (v100077, dự phòng cho g_gsScript RTTI)
+static const DWORD RVA_MAIN_HWND     = 0x00272620; // DAT_00672620 (v100077)
 static const int   LUA_GLOBALS_50    = -10001;     // Lua 5.0.1 LUA_GLOBALSINDEX
 static const int   RESULT_OFFSET     = 32768;      // Nửa sau buffer 64KB dùng trả kết quả
 static const int   SECRET_OFFSET     = 65536 - 256; // 256 byte cuối: dữ liệu bí mật (mật khẩu G-Login), đọc 1 lần rồi xoá
@@ -57,7 +57,7 @@ typedef void(__cdecl* fn_lua_settable)(void* L, int idx);
 typedef int(__cdecl* fn_lua_type)(void* L, int idx);
 typedef void(__thiscall* fn_tripper_active)(void* self);
 
-static const DWORD RVA_OBJECT_MANAGER   = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
+static const DWORD RVA_OBJECT_MANAGER   = 0x002727C0; // DAT_006727c0 (CObjectManager*, v100077)
 static const int   OFF_OM_MYSELF        = 0x3C;       // CObjectManager -> PlayerMySelf
 static const int   OFF_OM_SERVER_MAP    = 0x58;       // std::map<int, CObject*> theo server ID (_Myhead)
 static const int   OFF_OBJ_POS_X        = 0x44;       // fvPosition.x (world)
@@ -828,6 +828,62 @@ static int __cdecl Lua_KL3D_BagItemParam(void* L)
     return 1;
 }
 
+// PHU-01 45m: KL3D_BagItemRaw(ô_túi 0..254) -> "OK|defId|p0|map=...|a=...|b=...|u8=b4C,b4D,b4E,b4F|hex=<64B extra+0x30..0x6F>"
+// Dùng cho Định Vị Phù (map@+0x50, a/X@+0x52, b/Y@+0x54, số lần@+0x4C..0x4F) và chẩn đoán bố cục extra.
+static const char* BagItemRawSafe(int bag, char* out, size_t cap)
+{
+    void* pool = *(void**)g_poolPtr;
+    if (!pool) return "EMPTY";
+    void** vt = *(void***)pool;
+    void* item = ((fn_pool_getitem)vt[VF_POOL_GETITEM])(pool, bag);
+    if (!item) return "EMPTY";
+    void** ivt = *(void***)item;
+    int defId = ((fn_this_i)ivt[VF_ITEM_IDTABLE])(item);
+    void* extra = ((fn_this_v)ivt[VF_ITEM_EXTRA])(item);
+    if (!extra) return "NO_EXTRA";
+    const BYTE* ex = (const BYTE*)extra;
+    int p0 = *(const int*)(ex + 0x4C);
+    unsigned short mapId = *(const unsigned short*)(ex + 0x50);
+    unsigned short a = *(const unsigned short*)(ex + 0x52);
+    unsigned short b = *(const unsigned short*)(ex + 0x54);
+    unsigned int b4c = (unsigned int)ex[0x4C];
+    unsigned int b4d = (unsigned int)ex[0x4D];
+    unsigned int b4e = (unsigned int)ex[0x4E];
+    unsigned int b4f = (unsigned int)ex[0x4F];
+    int n = sprintf_s(out, cap, "OK|%d|%d|map=%u|a=%u|b=%u|u8=%u,%u,%u,%u|hex=",
+        defId, p0, (unsigned int)mapId, (unsigned int)a, (unsigned int)b, b4c, b4d, b4e, b4f);
+    if (n < 0 || (size_t)n + 129 > cap) return "ERR";
+    static const char HEX[] = "0123456789ABCDEF";
+    char* dst = out + n;
+    for (int i = 0; i < 64; i++)
+    {
+        BYTE v = ex[0x30 + i];
+        dst[i * 2]     = HEX[v >> 4];
+        dst[i * 2 + 1] = HEX[v & 0x0F];
+    }
+    dst[128] = '\0';
+    return out;
+}
+
+static int __cdecl Lua_KL3D_BagItemRaw(void* L)
+{
+    static char out[320];
+    const char* res = "OFF";
+    const char* arg = ArgStr(L, 1);
+    if (PoolInit() == 1)
+    {
+        int bag = arg ? atoi(arg) : -1;
+        if (!arg || bag < 0 || bag > 254) res = "BADARG";
+        else
+        {
+            __try { res = BagItemRawSafe(bag, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    return 1;
+}
+
 // ---------------------------------------------------------------------------
 // Mua đồ cửa hàng NPC bằng chính đối tượng gói CGShopBuy của game (09/12, Mục 3A).
 // Bố cục gói (xác minh từ CGShopBuy::Write & Booth_BuyItem):
@@ -1289,6 +1345,182 @@ static int __cdecl Lua_KL3D_ListMapObjs(void* L, int npc)
 static int __cdecl Lua_KL3D_ListNpcs(void* L) { return Lua_KL3D_ListMapObjs(L, 1); }
 static int __cdecl Lua_KL3D_ListTransports(void* L) { return Lua_KL3D_ListMapObjs(L, 0); }
 
+// ---------------------------------------------------------------------------
+// QB-12 (13/12): KL3D_ListMobs() -> "sid,x,y,hp,flag,tên;...", trạng thái.
+// Duyệt mọi CObject_PlayerNPC trong server map giống KL3D_ListNpcs, kèm phần trăm máu đọc từ CharacterData.
+// Dò offset động 1 lần trong __try (không ghi cứng địa chỉ/offset):
+//   1. Tìm chuỗi "GetHPPercent\0" (byte trước là 0) trong ảnh exe -> VA.
+//   2. Quét vùng code tìm "68 <VA>" có 13 byte ngay trước là "C7 00 <fn> 6A 01 68 <thunk>" (fn trong ảnh exe).
+//   3. Trong 0xA0 byte đầu của fn tìm mẫu:
+//      "8B 86 <offCharData:4> 83 EC 08 8B 75 08 8B 40 <offInner:1> F3 0F 10 40 <offHp:1>"
+//      (chấp nhận thêm biến thể "D9 40 <offHp:1>" thay cho "F3 0F 10 40 <offHp:1>").
+//   4. Kiểm tra chéo offCharData == OFF_OBJ_CHARDATA và offInner == OFF_CHARDATA_INNER; sai/không thấy =>
+//      tắt phần máu (hp = -1, flag = 0, trạng thái "HP_TAT: ..."), vẫn trả danh sách quái.
+// ---------------------------------------------------------------------------
+static int  g_mobHpInit      = 0;   // 0 = chưa dò, 1 = đã dò xong
+static int  g_mobHpOk        = 0;   // 1 = đọc được HP, 0 = tắt phần máu
+static int  g_offMobCharData = 0;
+static int  g_offMobInner    = 0;
+static int  g_offMobHp       = 0;
+static char g_mobOut[32768];
+static char g_mobStatus[128] = "CHUA_DO";
+
+static void MobHpInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+
+    DWORD strVa = FindCString(base, size, "GetHPPercent");
+    if (!strVa)
+    {
+        strcpy_s(g_mobStatus, "HP_TAT: khong thay chuoi GetHPPercent");
+        return;
+    }
+
+    DWORD foundFn = 0;
+    int patFound = 0;
+    DWORD offCd = 0;
+    int offIn = -1, offHp = -1;
+
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections && !patFound; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        const BYTE* p = (const BYTE*)(base + va);
+        for (DWORD i = 13; i + 5 <= n && !patFound; i++)
+        {
+            if (p[i] != 0x68 || *(const DWORD*)(p + i + 1) != strVa) continue;
+            if (p[i - 13] != 0xC7 || p[i - 12] != 0x00) continue;
+            if (p[i - 7] != 0x6A || p[i - 6] != 0x01 || p[i - 5] != 0x68) continue;
+            DWORD fn = *(const DWORD*)(p + i - 11);
+            if (fn < base || fn + 0xA0 > base + size) continue;
+            foundFn = fn;
+
+            const BYTE* f = (const BYTE*)fn;
+            for (int k = 0; k + 18 <= 0xA0; k++)
+            {
+                if (f[k] != 0x8B || f[k + 1] != 0x86) continue;
+                if (f[k + 6] != 0x83 || f[k + 7] != 0xEC || f[k + 8] != 0x08) continue;
+                if (f[k + 9] != 0x8B || f[k + 10] != 0x75 || f[k + 11] != 0x08) continue;
+                if (f[k + 12] != 0x8B || f[k + 13] != 0x40) continue;
+
+                int hpOff = -1;
+                if (k + 20 <= 0xA0 && f[k + 15] == 0xF3 && f[k + 16] == 0x0F && f[k + 17] == 0x10 && f[k + 18] == 0x40)
+                    hpOff = (int)(signed char)f[k + 19];
+                else if (f[k + 15] == 0xD9 && f[k + 16] == 0x40)
+                    hpOff = (int)(signed char)f[k + 17];
+                else
+                    continue;
+
+                offCd = *(const DWORD*)(f + k + 2);
+                offIn = (int)(signed char)f[k + 14];
+                offHp = hpOff;
+                patFound = 1;
+                break;
+            }
+        }
+    }
+
+    if (!foundFn)
+    {
+        strcpy_s(g_mobStatus, "HP_TAT: khong thay dang ky GetHPPercent");
+        return;
+    }
+    if (!patFound)
+    {
+        strcpy_s(g_mobStatus, "HP_TAT: khong thay mau doc HP trong GetHPPercent");
+        return;
+    }
+    if ((int)offCd != OFF_OBJ_CHARDATA || offIn != OFF_CHARDATA_INNER || offHp < 0)
+    {
+        sprintf_s(g_mobStatus, "HP_TAT: lech offset cd=0x%X in=0x%X hp=0x%X", (unsigned)offCd, (unsigned)offIn, (unsigned)offHp);
+        return;
+    }
+
+    g_offMobCharData = (int)offCd;
+    g_offMobInner = offIn;
+    g_offMobHp = offHp;
+    g_mobHpOk = 1;
+    sprintf_s(g_mobStatus, "OK hp=+0x%X/+0x%02X/+0x%02X", g_offMobCharData, g_offMobInner, g_offMobHp);
+}
+
+static void MobHpInit()
+{
+    NpcInit();
+    if (g_mobHpInit != 0) return;
+    g_mobHpInit = 1;
+    g_mobHpOk = 0;
+    __try { MobHpInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_mobHpOk = 0; strcpy_s(g_mobStatus, "HP_TAT: loi khi do GetHPPercent"); }
+}
+
+static int ReadMobHp(DWORD obj)
+{
+    if (!g_mobHpOk || !obj) return -1;
+    __try
+    {
+        DWORD wrap = *(DWORD*)(obj + g_offMobCharData);
+        if (!wrap) return -1;
+        DWORD inner = *(DWORD*)(wrap + g_offMobInner);
+        if (!inner) return -1;
+        float f = *(float*)(inner + g_offMobHp);
+        if (f != f) return -1; // NaN
+        if (f >= 0.0f && f <= 1.001f)
+        {
+            int v = (int)(f * 100.0f + 0.5f);
+            return v > 100 ? 100 : v;
+        }
+        if (f > 1.001f && f <= 100.5f)
+        {
+            int v = (int)(f + 0.5f);
+            return v > 100 ? 100 : v;
+        }
+        return -1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+
+struct MobListCtx { size_t len; };
+static int VisitMobObj(int key, DWORD obj, void* p)
+{
+    MobListCtx* c = (MobListCtx*)p;
+    if (!obj || !g_vtNpc || *(void***)obj != g_vtNpc) return 1;
+    float x = *(float*)(obj + OFF_OBJ_POS_X), y = *(float*)(obj + OFF_OBJ_POS_Z);
+    char nm[128];
+    if (ReadObjName(obj, nm, sizeof(nm)) < 0) nm[0] = '\0';
+    for (char* q = nm; *q; q++) if (*q == ';' || *q == ',') *q = ' ';
+    int hp = ReadMobHp(obj);
+    int flag = (hp == 0) ? 1 : 0;
+    char line[224];
+    int n = sprintf_s(line, "%d,%.1f,%.1f,%d,%d,%s;", key, x, y, hp, flag, nm);
+    if (n <= 0 || c->len + n + 1 >= sizeof(g_mobOut)) return 0;
+    memcpy(g_mobOut + c->len, line, n);
+    c->len += n;
+    g_mobOut[c->len] = '\0';
+    return 1;
+}
+
+static int __cdecl Lua_KL3D_ListMobs(void* L)
+{
+    MobHpInit();
+    g_mobOut[0] = '\0';
+    if (g_npcInit == 1 && g_vtNpc != NULL)
+    {
+        MobListCtx c = { 0 };
+        __try { WalkServerMap(VisitMobObj, &c); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_mobOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_mobOut);
+    g_luaPushString(L, g_npcInit == 1 ? g_mobStatus : g_npcStatus);
+    return 2;
+}
+
 // KL3D_SelfPos() -> "x|z" (vị trí thật của PlayerMySelf từ fvPosition, cùng hệ toạ độ với NPC/KL3D_FindNpc)
 static void SelfPosSafe(char* out, size_t cap)
 {
@@ -1352,6 +1584,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
     RegisterOne(L, "KL3D_BagItemParam", Lua_KL3D_BagItemParam);
+    RegisterOne(L, "KL3D_BagItemRaw", Lua_KL3D_BagItemRaw);
     RegisterOne(L, "KL3D_ShopBuy", Lua_KL3D_ShopBuy);
     RegisterOne(L, "KL3D_EventRequest", Lua_KL3D_EventRequest);
     RegisterOne(L, "KL3D_MissionAbandon", Lua_KL3D_MissionAbandon);
@@ -1359,6 +1592,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_MissionContinue", Lua_KL3D_MissionContinue);
     RegisterOne(L, "KL3D_MissionSubmit", Lua_KL3D_MissionSubmit);
     RegisterOne(L, "KL3D_ListNpcs", Lua_KL3D_ListNpcs);
+    RegisterOne(L, "KL3D_ListMobs", Lua_KL3D_ListMobs);
     RegisterOne(L, "KL3D_SelfPos", Lua_KL3D_SelfPos);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
     RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);

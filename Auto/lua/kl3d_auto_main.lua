@@ -79,7 +79,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModChinhTuyen.Step(nowMs)
-    elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2) then
+    elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then
         -- Q1 / Q2 Tô Châu (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -106,6 +106,8 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.RideDist = rideDist
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
+        -- PHU-01 45m: dùng chung ô "Dùng phù" ở khung Q bang (spec 4.4)
+        GAutoAdapter.Config.UsePhu = (not ModQBang) or (not ModQBang.Config) or (ModQBang.Config.DungPhu ~= false)
         status = ModTangBaoDo.Step(nowMs)
     elseif ModAcTacAcBa and (ModAcTacAcBa.Config.EnabledAcTac or ModAcTacAcBa.Config.EnabledAcBa) then
         -- 06/12: Ác Tặc / Ác Bá cũng đi liên map theo sơ đồ Tiên nhân chỉ lộ (trước đây dữ liệu GAuto)

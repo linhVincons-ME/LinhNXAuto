@@ -29,10 +29,9 @@ namespace KL3DAuto.Bridge
         // Window Class thực tế của KL3DClient.exe (thay cho "TianLongBaBu WndClass")
         public const string KL3D_WINDOW_CLASS = "WuXiaShiJie WndClass";
 
-        // Các RVA tĩnh (ImageBase mặc định 0x400000) đã xác minh bằng Ghidra:
-        // RVA cũ của bản v100059, chỉ dùng khi dò RTTI thất bại. Bản cập nhật 05/12 đã dời biến này sang 0x6707C0
-        // => từ nay dò bằng RTTI (FindObjectManagerGlobal), không ghi cứng.
-        public const int RVA_OBJECT_MANAGER = 0x0026F7C0; // DAT_0066f7c0 (CObjectManager*)
+        // Các RVA tĩnh (ImageBase mặc định 0x400000):
+        // Chỉ dùng làm RVA dự phòng khi dò RTTI thất bại. Bản v100077 (15/12/2026) đã dời +0x3000 từ 0x0026F7C0 sang 0x002727C0.
+        public const int RVA_OBJECT_MANAGER = 0x002727C0; // DAT_006727c0 (CObjectManager*, v100077)
 
         // Các Offset bên trong đối tượng CObjectManager / CObject_Character:
         public const int OFF_PLAYER_MYSELF  = 0x3C;       // *(CObjectManager + 0x3C)

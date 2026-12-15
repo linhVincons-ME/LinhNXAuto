@@ -49,14 +49,22 @@ end
 -- Dữ liệu 8 chữ (iAuto): keys = tên Q để dò sổ và dòng hội thoại; ms = mã #{MS_CL_xx} ở một số server
 -- ---------------------------------------------------------------------------
 ModQBang.CHU = {
-    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
-    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh" },
-    { id = "KhuyechTruong", chu = "Trường", ten = "Khuếch Trương", keys = { "mở rộng", "khuếch trương", "khuyếch trương" }, ms = "MS_CL_33",  x = 148, y = 96, cont = 1 },
-    { id = "ThuongNghiep",  chu = "Thương", ten = "Thương Nghiệp", keys = { "thương nghiệp", "nhiệm vụ chợ" },              ms = "MS_CL_26",  x = 46,  y = 91, cont = 1, npc = "Mộc Dịch", twice = true },
-    { id = "CongTrinh",     chu = "Công",   ten = "Công Trình",    keys = { "công trình" },                                 ms = "MS_CL_01",  x = 66,  y = 55, cont = 0 },
-    { id = "KyThuat",       chu = "Thư",    ten = "Kỹ Thuật",      keys = { "kỹ thuật", "khoa kỹ" },                        ms = "MS_CL_21",  x = 74,  y = 93, cont = 1 },
-    { id = "PhatTrien",     chu = "Lật",    ten = "Phát Triển",    keys = { "phát triển" },                                 ms = "MS_CL_13",  x = 129, y = 99, cont = 1 },
+    { id = "XayDung",       chu = "Nha",    ten = "Xây Dựng",      keys = { "ây dựng" },                                    ms = "MS_CL_106", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh",
+      missionId = 1111, scriptIds = { 600035, 600036, 600037, 600038, 600039 } },
+    { id = "NghienCuu",     chu = "Nha",    ten = "Nghiên Cứu",    keys = { "nghiên cứu" },                                 ms = "MS_CL_142", x = 100, y = 55, cont = 1, npc = "Trịnh Vô Danh",
+      missionId = 1112, scriptIds = { 600040, 600041, 600042, 600043 } },
+    { id = "KhuyechTruong", chu = "Trường", ten = "Khuếch Trương", keys = { "mở rộng", "khuếch trương", "khuyếch trương" }, ms = "MS_CL_33",  x = 148, y = 96, cont = 1,
+      missionId = 1109, scriptIds = { 600023, 600024, 600025, 600026, 600027 } },
+    { id = "ThuongNghiep",  chu = "Thương", ten = "Thương Nghiệp", keys = { "thương nghiệp", "nhiệm vụ chợ" },              ms = "MS_CL_26",  x = 46,  y = 91, cont = 1, npc = "Mộc Dịch", twice = true,
+      missionId = 1108, scriptIds = { 600017, 600018, 600019, 600020, 600021 } },
+    { id = "CongTrinh",     chu = "Công",   ten = "Công Trình",    keys = { "công trình" },                                 ms = "MS_CL_01",  x = 66,  y = 55, cont = 0,
+      missionId = 1105, scriptIds = { 600002, 600003, 600004, 600005, 600006 } },
+    { id = "KyThuat",       chu = "Thư",    ten = "Kỹ Thuật",      keys = { "kỹ thuật", "khoa kỹ" },                        ms = "MS_CL_21",  x = 74,  y = 93, cont = 1,
+      missionId = 1107, scriptIds = { 600012, 600013, 600014, 600015, 600016 } },
+    { id = "PhatTrien",     chu = "Lật",    ten = "Phát Triển",    keys = { "phát triển" },                                 ms = "MS_CL_13",  x = 129, y = 99, cont = 1,
+      missionId = 1106, scriptIds = { 600007, 600008, 600009, 600010, 600011 } },
     { id = "QuocPhong",     chu = "Binh",   ten = "Quốc Phòng",    keys = {},                                               ms = "",          x = 135, y = 50, cont = 1, npc = "Võ Đại Uy",
+      missionId = 1110, scriptIds = { 600030, 600031, 600032, 600033, 600034, 600044 },
       ids = { 600031, 600032, 600033, 600034, 600044 } },
 }
 local CHU_BY_ID = {}
@@ -1302,23 +1310,161 @@ local function BuildMobSkipSet()
     return skip
 end
 
--- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListNpcs, bỏ pet của mình, PB_SKIP_NAMES, badMob và NPC "đệ tử".
+-- Đọc KL3D_ListMobs (định dạng: sid,x,y,hp,flag,tên;...). Chưa có Core mới thì trả nil.
+local function ListMobs()
+    if type(KL3D_ListMobs) ~= "function" then return nil end
+    local ok, s, stt = pcall(KL3D_ListMobs)
+    if not ok or type(s) ~= "string" then return nil end
+    if stt ~= nil then ModQBang.State._lastListMobsStatus = tostring(stt) end
+    local out = {}
+    for sid, x2, y2, hp, flag, nm in string.gfind(s, "(%-?%d+),([%d%.%-]+),([%d%.%-]+),(%-?%d+),(%-?%d+),([^;]*)") do
+        if nm ~= "" then
+            table.insert(out, {
+                sid = tonumber(sid),
+                x = tonumber(x2),
+                y = tonumber(y2),
+                hp = tonumber(hp) or -1,
+                flag = tonumber(flag) or 0,
+                name = nm,
+            })
+        end
+    end
+    return out
+end
+
+local function GetMobList()
+    local mobs = ListMobs()
+    if mobs ~= nil then return mobs end
+    return ListNpcs()
+end
+
+local function IsMobDead(m)
+    if not m then return false end
+    if m.flag and m.flag ~= 0 then return true end
+    if m.hp and m.hp == 0 then return true end
+    return false
+end
+
+local function IsBadSid(sid, nowMs)
+    if not sid then return false end
+    local bs = ModQBang.State.badSid
+    if not bs then return false end
+    local exp = bs[sid]
+    if not exp then return false end
+    local now = tonumber(nowMs) or tonumber(ModQBang.State.stepAt) or 0
+    if now >= exp or (exp - now) > 60000 then
+        bs[sid] = nil
+        return false
+    end
+    return true
+end
+
+local function ResetPbFightState()
+    local st = ModQBang.State
+    st.lastSid = nil
+    st.badSid = nil
+    st.lastHpSid = nil
+    st.lastHpVal = nil
+    st.lastHpAt = nil
+    st.pbNameMissSince = nil
+    st.pbNameMissLogged = nil
+    st.qb12SidLogged = nil
+    st.qb12ListMobsStLogged = nil
+    st.qb12HpDiagAt = nil
+    st.pbStatSince = nil
+    st.pbStatDoi = 0
+    st.pbStatSumMs = 0
+    st.pbStatGapN = 0
+    st.pbStatLastAt = nil
+    st.pbStatNoMobMs = 0
+    st.pbStatTickAt = nil
+end
+
+-- Tìm quái gần nhất quanh (x, y) trong bán kính r bằng KL3D_ListMobs (hoặc KL3D_ListNpcs), bỏ pet của mình, PB_SKIP_NAMES, badMob, badSid, quái chết và NPC "đệ tử".
 -- Nếu có want (tên quái từ #R..#W trong Q), chỉ chọn con có tên chứa want.
-local function FindNearestMob(x, y, r, want)
+local function FindNearestMob(x, y, r, want, nowMs, preList)
     local skip = BuildMobSkipSet()
     local detuKey = U().GL(U().ToGame("đệ tử"))
     local wantKey = (want and want ~= "") and U().GL(want) or nil
     local best, bd = nil, (tonumber(r) or 15) + 0.001
-    for _, n in ipairs(ListNpcs()) do
-        local lowN = U().GL(n.name)
-        local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
-        local okName = (wantKey == nil) or (string.find(lowN, wantKey, 1, true) ~= nil)
-        if okName and not skip[n.name] and not isDetu then
-            local d = U().Dist(x, y, n.x, n.y)
-            if d < bd then bd = d best = n end
+    local list = preList or GetMobList()
+    for _, n in ipairs(list) do
+        if not IsMobDead(n) and not IsBadSid(n.sid, nowMs) then
+            local lowN = U().GL(n.name)
+            local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
+            local okName = (wantKey == nil) or (string.find(lowN, wantKey, 1, true) ~= nil)
+            if okName and not skip[n.name] and not isDetu then
+                local d = U().Dist(x, y, n.x, n.y)
+                if d < bd then bd = d best = n end
+            end
         end
     end
     return best
+end
+
+-- Quyết định lý do đổi mục tiêu trong phó bản (QB-12 mục 3.2):
+--   "a": chưa có st.lastSid
+--   "b": st.lastSid không còn trong danh sách hoặc đã chết (hp == 0 / flag ~= 0)
+--   "c": KL3D_MainTargetNpc() trả chuỗi rỗng (game đã bỏ mục tiêu)
+--   "c2": KL3D_MainTargetNpc() khác st.lastSid (nếu hợp lệ trả thêm adoptSid để nhận luôn không bấm TalkToNpc)
+--   "d": có hp >= 0 và không giảm trong 4 s -> thêm vào st.badSid 30 s
+--   "t": trần dự phòng >= 2000 ms từ lần bấm trước
+local function PbSwitchReason(st, mobList, nowMs)
+    local elapsed = (st.fightAt and nowMs >= st.fightAt) and (nowMs - st.fightAt) or nil
+    if elapsed and elapsed < 300 then return nil, elapsed end
+    if st.lastSid == nil then return "a", elapsed or 0 end
+    local curMob = nil
+    for _, n in ipairs(mobList) do
+        if n.sid == st.lastSid then curMob = n break end
+    end
+    if not curMob or IsMobDead(curMob) then return "b", elapsed or 0 end
+    if type(KL3D_MainTargetNpc) == "function" then
+        local okMt, mtRaw = pcall(KL3D_MainTargetNpc)
+        if okMt and type(mtRaw) == "string" then
+            if mtRaw == "" then return "c", elapsed or 0 end
+            if not st.qb12SidLogged then
+                st.qb12SidLogged = true
+                Log("QB-12 sid lastSid=" .. tostring(st.lastSid) .. " maintarget=", mtRaw)
+            end
+            local _, _, mtSidStr = string.find(mtRaw, "^(%-?%d+)|")
+            local mtSid = mtSidStr and tonumber(mtSidStr) or nil
+            if mtSid and mtSid ~= st.lastSid then
+                local mtMob = nil
+                for _, n in ipairs(mobList) do
+                    if n.sid == mtSid then mtMob = n break end
+                end
+                if mtMob and not IsMobDead(mtMob) and not IsBadSid(mtMob.sid, nowMs) then
+                    local skip = BuildMobSkipSet()
+                    local detuKey = U().GL(U().ToGame("đệ tử"))
+                    local lowN = U().GL(mtMob.name)
+                    local isDetu = (detuKey ~= "" and string.find(lowN, detuKey, 1, true) ~= nil)
+                    if not skip[mtMob.name] and not isDetu then
+                        return "c2", elapsed or 0, mtSid
+                    end
+                end
+                return "c2", elapsed or 0
+            end
+        end
+    end
+    local curHp = (curMob.hp ~= nil) and tonumber(curMob.hp) or -1
+    if curHp >= 0 then
+        if st.lastHpSid ~= st.lastSid then
+            st.lastHpSid = st.lastSid
+            st.lastHpVal = curHp
+            st.lastHpAt = nowMs
+        elseif curHp < (st.lastHpVal or curHp) then
+            st.lastHpVal = curHp
+            st.lastHpAt = nowMs
+        elseif not st.lastHpAt or nowMs < st.lastHpAt then
+            st.lastHpAt = nowMs
+        elseif nowMs - st.lastHpAt >= 4000 then
+            st.badSid = st.badSid or {}
+            st.badSid[st.lastSid] = nowMs + 30000
+            return "d", elapsed or 0
+        end
+    end
+    if not elapsed or elapsed >= 2000 then return "t", elapsed or 0 end
+    return nil, elapsed
 end
 
 local function Fight(aim, nowMs)
@@ -1357,21 +1503,125 @@ local function Fight(aim, nowMs)
                 Log("Q bang: bỏ NPC (không phải quái): ", tostring(st.lastMob))
             end
             st.lastMob = nil
+            st.lastSid = nil
         end
-        -- Đã tới bãi: tìm quái thật gần nhất trong bán kính đánh (bỏ pet của mình + PB_SKIP_NAMES),
-        -- bấm Player:TalkToNpc để đánh đúng mục tiêu; dự phòng NpcFind nếu Core không có ListNpcs.
-        if not st.fightAt or nowMs - st.fightAt >= 2000 then
-            st.fightAt = nowMs
-            local px, py = U().GetPos()
-            local npc = FindNearestMob(px, py, bk, aim.name) or FindNearestMob(aim.x, aim.y, bk, aim.name)
-            -- KHÔNG fallback NpcFind("", ...) vì NpcFind không lọc pet (log 10/12 Tháp Lâm: nhắm đánh nhầm pet Xí Nga Biến Dị!)
-            if npc and Player and Player.TalkToNpc then
-                pcall(function() Player:TalkToNpc(npc.sid) end)
-                st.lastMob = npc.name
-                out = out .. "_" .. tostring(npc.name or "")
+        if aim.pb then
+            -- QB-12: trong phó bản đổi mục tiêu theo sự kiện (>= 300 ms), lọc tên có dự phòng 10 s, không gọi PickAll.
+            local mobList = GetMobList()
+            if not st.qb12ListMobsStLogged and st._lastListMobsStatus then
+                st.qb12ListMobsStLogged = true
+                Log("QB-12 ListMobs trang thai: " .. tostring(st._lastListMobsStatus))
             end
-            if U().PickAll then pcall(U().PickAll) end
-            if U().NpcDialogOpen() then U().NpcClose() end
+            if type(KL3D_ListMobs) == "function" and type(KL3D_MainTargetNpc) == "function"
+               and (not st.qb12HpDiagAt or nowMs < st.qb12HpDiagAt or nowMs - st.qb12HpDiagAt >= 10000) then
+                local okMt, mtRaw = pcall(KL3D_MainTargetNpc)
+                if okMt and type(mtRaw) == "string" and mtRaw ~= "" then
+                    local _, _, mtSidStr = string.find(mtRaw, "^(%-?%d+)|")
+                    local mtSid = mtSidStr and tonumber(mtSidStr) or nil
+                    if mtSid then
+                        st.qb12HpDiagAt = nowMs
+                        local coreHp = "nil"
+                        for _, n in ipairs(mobList) do
+                            if n.sid == mtSid then coreHp = tostring(n.hp) break end
+                        end
+                        local tgtHp = "nil"
+                        if Target ~= nil then
+                            local okT, tv = pcall(function() return Target:GetHPPercent() end)
+                            if okT and tv ~= nil then tgtHp = tostring(tv) end
+                        end
+                        Log("QB-12 kiem tra HP: sid=" .. tostring(mtSid) .. " core=" .. coreHp .. " target=" .. tgtHp)
+                    end
+                end
+            end
+            local lyDo, ms, adoptSid = PbSwitchReason(st, mobList, nowMs)
+            if lyDo then
+                if adoptSid then
+                    local adoptMob = nil
+                    for _, n in ipairs(mobList) do
+                        if n.sid == adoptSid then adoptMob = n break end
+                    end
+                    st.fightAt = nowMs
+                    st.lastSid = adoptSid
+                    st.lastMob = adoptMob and adoptMob.name or nil
+                    local adoptHp = (adoptMob and adoptMob.hp ~= nil and tonumber(adoptMob.hp)) or -1
+                    st.lastHpSid = adoptSid
+                    st.lastHpVal = adoptHp
+                    st.lastHpAt = nowMs
+                    Log("QB doi muc tieu ly do=c2 (game tu chon) sau=" .. tostring(ms or 0) .. " tu lan bam truoc, sid=" .. tostring(adoptSid) .. ", ten=", tostring(st.lastMob or "") .. ", hp=" .. tostring(adoptHp))
+                    st.pbStatDoi = (st.pbStatDoi or 0) + 1
+                    if st.pbStatLastAt and nowMs >= st.pbStatLastAt then
+                        st.pbStatSumMs = (st.pbStatSumMs or 0) + (nowMs - st.pbStatLastAt)
+                        st.pbStatGapN = (st.pbStatGapN or 0) + 1
+                    end
+                    st.pbStatLastAt = nowMs
+                    out = out .. "_" .. tostring(st.lastMob or "")
+                else
+                    local px, py = U().GetPos()
+                    local npc = nil
+                    if aim.name and aim.name ~= "" then
+                        npc = FindNearestMob(px, py, bk, aim.name, nowMs, mobList)
+                           or FindNearestMob(aim.x, aim.y, bk, aim.name, nowMs, mobList)
+                        if npc then
+                            st.pbNameMissSince = nil
+                            st.pbNameMissLogged = nil
+                        else
+                            if not st.pbNameMissSince or nowMs < st.pbNameMissSince then
+                                st.pbNameMissSince = nowMs
+                            end
+                            if nowMs - st.pbNameMissSince >= 10000 then
+                                if not st.pbNameMissLogged then
+                                    st.pbNameMissLogged = true
+                                    Log("QB-12 10s khong co quai ten ", tostring(aim.name) .. ", danh quai bat ky")
+                                end
+                                npc = FindNearestMob(px, py, bk, nil, nowMs, mobList)
+                                   or FindNearestMob(aim.x, aim.y, bk, nil, nowMs, mobList)
+                            end
+                        end
+                    else
+                        npc = FindNearestMob(px, py, bk, nil, nowMs, mobList)
+                           or FindNearestMob(aim.x, aim.y, bk, nil, nowMs, mobList)
+                    end
+                    st.fightAt = nowMs
+                    if npc and Player and Player.TalkToNpc then
+                        pcall(function() Player:TalkToNpc(npc.sid) end)
+                        st.lastSid = npc.sid
+                        st.lastMob = npc.name
+                        if st.lastHpSid ~= npc.sid then
+                            st.lastHpSid = npc.sid
+                            st.lastHpVal = (npc.hp ~= nil and tonumber(npc.hp)) or -1
+                            st.lastHpAt = nowMs
+                        end
+                        local hpLog = (npc.hp ~= nil) and tostring(npc.hp) or "-1"
+                        Log("QB doi muc tieu ly do=" .. lyDo .. " sau=" .. tostring(ms or 0) .. " tu lan bam truoc, sid=" .. tostring(npc.sid) .. ", ten=", tostring(npc.name or "") .. ", hp=" .. hpLog)
+                        st.pbStatDoi = (st.pbStatDoi or 0) + 1
+                        if st.pbStatLastAt and nowMs >= st.pbStatLastAt then
+                            st.pbStatSumMs = (st.pbStatSumMs or 0) + (nowMs - st.pbStatLastAt)
+                            st.pbStatGapN = (st.pbStatGapN or 0) + 1
+                        end
+                        st.pbStatLastAt = nowMs
+                        out = out .. "_" .. tostring(npc.name or "")
+                    elseif lyDo == "b" or lyDo == "c" or lyDo == "c2" or lyDo == "d" then
+                        st.lastSid = nil
+                    end
+                    if U().NpcDialogOpen() then U().NpcClose() end
+                end
+            end
+        else
+            -- Đã tới bãi: tìm quái thật gần nhất trong bán kính đánh (bỏ pet của mình + PB_SKIP_NAMES),
+            -- bấm Player:TalkToNpc để đánh đúng mục tiêu; dự phòng NpcFind nếu Core không có ListNpcs.
+            if not st.fightAt or nowMs - st.fightAt >= 2000 then
+                st.fightAt = nowMs
+                local px, py = U().GetPos()
+                local npc = FindNearestMob(px, py, bk, aim.name, nowMs) or FindNearestMob(aim.x, aim.y, bk, aim.name, nowMs)
+                -- KHÔNG fallback NpcFind("", ...) vì NpcFind không lọc pet (log 10/12 Tháp Lâm: nhắm đánh nhầm pet Xí Nga Biến Dị!)
+                if npc and Player and Player.TalkToNpc then
+                    pcall(function() Player:TalkToNpc(npc.sid) end)
+                    st.lastMob = npc.name
+                    out = out .. "_" .. tostring(npc.name or "")
+                end
+                if U().PickAll then pcall(U().PickAll) end
+                if U().NpcDialogOpen() then U().NpcClose() end
+            end
         end
     end
     return "DANH_" .. out
@@ -1977,21 +2227,41 @@ if table.getn(ModQBang.PB_SKIP_NAMES) == 0 then
     table.insert(ModQBang.PB_SKIP_NAMES, "KiếmKhách Bang Chúng")
 end
 
--- Số quái quanh (x,y) trong bán kính r. KL3D_ListNpcs (Core) trả mọi CObject_PlayerNPC trong map = NPC + quái +
--- pet, toạ độ đúng đơn vị game hiện (như NPC thành bang). Không có cờ thù địch => bỏ pet của mình (BuildMobSkipSet)
--- và tên trong PB_SKIP_NAMES; người chơi khác không thuộc lớp này. Trả số, tên con đầu tiên.
-local function PbMobsNear(x, y, r)
+-- Số quái quanh (x,y) trong bán kính r. KL3D_ListMobs / KL3D_ListNpcs (Core) trả mọi CObject_PlayerNPC trong map = NPC + quái +
+-- pet, toạ độ đúng đơn vị game hiện (như NPC thành bang). Không có cờ thù địch => bỏ pet của mình (BuildMobSkipSet),
+-- tên trong PB_SKIP_NAMES, badSid và quái đã chết; người chơi khác không thuộc lớp này. Trả số, tên con đầu tiên.
+local function PbMobsNear(x, y, r, nowMs)
     local skip = BuildMobSkipSet()
     local detuKey = U().GL(U().ToGame("đệ tử"))
     local cnt, first = 0, nil
-    for _, n in ipairs(ListNpcs()) do
-        local isDetu = (detuKey ~= "" and string.find(U().GL(n.name), detuKey, 1, true) ~= nil)
-        if not skip[n.name] and not isDetu and U().Dist(x, y, n.x, n.y) <= r then
-            cnt = cnt + 1
-            if not first then first = n.name end
+    local mobList = GetMobList()
+    for _, n in ipairs(mobList) do
+        if not IsMobDead(n) and not IsBadSid(n.sid, nowMs) then
+            local isDetu = (detuKey ~= "" and string.find(U().GL(n.name), detuKey, 1, true) ~= nil)
+            if not skip[n.name] and not isDetu and U().Dist(x, y, n.x, n.y) <= r then
+                cnt = cnt + 1
+                if not first then first = n.name end
+            end
         end
     end
     return cnt, first
+end
+
+-- QB-12 (3.6): stay tự bật khi cfg.stay == true, chỉ có 1 điểm, hoặc mọi cặp điểm cách nhau <= 10 ô.
+local function CalcPbStay(cfg)
+    if not cfg or not cfg.pts then return false, 0 end
+    local n = table.getn(cfg.pts)
+    if n == 0 then return false, 0 end
+    if cfg.stay == true then return true, n end
+    if n == 1 then return true, 1 end
+    for i = 1, n - 1 do
+        for j = i + 1, n do
+            if U().Dist(cfg.pts[i].x, cfg.pts[i].y, cfg.pts[j].x, cfg.pts[j].y) > 10 then
+                return false, n
+            end
+        end
+    end
+    return true, n
 end
 
 -- Tránh đi sát cửa phó bản (giả định cửa ở chỗ vào P.x, P.y) khi Q Khuếch Trương chưa xong:
@@ -2015,6 +2285,7 @@ end
 
 local function InstanceFight(chu, nowMs, m)
     local st = ModQBang.State
+    if KL3DUI then KL3DUI._qbNoLootUntil = (tonumber(nowMs) or 0) + 3000 end
     local scene = U().GetScene()
     if not st.pb or st.pb.scene ~= scene then
         -- 08/12: ID phó bản đổi theo lần vào => hệ số toạ độ không bám ID.
@@ -2099,7 +2370,8 @@ local function InstanceFight(chu, nowMs, m)
         Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
         local px, py = U().GetPos()
         st.pb = { scene = scene, x = px, y = py, enterAt = nowMs, mapW = w, mapH = h, tried = {}, talked = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
-        local mCnt, mFirst = PbMobsNear(px, py, 60)
+        ResetPbFightState()
+        local mCnt, mFirst = PbMobsNear(px, py, 60, nowMs)
         Log("Q bang: vào phó bản scene " .. scene .. " tại (" .. math.floor(px) .. "," .. math.floor(py) .. "), quái dò thấy=" .. tostring(mCnt) .. (mFirst and " - " or ""), mFirst or "")
     end
     local P = st.pb
@@ -2160,6 +2432,14 @@ local function InstanceFight(chu, nowMs, m)
         P.atPt = nil
         P.idleSince = nil
         P.goSince = nil
+        P.lastPx = nil
+        P.lastPy = nil
+        P.stillSince = nil
+        local isStay, nPts = CalcPbStay(P.cfg)
+        P.stay = isStay
+        if P.cfg and P.cfg.pts then
+            Log("QB-12 pho ban stay=" .. tostring(P.stay) .. " (" .. tostring(nPts) .. " diem)")
+        end
         if chu.id == "KhuyechTruong" and not P.cfgDisabled then
             local modeMsg = wantCfg and "tuần tra 5 điểm tìm đệ tử" or "đánh quanh chỗ vào (danh sách loại trừ)"
             local snRaw = (ktSceneName and ktSceneName ~= "") and ktSceneName or "?"
@@ -2278,7 +2558,7 @@ local function InstanceFight(chu, nowMs, m)
             if escortNpc then
                 local ex, ey = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
                 if mobNearHT > 0 then
-                    local r = Fight({ x = ex, y = ey, scene = scene, rad = 10 }, nowMs)
+                    local r = Fight({ x = ex, y = ey, scene = scene, rad = 10, pb = true }, nowMs)
                     gc.RideDist = oldRide
                     return r
                 end
@@ -2339,11 +2619,12 @@ local function InstanceFight(chu, nowMs, m)
         -- Chưa vào chế độ hộ tống (đang dọn quái quanh đệ tử trước khi nói chuyện): bám sát đệ tử nhưng tránh cửa
         tx, ty = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
         rad = 15
-        local r = Fight({ x = tx, y = ty, scene = scene, rad = rad }, nowMs)
+        local r = Fight({ x = tx, y = ty, scene = scene, rad = rad, pb = true }, nowMs)
         gc.RideDist = oldRide
         return r
     end
     local cfg = P.cfg
+    local mobCntForStat = nil
     if cfg and cfg.pts and table.getn(cfg.pts) > 0 then
         local n = table.getn(cfg.pts)
         local px, py = U().GetPos()
@@ -2351,7 +2632,8 @@ local function InstanceFight(chu, nowMs, m)
             -- giữa: đánh mọi thứ tới (boss) tới khi Q xong; 60 s liền không có quái mà chưa xong => đánh lại 2 bên
             tx, ty, rad = cfg.wait.x, cfg.wait.y, 20
             if U().Dist(px, py, tx, ty) <= rad then
-                if PbMobsNear(tx, ty, rad) > 0 then P.idleSince = nil
+                mobCntForStat = PbMobsNear(tx, ty, rad, nowMs)
+                if mobCntForStat > 0 then P.idleSince = nil
                 elseif not P.idleSince then P.idleSince = nowMs end
                 if P.idleSince and nowMs - P.idleSince > ModQBang.PB_WAIT_IDLE_MS then
                     P.ph = "side"
@@ -2366,8 +2648,8 @@ local function InstanceFight(chu, nowMs, m)
                 P.idleSince = nil
             end
         else
-            -- 2 bên: ở điểm (bán kính 20) đánh tới khi 3 s liền không còn quái quanh điểm, hoặc tối đa 60 s;
-            -- rồi sang điểm kế; hết điểm => ra giữa chờ
+            -- 2 bên: ở điểm (bán kính rad); nếu P.stay thì chờ 60 s hết quái mới đổi điểm;
+            -- ngược lại: hết quái 3 s VÀ đứng yên > 2 s, hoặc tối đa 60 s -> sang điểm kế.
             P.ph = "side"
             if P.pi > n then P.pi = 1 end
             local pt = cfg.pts[P.pi]
@@ -2375,16 +2657,30 @@ local function InstanceFight(chu, nowMs, m)
             if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
             if U().Dist(px, py, tx, ty) <= rad then
                 P.goSince = nil
-                if not P.atPt then P.atPt = nowMs end
-                if PbMobsNear(tx, ty, rad) > 0 then P.idleSince = nil
-                elseif not P.idleSince then P.idleSince = nowMs end
+                if not P.atPt or nowMs < P.atPt then P.atPt = nowMs end
+                if not P.lastPx or not P.lastPy or U().Dist(px, py, P.lastPx, P.lastPy) > 0.5 then
+                    P.lastPx = px
+                    P.lastPy = py
+                    P.stillSince = nowMs
+                elseif not P.stillSince or nowMs < P.stillSince then
+                    P.stillSince = nowMs
+                end
+                mobCntForStat = PbMobsNear(tx, ty, rad, nowMs)
+                if mobCntForStat > 0 then P.idleSince = nil
+                elseif not P.idleSince or nowMs < P.idleSince then P.idleSince = nowMs end
                 local why = nil
-                if P.idleSince and nowMs - P.idleSince >= ModQBang.PB_IDLE_MS then why = "het quai 3s"
-                elseif nowMs - P.atPt > ModQBang.PB_MAX_MS then why = "qua 60s" end
+                if P.stay then
+                    if P.idleSince and nowMs - P.idleSince >= ModQBang.PB_WAIT_IDLE_MS then why = "stay het quai 60s" end
+                else
+                    local stillOk = P.stillSince and (nowMs - P.stillSince) > 2000
+                    if P.idleSince and nowMs - P.idleSince >= ModQBang.PB_IDLE_MS and stillOk then why = "het quai 3s"
+                    elseif nowMs - P.atPt > ModQBang.PB_MAX_MS then why = "qua 60s" end
+                end
                 if why then
                     P.atPt = nil
                     P.idleSince = nil
                     P.goSince = nil
+                    P.stillSince = nil
                     if P.pi < n then
                         P.pi = P.pi + 1
                         local nx = cfg.pts[P.pi]
@@ -2403,6 +2699,9 @@ local function InstanceFight(chu, nowMs, m)
             else
                 P.atPt = nil
                 P.idleSince = nil
+                P.lastPx = nil
+                P.lastPy = nil
+                P.stillSince = nil
                 if not P.goSince or nowMs < P.goSince then P.goSince = nowMs end
                 local stuckCnt = (GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.stuckCount) or 0
                 if (nowMs - P.goSince) >= 45000 or stuckCnt >= 6 then
@@ -2428,9 +2727,47 @@ local function InstanceFight(chu, nowMs, m)
         end
     end
     if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
+    -- QB-12 (mục 5): thống kê mỗi 60 s trong phó bản
+    if not st.pbStatSince or nowMs < st.pbStatSince then
+        st.pbStatSince = nowMs
+        st.pbStatDoi = 0
+        st.pbStatSumMs = 0
+        st.pbStatGapN = 0
+        st.pbStatLastAt = nil
+        st.pbStatNoMobMs = 0
+        st.pbStatTickAt = nowMs
+    else
+        local dt = (st.pbStatTickAt and nowMs >= st.pbStatTickAt) and (nowMs - st.pbStatTickAt) or 0
+        if dt > 5000 then dt = 0 end
+        st.pbStatTickAt = nowMs
+        if mobCntForStat == nil then mobCntForStat = PbMobsNear(tx, ty, rad, nowMs) end
+        if mobCntForStat == 0 then
+            st.pbStatNoMobMs = (st.pbStatNoMobMs or 0) + dt
+        end
+        if nowMs - st.pbStatSince >= 60000 then
+            local nDoi = st.pbStatDoi or 0
+            local tbMs = 0
+            if (st.pbStatGapN or 0) > 0 then
+                tbMs = math.floor((st.pbStatSumMs or 0) / st.pbStatGapN + 0.5)
+            end
+            local noMobSec = math.floor((st.pbStatNoMobMs or 0) / 1000 + 0.5)
+            Log("QB-12 thong ke 60s: doi=" .. tostring(nDoi) .. " tb=" .. tostring(tbMs) .. " khong_quai=" .. tostring(noMobSec) .. "s")
+            st.pbStatSince = nowMs
+            st.pbStatDoi = 0
+            st.pbStatSumMs = 0
+            st.pbStatGapN = 0
+            st.pbStatLastAt = nil
+            st.pbStatNoMobMs = 0
+        end
+    end
+    local pbName = nil
+    if not isKT and m and m.memo then
+        local nm = Between(m.memo, "#R", "#W")
+        if nm and nm ~= "" and string.len(nm) <= 40 then pbName = nm end
+    end
     local old = C.BanKinh
     C.BanKinh = rad
-    local okf, r = pcall(Fight, { x = tx, y = ty, scene = scene }, nowMs)
+    local okf, r = pcall(Fight, { x = tx, y = ty, scene = scene, pb = true, name = pbName }, nowMs)
     if gc then gc.RideDist = oldRide end
     C.BanKinh = old
     if not okf then return "PB_LOI_" .. tostring(r) end
@@ -2758,6 +3095,7 @@ StepInner = function(nowMs)
         end
         if m.memo ~= st.lastMemo then
             st.lastMemo = m.memo st.memoAt = nowMs st.qp = nil st.toolAt = nil st.aimTalk = 0 st.badMob = nil st.lastMob = nil
+            ResetPbFightState()
             Log("Q bang: Q " .. chu.ten .. " (id " .. tostring(m.id) .. (m.done and ", XONG" or "") .. "): ", Clean(m.memo))
         end
         if nowMs - (st.memoAt or nowMs) > 900000 then
