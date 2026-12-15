@@ -20,10 +20,10 @@
 
 ## 3. Cập nhật REA — Phiên bản `ClientVer=100077` (`15/12/2026`)
 - Tệp dữ liệu REA mới đã lưu:
-  - [kl3d_v100077_rvas.json](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/kl3d_v100077_rvas.json) — SHA256 mới và bảng RVA dịch `+0x3000`
-  - [kl3d_v100077_new_strings.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/kl3d_v100077_new_strings.txt) — 145 chuỗi `.rdata` mới so với `v100059`
-  - [config_axp_list_v100077.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/config_axp_list_v100077.txt) — Danh sách 1,611 tệp trong `Config.axp` (`15/12/2026`)
-  - [interface_axp_list_v100077.txt](file:///D:/DevV2/Auto_Free/Auto_free_mk_123456/Auto/REA/KiemLong/interface_axp_list_v100077.txt) — Danh sách 740 tệp trong `Interface.axp` (`15/12/2026`)
+  - [kl3d_v100077_rvas.json](kl3d_v100077_rvas.json) — SHA256 mới và bảng RVA dịch `+0x3000`
+  - [kl3d_v100077_new_strings.txt](kl3d_v100077_new_strings.txt) — 145 chuỗi `.rdata` mới so với `v100059`
+  - [config_axp_list_v100077.txt](config_axp_list_v100077.txt) — Danh sách 1,611 tệp trong `Config.axp` (`15/12/2026`)
+  - [interface_axp_list_v100077.txt](interface_axp_list_v100077.txt) — Danh sách 740 tệp trong `Interface.axp` (`15/12/2026`)
 - **KL3DClient.exe (`2,613,760` bytes, SHA256 `69a1c40c2ee1098e2b21d9d1a51bd20adeabe52739068ce998514c1308808b65`)**:
   - Toàn bộ `1,250` Lua API cũ vẫn còn nguyên (`0` hàm bị xóa).
   - Bổ sung: Crash Dump & Memory Telemetry (`stack[%02u] = %p`), phím tắt ẩn người chơi `SHORTCUT_F11F12 apply_hide_other`, `[GuildWarRoute]`, `[ChatHistory085]`, `HUYENSUC_ATTR_*`, `Shop_Fitting`, `PetProcreate`.

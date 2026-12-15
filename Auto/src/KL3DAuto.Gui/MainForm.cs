@@ -106,7 +106,7 @@ namespace KL3DAuto.Gui
         private CheckBox _cboxKhaiKhoang, _cboxHaiDuoc, _cboxTTThuHoach;
         private ComboBox _cboKhoangDuocMaps, _cboTTMap, _cboTTPlant, _cboKDLocDuoc;
         private CheckBox _cboxKDNgua, _cboxTNBanGoiTin;
-        // Q Bang hội theo 8 chữ (demo theo iAuto, 05/12)
+        // Q Bang hội theo 8 chữ (theo iAuto, 05/12)
         private CheckBox _cboxQBang, _cboxQBHuy600032;
         private CheckBox[] _cboxQBChu;
         private NumericUpDown _numQBCityScene;
@@ -124,13 +124,15 @@ namespace KL3DAuto.Gui
         private NumericUpDown _numTTNpc1X, _numTTNpc1Y, _numTTNpc2X, _numTTNpc2Y;
         private Panel _pnlKnsDetail;
         private CheckBox _cboxAcTac, _cboxAcBa, _cboxLinhThu;
-        private CheckBox _cboxTrungAc, _cboxTanThu, _cboxBTD;
+        private CheckBox _cboxTrungAc, _cboxTanThu, _cboxBTD, _cboxBTDMoBanDo;
+        private NumericUpDown _numBTDSoVong;
         private CheckBox _cboxLuyenKim, _cboxXayDung, _cboxTuBaoBon;
         private CheckBox _cboxBachHoaDuyen, _cboxTuDuongCon;
         private CheckBox _cboxTangKinhCac, _cboxKyCuoc, _cboxPHLM;
         private CheckBox _cboxQSM, _cboxCauPhuc, _cboxCauNguyen;
         private CheckBox _cboxDoatBaoRuong, _cboxPMP, _cboxLLTB;
         private CheckBox _cboxQ1, _cboxQ2, _cboxQ3, _cboxQ12Nhan, _cboxQ12Tra, _cboxYTO;
+        private NumericUpDown _numQ12SoVong;
 
         // Tab Tiện ích
         private CheckBox _cboxAutoChat, _cboxThoatXacSau;
@@ -986,8 +988,20 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(btnKnsExpand, "Mở rộng / đóng cài đặt Kỹ năng sống (Khai khoáng, Hái dược, Trồng trọt 2 NPC Người Rơm).");
 
             _cboxAcTac = AddQuestRow(tab, ref y, true, "Ác Tặc", 24, out _cboxAcBa, "Ác Bá (demo)", 140, out _cboxLinhThu, "Linh Thú (demo)", 268);
-            _cboxTrungAc = AddQuestRow(tab, ref y, false, "Trừng Ác (demo)", 24, out _cboxTanThu, "Lv28-40 (demo)", 158, out _cboxBTD, "Tàng Bảo Đồ (demo)", 268);
-            _cboxLuyenKim = AddQuestRow(tab, ref y, true, "Luyện Kim", 24, out _cboxXayDung, "Xây Dựng", 140, out _cboxTuBaoBon, "Tụ Bảo Bồn", 268);
+            _cboxTrungAc = AddQuestRow(tab, ref y, false, "Trừng Ác (demo)", 24, out _cboxTanThu, "Q Tân Thủ", 24, out _cboxBTD, "Tàng Bảo Đồ", 158);
+            _cboxTrungAc.Visible = false;
+            _cboxTrungAc.Checked = false;
+            _cboxBTD.Parent.Height = 48;
+            y += 24;
+            var lblBTDVong = new Label { Text = "BTĐ:", Location = new Point(158, 28), AutoSize = true };
+            _numBTDSoVong = new NumericUpDown { Location = new Point(190, 25), Width = 42, Minimum = 1, Maximum = 50, Value = 10 };
+            var lblBTDVongUnit = new Label { Text = "vòng", Location = new Point(234, 28), AutoSize = true };
+            _cboxBTDMoBanDo = new CheckBox { Text = "Mở BTĐ nhặt được", Checked = true, Location = new Point(268, 27), AutoSize = true };
+            // Ô mới thêm vào CUỐI nhóm cha của _cboxBTD (quy tắc 5: không lệch thứ tự ô của .ini kiểu cũ)
+            _cboxBTD.Parent.Controls.AddRange(new Control[] { lblBTDVong, _numBTDSoVong, lblBTDVongUnit, _cboxBTDMoBanDo });
+            _cboxLuyenKim = AddQuestRow(tab, ref y, true, "Luyện Kim", 24, out _cboxXayDung, "Xây Dựng", 140, out _cboxTuBaoBon, "Tụ Bảo Bồn", 140);
+            _cboxXayDung.Visible = false;
+            _cboxXayDung.Checked = false;
             _cboxBachHoaDuyen = AddQuestRow(tab, ref y, false, "Bách Hoa Duyên", 24, out _cboxTuDuongCon, "Tu Dưỡng Con", 268);
             _cboxTangKinhCac = AddQuestRow(tab, ref y, true, "Tàng Kinh Các", 24, out _cboxKyCuoc, "Kỳ Cuộc (demo)", 140, out _cboxPHLM, "PHLM", 268);
             _cboxQSM = AddQuestRow(tab, ref y, false, "Quest Sư Môn (demo)", 24, out _cboxCauPhuc, "Cầu Phúc (demo)", 172, out _cboxCauNguyen, "Cầu Nguyện", 290);
@@ -996,8 +1010,10 @@ namespace KL3DAuto.Gui
             _cboxQ3 = new CheckBox { Text = "Q3", Location = new Point(116, 3), AutoSize = true };
             _cboxQ12Nhan = new CheckBox { Text = "Tự nhận Q", Checked = true, Location = new Point(172, 3), AutoSize = true };
             _cboxQ12Tra = new CheckBox { Text = "Tự trả Q", Checked = true, Location = new Point(268, 3), AutoSize = true };
+            _numQ12SoVong = new NumericUpDown { Location = new Point(340, 1), Width = 40, Minimum = 1, Maximum = 10, Value = 5 };
+            var lblQ12Vong = new Label { Text = "vòng", Location = new Point(383, 4), AutoSize = true };
             // Ô mới thêm vào CUỐI nhóm cha (quy tắc 5: không lệch thứ tự ô của .ini kiểu cũ)
-            _cboxQ1.Parent.Controls.AddRange(new Control[] { _cboxQ3, _cboxQ12Nhan, _cboxQ12Tra });
+            _cboxQ1.Parent.Controls.AddRange(new Control[] { _cboxQ3, _cboxQ12Nhan, _cboxQ12Tra, _numQ12SoVong, lblQ12Vong });
             _cboxYTO = AddQuestRow(tab, ref y, true, "YTO", 24);
 
             // 06/12 (Sandy: "check các mục với các auto, mục nào chưa làm thì tham chiếu và tiêm"): đối chiếu GAutoFree
@@ -1009,6 +1025,7 @@ namespace KL3DAuto.Gui
                 { _cboxDatLich, "Đặt lịch: chưa làm (GAutoFree đặt lịch theo giờ cho PMP / Kỳ Cuộc...)." },
                 { _cboxNVAutoPK, "Auto PK trong nhiệm vụ: chưa làm." },
                 { _cboxNhatTuyet, "Nhặt tuyết: sự kiện mùa đông của GAutoFree, Kiếm Long chưa thấy NPC / vật phẩm." },
+                { _cboxTanThu, "Q Tân Thủ (Lv28-40): chưa có trên bản Kiếm Long này." },
                 { _cboxLuyenKim, "Luyện Kim (GAutoFree: Q bang, nộp nguyên liệu / điểm hành động): chưa biết NPC Luyện Kim trong thành bang Kiếm Long (scene 417 không có trong Tiên nhân chỉ lộ).\nCó Q Bang hội (8 chữ) ở cuối tab." },
                 { _cboxTuBaoBon, KHONG_NPC + "GAutoFree: đào khoáng Tụ Bảo Bồn, đổi phỉ thúy." },
                 { _cboxBachHoaDuyen, KHONG_NPC + "GAutoFree: hái hoa Thái Hồ / tìm đồ môn phái / đánh quái, đọc Q qua Alt+Q." },
@@ -1026,22 +1043,25 @@ namespace KL3DAuto.Gui
                 Off(kv.Key, _toolTip, kv.Value);
             }
             _toolTip.SetToolTip(_cboxLinhThu, "(demo) Linh Thú (GAutoFree: vòng Dã Trư): Dã Trư ở Nha Môn (scene 112, 127,254) của Kiếm Long.\nNgoài Nha Môn: tới Thân Tình \"Người chỉ đạo Trân Thú\" (Đại Lý 256,127) bấm dòng nha môn / trân thú. Trong Nha Môn: auto đánh quanh Dã Trư, nhặt bọc.\nKhông vào được thì dừng và ghi các dòng hội thoại ra log.");
-            _toolTip.SetToolTip(_cboxTanThu, "(demo) Lv28-40 (GAutoFree: chính tuyến = đánh cờ 1 mình, Ác tặc 1 mình, Ác bá 1 mình): đọc sổ Q,\nQ đánh cờ => Kỳ Cuộc, Q Ác Bá => phó bản môn phái, Q Ác Tặc => đánh ở điểm trong sổ Q, Q xong => về điểm trả.\nKhông có Q nào của 3 bước thì dừng (nhận Q tiếp theo làm tay).");
-            _toolTip.SetToolTip(_cboxBTD, "(demo) Mở Tàng Bảo Đồ (GAutoFree: mở BTĐ): với mỗi bản đồ trong túi, đọc toạ độ trong mô tả vật phẩm, đi tới đó, dùng,\nđánh quái 40 s và nhặt đồ. Không đọc được toạ độ thì dùng tại chỗ. Hết bản đồ / dùng không giảm thì dừng.");
-            _toolTip.SetToolTip(_cboxXayDung, "Xây Dựng (GAutoFree: Q bang \"tìm thủ lĩnh... cần các hạ đi đoạt lại\"): chạy bằng Q Bang hội, chỉ chữ Xây Dựng\n(ô Q Bang hội đang tích thì thêm chữ Xây Dựng vào danh sách).");
+            _toolTip.SetToolTip(_cboxBTD, "Tàng Bảo Đồ (BTD-3): nhận Q Trừng hung đả đồ (229020) ở Ngô Giới (Tô Châu), mỗi vòng 1000 tiền,\nđi tới điểm dùng Trừng ác lệnh, giết quái, nhặt Bảo tàng đồ, về trả Q.\nĐủ số vòng (ô vòng) thì tự mở Bảo tàng đồ nhặt được (nếu bật ô \"Mở BTĐ nhặt được\") rồi dừng.");
+            _toolTip.SetToolTip(_numBTDSoVong, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
+            _toolTip.SetToolTip(lblBTDVong, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
+            _toolTip.SetToolTip(lblBTDVongUnit, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
+            _toolTip.SetToolTip(_cboxBTDMoBanDo, "Sau khi đủ số vòng Q Ngô Giới, tự động mở Bảo tàng đồ (30000000) đã nhặt được trong túi rồi mới dừng.");
             _toolTip.SetToolTip(_cboxCauPhuc, "(demo) Cầu Phúc: tới Kỳ Phúc Thiên Quan (Đại Lý 180,180) bấm dòng cầu phúc; GAutoFree: thả quả cầu chúc phúc, đi lại gần quả cầu, nhặt bọc.\nTúi có quả cầu / Chúc phúc mao bút thì dùng. 3 vòng không thấy quả cầu thì dừng.");
             const string q12Tip = "Chỉ nhận/trả Q ở NPC Tô Châu. Không vào phó bản, không đánh. Chủ nhóm tự dẫn đội.";
             _toolTip.SetToolTip(_cboxQ1, "Q1 Tô Châu (Tiền Hoành Vũ 62,162): " + q12Tip);
-            _toolTip.SetToolTip(_cboxQ2, "Q2 Tô Châu (Hoa Kiếm Vũ / Hoa Kiếm Ảnh 251,108): " + q12Tip);
+            _toolTip.SetToolTip(_cboxQ2, "Q2 Tô Châu (Hoa Kiếm Vũ 251,108): " + q12Tip);
             _toolTip.SetToolTip(_cboxQ3, "Q3 Tô Châu (Tiền Hoành Vũ 62,162): " + q12Tip);
             _toolTip.SetToolTip(_cboxQ12Nhan, q12Tip);
             _toolTip.SetToolTip(_cboxQ12Tra, q12Tip);
+            _toolTip.SetToolTip(_numQ12SoVong, "Số vòng tối đa mỗi Q mỗi ngày (server cho 10)");
+            _toolTip.SetToolTip(lblQ12Vong, "Số vòng tối đa mỗi Q mỗi ngày (server cho 10)");
             _toolTip.SetToolTip(_cboxKhoangDuoc, "Tuần tra các điểm khoáng/dược (bảng KhoangDuoc) trên bản đồ đã chọn.");
             _toolTip.SetToolTip(_cboxDungIm, "Chỉ đứng tại điểm khoáng/dược gần nhất, không tuần tra.");
             _toolTip.SetToolTip(_cboxTrongTrot, "Tự trồng trọt xen kẽ 2 NPC Người Rơm (bấm + để chọn cây & lấy tọa độ NPC 1, NPC 2).");
             _toolTip.SetToolTip(_cboxAcTac, "Tuần tra & đánh tại các điểm Ác Tặc (bảng ATAB) khi đã ở trong Dã ngoại trại phỉ (map 48).\nKiếm Long chưa có NPC/cổng vào map này trong Tiên nhân chỉ lộ: ở ngoài thì auto đứng yên.");
             _toolTip.SetToolTip(_cboxAcBa, "(demo) Ác Bá = phó bản môn phái. Ngoài phó bản: tự đi tới NPC vào phó bản của phái mình (sơ đồ Tiên nhân chỉ lộ) và bấm dòng vào.\nTrong phó bản: tuần tra 3 điểm quái của Kiếm Long, mỗi điểm bật auto đánh.");
-            _toolTip.SetToolTip(_cboxTrungAc, "(demo) Trừng Ác: nhận Q ở Phó Kiếp Sinh (Đại Lý 50,175), tới điểm trong sổ Q đánh mục tiêu, về trả, nhận tiếp.\nDừng khi nhận hụt 2 lần, Q thất bại hoặc NPC không có dòng Trừng Ác (ghi các dòng ra log).");
             _toolTip.SetToolTip(_cboxQSM, "(demo) Quest Sư Môn: nhận Q ở NPC giao nhiệm vụ của phái mình (đi liên map bằng sơ đồ), đọc điểm trong sổ Q (không cần Alt+Q),\ntới điểm nói với NPC hoặc đánh mục tiêu, về trả, nhận tiếp. Dừng khi nhận hụt 2 lần, Q thất bại hoặc NPC không có dòng Q.");
             _toolTip.SetToolTip(_cboxKyCuoc, "(demo) Trân Long Kỳ Cuộc: tới Người tiếp dẫn kỳ cuộc gần nhất (Lạc Dương / Tô Châu / Đại Lý), bấm dòng vào scene 44, trong đó bật auto đánh.\nKhông vào được (chưa tới giờ / cần tổ đội) hoặc bị đưa ra ngoài thì dừng và ghi log.");
 
@@ -1164,7 +1184,7 @@ namespace KL3DAuto.Gui
 
         private void BuildQBangUi(TabPage tab, ref int y)
         {
-            _cboxQBang = AddQuestRow(tab, ref y, false, "Q Bang hội (demo)", 24);
+            _cboxQBang = AddQuestRow(tab, ref y, false, "Q Bang hội", 24);
             _cboxQBang.ForeColor = Color.DarkGreen;
             _toolTip.SetToolTip(_cboxQBang, "Nhiệm vụ Bang hội theo 8 chữ, làm từng Q theo iAuto (QB-2): vào thành bang qua NPC bang ở Lạc Dương / Tô Châu / Đại Lý,\n" +
                 "nhận - làm - trả từng chữ đã chọn (bấm + để chọn chữ). Đánh quái dùng cấu hình đánh hiện tại. Chết / hết lượt thì tự bỏ tích.\n" +
@@ -2100,10 +2120,13 @@ namespace KL3DAuto.Gui
             foreach (string k in ListKeys) _defaults[k] = "";
         }
 
-        private void ResetToDefaults(AccountContext acc)
+        private void ResetToDefaults(AccountContext acc, bool keepQ12Dem = true)
         {
+            string q12Dem = null;
+            if (keepQ12Dem) acc.Settings.TryGetValue(KeyQ12Dem, out q12Dem);
             acc.Settings.Clear();
             foreach (var kv in _defaults) acc.Settings[kv.Key] = kv.Value;
+            if (!string.IsNullOrEmpty(q12Dem)) acc.Settings[KeyQ12Dem] = q12Dem;
         }
 
         private string GetListField(string key)
@@ -2216,6 +2239,9 @@ namespace KL3DAuto.Gui
                     SetListField(k, merged.TryGetValue(k, out v) ? v : "");
                 }
                 if (_chkTuTheo != null) _chkTuTheo.Checked = _cboxTheoSau.Checked;
+                if (_cboxTrungAc != null) _cboxTrungAc.Checked = false;
+                if (_cboxXayDung != null) _cboxXayDung.Checked = false;
+                if (_cboxTanThu != null) _cboxTanThu.Checked = false;
                 RefreshSkillListsUi();
             }
             finally
@@ -2596,7 +2622,7 @@ namespace KL3DAuto.Gui
             foreach (var t in targets)
             {
                 ResetToDefaults(t);
-                foreach (var kv in src) if (!kv.Key.StartsWith("g.") && !kv.Key.StartsWith("menu.")) t.Settings[kv.Key] = kv.Value;
+                foreach (var kv in src) if (!kv.Key.StartsWith("g.") && !kv.Key.StartsWith("menu.") && kv.Key != KeyQ12Dem) t.Settings[kv.Key] = kv.Value;
             }
             ApplyAccountToUi(ActiveAccount);
             _settingsDirty = true;
@@ -2608,7 +2634,7 @@ namespace KL3DAuto.Gui
             string oldName = acc.ProfileCharName;
             _savedCharProfiles[oldName] = new Dictionary<string, string>(acc.Settings);
             Dictionary<string, string> prof;
-            ResetToDefaults(acc);
+            ResetToDefaults(acc, false);
             bool had = _savedCharProfiles.TryGetValue(acc.CharName, out prof);
             if (had) foreach (var kv in prof) acc.Settings[kv.Key] = kv.Value;
             acc.ProfileCharName = acc.CharName;
@@ -2628,7 +2654,8 @@ namespace KL3DAuto.Gui
                     acc.Mem.ExecuteLua("if KL3DUI and KL3DUI.SetAutoTrain then pcall(KL3DUI.SetAutoTrain, false) end; " +
                         "if ModThuongNhan and ModThuongNhan.Reset then pcall(ModThuongNhan.Reset) end; " +
                         "if ModKyNangSong then if ModKyNangSong.ResetKhoangDuoc then pcall(ModKyNangSong.ResetKhoangDuoc) end; if ModKyNangSong.ResetTrongTrot then pcall(ModKyNangSong.ResetTrongTrot) end end; " +
-                        "if ModQBang and ModQBang.Reset then pcall(ModQBang.Reset) end");
+                        "if ModQBang and ModQBang.Reset then pcall(ModQBang.Reset) end; " +
+                        "if ModTangBaoDo and ModTangBaoDo.Reset then pcall(ModTangBaoDo.Reset) end");
             }
             catch { }
             AppendLog(string.Format("[PID {0}] Đổi nhân vật {1} -> {2}: đã cất hồ sơ {1}, {3}.", acc.Pid, oldName, acc.CharName,
@@ -3125,8 +3152,10 @@ namespace KL3DAuto.Gui
             public bool TNFullAuto, TNFixKetThanh, TNTuNhanPhieu, TNRunOnly, TNChiDinh, TNMinhGiaCao, TNFriendGiaCao;
             public int HomeCity, FriendCity, TNLuot, TNMinhItem, TNFriendItem, TNMinhGia, TNFriendGia, TNNpcX, TNNpcY;
             public bool KhoangDuoc, KhaiKhoang, HaiDuoc, DungIm, TrongTrot, AcTac, AcBa, TrungAc, QSM, KyCuoc;
-            public bool LinhThu, TanThu, BTD, XayDung, CauPhuc, Q1, Q2, Q3;   // 06/12 đợt 2; Q1/Q2/Q3 cập nhật Q12-02 (14/12)
+            public bool LinhThu, TanThu, BTD, BTDMoBanDo = true, XayDung, CauPhuc, Q1, Q2, Q3;   // 06/12 đợt 2; Q1/Q2/Q3 cập nhật Q12-02/03; BTD-3
+            public int BTDSoVong = 10;
             public bool Q12Nhan = true, Q12Tra = true;
+            public int Q12SoVong = 5, Q12Dem1, Q12Dem2, Q12Dem3;
             public int KDMapId, KDHerbType, TTMapId, TTNpc1X, TTNpc1Y, TTNpc2X, TTNpc2Y;
             public bool KDNgua = true, TNBanGoiTin = true;
             public int KDNguaDist = 25;
@@ -3140,7 +3169,7 @@ namespace KL3DAuto.Gui
             public bool[] QBChu = new bool[8];
             public string QBOrder = "";
             public int QBCityScene = -1;
-            public bool AnyModuleOn { get { return QBang || TNFullAuto || TrongTrot || KhoangDuoc || KhaiKhoang || HaiDuoc || AcTac || AcBa || TrungAc || QSM || KyCuoc || LinhThu || TanThu || BTD || XayDung || CauPhuc || Q1 || Q2 || Q3; } }
+            public bool AnyModuleOn { get { return QBang || TNFullAuto || TrongTrot || KhoangDuoc || KhaiKhoang || HaiDuoc || AcTac || AcBa || QSM || KyCuoc || LinhThu || BTD || CauPhuc || Q1 || Q2 || Q3; } }
         }
 
         private AccountRuntimeConfig ReadConfigFromUi(AccountContext acc)
@@ -3245,12 +3274,14 @@ namespace KL3DAuto.Gui
                 TrongTrot = _cboxTrongTrot.Checked,
                 AcTac = _cboxAcTac.Checked,
                 AcBa = _cboxAcBa.Checked,
-                TrungAc = _cboxTrungAc.Checked,
+                TrungAc = false,
                 QSM = _cboxQSM.Checked,
                 KyCuoc = _cboxKyCuoc.Checked,
-                LinhThu = _cboxLinhThu.Checked, TanThu = _cboxTanThu.Checked, BTD = _cboxBTD.Checked, XayDung = _cboxXayDung.Checked,
+                LinhThu = _cboxLinhThu.Checked, TanThu = false, BTD = _cboxBTD.Checked,
+                BTDSoVong = (int)_numBTDSoVong.Value, BTDMoBanDo = _cboxBTDMoBanDo.Checked, XayDung = false,
                 CauPhuc = _cboxCauPhuc.Checked, Q1 = _cboxQ1.Checked, Q2 = _cboxQ2.Checked, Q3 = _cboxQ3.Checked,
                 Q12Nhan = _cboxQ12Nhan.Checked, Q12Tra = _cboxQ12Tra.Checked,
+                Q12SoVong = (int)_numQ12SoVong.Value,
                 KDMapId = ParseMapComboId(_cboKhoangDuocMaps.Text, -1),
                 KDHerbType = ParseMapComboId(_cboKDLocDuoc.Text, 0),
                 KDNgua = _cboxKDNgua.Checked,
@@ -3296,6 +3327,7 @@ namespace KL3DAuto.Gui
             };
             if (cfg.KDMapId < 0 && !string.IsNullOrEmpty(_cboMap.Text.Trim()))
                 cfg.KDMapId = ParseMapComboId(_cboMap.Text, -1);
+            ParseQ12Dem(acc != null ? acc.Settings : null, out cfg.Q12Dem1, out cfg.Q12Dem2, out cfg.Q12Dem3);
             for (int i = 0; i < 10; i++) cfg.FSlots[i] = _cboxFSlots[i].Checked;
             return cfg;
         }
@@ -3465,12 +3497,14 @@ namespace KL3DAuto.Gui
                 TrongTrot = GetB(map, _cboxTrongTrot),
                 AcTac = GetB(map, _cboxAcTac),
                 AcBa = GetB(map, _cboxAcBa),
-                TrungAc = GetB(map, _cboxTrungAc),
+                TrungAc = false,
                 QSM = GetB(map, _cboxQSM),
                 KyCuoc = GetB(map, _cboxKyCuoc),
-                LinhThu = GetB(map, _cboxLinhThu), TanThu = GetB(map, _cboxTanThu), BTD = GetB(map, _cboxBTD), XayDung = GetB(map, _cboxXayDung),
+                LinhThu = GetB(map, _cboxLinhThu), TanThu = false, BTD = GetB(map, _cboxBTD),
+                BTDSoVong = GetI(map, _numBTDSoVong, 10), BTDMoBanDo = GetB(map, _cboxBTDMoBanDo, true), XayDung = false,
                 CauPhuc = GetB(map, _cboxCauPhuc), Q1 = GetB(map, _cboxQ1), Q2 = GetB(map, _cboxQ2), Q3 = GetB(map, _cboxQ3),
                 Q12Nhan = GetB(map, _cboxQ12Nhan, true), Q12Tra = GetB(map, _cboxQ12Tra, true),
+                Q12SoVong = GetI(map, _numQ12SoVong, 5),
                 KDMapId = ParseMapComboId(kdMapTxt, -1),
                 KDHerbType = ParseMapComboId(GetS(map, _cboKDLocDuoc), 0),
                 KDNgua = GetB(map, _cboxKDNgua, true),
@@ -3516,8 +3550,44 @@ namespace KL3DAuto.Gui
             };
             if (cfg.KDMapId < 0 && !string.IsNullOrEmpty(mapTxt.Trim()))
                 cfg.KDMapId = ParseMapComboId(mapTxt, -1);
+            ParseQ12Dem(map, out cfg.Q12Dem1, out cfg.Q12Dem2, out cfg.Q12Dem3);
             for (int i = 0; i < 10; i++) cfg.FSlots[i] = GetB(map, _cboxFSlots[i], i < 5);
             return cfg;
+        }
+
+        private const string KeyQ12Dem = "Q12Dem";
+
+        private static void ParseQ12Dem(Dictionary<string, string> map, out int d1, out int d2, out int d3)
+        {
+            d1 = 0; d2 = 0; d3 = 0;
+            if (map == null) return;
+            string raw;
+            if (!map.TryGetValue(KeyQ12Dem, out raw) || string.IsNullOrEmpty(raw)) return;
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            string[] parts = raw.Split('|');
+            if (parts.Length < 4 || parts[0] != today) return;
+            int.TryParse(parts[1], out d1);
+            int.TryParse(parts[2], out d2);
+            int.TryParse(parts[3], out d3);
+            if (d1 < 0) d1 = 0;
+            if (d2 < 0) d2 = 0;
+            if (d3 < 0) d3 = 0;
+        }
+
+        private void IncrementQ12Dem(AccountContext acc, string qName)
+        {
+            if (acc == null) return;
+            int d1, d2, d3;
+            ParseQ12Dem(acc.Settings, out d1, out d2, out d3);
+            if (qName == "Q1") d1++;
+            else if (qName == "Q2") d2++;
+            else if (qName == "Q3") d3++;
+            else return;
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            acc.Settings[KeyQ12Dem] = string.Format("{0}|{1}|{2}|{3}", today, d1, d2, d3);
+            acc.LastModuleCfg = string.Empty;
+            _settingsDirty = true;
+            try { SaveSettings(); } catch { }
         }
 
         private AccountRuntimeConfig ReadConfigForAccount(AccountContext acc)
@@ -3850,7 +3920,7 @@ namespace KL3DAuto.Gui
                     acc.LastDeathState = ds;
                 }
                 acc.IsDead = ds == "DEAD" || ds == "RELEASE" || ds == "OUT";
-                if (acc.IsDead && (cfg.QBang || cfg.XayDung)) StopQBang(acc, "QB_DUNG_CHET");
+                if (acc.IsDead && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
             }
             if (acc.IsDead) { acc.FightWasOn = false; return; }
 
@@ -4025,7 +4095,10 @@ namespace KL3DAuto.Gui
                     if (st != null && st.StartsWith("CP_DUNG")) StopQuestBox(acc, _cboxCauPhuc, "ModCauPhuc", "Cầu Phúc", st);
                     if (st != null && st.StartsWith("BTD_DUNG")) StopQuestBox(acc, _cboxBTD, "ModTangBaoDo", "Tàng Bảo Đồ", st);
                     if (st != null && st.StartsWith("CT_DUNG")) StopQuestBox(acc, _cboxTanThu, "ModChinhTuyen", "Lv28-40", st);
-                    if (st != null && st.StartsWith("Q12_DUNG"))
+                    if (st == "Q12_Q1_DA_NHAN") IncrementQ12Dem(acc, "Q1");
+                    else if (st == "Q12_Q2_DA_NHAN") IncrementQ12Dem(acc, "Q2");
+                    else if (st == "Q12_Q3_DA_NHAN") IncrementQ12Dem(acc, "Q3");
+                    if (st != null && (st.StartsWith("Q12_DUNG") || st.StartsWith("Q12_DU_VONG")))
                     {
                         const string q12Off = "ModQ12.Config.Q1 = false; ModQ12.Config.Q2 = false; ModQ12.Config.Q3 = false";
                         StopQuestBox(acc, _cboxQ1, "ModQ12", "Q1 Tô Châu", st, q12Off);
@@ -4154,14 +4227,14 @@ namespace KL3DAuto.Gui
                 LuaStr(cfg.TTNpc1Name), cfg.TTNpc1X, cfg.TTNpc1Y,
                 LuaStr(cfg.TTNpc2Name), cfg.TTNpc2X, cfg.TTNpc2Y, cfg.KDHerbType,
                 B(cfg.KDNgua), cfg.KDNguaDist, B(cfg.TNBanGoiTin)) + "; " + BuildQBangLua(cfg) +
-                "; if ModTrungAc then local c = ModTrungAc.Config; c.Enabled = " + B(cfg.TrungAc) + "; c.BanKinh = " + bk + " end" +
+                "; if ModTrungAc then local c = ModTrungAc.Config; c.Enabled = false; c.BanKinh = " + bk + " end" +
                 "; if ModSuMon then local c = ModSuMon.Config; c.Enabled = " + B(cfg.QSM) + "; c.BanKinh = " + bk + " end" +
                 "; if ModKyCuoc then local c = ModKyCuoc.Config; c.Enabled = " + B(cfg.KyCuoc) + "; c.BanKinh = " + bk + " end" +
                 "; if ModLinhThu then local c = ModLinhThu.Config; c.Enabled = " + B(cfg.LinhThu) + "; c.BanKinh = " + bk + " end" +
-                "; if ModChinhTuyen then local c = ModChinhTuyen.Config; c.Enabled = " + B(cfg.TanThu) + "; c.BanKinh = " + bk + " end" +
-                "; if ModTangBaoDo then local c = ModTangBaoDo.Config; c.Enabled = " + B(cfg.BTD) + "; c.BanKinh = " + bk + " end" +
+                "; if ModChinhTuyen then local c = ModChinhTuyen.Config; c.Enabled = false; c.BanKinh = " + bk + " end" +
+                "; if ModTangBaoDo then local c = ModTangBaoDo.Config; c.Enabled = " + B(cfg.BTD) + "; c.BanKinh = " + bk + "; c.SoVong = " + cfg.BTDSoVong + "; c.MoBanDo = " + B(cfg.BTDMoBanDo) + " end" +
                 "; if ModCauPhuc then ModCauPhuc.Config.Enabled = " + B(cfg.CauPhuc) + " end" +
-                "; if ModQ12 then local c = ModQ12.Config; c.Q1 = " + B(cfg.Q1) + "; c.Q2 = " + B(cfg.Q2) + "; c.Q3 = " + B(cfg.Q3) + "; c.Nhan = " + B(cfg.Q12Nhan) + "; c.Tra = " + B(cfg.Q12Tra) + "; c.CheDo = \"NHAN_TRA\" end" +
+                "; if ModQ12 then local c = ModQ12.Config; c.Q1 = " + B(cfg.Q1) + "; c.Q2 = " + B(cfg.Q2) + "; c.Q3 = " + B(cfg.Q3) + "; c.Nhan = " + B(cfg.Q12Nhan) + "; c.Tra = " + B(cfg.Q12Tra) + "; c.SoVong = " + cfg.Q12SoVong + "; c.Dem1 = " + cfg.Q12Dem1 + "; c.Dem2 = " + cfg.Q12Dem2 + "; c.Dem3 = " + cfg.Q12Dem3 + "; c.CheDo = \"NHAN_TRA\" end" +
                 "; if KL3DAuto then KL3DAuto.RunFast = " + B(cfg.ChayNhanh) + " end";
         }
 
@@ -4210,8 +4283,8 @@ namespace KL3DAuto.Gui
         private string BuildQBangLua(AccountRuntimeConfig cfg)
         {
             var sb = new StringBuilder();
-            // Ô "Xây Dựng" ở tab Nhiệm vụ (06/12) = Q bang chỉ chữ Xây Dựng (Q bang đang tích thì thêm chữ Xây Dựng)
-            sb.Append("if ModQBang then local c = ModQBang.Config; c.Enabled = ").Append(B(cfg.QBang || cfg.XayDung));
+            // UI-01: ô Xây Dựng đã ẩn và luôn coi = false; muốn chạy Xây Dựng thì chọn chữ Xây Dựng trong cài đặt Q Bang hội
+            sb.Append("if ModQBang then local c = ModQBang.Config; c.Enabled = ").Append(B(cfg.QBang));
             sb.Append("; c.HuyQP600032 = ").Append(B(cfg.QBHuy600032));
             sb.Append("; c.CityScene = ").Append(cfg.QBCityScene.ToString(System.Globalization.CultureInfo.InvariantCulture));
             sb.Append("; c.HuyNguyenLieu = ").Append(B(cfg.QBHuyNguyenLieu));
@@ -4229,7 +4302,6 @@ namespace KL3DAuto.Gui
             for (int i = 0; i < QBChuIds.Length; i++)
             {
                 bool on = cfg.QBang && cfg.QBChu != null && i < cfg.QBChu.Length && cfg.QBChu[i];
-                if (cfg.XayDung && QBChuIds[i] == "XayDung") on = true;
                 sb.Append(i > 0 ? ", " : " ").Append(QBChuIds[i]).Append(" = ").Append(B(on));
             }
             sb.Append(" } end");
@@ -4239,8 +4311,6 @@ namespace KL3DAuto.Gui
         /// <summary>Module Q bang báo QB_DUNG_* (chết, hết lượt, cần làm tay...) => bỏ tích Q bang của đúng nhân vật đó.</summary>
         private void StopQBang(AccountContext acc, string why)
         {
-            // Ô Xây Dựng (tab Nhiệm vụ) cũng chạy bằng Q bang => bỏ tích luôn
-            if (acc != null) StopQuestBox(acc, _cboxXayDung, "ModQBang", "Xây Dựng", why);
             string k;
             if (acc == null || !_controlKeys.TryGetValue(_cboxQBang, out k)) return;
             string cur;

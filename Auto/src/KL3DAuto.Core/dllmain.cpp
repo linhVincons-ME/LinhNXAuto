@@ -183,8 +183,8 @@ struct GlobalSlot
     const char* rtti1; const char* rtti2; DWORD oldRva;
     DWORD vt1, vt2, var, nextTry; int rttiDone;
 };
-static GlobalSlot g_gsObjMgr = { ".?AVCObjectManager@@", NULL, 0x0026F7C0, 0, 0, 0, 0, 0 };
-static GlobalSlot g_gsScript = { ".?AVCScriptSystem@@", ".?AVtScriptSystem@@", 0x002820E0, 0, 0, 0, 0, 0 };
+static GlobalSlot g_gsObjMgr = { ".?AVCObjectManager@@", NULL, RVA_OBJECT_MANAGER, 0, 0, 0, 0, 0 };
+static GlobalSlot g_gsScript = { ".?AVCScriptSystem@@", ".?AVtScriptSystem@@", RVA_SCRIPT_SYSTEM, 0, 0, 0, 0, 0 };
 
 static DWORD ResolveGlobalSafe(GlobalSlot* g)
 {
