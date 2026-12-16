@@ -2517,3 +2517,105 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
 > Claude đã kiểm TN-25 (15/12, LuaPlus của game + mô phỏng): cú pháp đạt; mô phỏng Thương nhân 25/25; Q bang 31/31; mock cũ 54/54. Thương nhân chưa thử trong game thật.
 
 > Claude đã kiểm QB-15d (15/12): cú pháp đạt; mô phỏng Q bang 34/34 với câu Q thật (bản trước 31/34). Hộ tống thú chưa chạy xong lần nào trong game thật.
+
+### 45w. [QB-16] Q bang hội tự đóng: sửa Q "Thông báo", tích lại xoá hết lượt cũ, chỉ hết lượt khi game nói rõ, quét quái sót phó bản & kẹt 15 phút chuyển chữ (`SUA_LOI/2026-12-15_SPEC_QB16_Q_BANG_TU_DONG.md`, 15/12/2026)
+- **Nguyên nhân (log 12/12–15/12: 19 lần tự đóng, chỉ 3 lần đúng):**
+  1. Q Thương Nghiệp `600020` (`THU_NO`) dạng `"Thông báo cho #WLạc Dương #RHà Sinh Tài#W #{_INFOAIM95,152,0,Hà Sinh Tài} ..."` có `"95,152"` nên bị `H.ThuongNghiep` đưa vào `BuyAtAim`, trả `MUA_AIM_KHONG_DOC_DUOC_TEN_MON` suốt 15 phút.
+  2. Sau khi dừng, người chơi tích lại ô Q bang nhưng `st.out`/`outLyDo`/`tries` cũ còn giữ nguyên trong Lua nên dừng lại ngay.
+  3. `CountMiss` đánh dấu `st.out[chu.id] = true` sau 2 lần nhận hụt dù game chưa báo đủ lượt; thời gian chờ sau huỷ Q mặc định 5 phút (`300000 ms`) ngắn hơn mốc 15 phút kế tiếp của server (`ecity_mission.lua` `GetQuarterTime()`).
+  4. Trong phó bản đánh quái (Khoáng trường, Chợ phiên), khi hết quái quanh điểm tuần tra mà còn quái sót xa điểm, nhân vật chỉ đổi qua lại điểm cũ (`khong_quai=60s`) tới khi kẹt 15 phút.
+  5. Một Q kẹt quá 15 phút lập tức gọi `Stop("QUA_15_PHUT_CUNG_1_Q...")` làm tắt cả Q bang thay vì bỏ qua chữ đó để làm chữ khác.
+- **Sửa (`lua/modules/mod_q_bang.lua` — chỉ Lua, không sửa C#/C++; mọi hàm mới gắn vào `ModQBang._*` để không tăng local/upvalue; giữ nguyên mọi `Stop(...)` của Q mua đồ, Tuần La và đệ tử Khuếch Trương):**
+  1. **Q "Thông báo cho <NPC>" là Q nói chuyện (`ModQBang._IsTalkPrefixMemo`, `ModQBang._HasBuyItemName`, `ModQBang._BuyHstOrTalk`, `_ParseBuySeller`, `H.*`):**
+     - `H.ThuongNghiep`: đưa nhánh `"thông báo"` và `m.sub == "THU_NO"` (có `aim`) lên đầu hàm, trước mọi nhánh mua; gọi `TalkR(chu, memo, aim, nowMs, { 10 }, false, true)` và bỏ đứng yên `CO_SO_SACH` ở nhánh này.
+     - Nhánh `"95,152"` ở `H.ThuongNghiep` và mọi nhánh `HasAny(low, { "hà sinh tài" })` ở cả 7 hàm `H.*` gọi `ModQBang._BuyHstOrTalk`: chỉ mua khi không bắt đầu bằng tiền tố nói chuyện và memo có tên món `#Y...#`; không có tên món mà có `aim` thì `TalkR(chu, memo, aim, nowMs)`.
+     - `_ParseBuySeller` trả `nil` ngay nếu memo bắt đầu bằng `"thông báo"`, `"báo cho"`, `"đưa thư"`, `"lấy thư"`.
+  2. **Tích lại ô Q bang thì xoá "hết lượt" cũ (`Stop`, `StepInner`):**
+     - `Stop(why)` ghi `st.stoppedAt = st.stepAt` và `st.stoppedWhy = why`.
+     - Đầu `StepInner` khi `C.Enabled` và có `st.stoppedWhy`: nếu `st.stoppedAt ~= nil`, `nowMs >= st.stoppedAt` và `nowMs - st.stoppedAt <= 1000` thì trả lại `"QB_DUNG_" .. st.stoppedWhy`; ngược lại (kể cả `stoppedAt == nil` hoặc `nowMs` lùi khi mở lại Auto) xoá `out`, `outLyDo`, `tries`, `rest`, `stuck`, `stoppedAt`, `stoppedWhy` (giữ `huyAt`, `cityScene`, `citySpawn`) và log `"Q bang: tích lại - xoá hết lượt cũ"`.
+  3. **Chỉ coi là hết lượt khi game nói rõ (`ModQBang.REST_MS`, `ModQBang._DangNghi`, `ModQBang._CheckDialogOutOfTurns`, `CountMiss`, `DangChoHuy`, `CheckChoHuyOrMiss`, `Cycle`, `QuocPhong`, `ModQBang.Step`, `StepInner`, `Scan`):**
+     - Sau khi bấm dòng Q ở cả `Cycle` và `QuocPhong`, gọi `ModQBang._CheckDialogOutOfTurns(chu)`: dòng hội thoại có `"nhiệm vụ hôm nay"` VÀ `"đã hoàn thành"` VÀ `"lần"` thì đặt `st.out[chu.id] = true`, `st.outLyDo[chu.id] = "DU_LUOT_HOM_NAY"`, log nguyên câu, đóng hội thoại, trả `"STOP"`. Giữ nguyên luật `"không có xây dựng"` của Xây Dựng.
+     - `CountMiss(chu, nowMs)` không đặt `st.out`; hụt quá 2 lần đặt `st.rest[chu.id] = nowMs`, đặt `tries` về `0`, log `"nhận hụt 2 lần, game chưa báo đủ lượt - nghỉ 5 phút rồi thử lại."`, trả `"NGHI_NHAN_HUT"`. Hết 5 phút `ModQBang._DangNghi` tự xoá `rest`.
+     - Đổi mặc định và mọi dự phòng `ChoSauHuyMs` từ `300000` → `960000` và `ChoSauHuyThuLaiMs` từ `30000` → `60000`. Khi mọi chữ còn lại đều đang chờ huỷ hoặc nghỉ thì về/đứng chờ trong thành bang, trả `"QB_CHO_NHAN_LAI_<giây>s"`, không dừng Q bang, log tối đa 5 phút một lần (tắt log 3 s cho `QB_CHO_NHAN_LAI_` trong `ModQBang.Step`).
+  4. **Phó bản đánh quái: tìm quái sót (`ModQBang._StartPbSweep`, `ModQBang._FindSweepMob`, `ModQBang._StepPbSweep`, `InstanceFight`):**
+     - Áp dụng trong `InstanceFight`, nhánh `"2 bên"` và nhánh không có điểm, mọi chữ trừ `isKT` và hộ tống `600009`; giữ nguyên cách đánh hiện tại khi còn quái.
+     - Liên tục 20 s không còn quái quanh điểm và quanh nhân vật (`P.noMobSince`) thì bật `P.sweep`.
+     - Ưu tiên quái sống bất kỳ đâu trong `GetMobList()` (lọc giống `PbMobsNear`) gần nhất → đánh bằng `Fight` bán kính 15 (giữ trạng thái `DANH...`); một con quá 25 s không tới được hoặc không mất máu thì bỏ qua con đó 60 s (`S.skipSid`).
+     - Không thấy quái thì đi lưới điểm cách nhau 12 ô từ `8` tới `mapW-8` / `mapH-8` (thiếu thì `64`), luôn chọn điểm chưa đi gần nhất, trả `"PB_QUET_DI"`, cách `<= 5` ô coi như tới; kẹt (`stuckCount >= 3`) hoặc quá 15 s thì bỏ điểm và `ResetStuck`. Gặp quái trên đường đánh trước rồi đi tiếp. Hết lưới tắt `P.sweep` về tuần tra cũ (20 s nữa không có quái lại quét tiếp). Log lúc bắt đầu quét, thấy quái sót (tên, toạ độ), bỏ qua quái 60 s và quét xong.
+  5. **Một Q kẹt quá 15 phút thì chuyển chữ (`StepInner`, `ResetTam`, `Scan`):**
+     - Thay `Stop("QUA_15_PHUT_CUNG_1_Q...")`: log `"Q bang: kẹt quá 15 phút ở <chữ> (id=..., trạng thái cuối=...) - chuyển chữ khác, memo: ..."`, đặt `st.stuck[chu.id] = m.memo`, dọn hàng đợi và trạng thái Q, không huỷ Q và không dừng.
+     - Nếu đang trong phó bản khi kẹt: đặt `st.leaveStuck = true`, các vòng sau gọi `LeaveInstance` tới khi ra ngoài mới xoá cờ và chuyển chữ (không chạy `InstanceFight` bằng chữ khác).
+     - Chọn chữ bỏ qua chữ `stuck`; tự xoá `stuck` khi Q đổi memo, đã XONG, đã hỏng hoặc không còn trong sổ.
+     - Chỉ dừng cả Q bang khi mọi chữ đã chọn đều `out` hoặc `stuck` (và không còn chữ chờ/nghỉ): có chữ `stuck` thì log từng chữ + lý do rồi `Stop("TAT_CA_CHU_KET_HOAC_HET_LUOT")`; toàn bộ `out` thì giữ `HET_LUOT` / lý do chung như cũ.
+     - `ResetTam` giữ thêm `rest` và `stuck`.
+- **Vòng 2 (sau khi soát):**
+  1. Đổi bản khi game đang mở: giá trị chờ cũ 300000/30000 còn trong game được nâng lên 960000/60000; cờ hết lượt cũ xoá một lần (`Config.QbStateVer = 16`).
+  2. Quái quanh nhân vật không mất máu và không đổi số lượng 40 s thì bật quét, bỏ qua các con đó (`P.hpStallSince`, `_PbMobStatsNear`).
+  3. Danh sách bỏ qua khi quét giữ suốt lần vào phó bản (`P.sweepSkip`), chỉ gỡ khi máu con đó giảm (`_IsSweepSkipped`); dùng chung cho `PbMobsNear`, `FindNearestMob`, đổi mục tiêu.
+  4. Kẹt 15 phút trong phó bản mà không có NPC ra: đánh tiếp thêm 15 phút, không dừng Q bang (`LeaveInstance(..., noStop)`).
+  5. `H.XayDung`: memo "thông báo / báo cho / đưa thư / lấy thư" có toạ độ thì đi nói chuyện.
+- **Kiểm tra:** cú pháp Lua 5.0.1 sạch; mô phỏng QB-16 69/69, hộ tống 34/34, mock và mock3 không có FAIL. Chưa chạy trong game.
+
+### 45x. [BTD-4] Tàng Bảo Đồ chống tự ngắt (`SUA_LOI/2026-12-15_SPEC_BTD04_TU_NGAT.md`, 15/12/2026)
+- **Nguyên nhân:**
+  1. Khi đang chuyển cảnh vào Tô Châu (`scene == 1`), `Player:GetData("MONEY")` / `"MONEY_JZ"` đọc tạm về `0` khiến `StepQNgoGioi` dừng ngay `Stop("HET_TIEN")`; kiểm túi đầy `DAY_TUI` cũng chạy trước khi tới cạnh Ngô Giới.
+  2. Sau khi dùng Trừng ác lệnh `40004000`, `OnUseItem` xoá lệnh ngay và gọi quái sống 20 phút, nhưng bản cũ chỉ tìm quái mới trong `C.BanKinh` (15 ô), đứng yên chờ 120 s rồi đòi dùng lệnh thứ 2 và dừng `KHONG_THAY_QUAI` hoặc `KHONG_CO_LENH`; không xử lý trường hợp lệnh còn sót trong túi > 5 s, không tuần tra khi chưa thấy quái, không đi lại điểm khi hồi sinh ở map khác, và đánh với tâm điểm cũ khi quái khoá ở xa hơn bán kính.
+  3. Khi quá hạn chưa xong hoặc Q thất bại (`m.fail`), Auto dừng hẳn (`KHONG_THAY_QUAI` / `Q_THAT_BAI`) thay vì huỷ Q `229020` và chờ mốc 15 phút kế tiếp để nhận lại.
+- **Sửa (`lua/modules/mod_tang_bao_do.lua` — nâng `ModTangBaoDo.VER = "BTD-4 Q Ngo Gioi + chong tu ngat (15/12)"`, thêm `ModTangBaoDo.TIM_QUAI_MS = 1200000`, các hàm mới gắn vào `ModTangBaoDo._*`, giữ nguyên `ModTangBaoDo._T` và dừng khi gặp câu hỏi chống treo máy):**
+  1. **Kiểm tiền & túi đầy đúng chỗ (`ModTangBaoDo._NearNgoGioiStable`, `StepQNgoGioi`):**
+     - Theo dõi `st.lastScene` / `st.sceneSince`; chỉ kiểm tiền và `IsBagFull` khi ở Tô Châu (`Q.InScene(1)`), cách Ngô Giới `<= 6` ô và scene không đổi ít nhất `3 s` (chưa tới thì đi tiếp, không kiểm).
+     - Khi tiền `< 1000`: đặt `st.poorSince`, log giá trị đọc được (`MONEY`, `MONEY_JZ`, tổng) 1 lần lúc bắt đầu đếm (đồng hồ lùi thì đếm lại), trả `BTD_KIEM_TIEN` và không nói NPC; thiếu liên tục đủ `10 s` mới log `MONEY`/`MONEY_JZ` rồi `Stop("HET_TIEN")`. Đọc `>= 1000` hoặc `nil` thì xoá `poorSince` và làm tiếp.
+  2. **Tìm & đánh quái sau khi dùng Trừng ác lệnh (`FindNewMob`, `ModTangBaoDo._PatrolAround`, `ModTangBaoDo._LogSearchDiag`, `StepQNgoGioi`):**
+     - Bỏ nhánh 120 s dùng lại lệnh lần 2 và bỏ `Stop("KHONG_THAY_QUAI")`; đặt giới hạn tìm quái `ModTangBaoDo.TIM_QUAI_MS = 1200000` (20 phút) từ `st.cmdUsedAt`.
+     - Nếu sau dùng >= `5 s` (`st.cmdLastUseAt`) mà chưa thấy quái mới và lệnh vẫn còn trong túi (`FindBagItemByDefId(40004000)`): đi lại đúng điểm Q và dùng lại (cách nhau ít nhất `5 s`).
+     - `FindNewMob` ưu tiên con đã khoá (`st.spawnedSid`) còn sống ở bất kỳ đâu trong danh sách; không còn thì bỏ khoá và tìm quái mới (không có trong `mobsBefore`) trong `40` ô quanh điểm dùng lệnh; quá `30 s` từ lần dùng gần nhất vẫn chưa thấy thì bỏ lọc `mobsBefore` để đánh quanh điểm trong `C.BanKinh`. Quái khoá ở xa hơn `C.BanKinh` thì gọi `FightStep` với tâm là vị trí con đó.
+     - Không thấy con nào thì gọi `ModTangBaoDo._PatrolAround`: đi quanh 4 điểm cách tâm `10` ô và tâm (mỗi điểm tối đa `15 s`, không đứng yên). Đang ở map khác (chết rồi hồi sinh) thì đi lại điểm Q, không tính lỗi.
+     - Mỗi `30 s` (`ModTangBaoDo._LogSearchDiag`) log 1 dòng: số quái trong `40` ô quanh điểm và tối đa 8 con `tên(sid,x,y,hp,mới/cũ)`, vị trí nhân vật, số giây đã tìm.
+     - Không thấy lệnh trong túi sau 3 lần thử mà Q vẫn dở: đặt `cmdUsedAt = nowMs`, `mobsBefore = nil`, vào chế độ tìm quái (`BTD_TIM_QUAI`), bỏ `Stop("KHONG_CO_LENH")`.
+  3. **Huỷ Q khi quá 20 phút hoặc `m.fail` & chờ nhận lại (`ModTangBaoDo._ClearQuestRun`, `ModTangBaoDo._StepAbandon`, `ModTangBaoDo._MoveWaitNgoGioi`, `StepQNgoGioi`):**
+     - Quá `1200000 ms` chưa xong Q hoặc `m.fail`: gọi `ui.MissionAbandon(ModTangBaoDo.SCRIPT_TRUNG_HUNG)`, log lý do, thử lại mỗi `5 s`, trả `BTD_HUY_Q`; quá `60 s` vẫn còn Q thì `Stop("KHONG_HUY_DUOC_Q")`.
+     - Khi Q `229020` rời sổ: giữ nguyên `st.rounds`, dọn biến lượt Q và đặt `st.huyAt = nowMs`. Trong `960000 ms` sau đó, nhận hụt không tăng `acceptMiss` và không dừng: đi về đứng chờ cạnh Ngô Giới, trả `BTD_CHO_NHAN_LAI_<giây>s`, thử nói NPC lại mỗi `60 s`; nhận được thì xoá `huyAt`, hết `960 s` thì về luật 3 lần cũ.
+- **Kiểm tra:** Đã rà soát thủ công toàn bộ đoạn sửa trong `lua/modules/mod_tang_bao_do.lua` theo chuẩn Lua 5.0.1 (không `#`, không `%`, không `gmatch`/`match`, không `...`, không `s:method()`, không dấu `\` trong chuỗi; mọi hàm mới gắn vào `ModTangBaoDo._*`; không trạng thái nào ngoài `Stop` bắt đầu bằng `BTD_DUNG`; giữ nguyên cấu trúc khối `if`/`for`/`function`/`end`). Chưa chạy lệnh terminal và chưa chạy mô phỏng theo yêu cầu chỉ đọc/sửa file.
+- **Bổ sung vòng 2 (16/12):** Trong `StepQNgoGioi` (`lua/modules/mod_tang_bao_do.lua`, nhánh chưa có Q ở khối kiểm tiền), khi đang ở Tô Châu (`Q.InScene(1)`) và cách Ngô Giới `<= 6` ô nhưng scene chưa ổn định đủ `3 s` thì đóng hội thoại nếu đang mở và trả `BTD_CHO_ON_DINH` (không nói NPC trước khi kiểm tiền/túi); đã rà soát thủ công theo chuẩn Lua 5.0.1, chưa chạy lệnh terminal hay mô phỏng lại.
+- **Claude kiểm tra (16/12):** mô phỏng Tàng Bảo Đồ 18/18 ca, Q bang QB-16 69/69, hộ tống 34/34, cú pháp Lua 5.0.1 sạch. Bộ thử cũ `mock.lua` còn 2 kỳ vọng theo luật cũ (dừng ngay khi tiền < 1000; dừng khi không thấy lệnh) đã đổi theo BTD-4. Chưa chạy thật trong game. Bản 1 tệp: `LinhNXAuto_2026-12-15c.exe`.
+
+### 45y. [QB-17] Q bang nguyên liệu (hái, đào, trồng, nấu) và Q câu thơ (`SUA_LOI/2026-12-16_SPEC_QB17_Q_NGUYEN_LIEU.md`, 16/12/2026)
+- **Nguyên nhân:**
+  1. Các Q nguyên liệu dạng `"Tìm #Y<món>#W(#GCó thể dùng kỹ năng hái thuốc / nấu ăn ...#W.)"` không được đọc phần ghi chú kỹ năng trong ngoặc nên `Tim` chạy vào Tiền Trang gặp Tôn Tiến Bảo, không ai bán rồi gọi `Stop("KHONG_AI_BAN")` làm GUI bỏ tích Q bang.
+  2. Q câu thơ `600013` (`DOI_THO`, "đáp đúng") cũng bị đưa vào `Tim` đi mua thay vì nói NPC giao Q chọn đáp án.
+- **Sửa (`lua/modules/mod_ky_nang_song.lua`, `lua/modules/mod_q_bang.lua`, `src/KL3DAuto.Gui/MainForm.cs`):**
+  1. **Đọc kỹ năng & thứ tự mới trong `Tim` (`ModQBang._ParseSkillNote`, `Tim`):**
+     - `ModQBang._ParseSkillNote(low)` trả `"HAI"` / `"DAO"` / `"TRONG"` / `"NAU"` / `"KHAC"` khi memo có `"dùng kỹ năng"`, `nil` nếu không có. Nhánh `_ParseBuySeller` giữ nguyên ở trước.
+     - Thứ tự mới trong `Tim`: (1) `CHO_CAP_NHAT_Q`; (2) đọc món & số lượng, kiểm túi trước — đủ thì `_ReturnWithEnoughItems` kể cả khi đang tích ô Hủy; (3) `C.HuyNguyenLieu` thì huỷ Q; (4) có kỹ năng thì không bao giờ vào Tiền Trang — nếu `C.TuHai` bật, loại `HAI`/`DAO` và món có trong `ModQBang.BAI_HAI` thì gọi `_StepHai`, ngược lại đánh dấu thiếu món (`_MarkThieu`); (5) không có kỹ năng thì mua ở Tôn Tiến Bảo như cũ.
+  2. **Thiếu món không dừng Q bang (`ModQBang._MarkThieu`, `ModQBang._DangThieu`, `BuyAtAim`, `Tim`, `StepInner`, `Scan`, `Reset`, `ResetTam`):**
+     - `ModQBang._MarkThieu` lưu `st.thieu[chu.id]`, dọn hàng đợi/biến tạm như nhánh kẹt 15 phút, log 1 dòng tên chữ, món (qua `raw`), số có/cần và chỗ lấy (map/kỹ năng/cấp với HAI/DAO; nấu ăn; trồng trọt; Tôn Tiến Bảo không bán).
+     - `ModQBang._DangThieu` bỏ qua chữ thiếu món trong vòng chọn chữ và tự xoá khi Q không còn/XONG/hỏng/đổi memo, túi đủ món (đếm tối đa 5 s/lần, log quay lại trả Q), bật `C.HuyNguyenLieu`, đồng hồ lùi, quá `retryMs` khi `C.TuHai` bật, hoặc vừa bật `C.TuHai` với loại HAI/DAO.
+     - Không còn chữ nào làm được mà còn chữ thiếu món: không `Stop`, tắt tự đánh, về đứng trong thành bang, trả `QB_CHO_MON_<id>`, log danh sách 5 phút/lần; chữ đang chờ/nghỉ vẫn được thử lại đúng hạn.
+     - Chuyển `KHONG_AI_BAN` ở cả `Tim` và `BuyAtAim` sang `_MarkThieu` (`st.buyThieu`); giữ nguyên `Stop` cho `HET_TIEN`, `TUI_DAY`, `MUA_KHONG_TANG_TUI`, `KHONG_MO_DUOC_SHOP`, `TIM_MUA_THUONG_HOI_LAM_TAY`. Xoá `st.thieu` khi nạp lại module, `Reset`, và tích lại sau dừng.
+  3. **Tự hái / đào nguyên liệu (`mod_ky_nang_song.lua`: `StepKhoangDuoc`, `StepQuest`, `StopQuest`, `HasSkill`; `mod_q_bang.lua`: `ModQBang.BAI_HAI`, `ModQBang.BAI_HAI_MAPS`, `ModQBang._FindBaiHai`, `ModQBang._StopHai`, `ModQBang._StepHai`):**
+     - `StepKhoangDuoc(nowMs, job)` hỗ trợ `job = { map, abil, type, pts }` (chỉ dùng `job.pts`, không trộn điểm tự học, `DungIm = false`, lập lại tuần tra khi đổi job, lọc bọc `(n.abil == job.abil or n.abil < 0) and n.type == job.type`), giữ chống kẹt thu thập, tự vệ, túi đầy, tinh lực, xuống ngựa, claim nhiều acc. Thêm `ModKyNangSong.StepQuest`, `StopQuest`, `HasSkill`.
+     - Chép đủ 22 món (17 dược, 5 khoáng) và toàn bộ toạ độ điểm vào `ModQBang.BAI_HAI` cùng bảng tên 7 map `ModQBang.BAI_HAI_MAPS`.
+     - `ModQBang._StepHai`: kiểm `HasSkill` (false → `_MarkThieu` 5 phút; nil → `HAI_CHO_DOC_KY_NANG`, quá 20 s coi như có); ra khỏi thành bang/Tiền Trang và tới map bằng `GAutoAdapter.MoveTo` (vì `GoToMap` không đi qua móc `LeaveScene`); cập nhật `st.memoAt` khi hái và đặt hạn 20 phút từ lúc tới map; xử lý đủ món, 4 bọc thu hụt liên tiếp (`Gather.noStart`), 5 bọc nhặt không tăng món (+ `DiagTrippers`), `KNS_CHO_TINH_LUC`, `KNS_TUI_DAY` (`Stop("TUI_DAY")`), `KNS_KET_CUNG` (`_MarkThieu` 30 phút, không dừng Q bang), và log `DiagTrippers` mỗi 60 s không thấy bọc. Gọi `ModQBang._StopHai()` ở mọi đường thoát.
+  4. **Q câu thơ 600013 (`ModQBang._DapTho`, `H.KyThuat`, `H.PhatTrien`, `H.KhuyechTruong`):**
+     - Gọi `_DapTho` khi `m.id == 600013` / `m.sub == "DOI_THO"` / memo bắt đầu `"đáp đúng"` hoặc `"trả lời đúng"`, không đi mua; `C.HuyNguyenLieu` vẫn huỷ Q.
+     - Dùng `AtGiver` mỗi lượt: mở NPC, bấm dòng tên Q, đọc câu hỏi (dòng chữ không bấm được) và chỉ chọn đáp án có `o.script == 600013` (hoặc `m.id`) với `o.opt` 1..6; chờ tối đa 3 s xem Q XONG, nhớ đáp án đúng/sai theo câu hỏi trong `st.tho`, sai hết thì xoá trí nhớ câu đó; 3 lượt liền không thấy đáp án thì `LogOptions` và đánh dấu kẹt chữ này; log mỗi lượt.
+  5. **GUI (`src/KL3DAuto.Gui/MainForm.cs`):**
+     - Thêm `_cboxQBTuHai` ("Tự hái / đào nguyên liệu Q bang (khi đủ kỹ năng)", mặc định false) bằng `_pnlQBDetail.Controls.Add` sau `AddRange` cuối cùng, dời `lblCity`/`_numQBCityScene`/`lblHint`/hàng nút xuống 24 px để không đè nhãn; nối `QBTuHai` vào `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict` (`GetB(map, _cboxQBTuHai, false)`), `BuildQBangLua` (`c.TuHai = `).
+     - Cập nhật tooltip của `_cboxQBHuyNguyenLieu` theo hành vi kiểm túi trước rồi mới huỷ.
+- **Bổ sung vòng 2 — mục 9 (`lua/modules/mod_q_bang.lua`, 16/12/2026):**
+  1. **Có chỗ mua thì luôn đi mua (`ModQBang._ParseBuySeller`, `BuyAtAim`):**
+     - Lấy `_INFOAIM` trực tiếp trong đoạn trước `"giao cho"` (không lấy toạ độ NPC nhận đồ, chạy đúng kể cả khi `aim` truyền vào là `nil`), cắt dấu cách thừa ở tên `#R..#W` / `target` (như `#RChúc Tam Niệm #W`), khớp mọi dạng `"đến chỗ"`, `"đến"`, `"tại ... tìm ... để (thu) mua"`.
+     - Không có `_INFOAIM` nhưng có tên thành (`Lạc Dương = 0`, `Tô Châu = 1`, `Đại Lý = 2`) kèm toạ độ `(x, y)` / `[x, y]` / `x, y` và chữ `"mua"` trước `"giao cho"`: dùng toạ độ đó (không có tên người bán thì nói NPC gần nhất).
+     - Memo có cả chỗ mua lẫn `"dùng kỹ năng"`: nhánh `_ParseBuySeller` đứng trước nên luôn đi mua, không hái và không đánh dấu thiếu vì kỹ năng.
+     - `KHONG_BIET_CHO_NGUOI_BAN` chuyển sang `_MarkThieu`, không `Stop`.
+  2. **Không đủ ngân lượng: báo rõ, giữ Q, làm chữ khác (`ModQBang._TienCo`, `ModQBang._FmtTien`, `ModQBang._IsBagFullForBuy`, `ModQBang._HasNoMoneySysMsg`, `ModQBang._CheckPreBuyMoney`, `BuyBooth`, `BuyAtAim`, `Tim`, `ModQBang._MarkThieu`, `ModQBang._DangThieu`, `StepInner`):**
+     - Áp dụng cho cả người bán ghi trong Q, Hà Sinh Tài và Tôn Tiến Bảo, thay cho `Stop("HET_TIEN")`. Giữ nguyên `Stop` cho `TUI_DAY`, `MUA_KHONG_TANG_TUI` (đủ tiền mà 3 lần không tăng), `KHONG_MO_DUOC_SHOP`.
+     - `ModQBang._TienCo()` trả `(tổng, MONEY, MONEY_JZ)` (`nil` nếu không đọc được); `ModQBang._FmtTien(n)` định dạng `"a vàng b bạc c đồng"` (không dùng `%`).
+     - `BuyBooth` trả thêm tham số thứ 3 là giá món từ `act:GetPrice()` qua `pcall` (`nil` nếu không đọc được hoặc `<= 0`). Vẫn gửi đúng 1 lệnh mua; nếu túi không tăng và (`giá * số_thiếu > tiền`, hoặc tiền = 0, hoặc game báo không đủ tiền/ngân lượng/bạc) thì kết luận thiếu tiền ngay, log 1 dòng `"Q bang: không đủ ngân lượng mua <món> x<số> (cần <X>, có <Y>) - giữ Q, làm chữ khác"` và gọi `_MarkThieu` (lưu `needMoney`/`haveMoney`).
+     - Tiền đọc bằng 0 trước khi đi: theo dõi `st.lastScene`/`st.sceneSince`/`st.poorSince`, chỉ kết luận khi đứng yên map ít nhất `3 s` và tiền bằng 0 liên tục `10 s` (trong lúc chờ trả `KIEM_TIEN`).
+     - `_DangThieu` bỏ dấu `THIEU_TIEN` khi tiền đọc `> 0` và đạt `needMoney` (hoặc tăng so với `haveMoney` khi không biết giá) hoặc khi túi đã đủ món; đọc `nil`/`0` thì không kết luận. Chỉ còn chữ thiếu tiền thì đứng chờ trong thành bang như mục 3, log 5 phút/lần có ghi `"thiếu ngân lượng"`.
+     - Mỗi lần mua được: log thêm giá đọc được và tiền trước/sau để kiểm chứng `GetPrice`.
+  3. **Sửa lỗi soát vòng 1 (`ModQBang._StopHai`):**
+     - Chỉ gọi `ModKyNangSong.StopQuest()` khi `st.hai ~= nil` hoặc `ModKyNangSong.Patrol.kdJob ~= nil`, tránh phá việc đào/hái bình thường của Kỹ năng sống khi Q bang không hái.
+- **Chưa kiểm tra:** Chưa chạy lệnh terminal (chưa biên dịch C# `MainForm.cs`, chưa chạy `luac` 5.0.1, chưa chạy mô phỏng Lua và chưa chạy thử trong game thật) theo phạm vi yêu cầu chỉ đọc/sửa file; đã rà soát thủ công toàn bộ diff theo từng mục spec (kể cả mục 9) và chuẩn Lua 5.0.1.
+- **Claude kiểm tra (16/12):** cú pháp Lua 5.0.1 sạch, biên dịch GUI sạch; mô phỏng QB-17 76/76 ca (giữ Q, hái / đào, câu thơ, mua ở Lạc Dương / Tô Châu / Đại Lý, thiếu tiền), QB-16 69/69, hộ tống 34/34, Tàng Bảo Đồ 18/18. Chưa chạy thật trong game: hái / đào, câu thơ, giá đọc bằng `GetPrice`. Bản 1 tệp: `LinhNXAuto_2026-12-16.exe`.

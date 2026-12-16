@@ -113,7 +113,7 @@ namespace KL3DAuto.Gui
         private Panel _pnlQBDetail;
         // QB-2 (05/12): thứ tự chạy các chữ như danh sách iAuto + 2 ô hủy của iAuto + tự mua
         private TextBox _txtQBOrder;
-        private CheckBox _cboxQBHuyNguyenLieu, _cboxQBTuMua, _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi;
+        private CheckBox _cboxQBHuyNguyenLieu, _cboxQBTuMua, _cboxQBTuHai, _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi;
         // Ẩn / hiện game: phím tắt Ctrl+PageDown (như iAuto) + nháy đúp dòng nhân vật
         private bool _lvDblClickGuard;
         private const int HOTKEY_HIDE_ID = 0x4B4C;
@@ -1221,15 +1221,15 @@ namespace KL3DAuto.Gui
             int yb = grp.Bottom + 4;
             _cboxQBHuy600032 = new CheckBox { Text = "Hủy Q Binh Môn Phái (600032)", Location = new Point(8, yb), AutoSize = true };
             _toolTip.SetToolTip(_cboxQBHuy600032, "Như iAuto: gặp Q Quốc Phòng 600032 thì hủy để nhận Q khác (hủy luôn Q thất bại).");
-            var lblCity = new Label { Text = "Scene thành bang (-1 = tự học):", Location = new Point(8, yb + 124), AutoSize = true };
-            _numQBCityScene = new NumericUpDown { Location = new Point(196, yb + 121), Width = 60, Minimum = -1, Maximum = 9999, Value = -1, BackColor = Color.FromArgb(215, 232, 248) };
+            var lblCity = new Label { Text = "Scene thành bang (-1 = tự học):", Location = new Point(8, yb + 148), AutoSize = true };
+            _numQBCityScene = new NumericUpDown { Location = new Point(196, yb + 145), Width = 60, Minimum = -1, Maximum = 9999, Value = -1, BackColor = Color.FromArgb(215, 232, 248) };
             _toolTip.SetToolTip(_numQBCityScene, "-1: tự ghi nhớ scene sau khi bấm \"Vào thành\" ở NPC bang (và chấp nhận dải 501-545 như iAuto).\nĐiền số nếu thành bang Kiếm Long khác.");
             var lblHint = new Label
             {
                 Text = "Toạ độ NPC, scene phó bản Q lấy theo iAuto (TLBB): có thể lệch trên Kiếm Long.\nXem log \"Q bang: ...\" để biết đang ở bước nào.",
-                Location = new Point(8, yb + 148), Size = new Size(366, 30), ForeColor = Color.DimGray
+                Location = new Point(8, yb + 172), Size = new Size(366, 30), ForeColor = Color.DimGray
             };
-            int yBtn = yb + 182;
+            int yBtn = yb + 206;
             var btnScan = new Button { Text = "Xem Q bang", Location = new Point(6, yBtn), Size = new Size(90, 24), BackColor = Color.FromArgb(255, 243, 205), FlatStyle = FlatStyle.Flat };
             btnScan.Click += (s, e) =>
             {
@@ -1261,7 +1261,7 @@ namespace KL3DAuto.Gui
             _pnlQBDetail.Controls.AddRange(new Control[] { grp, _cboxQBHuy600032, lblCity, _numQBCityScene, lblHint, btnScan, btnReset, btnClose });
             // Ô mới thêm vào CUỐI khung (quy tắc 5: không lệch thứ tự ô của .ini kiểu cũ)
             _cboxQBHuyNguyenLieu = new CheckBox { Text = "Hủy Q Bang Nguyên Liệu (Tìm / Đáp đúng)", Location = new Point(8, yb + 24), AutoSize = true };
-            _toolTip.SetToolTip(_cboxQBHuyNguyenLieu, "Như iAuto: Q dạng \"Tìm...\" / \"Đáp đúng...\" thì hủy Q thay vì đi mua (hủy luôn Q thất bại).");
+            _toolTip.SetToolTip(_cboxQBHuyNguyenLieu, "Có sẵn món trong túi thì trả Q, không thì huỷ mọi Q \"Tìm...\" / \"Đáp đúng...\" thay vì mua, hái hay trả lời; huỷ làm số vòng của chữ đó về 0.");
             _cboxQBTuMua = new CheckBox { Text = "Tự mua đồ Q (Thương hội, Hà Sinh Tài) như iAuto", Checked = true, Location = new Point(8, yb + 48), AutoSize = true };
             _toolTip.SetToolTip(_cboxQBTuMua, "Như iAuto: Q cần đồ thì tự mua - Thương hội (lật 11 trang tìm món có tên trong Q) hoặc Hà Sinh Tài (món #Y..#). TỐN TIỀN.\nBỏ tích: gặp Q mua đồ thì dừng để làm tay.");
             _txtQBOrder = new TextBox { Visible = false, Text = string.Join(",", QBChuIds) };
@@ -1277,6 +1277,10 @@ namespace KL3DAuto.Gui
             _cboxQBXaPhu = new CheckBox { Text = "Dùng Xa phu (tốn tiền)", Checked = false, Location = new Point(196, yb + 96), AutoSize = true };
             _toolTip.SetToolTip(_cboxQBXaPhu, "Cho phép nói chuyện với Xa phu đi map xa (tốn bạc). Mặc định tắt.");
             _pnlQBDetail.Controls.AddRange(new Control[] { _cboxQBDichTram, _cboxQBDungPhu, _cboxQBXaPhu, _cboxQBLuonCuoi });
+            // QB-17: ô Tự hái / đào nguyên liệu Q bang — thêm vào CUỐI _pnlQBDetail bằng Add (giữ thứ tự ô .ini cũ)
+            _cboxQBTuHai = new CheckBox { Text = "Tự hái / đào nguyên liệu Q bang (khi đủ kỹ năng)", Checked = false, Location = new Point(8, yb + 120), AutoSize = true };
+            _toolTip.SetToolTip(_cboxQBTuHai, "Đủ kỹ năng thì tự tới bãi hái thuốc / đào khoáng; không đủ thì giữ Q, báo tên món và làm chữ khác; món nấu ăn, trồng trọt vẫn làm tay.");
+            _pnlQBDetail.Controls.Add(_cboxQBTuHai);
             tab.Controls.Add(_pnlQBDetail);
         }
 
@@ -3165,7 +3169,7 @@ namespace KL3DAuto.Gui
             public int ChatChannel = 1, UpLevel = 89, VeThanhCity, BuyHpMin = 1, BuyMpMin = 1;
             public int ChatSec, DeathMode, ThoatXacSec;
             public string ChatMsg = "";
-            public bool QBang, QBHuy600032, QBHuyNguyenLieu, QBTuMua = true, QBDichTram = true, QBDungPhu = true, QBXaPhu, QBLuonCuoi = true;
+            public bool QBang, QBHuy600032, QBHuyNguyenLieu, QBTuMua = true, QBTuHai = false, QBDichTram = true, QBDungPhu = true, QBXaPhu, QBLuonCuoi = true;
             public bool[] QBChu = new bool[8];
             public string QBOrder = "";
             public int QBCityScene = -1;
@@ -3292,6 +3296,7 @@ namespace KL3DAuto.Gui
                 QBChu = QBChuFrom(null),
                 QBHuyNguyenLieu = _cboxQBHuyNguyenLieu.Checked,
                 QBTuMua = _cboxQBTuMua.Checked,
+                QBTuHai = _cboxQBTuHai.Checked,
                 QBDichTram = _cboxQBDichTram.Checked,
                 QBDungPhu = _cboxQBDungPhu.Checked,
                 QBXaPhu = _cboxQBXaPhu.Checked,
@@ -3515,6 +3520,7 @@ namespace KL3DAuto.Gui
                 QBChu = QBChuFrom(map),
                 QBHuyNguyenLieu = GetB(map, _cboxQBHuyNguyenLieu),
                 QBTuMua = GetB(map, _cboxQBTuMua, true),
+                QBTuHai = GetB(map, _cboxQBTuHai, false),
                 QBDichTram = GetB(map, _cboxQBDichTram, true),
                 QBDungPhu = GetB(map, _cboxQBDungPhu, true),
                 QBXaPhu = GetB(map, _cboxQBXaPhu, false),
@@ -4289,6 +4295,7 @@ namespace KL3DAuto.Gui
             sb.Append("; c.CityScene = ").Append(cfg.QBCityScene.ToString(System.Globalization.CultureInfo.InvariantCulture));
             sb.Append("; c.HuyNguyenLieu = ").Append(B(cfg.QBHuyNguyenLieu));
             sb.Append("; c.TuMua = ").Append(B(cfg.QBTuMua));
+            sb.Append("; c.TuHai = ").Append(B(cfg.QBTuHai));
             sb.Append("; c.DichTram = ").Append(B(cfg.QBDichTram));
             sb.Append("; c.DungPhu = ").Append(B(cfg.QBDungPhu));
             sb.Append("; c.XaPhu = ").Append(B(cfg.QBXaPhu));
