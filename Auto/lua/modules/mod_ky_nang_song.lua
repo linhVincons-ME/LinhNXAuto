@@ -1020,23 +1020,31 @@ local function DefendWatch(nowMs)
     return nil
 end
 
-local function StepKhoangDuoc(nowMs)
-    local map = C.MapId
+local function StepKhoangDuoc(nowMs, job)
+    local map = job and job.map or C.MapId
     if not map or map < 0 then map = (U() and U().GetScene()) or -1 end
     local curScene = (U() and U().GetScene()) or -1
+    local dungIm = (not job) and C.DungIm
 
-    -- Điểm tuần tra: điểm của GAuto (bản đồ TLBB) + điểm mỏ Auto tự học trên Kiếm Long.
-    local pts = PointsForMap(map)
-    for _, p in ipairs((LearnedLoad())[map] or {}) do table.insert(pts, p) end
+    -- Điểm tuần tra: khi chạy job Q bang chỉ dùng job.pts (không trộn điểm tự học); chạy KNS thường dùng bảng GAuto + điểm tự học.
+    local pts
+    if job then
+        pts = job.pts or {}
+    else
+        pts = PointsForMap(map)
+        for _, p in ipairs((LearnedLoad())[map] or {}) do table.insert(pts, p) end
+    end
 
-    -- GAutoFree (DiTimBauVat): khi đổi bản đồ thì lập lại vòng tuần tra và bắt đầu
-    -- từ một điểm ngẫu nhiên (riêng Thái Hồ - map 4 bắt đầu ở điểm thứ 8).
+    -- GAutoFree (DiTimBauVat): khi đổi bản đồ (hoặc đổi job Q bang) thì lập lại vòng tuần tra và bắt đầu
+    -- từ một điểm ngẫu nhiên (riêng Thái Hồ - map 4 ở KNS thường bắt đầu ở điểm thứ 8).
+    local jobKey = job and (tostring(job.map or -1) .. ":" .. tostring(job.abil or -1) .. ":" .. tostring(job.type or -1)) or nil
     local pt = ModKyNangSong.Patrol
-    if pt.kdMap ~= map then
+    if pt.kdMap ~= map or pt.kdJob ~= jobKey then
         pt = GAutoAdapter.Patrol.New("KNS")
         pt.kdMap = map
+        pt.kdJob = jobKey
         local n = table.getn(pts)
-        if map == 4 and n >= 8 then
+        if not job and map == 4 and n >= 8 then
             pt.idx = 8
         elseif n > 1 then
             pt.idx = math.random(1, n)
@@ -1055,7 +1063,7 @@ local function StepKhoangDuoc(nowMs)
     local w2 = DefendWatch(nowMs)
     if w2 then return "KNS_" .. w2 end
 
-    if C.DungIm then
+    if dungIm then
         if not ModKyNangSong._fixed or ModKyNangSong._fixed.map ~= map then
             local x, y = U().GetPos()
             local best, bd = pts[1], 1e9
@@ -1070,9 +1078,15 @@ local function StepKhoangDuoc(nowMs)
 
     -- Thọc bọc như GAutoFree: có bọc hợp lệ trong vòng C.GatherRadius thì ưu tiên thu trước,
     -- không có mới đi tuần. Chỉ tích "Khoáng + Dược" (không tích ô con) = thu cả hai loại.
-    local both = C.Enabled and not C.KhaiKhoang and not C.HaiDuoc
-    local wantMine = C.KhaiKhoang or both
-    local wantHerb = C.HaiDuoc or both
+    local wantMine, wantHerb
+    if job then
+        wantMine = (job.abil == C.AbilMine)
+        wantHerb = (job.abil == C.AbilHerb)
+    else
+        local both = C.Enabled and not C.KhaiKhoang and not C.HaiDuoc
+        wantMine = C.KhaiKhoang or both
+        wantHerb = C.HaiDuoc or both
+    end
     local G = ModKyNangSong.Gather
     local busy = G.cur ~= nil
 
@@ -1142,8 +1156,8 @@ local function StepKhoangDuoc(nowMs)
         end
     end
 
-    -- Tự học điểm mỏ: bọc hợp lệ nhìn thấy ở đâu thì ghi lại cho lần tuần tra sau.
-    if Every("kd_learn", nowMs, 5000) then
+    -- Tự học điểm mỏ: bọc hợp lệ nhìn thấy ở đâu thì ghi lại cho lần tuần tra sau (chỉ ở KNS thường).
+    if not job and Every("kd_learn", nowMs, 5000) then
         local list = ModKyNangSong.ListTrippers()
         for _, n in ipairs(list) do
             if n.kind == "R" and ((wantMine and IsMineNode(n)) or (wantHerb and IsHerbNode(n))) then
@@ -1158,17 +1172,25 @@ local function StepKhoangDuoc(nowMs)
 
     local P = ModKyNangSong.Patrol
     if P.unsticking or P.ketCung then
-        local s = GAutoAdapter.Patrol.Step(P, pts, C.DungIm and 1e9 or C.PatrolDwellMs, nowMs,
-            function() GatherAtPoint(nowMs) end, nil, C.DungIm and 2.0 or C.PatrolTol)
+        local s = GAutoAdapter.Patrol.Step(P, pts, dungIm and 1e9 or C.PatrolDwellMs, nowMs,
+            function() GatherAtPoint(nowMs) end, nil, dungIm and 2.0 or C.PatrolTol)
         if s == "KET_CUNG" then return "KNS_KET_CUNG" end
         return "KNS_" .. s
     end
 
     local cx, cy = U().GetPos()
-    if C.DungIm and ModKyNangSong._fixed then cx, cy = ModKyNangSong._fixed.x, ModKyNangSong._fixed.y end
-    local gs = ModKyNangSong.StepGather(nowMs, function(n)
-        return (wantMine and IsMineNode(n)) or (wantHerb and IsHerbNode(n))
-    end, cx, cy, C.GatherRadius, { claim = true, touch = TOUCH_DIST, ride = true })
+    if dungIm and ModKyNangSong._fixed then cx, cy = ModKyNangSong._fixed.x, ModKyNangSong._fixed.y end
+    local wantFn
+    if job then
+        wantFn = function(n)
+            return (n.abil == job.abil or n.abil < 0) and n.type == job.type
+        end
+    else
+        wantFn = function(n)
+            return (wantMine and IsMineNode(n)) or (wantHerb and IsHerbNode(n))
+        end
+    end
+    local gs = ModKyNangSong.StepGather(nowMs, wantFn, cx, cy, C.GatherRadius, { claim = true, touch = TOUCH_DIST, ride = true })
     if gs then
         -- Chạm liên tiếp 4 bọc không lên thanh thu: có thể quá cấp / bị ngắt. Ghi log để biết.
         if (G.noStart or 0) >= 4 and Every("kd_nostart_log", nowMs, 120000) then
@@ -1184,17 +1206,52 @@ local function StepKhoangDuoc(nowMs)
         return "KNS_MAP_KHONG_CO_DIEM"
     end
     -- Đi tuần: điểm kế tiếp xa hơn C.MountDist thì lên ngựa (GAutoFree: CallLenNgua khi không có bọc).
-    if not P.ketCung and not P.unsticking and not P.arrivedAt and not C.DungIm then
+    if not P.ketCung and not P.unsticking and not P.arrivedAt and not dungIm then
         local np = pts[P.idx] or pts[1]
         if np and (np.map == nil or np.map == curScene) then
             local rs = RideIfFar(np.x, np.y, nowMs)
             if rs then return "KNS_" .. rs end
         end
     end
-    local s = GAutoAdapter.Patrol.Step(P, pts, C.DungIm and 1e9 or C.PatrolDwellMs, nowMs,
-        function() GatherAtPoint(nowMs) end, nil, C.DungIm and 2.0 or C.PatrolTol)
+    local s = GAutoAdapter.Patrol.Step(P, pts, dungIm and 1e9 or C.PatrolDwellMs, nowMs,
+        function() GatherAtPoint(nowMs) end, nil, dungIm and 2.0 or C.PatrolTol)
     if s == "KET_CUNG" then return "KNS_KET_CUNG" end
     return "KNS_" .. s
+end
+
+-- QB-17: API cho Q bang tự hái dược / đào khoáng theo job
+function ModKyNangSong.HasSkill(defineId)
+    return HasLifeSkill(defineId)
+end
+
+function ModKyNangSong.StepQuest(nowMs, job)
+    return StepKhoangDuoc(nowMs, job)
+end
+
+function ModKyNangSong.StopQuest()
+    local G = ModKyNangSong.Gather
+    if G then
+        G.cur = nil
+        G.goKey = nil
+        G.goSince = nil
+        G.goBest = nil
+        G.goBestAt = nil
+    end
+    Claim(nil)
+    if ModKyNangSong._def or (ModKyNangSong._st8 and ModKyNangSong._st8.autoTrainOn) then
+        pcall(function() if U() and U().SetAutoTrain then U().SetAutoTrain(false) end end)
+    end
+    ModKyNangSong._def = nil
+    if ModKyNangSong._st8 and ModKyNangSong._st8.autoTrainOn then
+        ModKyNangSong._st8.autoTrainOn = nil
+        ModKyNangSong._st8.autoTrainOffAt = nil
+    end
+    if ModKyNangSong.Patrol and ModKyNangSong.Patrol.kdJob then
+        ModKyNangSong.Patrol = GAutoAdapter.Patrol.New("KNS")
+    end
+    ModKyNangSong._fixed = nil
+    ModKyNangSong._bagFull = nil
+    ModKyNangSong._bagLogged = nil
 end
 
 -- ---------------------------------------------------------------------------
