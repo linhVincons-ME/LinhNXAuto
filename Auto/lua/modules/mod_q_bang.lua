@@ -4964,25 +4964,78 @@ local function LeaveInstance(nowMs, m, noStop)
                 U().NpcClose()
                 return "PB_HT_CHO_CHUYEN_CANH"
             end
-            if not P.htDestTalked then
-                local dLow = U().GL(P.htDestName)
-                local destNpc = nil
-                for _, n in ipairs(ListNpcs()) do
-                    if n.name == P.htDestName or (dLow ~= "" and string.find(U().GL(n.name), dLow, 1, true)) then
-                        destNpc = n
-                        break
-                    end
+            local dLow = U().GL(P.htDestName)
+            local destNpc = nil
+            for _, n in ipairs(ListNpcs()) do
+                if n.name == P.htDestName or (dLow ~= "" and string.find(U().GL(n.name), dLow, 1, true)) then
+                    destNpc = n
+                    break
                 end
-                if destNpc then
-                    local px, py = U().GetPos()
-                    if U().Dist(px, py, destNpc.x, destNpc.y) > 3 then
-                        GAutoAdapter.MoveTo(destNpc.x, destNpc.y, scene, nowMs, 2)
-                        return "PB_HT_DI_DICH"
+            end
+            if destNpc then
+                -- Dọn quái quanh NPC đích (vd con Hùng) trước khi nói chuyện để kích hoạt đếm ngược ra phó bản
+                local mobNearDest = PbMobsNear(destNpc.x, destNpc.y, 12, nowMs)
+                if mobNearDest > 0 then
+                    local oldBk = C.BanKinh
+                    C.BanKinh = 12
+                    local okf, rf = pcall(Fight, { x = destNpc.x, y = destNpc.y, scene = scene, rad = 12, pb = true }, nowMs)
+                    C.BanKinh = oldBk
+                    if okf then return "PB_HT_DON_QUAI_DICH_" .. tostring(rf) end
+                end
+                local px, py = U().GetPos()
+                if U().Dist(px, py, destNpc.x, destNpc.y) > 3 then
+                    GAutoAdapter.MoveTo(destNpc.x, destNpc.y, scene, nowMs, 2)
+                    return "PB_HT_DI_DICH"
+                end
+                if not P.htDestTalkAt or nowMs < P.htDestTalkAt or (nowMs - P.htDestTalkAt) >= 4000 then
+                    P.htDestTries = (P.htDestTries or 0) + 1
+                    if P.htDestTries <= 5 then
+                        P.htDestTalkAt = nowMs
+                        U().NpcTalk(destNpc, nowMs, "qb_ht_dest")
+                        Log("Q bang: hộ tống xong - nói NPC đích (lần " .. tostring(P.htDestTries) .. "): ", tostring(destNpc.name or ""))
+                        return "PB_HT_NOI_DICH"
+                    else
+                        P.htDestDone = true
                     end
-                    P.htDestTalked = true
-                    U().NpcTalk(destNpc, nowMs, "qb_ht_dest")
-                    Log("Q bang: hộ tống xong - nói NPC đích: ", tostring(destNpc.name or ""))
-                    return "PB_HT_NOI_DICH"
+                else
+                    return "PB_HT_CHO_HOP_DICH"
+                end
+            else
+                -- Chưa thấy NPC đích quanh vị trí hiện tại (map rộng 128x128): tuần tra 5 điểm tìm NPC đích (tối đa 90 s)
+                if not P.htFindStart or nowMs < P.htFindStart then P.htFindStart = nowMs end
+                if (nowMs - P.htFindStart) < 90000 then
+                    if not P.htDestPts then
+                        P.htDestPts = ModQBang._ScalePatrolPts(ModQBang.PB_POINT.KhuyechTruong.pts, P.mapW, P.mapH)
+                        local px0, py0 = U().GetPos()
+                        local bd0 = 99999
+                        P.htDestPi = 1
+                        for i = 1, table.getn(P.htDestPts) do
+                            local d0 = U().Dist(px0, py0, P.htDestPts[i].x, P.htDestPts[i].y)
+                            if d0 < bd0 then bd0 = d0 P.htDestPi = i end
+                        end
+                        P.htDestPtAt = nowMs
+                        Log("Q bang: hộ tống xong - chưa thấy NPC đích gần đây, tuần tra 5 điểm tìm: ", tostring(P.htDestName or ""))
+                    end
+                    local px, py = U().GetPos()
+                    local mobNearMe = PbMobsNear(px, py, 8, nowMs)
+                    if mobNearMe > 0 then
+                        local oldBk = C.BanKinh
+                        C.BanKinh = 10
+                        local okf, rf = pcall(Fight, { x = px, y = py, scene = scene, rad = 10, pb = true }, nowMs)
+                        C.BanKinh = oldBk
+                        if okf then return "PB_HT_DON_QUAI_TIM_" .. tostring(rf) end
+                    end
+                    local nPts = table.getn(P.htDestPts)
+                    if P.htDestPi > nPts then P.htDestPi = 1 end
+                    local pt = P.htDestPts[P.htDestPi]
+                    if U().Dist(px, py, pt.x, pt.y) <= 4 or (P.htDestPtAt and nowMs >= P.htDestPtAt and (nowMs - P.htDestPtAt) >= 18000) then
+                        P.htDestPi = P.htDestPi + 1
+                        if P.htDestPi > nPts then P.htDestPi = 1 end
+                        P.htDestPtAt = nowMs
+                        pt = P.htDestPts[P.htDestPi]
+                    end
+                    GAutoAdapter.MoveTo(pt.x, pt.y, scene, nowMs, 3)
+                    return "PB_HT_TIM_DICH"
                 end
             end
         end
@@ -5013,16 +5066,38 @@ local function LeaveInstance(nowMs, m, noStop)
         P.cur = nil
         return "PB_THU_NPC_KHAC"
     end
-    -- NPC gần nhất chưa thử
+    -- NPC gần nhất chưa thử (bỏ qua pet của chính mình)
+    local myPetName = nil
+    if U().GetPetName then
+        local okP, pn = pcall(U().GetPetName)
+        if okP and type(pn) == "string" and pn ~= "" then myPetName = pn end
+    end
     local px, py = U().GetPos()
     local best, bd = nil, 9999
     for _, n in ipairs(ListNpcs()) do
-        local d = U().Dist(px, py, n.x, n.y)
-        if not P.tried[n.sid] and d < bd then best, bd = n, d end
+        if (not myPetName or n.name ~= myPetName) and not P.tried[n.sid] then
+            local d = U().Dist(px, py, n.x, n.y)
+            if d < bd then best, bd = n, d end
+        end
     end
     if not best then
         local curSc = U().GetScene()
         if curSc ~= scene or not InInstance(curSc) then return "PB_DA_RA" end
+        -- Nếu đang đứng xa cửa vào (P.x, P.y) thì quay về cửa vào quét lại NPC rời trước khi bỏ cuộc
+        if P.x and P.y and not P.leaveBackDoor and U().Dist(px, py, P.x, P.y) > 10 then
+            if not P.leaveBackAt or nowMs < P.leaveBackAt then
+                P.leaveBackAt = nowMs
+                Log("Q bang: phó bản - chưa thấy NPC rời quanh đây, quay về cửa vào (" .. math.floor(P.x) .. "," .. math.floor(P.y) .. ") để tìm")
+            end
+            if (nowMs - P.leaveBackAt) < 25000 then
+                GAutoAdapter.MoveTo(P.x, P.y, scene, nowMs, 3)
+                return "PB_VE_CUA_VAO"
+            else
+                P.leaveBackDoor = true
+            end
+        elseif P.x and P.y and not P.leaveBackDoor then
+            P.leaveBackDoor = true
+        end
         LogNpcsNear("phó bản: không có NPC rời", math.floor(px), math.floor(py), 80)
         if noStop then return "KHONG_RA_DUOC_PHO_BAN" end
         return Stop("KHONG_RA_DUOC_PHO_BAN scene " .. scene .. " - xem log NPC, cho biet cach ra")

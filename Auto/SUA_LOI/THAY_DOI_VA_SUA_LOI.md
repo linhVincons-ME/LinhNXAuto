@@ -2619,3 +2619,13 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
      - Chỉ gọi `ModKyNangSong.StopQuest()` khi `st.hai ~= nil` hoặc `ModKyNangSong.Patrol.kdJob ~= nil`, tránh phá việc đào/hái bình thường của Kỹ năng sống khi Q bang không hái.
 - **Chưa kiểm tra:** Chưa chạy lệnh terminal (chưa biên dịch C# `MainForm.cs`, chưa chạy `luac` 5.0.1, chưa chạy mô phỏng Lua và chưa chạy thử trong game thật) theo phạm vi yêu cầu chỉ đọc/sửa file; đã rà soát thủ công toàn bộ diff theo từng mục spec (kể cả mục 9) và chuẩn Lua 5.0.1.
 - **Claude kiểm tra (16/12):** cú pháp Lua 5.0.1 sạch, biên dịch GUI sạch; mô phỏng QB-17 76/76 ca (giữ Q, hái / đào, câu thơ, mua ở Lạc Dương / Tô Châu / Đại Lý, thiếu tiền), QB-16 69/69, hộ tống 34/34, Tàng Bảo Đồ 18/18. Chưa chạy thật trong game: hái / đào, câu thơ, giá đọc bằng `GetPrice`. Bản 1 tệp: `LinhNXAuto_2026-12-16.exe`.
+
+### 45z. [QB-18] Sửa dừng Q bang khi xong hộ tống 600009 (Mục trường): tuần tra tìm NPC đích, dọn quái quanh NPC đích & lọc pet khi rời phó bản (17/12/2026)
+- **Nguyên nhân (log `Auto_2026-12-17.log` 17:05:16–17:05:53):**
+  - Sau khi xong Q Phát Triển `600009` (*Hộ tống Thố Mê Thất đến gần Ngô Ấn Nhi*) tại phó bản **Mục trường (`scene 60`, 128×128)**, nhân vật đứng ở `(96, 32)` trong khi `Ngô Ấn Nhi` đứng ở `(20, 103)` (cách > 100 ô, ngoài tầm `ListNpcs()`) và có con `Hùng (69)` gần đó.
+  - `LeaveInstance` không tìm thấy `Ngô Ấn Nhi` tại chỗ nên rơi xuống chờ 30 s, sau đó quét NPC rời quanh `(96, 32)` chỉ thấy pet `Hải Tặc Thử Biến Dị (95, 33)` → thử nói chuyện với pet 6 s rồi dừng (`QB_DUNG_KHONG_RA_DUOC_PHO_BAN scene 60`).
+- **Sửa (`lua/modules/mod_q_bang.lua` — `LeaveInstance`):**
+  1. **Tuần tra tìm NPC đích (`PB_HT_TIM_DICH`)**: khi `isHT` chưa thấy `P.htDestName` trong `ListNpcs()`, tự tuần tra 5 điểm (`_ScalePatrolPts(KhuyechTruong.pts, mapW, mapH)`, tối đa 90 s) để tìm `Ngô Ấn Nhi` / `Dương Lâm`, đồng thời tự đánh dọn quái bám gần mình (`<= 8` ô).
+  2. **Dọn quái & thử nói lại NPC đích (`PB_HT_DON_QUAI_DICH`, `PB_HT_NOI_DICH`)**: khi thấy `destNpc`, đánh dọn quái trong bán kính 12 ô quanh `destNpc` (như con Hùng) trước rồi chạy tới nói chuyện (tự thử lại mỗi 4 s, tối đa 5 lần) để kích hoạt hội thoại *"Nhiệm vụ hoàn thành"* và đếm ngược 10 s rời phó bản.
+  3. **Phòng hờ cho mọi phó bản khác**: lọc bỏ tên pet của mình (`U().GetPetName()`) khỏi vòng tìm NPC rời, và nếu không thấy NPC rời quanh chỗ đứng hiện tại mà đang cách điểm vào `(P.x, P.y) > 10` ô thì tự quay về `(P.x, P.y)` (`PB_VE_CUA_VAO`) quét lại trước khi dừng.
+- **Kiểm tra:** Rà soát thủ công cú pháp Lua 5.0.1 sạch; chỉ sửa Lua nên game tự nạp lại ngay không cần build.
