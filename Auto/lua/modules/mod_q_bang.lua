@@ -438,7 +438,7 @@ end
 -- ---------------------------------------------------------------------------
 local QB_BLOCK_WORDS = {
     "thông tin", "tin tức", "hiện tại", "phương pháp", "giới thiệu",
-    "tạo đại cờ", "tu luyện", "tháp", "thăng cấp", "rời", "giải tán", "thoát",
+    "tạo đại cờ", "tu luyện", "tháp", "thăng cấp", "rời khỏi", "rời bang", "giải tán", "thoát",
     "thành thị", "trở về", "cống hiến", "tin nhắn",
 }
 

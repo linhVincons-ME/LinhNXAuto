@@ -2629,3 +2629,11 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   2. **Dọn quái & thử nói lại NPC đích (`PB_HT_DON_QUAI_DICH`, `PB_HT_NOI_DICH`)**: khi thấy `destNpc`, đánh dọn quái trong bán kính 12 ô quanh `destNpc` (như con Hùng) trước rồi chạy tới nói chuyện (tự thử lại mỗi 4 s, tối đa 5 lần) để kích hoạt hội thoại *"Nhiệm vụ hoàn thành"* và đếm ngược 10 s rời phó bản.
   3. **Phòng hờ cho mọi phó bản khác**: lọc bỏ tên pet của mình (`U().GetPetName()`) khỏi vòng tìm NPC rời, và nếu không thấy NPC rời quanh chỗ đứng hiện tại mà đang cách điểm vào `(P.x, P.y) > 10` ô thì tự quay về `(P.x, P.y)` (`PB_VE_CUA_VAO`) quét lại trước khi dừng.
 - **Kiểm tra:** Rà soát thủ công cú pháp Lua 5.0.1 sạch; chỉ sửa Lua nên game tự nạp lại ngay không cần build.
+
+### 46a. [QB-09b] Q bang: thu hẹp chữ chặn "rời" ở NPC giao Q (17/12/2026)
+- **Bổ sung cho:** mục **45f [QB-09]**.
+- **Nguyên nhân:** chữ ngắn `"rời"` trong `QB_BLOCK_WORDS` khớp nhầm vào `"trời"`, có thể chặn nhầm dòng Q thật ở NPC giao Q.
+- **Sửa (`lua/modules/mod_q_bang.lua`):**
+  - Chỉ sửa `QB_BLOCK_WORDS`: thay đúng `"rời"` thành `"rời khỏi"`, `"rời bang"`, giữ nguyên thứ tự và định dạng các chữ còn lại.
+  - Không đổi `KL3DUI.Version` (`lua/kl3d_ui_helpers.lua` đang có sửa dở chưa commit).
+- **Kiểm tra:** Rà soát thủ công cú pháp Lua 5.0.1 và `git diff`.
