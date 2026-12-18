@@ -2637,3 +2637,285 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - Chỉ sửa `QB_BLOCK_WORDS`: thay đúng `"rời"` thành `"rời khỏi"`, `"rời bang"`, giữ nguyên thứ tự và định dạng các chữ còn lại.
   - Không đổi `KL3DUI.Version` (`lua/kl3d_ui_helpers.lua` đang có sửa dở chưa commit).
 - **Kiểm tra:** Rà soát thủ công cú pháp Lua 5.0.1 và `git diff`.
+
+### 46c. [SAFE-01] Báo động và xử lý khi đứng im / tử vong / mất kết nối (`SUA_LOI/2026-12-18_SPEC_SAFE01_BAO_DONG_VA_DUNG_IM.md`, 18/12/2026)
+- **Nguyên nhân:**
+  - Khi nhân vật tử vong hoặc mất kết nối (tắt game / văng về màn đăng nhập), Auto chỉ ghi 1 dòng log dễ trôi, không có âm thanh hay thông báo nổi.
+  - Chưa có giám sát đứng im dùng chung cho mọi module: nếu một module kẹt đứng im trong thời gian dài (như QB-18), người chơi không được báo và Auto không tự xử lý.
+- **Sửa:**
+  - **`src/KL3DAuto.Gui/AccountContext.cs`:**
+    - Thêm các trường theo dõi báo động theo từng nhân vật: `IdleSince`, `IdleSig`, `IdleAlarmed`, `WasInGame`, `DisconnectAlarmed`, `DeathAlarmed`, `LastAlarmSoundAt`.
+  - **`src/KL3DAuto.Gui/GLogin.cs`:**
+    - `GLoginManager`: thêm `OnDisconnected` (`Action<int, string, bool>`, gọi 1 lần trong `TickPlaying` khi `r.LostSince == 0`, không lặp ở các lần thử đăng nhập lại) và `HasAutoRelogForPid(int pid)` (kiểm tra PID đang ở `GLPhase.Playing` với `Profile.AutoRelog == true`).
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - **GUI (`BuildTabTienIch`, `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict`):** thêm nhóm `Báo động` (`gAlarm`, `TiGroup("Báo động", 118, true, true)`) vào CUỐI tab Tiện ích (không đổi thứ tự ô cũ, không đụng các ô `Off(...)` như Báo động câu hỏi / Báo động PK). Lưu riêng từng nhân vật theo khóa `ui.cboxAlarmOn` (mặc định `1`), `ui.cboxAlarmDisconnect` (`1`), `ui.cboxAlarmDead` (`1`), `ui.cboxAlarmIdle` (`1`), `ui.numAlarmIdleMin` (`10`, `3–60`), `ui.cboAlarmIdleAction` (`Chỉ báo` / `Dừng module` / `Thoát game`, mặc định `Chỉ báo`), `ui.cboxAlarmMute` (`0`); `.ini` cũ không có khoá mới tự lấy giá trị mặc định qua `_defaults`.
+    - **Khung báo động & âm thanh (`BuildAlarmPanel`, `AddAlarmRow`, `RelayoutAlarmRows`, `SelectAccountForAlarm`, `RelayoutForm`, `RaiseAlarm`):** thêm `_pnlAlarms` ở góc dưới form (trên `StatusStrip`, gọi sau `BuildLegacyKeyMaps` để không lệch `.ini` cũ; ẩn khi trống, tối đa 20 dòng, bấm dòng để chọn nhân vật, nút `x` xoá dòng, không dùng `MessageBox`). Ghi log nổi bật `[BÁO ĐỘNG][<tên NV>] <lý do>` và phát `System.Media.SystemSounds.Exclamation.Play()` tối đa 1 lần / 30 s mỗi nhân vật nếu chưa tích `Tắt âm báo động`.
+    - **Mất kết nối (`TickCore`, `NotifyDisconnected`, `GLoginOnDisconnected`):** bắt từ 2 nơi — gỡ PID trong `TickCore` (khi trước đó `WasInGame == true`) và chuyển từ trong game về màn đăng nhập (`snap.PlayerMySelfPtr == IntPtr.Zero`, phối hợp callback `GLoginManager.OnDisconnected`); cờ `DisconnectAlarmed` chống báo trùng khi L-Login đang tự đăng nhập lại.
+    - **Tử vong (`TickAccount`, `CheckDeathAlarm`, `SwitchProfile`):** báo 1 lần `TỬ VONG tại <map> (x,y)` mỗi lần chết (đặt lại khi sống lại hoặc đổi nhân vật), giữ nguyên toàn bộ chế độ `Sau khi chết` (`KL3DUI.HandleDeath`).
+    - **Đứng im (`CheckIdleAlarm`, `ResetIdleTrack`, `HandleIdleAction`, `StopActiveModulesForIdle`):** chạy trong `TickAccount` khi `acc.IsAutoEnabled && cfg.AnyModuleOn && !acc.IsDead && cfg.AlarmOn && cfg.AlarmIdle`, so chữ ký `LastSceneId|LastPosX|LastPosY|ModuleStatus`, bỏ qua trạng thái thuộc `IdleWhitelistPrefixes`. Quá `N` phút báo 1 lần (`IdleAlarmed`): `Chỉ báo` giữ nguyên; `Dừng module` gọi `StopQBang(acc, "SAFE_DUNG_IM")` / `StopQuestBox` cho mọi module đang bật và đặt dòng về Tạm dừng; `Thoát game` chỉ chạy khi `HasAutoRelogForPid(acc.Pid)` đúng (ngược lại chuyển sang `Dừng module` và ghi log lý do), ưu tiên gọi Lua `ExitToSelectServer()` (cùng đường `HandleDeath` chế độ Out game), chỉ khi không gọi được mới dùng `Process.Kill()` và ghi rõ cách đã dùng.
+  - **Không sửa Lua (`lua/modules/*.lua`):** kiểm tra `mod_q_bang.lua` và `mod_tang_bao_do.lua` thấy trạng thái đánh quái đổi mục tiêu theo từng con (`TRAIN` / `TRAIN_<tên>` hoặc hoàn thành Q), chưa cần nối số đếm vào trạng thái.
+- **Danh sách `IdleWhitelistPrefixes` và nguồn từng mã:**
+  - `"QB_CHO_"` — `lua/modules/mod_q_bang.lua` (`StepInner`: `QB_CHO_NHAN_LAI_<giây>s` chờ sau huỷ/nghỉ trong thành bang; `QB_CHO_MON_<id>` chờ nguyên liệu / thiếu ngân lượng).
+  - `"TT_DOI_"` — `lua/modules/mod_ky_nang_song.lua` (`StepTrongTrot`: `TT_DOI_<giây>s` chờ cây chín 5 phút / 70 phút).
+  - `"TT_CHUA_CHIN_"` — `lua/modules/mod_ky_nang_song.lua` (`StepTrongTrot`: `TT_CHUA_CHIN_<idx>` cây còn đang lớn).
+  - `"TT_CHO_CAY_"` — `lua/modules/mod_ky_nang_song.lua` (`StepTrongTrot`: `TT_CHO_CAY_<idx>` chờ cây mọc, `TT_CHO_CAY_MAT_<idx>` chờ cây chưa nhặt tự mất).
+  - `"TT_CHO_NPC"` — `lua/modules/mod_ky_nang_song.lua` (`StepTrongTrot`: `TT_CHO_NPC<idx>_<giây>s` tạm chờ Người Rơm 30 s).
+  - `"KNS_CHO_TINH_LUC"` — `lua/modules/mod_ky_nang_song.lua` (`StepKhoangDuoc`: hết tinh lực/hoạt lực, chờ hồi).
+  - `"TN_CHO_"` — `lua/modules/mod_thuong_nhan.lua` (`Step`: `TN_CHO_GIA` chờ max giá, `TN_CHO_HANG_CHINH` chờ hàng chính / giá thấp, `TN_CHO_XAC_NHAN_MUA`).
+  - `"TN_CHUA_PHIEU"` — `lua/modules/mod_thuong_nhan.lua` (`Step`: chờ nhận ngân phiếu khi tắt Tự nhận phiếu).
+  - `"BTD_CHO_NHAN_LAI_"` — `lua/modules/mod_tang_bao_do.lua` (`_MoveWaitNgoGioi` / `StepQNgoGioi`: chờ 960 s sau khi huỷ Q `229020` tại Ngô Giới).
+- **Cách kiểm tra:**
+  - Biên dịch `Build_Auto.bat` (C# .NET 4.0): 0 lỗi; mở Auto, kiểm tra nhóm `Báo động` ở cuối tab Tiện ích, đổi cấu hình theo từng nhân vật, tắt mở lại Auto xác nhận lưu/đọc `.ini` đúng (và `.ini` cũ chưa có khoá mới tự nhận giá trị mặc định).
+  - Trong game: bật Q bang và cho nhân vật kẹt đứng im -> sau `N` phút xuất hiện đúng 1 dòng `[BÁO ĐỘNG]` trong log + 1 dòng ở khung góc dưới + 1 lần âm thanh; bấm vào dòng chọn đúng nhân vật, bấm `x` xoá dòng.
+  - Tắt game bằng tay -> báo `MẤT KẾT NỐI` 1 lần; cho nhân vật chết -> báo `TỬ VONG` 1 lần, chế độ `Sau khi chết` vẫn chạy như cũ; trồng trọt chờ chín 70 phút (`TT_DOI_*`) không bị báo đứng im.
+  - (Chưa chạy build / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+  - **Sửa phụ (18/12):** `IsIdleWhitelisted` (`MainForm.cs`) chỉ miễn tiền tố `TT_DOI_` khi trạng thái **không chứa `+`** (khi có `+` là Khai khoáng / Hái dược chạy kèm, phần sau `+` vẫn bị giám sát đứng im).
+
+### 46d. [SAFE-02] Tự chạy tiếp auto sau khi G-Login tự đăng nhập lại (`SUA_LOI/2026-12-18_SPEC_SAFE02_TIEP_TUC_AUTO_SAU_KHI_DANG_NHAP_LAI.md`, 18/12/2026)
+- **Nguyên nhân:**
+  - `GLogin.cs` đã có cơ chế tự đăng nhập lại khi rớt mạng (`AutoRelog`), nhưng sau khi vào lại game thì `GLoginPauseRow` luôn giữ dòng nhân vật ở trạng thái **Tạm dừng**, khiến auto chạy qua đêm (Q bang / Thương nhân / Tàng Bảo Đồ) đứng im tới sáng nếu rớt mạng.
+- **Sửa:**
+  - **`src/KL3DAuto.Gui/LoginProfiles.cs`:**
+    - `LoginProfile`: thêm trường `public bool ResumeAutoOnRelog = false;` (mặc định tắt; `Clone()` tự sao chép).
+    - `LoginProfileStore.Load` / `Save`: đọc/ghi khoá `ResumeAutoOnRelog=0/1` ở **CUỐI** mỗi bản ghi trong `bin\KL3DAuto.accounts` (không đổi định dạng mật khẩu DPAPI `Pass`; file `.accounts` cũ không có khoá này tự nhận mặc định `false`, ghi lại không làm hỏng profile cũ).
+  - **`src/KL3DAuto.Gui/GLogin.cs`:**
+    - `LoginProfileEditForm`: thêm ô `_chkResumeAuto` (`"Đăng nhập lại do rớt thì tự chạy tiếp auto"`, mặc định tắt) ngay dưới `_chkRelog`, nạp/lưu vào `LoginProfile.ResumeAutoOnRelog`.
+    - `GLRun` & `GLoginManager`: thêm `_wasAutoByChar` (ghi nhớ `IsAutoEnabled` theo tên nhân vật khi đang chơi), `ResumeRow` (`Action<int>`), `RESUME_WAIT_MS = 10000`, và các trường `PendingResume` / `PendingResumeChar` / `ResumeReadySince`.
+    - `EnterPlaying`: chỉ bật chờ tự chạy tiếp khi vào game do đăng nhập lại (`r.Relogs > 0`), profile bật `ResumeAutoOnRelog`, và trước khi rớt đúng nhân vật đó đang chạy (`_wasAutoByChar[acc.CharName] == true`). Lần đăng nhập đầu (`r.Relogs == 0`) hoặc trước khi rớt đang Tạm dừng thì giữ nguyên Tạm dừng như quy tắc 06/12.
+    - `TickPlaying`: khi đang `PendingResume`, chờ đủ `acc.HasLoadedSavedProfile && acc.Mem.IsCoreInjected()` rồi đếm thêm `10 s`, sau đó gọi `ResumeRow(acc.Pid)` và ghi log `[<profile>] Đăng nhập lại xong, tự chạy tiếp auto (trước khi rớt đang chạy).` (huỷ chờ nếu đổi sang nhân vật khác hoặc người chơi đã tự tích chạy trước; xoá cờ chờ khi `BeginLogin` / `Stop` / `StopAll`).
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - `InitGLogin`: nối `ResumeRow = GLoginResumeRow`.
+    - `GLoginResumeRow(int pid)`: bật `acc.IsAutoEnabled = true`, gọi `ResetTempMemory(acc, "bat")`, và tích lại `row.Checked = true` (bọc `_suppressPauseLog` để không giật vùng chọn nhân vật đang chỉnh).
+- **Kiểm tra khả năng giữ tiến độ trong ngày của các module Lua (`lua/modules/*.lua`) khi game bị tắt hẳn** *(chỉ đọc kiểm kê, không thêm cơ chế lưu mới)*:
+  - **Có lưu / đọc lại lượt trong ngày từ file hoặc `.ini`:**
+    - `mod_thuong_nhan.lua` (Thương nhân): **CÓ** lưu/đọc file `kl3d_tn_<tênNV>.txt` (`SaveState`/`LoadState`) giữ `todayDate`, `todayTurns` (lượt trong ngày / 8), `doneTurns`, `mode` (chiều ĐI/VỀ), `origin`, `extra`, `cityGoods`, `sellM`. **Lưu ý mất:** `sessionTurns` (số lượt trong **đợt hiện tại** so với ô `Số lượt`) không lưu file nên về `0` khi game tắt hẳn.
+    - `mod_q12_to_chau.lua` (Q1/Q2/Q3 Tô Châu): **CÓ** lưu/đọc `Q12Dem` (`"yyyy-MM-dd|q1|q2|q3"`) trong `KL3DAuto.ini` qua `MainForm.cs` và đẩy xuống `ModQ12.Config.Dem1/2/3`. **Lưu ý mất:** `ModQ12.State` trong bộ nhớ Lua (`rounds`, `hetLuot`, `wait30pUntil`, `missCount`, `traRetry`) về rỗng, nhưng số vòng trong ngày và sổ Q vẫn đúng.
+  - **MẤT tiến độ trong bộ nhớ Lua khi game tắt hẳn (không đọc/ghi file hay `.ini` cho lượt trong ngày):**
+    - `mod_q_bang.lua` (Q Bang hội): mất toàn bộ `ModQBang.State` (`out`/`outLyDo` hết lượt từng chữ, `rest`/`huyAt` chờ sau huỷ, `stuck` kẹt 15 phút, `thieu` thiếu món, `tho` câu thơ, `cityScene`, `pb`). Vào lại vẫn đọc tiếp Q đang có trong sổ Q từ server, nhưng các chữ đã hết lượt/kẹt/chờ huỷ sẽ thử lại từ đầu.
+    - `mod_tang_bao_do.lua` (Tàng Bảo Đồ): mất `ModTangBaoDo.State.rounds` (đếm vòng Q Ngô Giới so với `C.SoVong` về `0`), `mapRounds`, `huyAt` (chờ 960 s sau huỷ Q), `cmdUsedAt`, `mobsBefore`. Q `229020` đang có trong sổ Q vẫn đọc lại được từ server.
+    - `mod_ky_nang_song.lua` (Khai khoáng / Hái dược / Trồng trọt): không có bộ đếm lượt ngày; Khai khoáng/Hái dược chỉ lưu file tạm `%TEMP%\KL3DAuto_BocDangLay.txt` (25 s) và `KL3DAuto_BocKhongToi.txt` (30 phút); **Trồng trọt mất** toàn bộ `TTState.slots` (`plantedAt`, `ripeAt`, `status`), `count`, `harvested`, `stopped` (phải nhận diện lại Người Rơm/cây trên ruộng).
+    - `mod_trung_ac.lua` (Trừng Ác — demo): mất `State.rounds`, `misId` (Q đang nhận vẫn khớp lại theo từ khoá trong sổ Q).
+    - `mod_su_mon.lua` (Quest Sư Môn — demo): mất `State.rounds` và `Mem.misId`.
+    - `mod_cau_phuc.lua` (Cầu Phúc — demo): mất `State.rounds`, `miss`, `phase`.
+    - `mod_ky_cuoc.lua` (Kỳ Cuộc — demo), `mod_linh_thu.lua` (Linh Thú — demo), `mod_ac_tac_ac_ba.lua` (Ác Tặc/Ác Bá), `mod_chinh_tuyen.lua` (Lv28–40 — demo): không có bộ đếm lượt trong ngày; trạng thái tạm trong bộ nhớ Lua (`State`/`Patrol`) reset về đầu (vẫn đọc lại scene/sổ Q từ game).
+- **Cách kiểm tra:**
+  - Build `Build_Auto.bat` (C# .NET 4.0): 0 lỗi.
+  - Mở L-Login → Sửa profile cũ từ `KL3DAuto.accounts` → xác nhận đọc bình thường, ô `"Đăng nhập lại do rớt thì tự chạy tiếp auto"` mặc định tắt; bật ô này và lưu → tắt mở lại Auto xác nhận giữ trạng thái và mật khẩu DPAPI không lỗi.
+  - Lần đăng nhập đầu: vẫn để Tạm dừng. Đang chạy Q bang → rớt mạng > 30 s → L-Login đăng nhập lại → sau khi nạp hồ sơ + Core và chờ 10 s dòng tự tích chạy tiếp, log có `[<profile>] Đăng nhập lại xong, tự chạy tiếp auto (trước khi rớt đang chạy).`.
+  - Dòng đang Tạm dừng lúc rớt → vào lại vẫn Tạm dừng. Ô tắt → hành vi y như cũ.
+  - (Chưa chạy build / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+
+### 46e. [SAFE-05 bước 1] Hàm chẩn đoán dò thương khố `KL3DUI.DiagBank` + nút GUI (`SUA_LOI/2026-12-18_SPEC_SAFE05_CAT_THUONG_KHO_KHI_DAY.md`, 18/12/2026)
+- **Phạm vi:** Chỉ làm **mục 2 "Bước 1: dò"** (chưa thêm ô "Cất thương khố khi đầy" và chưa đổi nhánh đầy túi).
+- **Sửa:**
+  - **`lua/kl3d_ui_helpers.lua`:**
+    - Thêm khối chẩn đoán `KL3DUI.DiagBank()` và `KL3DUI.DiagBankCheck()` (có cờ `KL3DUI.DIAG_BANK_ENABLED = true` và comment hướng dẫn bật/tắt theo quy tắc 12/12; mọi lời gọi bọc `pcall`, không gửi gói byte thô, chuẩn Lua 5.0.1).
+    - `KL3DUI.DiagBank()` đọc và trả log gồm 4 phần:
+      1. Tìm lớp `BankTable` và instance `Bank` (kèm `IsInstance`, `getmetatable(Bank).__index`, thăm dò các hàm dự kiến như `SaveMoneyToBank`/`GetMoneyFromBank`/`GetBankMoney`/`EnumItem`/`Close`... và quét `_G` theo chuỗi `*bank*`), liệt kê từng hàm có thật (`type == function`).
+      2. Kiểm tra `Bank_Env` có tồn tại không, kiểu, `Bank_Env.this:IsVisible()` và mẫu khoá con.
+      3. Đọc các dòng hộp thoại NPC đang mở qua `DataPool:GetNPCEventList_Item` (`i`, `kind`, `t`, `script`, `opt`, `text`) kèm tên NPC hộp thoại và vị trí hiện tại.
+      4. Nếu xác định được cửa sổ thương khố đang mở (`Bank_Env.this:IsVisible() == true`) và nhân vật còn sống: đếm túi trước (`used/max`, `total`), chọn 1 món rẻ nhất (hoặc đầu tiên nếu không đọc được giá) không khoá (`IsLock`/`IsLocked`), gọi thử `KL3DUI.ActivateBagItem` (đường `Packet_Env` đã tự hiệu chỉnh sẵn) và gắn dấu `DIAG_BANK_PENDING` để kiểm tra lại sau ~2 s; nếu không xác định được thương khố đang mở thì **không** `DoAction`, chỉ log rõ lý do.
+    - `KL3DUI.DiagBankCheck()` chạy sau ~2 s: đếm lại túi (`used/max`, `total`, chênh lệch), kiểm tra ô vừa thử (`id`, `sl`, `ten` trước/sau) và thông báo hệ thống mới nhất từ `KL3DUI._lastSysMsg`.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - `BuildTabTienIch()`: thêm nút `"Dò thương khố"` vào **CUỐI** nhóm `Khác (LinhNXAuto)` (`gKhac.Controls`), không làm lệch thứ tự ô `.ini` cũ.
+    - Thêm `DiagBank()`: nạp lại `kl3d_ui_helpers.lua` nếu vừa đổi, gọi `KL3DUI.DiagBank()`, in từng dòng kết quả vào khung log (và `bin\logs\Auto_yyyy-MM-dd.log`); nếu có `DIAG_BANK_PENDING` thì hẹn `Timer` một lần `2200 ms` (không treo luồng game) rồi gọi `KL3DUI.DiagBankCheck()` để log kết quả trước/sau.
+- **Cách Sandy chạy thử trong game:**
+  1. Build lại Auto (`Build_Auto.bat`) rồi mở Auto gắn vào game (chọn đúng nhân vật).
+  2. **Lần bấm 1 (dò hộp thoại NPC thương khố):** Cho nhân vật đứng cạnh NPC thương khố (VD: Lạc Dương `Vệ tiên sinh`, Đại Lý `Hầu bàn Chu`, hoặc thành đang đứng), mở hộp thoại NPC bằng tay (chưa mở cửa sổ thương khố), rồi vào tab **Tiện ích → Khác (LinhNXAuto)** bấm **"Dò thương khố"**. Kiểm tra log có đủ phần 1 (`BankTable`/`Bank`), phần 2 (`Bank_Env`), phần 3 (danh sách dòng `script`/`opt`/`text`), và phần 4 ghi rõ không `DoAction` vì cửa sổ thương khố chưa mở.
+  3. **Lần bấm 2 (thử cất 1 món rẻ):** Chuẩn bị ít nhất 1 món đồ rẻ không khoá trong túi, bấm mở cửa sổ **Thương khố** bằng tay, rồi bấm **"Dò thương khố"**. Chờ ~2–3 giây để Auto tự log dòng `4b. Sau ~2s` (túi trước/sau, ô vừa thử, `SysMsg moi`).
+  4. Gửi lại đoạn log `[DiagBank]` trong `bin\logs\Auto_yyyy-MM-dd.log` cho Claude phân tích bước 2.
+- **Chưa kiểm tra:** Chưa chạy build C# hay chạy thử trong game theo phạm vi brief chỉ đọc/tìm/sửa file; đã rà soát thủ công cú pháp Lua 5.0.1 và C# .NET 4.0.
+- **Sửa nhỏ (18/12):** Trong `KL3DUI.DiagBank` và `KL3DUI.DiagBankCheck` (`lua/kl3d_ui_helpers.lua`), bọc mọi đối số `%d` / `%.1f` của `string.format` bằng `tonumber(x) or -1` để tránh lỗi `string.format("%d", nil)` trên Lua 5.0.1 làm nuốt log trong `pcall`.
+
+### 46f. [SAFE-01/05 sửa review lần 2] Sửa 5 lỗi R1–R5 (`SUA_LOI/2026-12-18_REVIEW_LAN2_SAFE01_02_05.md`, 18/12/2026)
+- **Nguồn:** `SUA_LOI/2026-12-18_REVIEW_LAN2_SAFE01_02_05.md` (mục 2 & mục 4).
+- **Sửa:**
+  - **R1 + R5 (`lua/kl3d_ui_helpers.lua`, `src/KL3DAuto.Gui/AccountContext.cs`, `src/KL3DAuto.Gui/MainForm.cs`):**
+    - `lua/kl3d_ui_helpers.lua`: thêm `KL3DUI.LuaDir = KL3DUI.LuaDir or nil` và hàm chung `KL3DUI.ExitToServer()` (chuẩn Lua 5.0.1, bọc `pcall`), thử lần lượt: tự nạp `KL3DUI.LuaDir .. "kl3d_glogin.lua"` bằng `io.open` + `loadstring` nếu chưa có `KL3DLogin.BackToServer` → gọi `KL3DLogin.BackToServer()` → `GameProduceLogin:ExitToSelectServer()` → `ExitToSelectServer()` toàn cục; trả và gán `__KL3D_OUT` dạng `OK|<cách>` hoặc `LOI|<lý do>`.
+    - `KL3DUI.HandleDeath` (`mode == 1`): thay lời gọi `ExitToSelectServer` toàn cục bằng `KL3DUI.ExitToServer()` với cooldown `15 s` (`Ready("outgame", nowMs, 15000)` + `Mark`), trả `OUT|<kết quả>` hoặc `OUT|CHO`.
+    - `MainForm.cs` (`EnsureUiHelpersLoaded`, `TickAccount`, `HandleIdleAction`, `NotifyDisconnected`, `TickCore`) & `AccountContext.cs` (`IdleExitRequestedAt`): gán `KL3DUI.LuaDir` khi nạp helpers; cập nhật nhánh `HandleDeath` dùng `StartsWith("OUT")` và ghi log khi chuỗi chứa `LOI`; nhánh `Thoát game` của `HandleIdleAction` gọi `KL3DUI.ExitToServer()`, ghi log `[BÁO ĐỘNG][<tên>] Thoát game do đứng im: <kết quả>`, chỉ `Process.Kill` ngay khi trả `LOI`, còn nếu trả `OK` thì hẹn kiểm tra thoát thật sau `30 s` trong `TickAccount` (nếu vẫn trong game mới `Process.Kill`; xoá mốc khi ra màn đăng nhập / mất PID).
+  - **R2 (`src/KL3DAuto.Gui/MainForm.cs`):**
+    - Thêm `_idleExitCount` (`Dictionary<string, KeyValuePair<DateTime, int>>`) đếm số lần thoát do đứng im theo tên nhân vật (`AlarmCharName(acc)`) và ngày `DateTime.Today` (sang ngày mới coi như 0).
+    - Trong `HandleIdleAction` nhánh 2 (sau kiểm tra `canRelog`, trước khi thoát): nếu hôm nay đã thoát `>= 2` lần thì báo động `KẸT LẶP: đã thoát do đứng im 2 lần hôm nay, dừng module`, dừng module với lý do `SAFE_KET_LAP` và không thoát nữa. Không thay đổi logic `Relogs` trong `GLogin.cs`.
+  - **R3 (`lua/kl3d_ui_helpers.lua`):**
+    - `DiagPickCheapestBagItem`: bỏ hẳn `firstUnlocked`, chỉ trả `bestPriced` (giá > 0, rẻ nhất).
+    - Thêm `KL3DUI.DIAG_BANK_EXCLUDE_DEF = { [40002000]=true, [30000000]=true, [40004413]=true }` (so bằng `BagItemDefId(act, i)`), hàm `DiagCollectQBangWants()` đọc món đang cần từ `ModQBang.State.thieu` / `ModQBang.State.buyThieu` (bọc `pcall`), và `DiagIsExcludedBagItem()` loại tên rỗng, món Q bang đang cần/giữ, và các từ khoá đồ nhiệm vụ (`"nhiệm vụ"`, `"lệnh bài"`, `"ngân phiếu"`, `"bảo tàng đồ"`, `"tàng bảo đồ"`, so cả VISCII qua `GL`/`K` và `string.lower`).
+    - `KL3DUI.DiagBank`: khi `pick == nil` ghi `"   KHONG DoAction: khong co mon re an toan"`.
+  - **R4 (`lua/kl3d_ui_helpers.lua`):**
+    - Thêm cờ `if KL3DUI.DIAG_BANK_SCAN_G == nil then KL3DUI.DIAG_BANK_SCAN_G = true end` cạnh `KL3DUI.DIAG_BANK_ENABLED`; bọc vòng `pairs(_G)` ở mục 1c của `KL3DUI.DiagBank` trong cờ này (khi tắt ghi `1c. _G *bank*: bo qua (KL3DUI.DIAG_BANK_SCAN_G = false)`).
+- **Cách kiểm tra:**
+  - Biên dịch Lua 5.0.3 (`luac -p lua/kl3d_ui_helpers.lua`) và build C# (`Build_Auto.bat`, .NET 4.0) 0 lỗi.
+  - Trong game: đặt đứng im = `Thoát game` (với L-Login bật Tự đăng nhập lại) → xác nhận log `[BÁO ĐỘNG][<tên>] Thoát game do đứng im: OK|KL3DLogin.BackToServer` (hoặc `GameProduceLogin:ExitToSelectServer`), không `Process.Kill` ngay; lặp đến lần thứ 3 trong cùng ngày → báo `KẸT LẶP` và dừng module.
+  - Thử chết với `Sau khi chết = Out game` → xác nhận gọi `KL3DUI.ExitToServer()` tối đa 1 lần / 15 s, không spam log ở trạng thái `OUT|CHO`.
+  - Mở thương khố chỉ mang đồ Q / Ngân phiếu / Bảo tàng đồ / Tuần La Lệnh rồi bấm `Dò thương khố` → xác nhận ghi `KHONG DoAction: khong co mon re an toan`; đặt `KL3DUI.DIAG_BANK_SCAN_G = false` → xác nhận mục 1c ghi bỏ qua.
+  - (Chưa chạy build / biên dịch Lua / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+
+### 46g. [FIGHT-01] Danh sách quái Ưu tiên / Bỏ qua khi Đánh quái (`SUA_LOI/2026-12-18_SPEC_FIGHT01_UU_TIEN_BO_QUA_QUAI_VA_GO01_MENU_GO.md`, 18/12/2026)
+- **Phạm vi:** Chỉ áp dụng cho Đánh quái ở tab Tổng hợp (`KL3DUI.FightStep`), cả chế độ Tự do và ->Tên; không đụng bộ lọc đánh quái của các module (Q bang, BTĐ, ...).
+- **Sửa:**
+  - **`lua/kl3d_ui_helpers.lua`:**
+    - Thêm các hàm local chuẩn Lua 5.0.1 (bọc `pcall`): `ListMobsLocal()` đọc `KL3D_ListMobs` (`sid,x,y,hp,flag,tên;...`), `IsMobDeadLocal(m)` (bỏ quái `flag ~= 0` hoặc `hp == 0`), `MainTargetNpcLocal()` đọc `KL3D_MainTargetNpc()` (`sid|x|y|tên`), `PipeTokens(s)` tách danh sách ngăn bởi `|` thành chữ thường qua `KL3DUI.GL`, và `FightLog(kind, msg, nowMs)` nối log vào `KL3DUI._fightLog` bằng `string.char(10)` (tối đa 1 dòng / 10 s mỗi loại).
+    - `KL3DUI.FightStep`: thêm 2 tham số cuối `prioCsv, ignoreCsv` (tương thích ngược khi thiếu/rỗng: không gọi `KL3D_ListMobs`, chạy y như cũ). Giữ nguyên nhánh `DEAD` / `LENBAI` / `NHAT`.
+      - Chế độ `->Tên`: nếu quái `NpcFind` trả về thuộc danh sách Bỏ qua thì coi như không thấy và tìm con khớp tên gần nhất không bị bỏ qua bằng `KL3D_ListMobs`.
+      - Chế độ `Tự do`: đọc `KL3D_ListMobs` trong phạm vi `Tâm đánh`, bỏ quái chết và quái thuộc Bỏ qua. Nếu có quái Ưu tiên và mục tiêu chính chưa phải quái Ưu tiên → `Player:TalkToNpc(sid)` con Ưu tiên gần nhất (khoá `Ready("prio", nowMs, 1500)`, giữ auto-train bật) + log `Ưu tiên: nhắm <tên quái>`. Nếu mục tiêu chính là quái Bỏ qua → nhắm con không-bỏ-qua gần nhất (khoá 1,5 s) + log `Bỏ qua <tên>, đổi sang <tên khác>`; nếu không còn con nào → `SetAutoTrain(false)` và trả `TIM_QUAI`. Nếu Core cũ chưa có `KL3D_ListMobs` → ghi 1 lần log `FIGHT-01: Core chua co KL3D_ListMobs, bo qua Uu tien/Bo qua` và đánh như cũ.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - Thêm 2 khoá danh sách theo nhân vật `list.mobPriority` và `list.mobIgnore` vào `ListKeys`, `GetListField`, `SetListField` (lưu ngăn bằng `|`, tự lưu theo nhân vật qua `RememberProfile` + `SaveSettings`).
+    - Tab Tổng hợp (`BuildTabTongHop`): thu gọn `pnlMode` để mở chỗ trống cùng hàng `Tự do / ->Tên` và thêm nút `_btnMobFilter` (`Ưu tiên/Bỏ qua...`) vào **CUỐI** `tab.Controls` (không lệch chỉ số `.ini` cũ). Bấm mở `Form` nhỏ (`ShowMobFilterDialog`) có 2 ô Multiline `Ưu tiên (mỗi dòng 1 tên)` và `Bỏ qua (mỗi dòng 1 tên)` cho nhân vật đang chọn; bỏ dòng trống, cắt khoảng trắng, bỏ ký tự `|`; cập nhật chữ nút `Ưu tiên N / Bỏ qua M` khi đổi nhân vật và sau khi lưu.
+    - `TickAccount` (nhánh `else if (cfg.DanhQuai && !fightPaused)`): truyền thêm `LuaStr(prio), LuaStr(ignore)` vào `KL3DUI.FightStep`; khi có bộ lọc thì đọc và xoá `KL3DUI._fightLog`, ghi `AppendLog("[" + acc.CharName + "] " + dòng)`.
+- **Cách kiểm tra:**
+  - Biên dịch Lua 5.0 (`luac -p lua/kl3d_ui_helpers.lua`) và build C# (`Build_Auto.bat`, .NET 4.0) 0 lỗi.
+  - 2 danh sách rỗng: đánh như cũ (so log trạng thái `TRAIN` / `TIM_QUAI`).
+  - Đặt Ưu tiên 1 tên quái có ở bãi: nhân vật chuyển sang nhắm con Ưu tiên khi vào phạm vi `Tâm đánh`, log `Ưu tiên: nhắm ...`.
+  - Đặt Bỏ qua tên quái đang bị nhắm: nhân vật đổi sang con khác trong ≤ 2 s; bãi chỉ còn quái bỏ qua → đứng chờ, trả `TIM_QUAI`.
+  - (Chưa chạy build / biên dịch Lua / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+
+### 46h. [GO-01] Menu `Go` tự khai điểm đến (`SUA_LOI/2026-12-18_SPEC_FIGHT01_UU_TIEN_BO_QUA_QUAI_VA_GO01_MENU_GO.md`, 18/12/2026)
+- **Sửa:**
+  - **`src/KL3DAuto.Gui/AccountContext.cs`:**
+    - Thêm các trường trạng thái chuyến đi: `GoName`, `GoMap = -1`, `GoX`, `GoY`, `GoSince = DateTime.MinValue`.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - `BuildMenu`: thêm menu `Go` ở **CUỐI** (sau `Help`), gắn `DropDownOpening` → `PopulateGoMenu`.
+    - File `bin\KL3DAuto.Go.txt` (UTF-8, đường dẫn `AppDomain.CurrentDomain.BaseDirectory`): tự tạo file mẫu 2 dòng hướng dẫn khi chưa có (`EnsureGoFileExists`), bỏ qua dòng trống/`#`, dòng sai định dạng bỏ qua và ghi log 1 lần (`_goBadLinesLogged`), bắt mọi ngoại lệ I/O.
+    - Mục menu: danh sách `<Tên> (<map> <x>,<y>)`, gạch ngăn, `Thêm vị trí hiện tại...` (hộp thoại tự dựng `PromptTextDialog`, lấy `acc.LastSceneId`, `acc.LastPosX`, `acc.LastPosY`), `Sửa danh sách...` (`Process.Start("notepad.exe", _goFilePath)`), `Dừng đi`.
+    - `StartGoTo`: chỉ chạy cho nhân vật đang chọn khi đang **Tạm dừng** (`!acc.IsAutoEnabled`), còn sống, đã gắn Core, nạp `KL3DUI` và `AutoLua` (tự gọi `EnsureAutoLuaLoaded` nếu chưa nạp); đang bật auto thì log `GO: hãy Tạm dừng nhân vật trước khi đi`. Đủ điều kiện thì đặt các trường Go và log `GO: bắt đầu đi tới <tên> (map x,y)`.
+    - `TickAccount`: đặt khối Go **ngay trước** `if (!acc.IsAutoEnabled)` — nếu bật lại auto / chết / quá 10 phút → xoá chuyến + log lý do; còn lại cứ `_tickCount % 5 == 1` gọi `GAutoAdapter.MoveTo(x, y, map, now)` (bọc `pcall`), kết quả chứa `ARRIVED` → log `GO: đã tới <tên>` + xoá chuyến (`NOADAPTER` → dừng + log). Cột `T.Thái` hiện `Go: <tên>` khi đang đi.
+    - Xoá chuyến (`ClearGoState`) khi: ra màn đăng nhập (`TickAccount`), mất PID (`TickCore`), đổi nhân vật (`SwitchProfile`), hoặc bấm `Dừng đi`.
+- **Cách kiểm tra:**
+  - Build C# (`Build_Auto.bat`, .NET 4.0) 0 lỗi.
+  - Xoá `bin\KL3DAuto.Go.txt` → mở menu `Go` → tự tạo file mẫu, menu chỉ có gạch ngăn + 3 mục chức năng.
+  - Thêm dòng sai (`abc|x|1|2`) → mở menu `Go` → bỏ qua và có 1 dòng log.
+  - Đang bật auto bấm điểm đến → không đi, có log nhắc Tạm dừng. Tạm dừng rồi bấm điểm đến cùng map và khác map có cổng → cột `T.Thái` hiện `Go: <tên>`, tới nơi log `GO: đã tới <tên>`; bấm `Dừng đi` giữa đường → dừng ngay.
+  - (Chưa chạy build / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+
+### 46i. [FIGHT-01 sửa review lần 3] Loại pet khỏi chọn mục tiêu, Ưu tiên theo hạng (`SUA_LOI/2026-12-18_REVIEW_LAN3_46F_46G_46H.md`, 18/12/2026)
+- **Nguồn:** `SUA_LOI/2026-12-18_REVIEW_LAN3_46F_46G_46H.md` (mục 3 & mục 5).
+- **Sửa (`lua/kl3d_ui_helpers.lua`):**
+  - **G1 — Loại pet của mình khỏi chọn mục tiêu (`MyPetNamesSafe`, dòng 1893–1898; `KL3DUI.FightStep`, dòng 1950–1954 và 1991–1996):**
+    - Thêm hàm local `MyPetNamesSafe()` bọc `pcall(KL3DUI.MyPetNames)` (lỗi hoặc không có hàm thì trả `{}`).
+    - Chỉ gọi `MyPetNamesSafe()` trong 2 nhánh có đọc `ListMobsLocal()` (nhánh `->Tên` có Bỏ qua khi `NpcFind` trúng quái Bỏ qua, và nhánh Tự do khi có Ưu tiên hoặc Bỏ qua); không gọi khi cả 2 danh sách rỗng để giữ nguyên đường cũ.
+    - Bỏ qua đối tượng `m` khi `petSkip[m.name]` đúng trong cả 2 vòng chọn (`best` của nhánh `->Tên`, và `bestPrio` / `bestOther` của nhánh Tự do).
+    - **Ghi chú:** pet lọc theo tên (`KL3DUI.MyPetNames()`), chưa dùng cờ pet của `KL3D_ListMobs` (định dạng hiện tại `sid,x,y,hp,flag,tên`, `flag ~= 0` đang hiểu là chết).
+  - **G2 — Chọn quái Ưu tiên theo hạng trong danh sách (`PrioRank`, dòng 1885–1891; `KL3DUI.FightStep`, dòng 1993–2034):**
+    - Thêm hàm local `PrioRank(nameLower, tokens)` (chuẩn Lua 5.0.1, dùng `string.find(nameLower, t, 1, true)` cùng cách so khớp với `MatchAny`) trả chỉ số `i` (`1, 2, ...`) của token đầu tiên khớp, không khớp trả `nil`.
+    - Nhánh Tự do: thêm `bestPrioRank`, chọn `bestPrio` theo hạng nhỏ nhất thắng; cùng hạng thì con gần nhất thắng (vẫn chỉ xét quái còn sống, trong `searchRad`, không bị Bỏ qua, không phải pet).
+    - Tính `curRank = (hasPrio and curLow ~= "") and PrioRank(curLow, prioTok) or nil`, xoá biến thừa `curIsPrio`. Đổi điều kiện nhắm sang `bestPrio and (curRank == nil or bestPrioRank < curRank)` (cùng hạng không đổi để tránh giật khi đang đánh dở; giữ nguyên `Ready("prio", nowMs, 1500)` + `Mark`, `FightLog("prio", ...)`, `SetAutoTrain`, `__KL3D_OUT = "TRAIN"`, và thứ tự xét Ưu tiên trước `curIsIgn`).
+- **Kiểm tra (Claude, 18/12/2026):**
+  - Biên dịch `kl3d_ui_helpers.lua` bằng `LuaPlus.dll` của game (Lua 5.0.1, `luaL_loadbuffer` + `lua_pcall`): sạch.
+  - Giả lập `FightStep`: 11/11 tình huống cũ (A, A2, B–H3) cho kết quả y như trước 46i; 9 tình huống mới đạt: pet gần nhất khi mục tiêu bị Bỏ qua → nhắm quái khác; chỉ còn pet → `TIM_QUAI`; pet trùng tên Ưu tiên → không nhắm; `->Tên` có Bỏ qua → không nhắm pet; Ưu tiên hạng 1 xa + hạng 2 gần → nhắm hạng 1; đang đánh hạng 2 → đổi sang hạng 1; đang đánh hạng 1 → không đổi sang con hạng 1 khác; cùng hạng → con gần nhất; giữ chờ 1,5 s giữa 2 lần đổi.
+  - Chạy cùng bộ tình huống mới trên bản trước 46i: sai 8/9 (nhắm pet, nhắm hạng 2), xác nhận bộ thử bắt được lỗi.
+  - Build GUI ra file riêng (không ghi đè `bin`): 0 lỗi.
+  - Còn lại: chế độ `->Tên` khi `NpcFind` trả về pet mà tên pet chứa tên quái cần đánh (không qua vòng `ListMobs`) vẫn chưa lọc pet; để đợt sau.
+
+### 46j. [SAFE-01 sửa] Báo nhầm MẤT KẾT NỐI khi đổi map (18/12/2026)
+- **Hiện tượng (log 18/12 15:53–15:56):** Nhân vật chạy bình thường nhưng Auto báo `[BÁO ĐỘNG][...] MẤT KẾT NỐI` mỗi 40–60 s ngay trước dòng `Doi map:`, kèm nhiều dòng `L-Login [...] Nhân vật thoát khỏi game (rớt mạng?).` đúng lúc qua cổng / tải cảnh.
+- **Nguyên nhân:** Khi chuyển cảnh, `snap.PlayerMySelfPtr` bằng 0 vài tick khiến `acc.CharName = "(Chọn NV)"`.
+  - `MainForm.cs` (`TickCore`, khối kiểm tra `inGameNow` ngay trước `TickAccount`): `inGameNow == false` chỉ 1 tick đã gọi `NotifyDisconnected` ngay; tick sau vào lại map thì xoá `DisconnectAlarmed = false` ngay nên lần đổi map kế tiếp lại báo.
+  - `GLogin.cs` (`TickPlaying`): `InGame(acc)` sai chỉ 1 tick đã `Say("... Nhân vật thoát khỏi game (rớt mạng?).")` và gọi `OnDisconnected` ngay.
+- **Sửa:**
+  - **`src/KL3DAuto.GUI/AccountContext.cs`:** Thêm `public DateTime NotInGameSince = DateTime.MinValue;` và `public DateTime InGameSince = DateTime.MinValue;` cạnh `DisconnectAlarmed`.
+  - **`src/KL3DAuto.GUI/MainForm.cs` (`TickCore`, khối `inGameNow`):**
+    - `inGameNow == true`: đặt `InGameSince = DateTime.Now` (nếu đang là `MinValue`), đặt `NotInGameSince = DateTime.MinValue`, `WasInGame = true`; chỉ xoá `DisconnectAlarmed = false` khi đã ở trong game liên tục `>= 60 s` (`(nowDt - acc.InGameSince).TotalSeconds >= 60.0`).
+    - Nhánh tên đang đọc (`snap.PlayerMySelfPtr != IntPtr.Zero && acc.CharName == "(Đang đọc)"`): coi như vẫn trong game, bỏ qua tick đó (không đặt `NotInGameSince`, không cập nhật `InGameSince`/`WasInGame`).
+    - `inGameNow == false` và `acc.WasInGame`: đặt `InGameSince = DateTime.MinValue`, ghi nhận `NotInGameSince = DateTime.Now` (nếu đang là `MinValue`), chỉ gọi `NotifyDisconnected(acc, cfg)` khi mất nhân vật liên tục `>= 20 s` (`(nowDt - acc.NotInGameSince).TotalSeconds >= 20.0`).
+    - Giữ nguyên `NotifyDisconnected`, `GLoginOnDisconnected`, dòng `acc.DisconnectAlarmed = false` ở nhánh `Process.Kill` thất bại, và nhánh `TickCore` gỡ PID (game tắt hẳn vẫn báo mất kết nối ngay lập tức).
+  - **`src/KL3DAuto.GUI/GLogin.cs` (`GLRun`, `BeginLogin`, `TickPlaying`, `EnterPlaying`):**
+    - Thêm `public bool LostNotified;` vào `GLRun`.
+    - Đặt `r.LostNotified = false` cùng chỗ đặt `r.LostSince = 0` (`TickPlaying` khi `InGame(acc)` đúng, `EnterPlaying`, `BeginLogin`); khi đang chờ xác nhận (`r.LostSince != 0`) mà vào lại game thì khôi phục trạng thái `"Đang chơi: " + acc.CharName` (khi `!r.PendingResume`).
+    - Trong `TickPlaying` khi lạc khỏi game: chỉ đặt `r.LostSince = now` (chưa `Say` / chưa gọi `OnDisconnected`). Nếu tiến trình còn sống (`alive`) và chưa quá `20 s` (`unchecked(now - r.LostSince) < 20000`) thì đặt trạng thái `"Mất nhân vật, chờ xác nhận..."` và `return`. Khi đã quá `20 s` (hoặc `!alive` — game tắt hẳn thì báo ngay lập tức) và `!r.LostNotified`: đặt `r.LostNotified = true`, rồi mới `Say(...)` và gọi `OnDisconnected(...)`. Giữ nguyên đếm `RELOG_WAIT_MS` từ `r.LostSince` và logic `AutoRelog` / `Relogs`.
+- **Cách kiểm tra:**
+  - Build C# (`Build_Auto.bat`, .NET 4.0) 0 lỗi.
+  - Qua cổng / đổi map bình thường (tải cảnh < 20 s): không báo `MẤT KẾT NỐI` và không ghi `L-Login [...] Nhân vật thoát khỏi game`; trạng thái L-Login trở lại `Đang chơi: ...` sau khi vào map.
+  - Đăng xuất ra màn chọn nhân vật / rớt mạng thật > 20 s: báo `MẤT KẾT NỐI` và `L-Login` đúng 1 lần sau 20 s; vào lại game ổn định >= 60 s mới reset cờ `DisconnectAlarmed`.
+  - Tắt hẳn cửa sổ game (`Process` thoát): nhánh `TickCore` gỡ PID và nhánh `!alive` của `GLogin` vẫn báo ngay lập tức.
+  - (Chưa chạy build / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+- **Kiểm tra (Claude, 18/12/2026):** review diff đúng brief; build GUI ra file riêng (không ghi đè `bin` vì Auto đang mở): 0 lỗi. Cần chạy `Build_Auto.bat` sau khi tắt Auto, rồi thử qua cổng trong game.
+
+### 46k. [MENU-01] Menu chuột phải trên danh sách nhân vật (`SUA_LOI/2026-12-18_SPEC_MENU01_CHUOT_PHAI_DANH_SACH_NHAN_VAT.md`, 18/12/2026)
+- **Phạm vi:** Thêm `ContextMenuStrip` cho `_lvChars` gồm đúng 6 nhóm chức năng trong spec (Hiện game / Ẩn game, Đưa ra giữa màn hình, Lên ngựa / Xuống ngựa, Xuất pet / Thu pet, Mời vào đội của ►, Thoát + đăng nhập lại); không thêm ô cấu hình hay lưu gì vào profile.
+- **Sửa:**
+  - **`src/KL3DAuto.Gui/AccountContext.cs`:** Thêm `public int ManualExitAt = 0;` (thời điểm `TickCount` lúc người dùng chọn "Thoát + đăng nhập lại").
+  - **`lua/kl3d_ui_helpers.lua`:**
+    - Thêm `KL3DUI.MenuPet(mode, idx)` (sau `KL3DUI.RecallPet`): kiểm tra `PetCount()` (`KHONG_CO_PET` khi 0), `mode == 1` kiểm tra chết rồi gọi `KL3DUI.EnsurePet(target, 0)` (vượt biên về pet 0), `mode == 0` gọi `KL3DUI.RecallPet()`.
+    - Thêm `KL3DUI.MenuMount(want)` (sau `KL3DUI.ToggleMount`, đúng spec 3.3): kiểm tra chết (`BO_QUA|dang chet`), trạng thái cưỡi hiện tại (`BO_QUA|da cuoi` / `BO_QUA|dang di bo`), gọi `KL3DUI.ToggleMount()`, dự phòng `GAutoAdapter.DispelRide()` khi `want == 0`.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - Khai báo thêm `[DllImport("user32.dll")] IsIconic` (các hàm `ShowWindow`, `GetWindowRect`, `SetWindowPos`, `SetForegroundWindow`, `RECT`, `SWP_NOSIZE`, `SWP_NOZORDER` đã có sẵn).
+    - Thêm `GetSelectedAccounts()` (không lấy tất cả khi rỗng; `ToggleSelectedGames` dùng lại + giữ dự phòng `_accounts` cho `Ctrl+PageDown`) và `IsAccountReadyForLua(acc)`.
+    - Dựng `_lvMenu` (`BuildCharContextMenu`, `ShowItemToolTips = true`), mở thủ công bằng `_lvMenu.Show(_lvChars, e.Location)` trong `_lvChars.MouseUp` (không gán `_lvChars.ContextMenuStrip` để chỗ trống không mở). Xử lý chuột phải trong `MouseDown`/`MouseUp` qua `HitTest`: dòng chưa chọn thì chọn riêng dòng đó; dòng đã chọn thì giữ nhóm; giữ nguyên `_lvDblClickGuard` và nháy đúp.
+    - `OnCharMenuOpening`: làm mờ nhóm cửa sổ khi không có `WindowHandle`, làm mờ nhóm ngựa/pet/mời đội khi không dòng nào nạp Core + `UiHelperBootstrapped`, làm mờ "Thoát + đăng nhập lại" khi không có dòng nào bật Tự đăng nhập lại trong `_glogin` (tooltip `"Cần profile G-Login bật Tự đăng nhập lại"`), dựng lại submenu "Mời vào đội của" (trống hiện mục mờ `"(không có nhân vật khác)"`).
+    - Thực thi từng lệnh: `MenuShowHideGame`, `MenuCenterGames` (hiện nếu đang ẩn, `IsIconic` → `ShowWindow(hwnd, 9)`, căn giữa `Screen.FromHandle(hwnd).WorkingArea`, `SetWindowPos`, `SetForegroundWindow`), `MenuMount` (lên ngựa OK log thêm cảnh báo niệm ~2,5 s), `MenuPet` (đọc `GetPetIdx(acc.Settings, _cboXuatPet, acc)` của chính `acc`, "Không xuất" dùng pet 0; thu pet khi `XuatPet >= 0` log nhắc sẽ xuất lại), `MenuInviteToTeam` (gửi `InviteTeam` cách nhau 300 ms bằng `System.Windows.Forms.Timer` dừng + `Dispose` khi hết, không `Thread.Sleep`), `MenuExitAndRelog` (hộp xác nhận `MessageBox` Yes/No với số dòng hợp lệ, bỏ qua + log dòng chưa sẵn sàng / chưa bật G-Login, đặt `ManualExitAt` trước khi gọi `KL3DUI.ExitToServer()`, không đụng `IdleExitRequestedAt` và `_idleExitCount`).
+    - `NotifyDisconnected`: chặn `RaiseAlarm` trong 3 phút (`(uint)unchecked(Environment.TickCount - acc.ManualExitAt) < 180000u`), vẫn đặt `DisconnectAlarmed = true` và ghi log `[Menu][tên] đang thoát theo lệnh, bỏ qua báo mất kết nối`.
+    - Nối hướng dẫn chuột phải vào tooltip `_lvChars`.
+- **Cách kiểm tra:**
+  - Biên dịch `lua/kl3d_ui_helpers.lua` bằng `luac` (LuaPlus 5.0.1 / 5.0.3) và giả lập 6 ca `KL3DUI.MenuMount`.
+  - Build GUI (.NET 4.0 `csc v4.0.30319`) ra file riêng: 0 lỗi, không cảnh báo mới.
+  - Thử trong game: chuột phải dòng chưa chọn / đã chọn / chỗ trống; từng mục menu; `ManualExitAt` chặn báo mất kết nối trong 3 phút rồi tự hết.
+  - (Chưa chạy build / biên dịch Lua / thử trong game do phạm vi brief chỉ đọc/tìm/sửa file.)
+- **Kiểm tra (Claude, 18/12/2026):** xem `SUA_LOI/2026-12-18_REVIEW_MENU01.md`: Lua biên dịch sạch bằng LuaPlus.dll, giả lập 6 ca MenuMount đạt, build GUI ra file riêng 0 lỗi, không cảnh báo mới. Cần tắt Auto, chạy `Build_Auto.bat`, thử trong game.
+
+### 46l. [TEAM] Sửa mời đội: dùng Friend:InviteTeam / Target:SendTeamRequest (`SUA_LOI/2026-12-18_REVIEW_46L_MOI_DOI.md`, 18/12/2026)
+- **Nguyên nhân:** Hàm toàn cục `InviteTeam` và `GetCurrentSelectName` không tồn tại trong `KL3DClient.exe`; trong game Kiếm Long, mời tổ đội theo tên là phương thức `Friend:InviteTeam(name)` (dự phòng `Target:SendTeamRequest(name)`), còn mời mục tiêu đang chọn là `Target:SendTeamRequest()`. Cả 3 chỗ gọi cũ (menu chuột phải 46k `MenuInviteToTeam`, nút `Mời đội` ở thanh nhanh, và `KL3DUI.RunTeamHelper` mục 3) đều dùng sai hàm toàn cục `InviteTeam`.
+- **Hàm mới (`lua/kl3d_ui_helpers.lua:2209-2268`):**
+  - Thêm `KL3DUI.InviteToTeam(name)` đặt ngay trước `KL3DUI.RunTeamHelper` (chuẩn Lua 5.0.1, mọi kiểm tra thuộc tính và lời gọi đều bọc `pcall`, không dùng `Target:SendTeamApply`, `InviteTeam`, `GetCurrentSelectName`):
+    - Có tên (sau `Trim`): thử `Friend:InviteTeam(name)` → `"OK|Friend:InviteTeam"`; dự phòng `Target:SendTeamRequest(name)` → `"OK|Target:SendTeamRequest"`; thất bại → `"LOI|khong co Friend:InviteTeam/Target:SendTeamRequest"` (kèm thông báo lỗi ngắn qua `SafeStr` nếu `pcall` lỗi).
+    - Tên rỗng / `nil`: gọi `Target:SendTeamRequest()` (mời mục tiêu đang chọn) → `"OK|Target:SendTeamRequest(muc tieu)"`; thất bại → `"LOI|khong co Target:SendTeamRequest"` (kèm lỗi ngắn nếu `pcall` lỗi).
+    - Luôn gán `__KL3D_OUT = kq` và `return kq`.
+- **3 chỗ sửa:**
+  1. **`lua/kl3d_ui_helpers.lua:2345-2362` (`KL3DUI.RunTeamHelper` mục 3):** đổi điều kiện `type(InviteTeam) == "function"` thành `KL3DUI.InviteToTeam ~= nil` và thay `pcall(InviteTeam, rawName)` bằng `KL3DUI.InviteToTeam(rawName)`.
+  2. **`src/KL3DAuto.Gui/MainForm.cs:6503-6518` (`MenuInviteToTeam`):** đổi chuỗi Lua gửi qua `QueryLua` sang `"if KL3DUI and KL3DUI.InviteToTeam then KL3DUI.InviteToTeam(" + LuaStr(target.CharName) + ") else __KL3D_OUT='LOI|chua nap KL3DUI' end"`; kết quả rỗng trả `"LOI|khong co ket qua"` (không mặc định `"OK"`); giữ nguyên log `[Menu][L] Mời vào đội (R) => <kq>` và Timer 300 ms.
+  3. **`src/KL3DAuto.Gui/MainForm.cs:518-540` (nút `Mời đội` thanh nhanh):** kiểm tra `IsAccountReadyForLua(ActiveAccount)` (chưa sẵn sàng thì `LogT("Mời đội: chưa chọn nhân vật / chưa nạp Core")`), gọi `QueryLua("if KL3DUI and KL3DUI.InviteToTeam then KL3DUI.InviteToTeam('') else __KL3D_OUT='LOI|chua nap KL3DUI' end")` bọc `try/catch` (rỗng → `"LOI|khong co ket qua"`), ghi `LogT("Mời đội (mục tiêu đang chọn) => " + kq)`; cập nhật tooltip và chú thích cho đúng.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và C# .NET 4.0 (không đụng `bin/`, không chạy lệnh terminal theo yêu cầu brief). Chờ build & kiểm thử trong game.
+- **Kiểm tra (Claude, 18/12/2026):** Lua biên dịch sạch bằng LuaPlus.dll; giả lập 9 ca `InviteToTeam` + giả lập cũ đạt; build GUI ra file riêng 0 lỗi, không cảnh báo mới. Chi tiết: `SUA_LOI/2026-12-18_REVIEW_46L_MOI_DOI.md`.
+
+### 46m. [TEAM] Tự đồng ý lời mời đội từ nhân vật trong Auto (`SUA_LOI/2026-12-18_REVIEW_46M_TU_DONG_Y_DOI.md`, 18/12/2026)
+- **Mục tiêu:** Khi nhân vật trong cùng Auto mời tổ đội (46l), nhân vật được mời tự động đồng ý (kể cả khi đang Tạm dừng hoặc tắt "tự động đồng ý tổ đội" trong game); người lạ thì bỏ qua hoàn toàn (không đồng ý, không từ chối). Độc lập với ô "Đồng ý lời mời" cũ và `RunTeamHelper`.
+- **Lua (`lua/kl3d_ui_helpers.lua:2270-2352`):**
+  - Thêm `KL3DUI.AutoAcceptTeam(allowCsv, nowMs)` ngay sau `KL3DUI.InviteToTeam` (chuẩn Lua 5.0.1, toàn bộ thân bọc `pcall`, luôn gán `__KL3D_OUT` và `return`):
+    - Kiểm tra `Player`, `DataPool`, `Player.AgreeJoinTeam`, `DataPool.GetInviteTeamCount`, `DataPool.GetInviteTeamMemberInfo` trong `pcall`; thiếu → `"LOI|thieu ham <danh sách>"`.
+    - Đang chết (`KL3DUI.IsDead()`) → `"BO_QUA|dang chet"`; đã có đội (`DataPool:GetTeamMemberCount() > 0`) → `"BO_QUA|da co doi"`.
+    - Đọc `DataPool:GetInviteTeamCount()` (lỗi → `"LOI|GetInviteTeamCount"`, `<= 0` → `"KHONG_CO"`).
+    - Tách `allowCsv` theo dấu `,` bằng `string.find(..., ",", p, true)`, `Trim` từng tên, so khớp NGUYÊN tên phân biệt hoa thường (không dùng `GL`/`MatchAny`).
+    - Duyệt tối đa 10 lời mời (`i = 0..lim-1`), đọc `DataPool:GetInviteTeamMemberInfo(i, 0)`: gặp tên trong `allow` thì gọi `Player:AgreeJoinTeam(i)` và dừng ở lời mời khớp đầu tiên (`"OK|" .. nm` hoặc `"LOI|AgreeJoinTeam"`). Không khớp → `"BO_QUA|nguoi la:" .. (firstName or "?")` (không gọi `RejectJoinTeam`).
+- **GUI (`src/KL3DAuto.Gui/AccountContext.cs`, `src/KL3DAuto.Gui/MainForm.cs`):**
+  - `AccountContext.cs:90-93`: thêm `TeamAcceptAt`, `TeamStrangerLogged`, `TeamAcceptErrAt`.
+  - `MainForm.cs:67, 1612-1631`: thêm ô `_cboxPTAccAuto` (`"Tự đồng ý mời đội từ acc trong Auto"`, `Checked = true`) ở CUỐI nhóm `"Hỗ trợ tổ đội"` (tăng chiều cao nhóm 92 → 114, không lệch thứ tự ô `.ini` cũ) kèm tooltip.
+  - `MainForm.cs:3634, 3726, 3958`: thêm `PTAccAuto` vào `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict` (`GetB(map, _cboxPTAccAuto, true)`); giữ mặc định bật cho cả hồ sơ `.ini` cũ thiếu khoá (nhờ `_defaults["ui.cboxPTAccAuto"] = "1"` khi `CaptureDefaults()` và `LoadSettings()` khởi tạo `prof` từ `_defaults`). Reset 3 trường runtime khi `SwitchProfile` (`MainForm.cs:2790-2792`).
+  - `MainForm.cs:4469-4514` (`TickAccount`, ngay trước `if (!acc.IsAutoEnabled)`): gọi `KL3DUI.AutoAcceptTeam` mỗi >= 1 s khi `cfg.PTAccAuto` bật, còn sống, đã nạp Core + `UiHelperBootstrapped`, đang trong game, có ít nhất 1 nhân vật khác trong Auto (`GetSamePcOtherNames(acc)`). Log `"OK|..."` (`[Đội][tên] đã đồng ý vào đội của ...`), log `"BO_QUA|nguoi la:X"` 1 lần cho mỗi `X` (`TeamStrangerLogged`), log `"LOI|..."` tối đa 1 lần / 5 phút (`TeamAcceptErrAt`); không log `KHONG_CO`, `BO_QUA|da co doi`, `BO_QUA|dang chet`.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và C# .NET 4.0 (không đụng `bin/`, không chạy lệnh terminal theo yêu cầu brief). Chờ build & kiểm thử trong game.
+- **Kiểm tra (Claude, 18/12/2026):** Lua biên dịch sạch bằng LuaPlus.dll; giả lập 11 ca `AutoAcceptTeam` + giả lập cũ đạt; build GUI ra file riêng 0 lỗi, không cảnh báo mới. Chi tiết: `SUA_LOI/2026-12-18_REVIEW_46M_TU_DONG_Y_DOI.md`.
+
+### 46n. [Q12] Q3 Tô Châu tự nhặt bọc và ra khỏi phó bản sau khi giết boss (`SUA_LOI/2026-12-18_SPEC_46N_Q3_TU_RA_MAP.md`, 18/12/2026)
+- **Mục tiêu:** Khi ô Q3 đang tích và nhân vật ở phó bản Q3 (scene 80) với Q3 đã ở trạng thái XONG (`m.done`), tự nhặt bọc (nếu có) rồi chạy ra cổng `(10,21)` về Tô Châu để tiếp tục vòng trả/nhận Q tự động, không phải chạy ra bằng tay. Không đụng `StepDemo`, Q1/Q2, GUI.
+- **Sửa (`lua/modules/mod_q12_to_chau.lua`):**
+  - Thêm hàm local `CountLootBoxesInRadius(ui, rad)` (dòng 540–561) đọc `KL3D_ListTrippers()` (bọc `pcall`, kiểm tra `type`), đếm các bọc loại `I` trong bán kính `C.BanKinh` (thiếu `KL3D_ListTrippers` thì trả 0).
+  - Thêm hàm local `StepQ3RaPhoBan(st, nowMs)` (dòng 563–683, đặt trước `StepNhanTra`), chuẩn Lua 5.0.1:
+    - Chỉ chạy khi `C.Q3` bật, `U().GetScene() == 80`, và `FindMissionFor(Q.ReadMissions(), "Q3")` có `m.done == true`; ngược lại xoá `st.q3pb = nil` và trả `nil` để B0 xử lý như cũ.
+    - Nhân vật chết (`ui.IsDead()`) → trả `"Q12_Q3_PB_CHET"`, không làm gì.
+    - Lưu trạng thái trong `st.q3pb = { at, phase, noBox, lastBoxAt, raAt, arriveAt, fails, nudge }`.
+    - **Phase `NHAT`:** log `"Q3 xong trong phó bản tại (x,y), nhặt bọc rồi ra cổng (10,21)."`; chờ ít nhất 3 s từ lúc thấy XONG; còn bọc trong bán kính `C.BanKinh` thì gọi `KL3DUI.LootBoxStep(C.BanKinh, nowMs)` và `KL3DUI.PickAll()` (bọc `pcall`); hết bọc 2 lần kiểm liên tiếp cách nhau `>= 1 s` hoặc quá 20 s thì log `"Q3 nhặt bọc xong / hết 20 s, đi ra cổng."`, gọi `KL3DUI.SetAutoTrain(false)` một lần và chuyển sang phase `RA`. Trả `"Q12_Q3_PB_NHAT"`.
+    - **Phase `RA`:** di chuyển bằng `GAutoAdapter.MoveTo(x, y, 80, nowMs, 1)` tới `(10,21)`; tới nơi (`"ARRIVED"`) mà sau 8 s vẫn ở scene 80 thì tăng `fails`, log `"Q3 tới cổng nhưng chưa ra (lần n/3), thử lại."` và bật `nudge = true` để đi ra `(11,28)` trước rồi quay lại `(10,21)`. Hỏng 3 lần hoặc quá 2 phút từ lúc bắt đầu ra → log rõ vị trí hiện tại và gọi `Stop("Q3_KHONG_RA_DUOC_PB")`. Trả `"Q12_Q3_PB_RA"`.
+  - **`StepNhanTra` B0 (dòng 701–724):**
+    - Trong `if not inToChau then` (ngay sau `st.q = nil st.pending = nil st.activeOp = nil`): gọi `StepQ3RaPhoBan(st, nowMs)`, nếu khác `nil` thì đặt `st.nextCheckAt = 0` và trả kết quả (không bị `SetIdleWait` chặn tick).
+    - Khi đã ở Tô Châu (`inToChau`) mà `st.q3pb ~= nil`: log `"Q3 đã ra khỏi phó bản, về Tô Châu."`, xoá `st.q3pb = nil` và `st.nextCheckAt = 0` để B1/B2 chạy ngay.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và đối chiếu đầy đủ các nhánh spec 3.1–3.6 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `LuaPlus.dll`, chạy giả lập 9 ca mục 4 spec và thử trong game.
+- Sửa review: không xoá trạng thái ra phó bản khi đang đổi map, để log 'đã ra khỏi phó bản' hiện đúng.
+- Kiểm tra (Claude, 18/12): luac LuaPlus.dll sạch; giả lập 11 ca (Q3 đang làm đứng chờ; <3 s chờ; có bọc thì nhặt; hết bọc ra cổng 10,21 và tắt auto đánh 1 lần; đang tải map giữ trạng thái; về Tô Châu log và xoá; không bọc ra sau ~4 s; bọc kẹt ra lúc 20 s; tới cổng không ra 3 lần dừng ở 30 s; không tới được dừng ở 124 s; chết không làm gì; ô Q3 tắt không ra) đều đạt; giả lập cũ 46i-46m đạt; build GUI file riêng 0 lỗi (không đổi C#).
+
+### 46o. [KMNH] Tự dùng Kinh Mạch Nghịch Hành (Tinh Túc: kỹ năng 447, chỉ dùng khi ở Thủy Độn) (`SUA_LOI/2026-12-18_SPEC_46O_KINH_MACH_NGHICH_HANH.md` mục 6, 18/12/2026)
+- **Mục tiêu:** Mục tùy chọn dùng chung trên menu `Thiết lập > Kinh Mạch Nghịch Hành (Tinh Túc)` (mặc định TẮT); khi bật và nhân vật có kỹ năng 447, tự dùng 447 đổi máu lấy khí ở ngưỡng cố định khí `< 70%` và máu `> 70%` (ưu tiên trước tự ăn bình khí). **Không bao giờ bấm Thủy Độn (446)**; nhân vật không phải Tinh Túc (chưa học 447) hoặc không ở Thủy Độn thì không có tác dụng.
+- **Sửa:**
+  - **`lua/gauto_adapter.lua:247-260`:** Thêm hàm public `GAutoAdapter.BuffList()` ngay sau `GAutoAdapter.DispelRide()`, dùng `BuffGuarded` + `BuffCount` + `BuffText` sẵn có, trả `{ { tip = ..., icon = ... }, ... }` hoặc `nil` nếu đọc buff bị tắt.
+  - **`lua/kl3d_ui_helpers.lua:1393-1568`:** Thêm `KL3DUI.KMNHStep(mpBelow, hpAbove, nowMs)` ngay sau `KL3DUI.CastBuffKey`, trạng thái phiên trong `KL3DUI._kmnh`, toàn bộ thân bọc `pcall` (lỗi trả `"KMNH_LOI|..."`), chuẩn Lua 5.0.1:
+    - Hàm local `HasSkillDefId(skillId)` duyệt `EnumAction(i, "skill")` theo `GetDefineID()` không gọi `DoAction`, cache 60 s (`KmnhHasSkill`).
+    - Bỏ qua (`""`) khi chết, mở hội thoại NPC, cưỡi ngựa, `MpPct() <= 0`, `MpPct() >= mpBelow`, hoặc `HpPct() <= hpAbove`.
+    - Chưa học 447: trả `""` im lặng, cache 60 s rồi kiểm lại (không tắt vĩnh viễn).
+    - Không bao giờ gọi `FindAndCastSkill` với 446, bỏ toàn bộ học icon / `tdUntil` / `THIEU_446`.
+    - Đọc buff qua `GAutoAdapter.BuffList()`: lần đầu đọc được buff có phần tử mỗi phiên trả 1 lần `"KMNH_BUFF|<icon>|<tip 40 ký tự>; ..."` để GUI log; nhận biết Thủy Độn qua tooltip chứa `"thủy độn"` / `"thuy don"`.
+    - Đọc được buff và có Thủy Độn: bấm 447 qua `FindAndCastSkill(nil, 447, nil, nowMs)` khi `Ready("kmnh", nowMs, 1500)`, trả `"KMNH_DUNG|khi=x%"`.
+    - Không đọc được buff hoặc không thấy chữ Thủy Độn: vẫn thử bấm 447 nhưng có chặn 2 lần liên tiếp khí không tăng → nghỉ 30 s (`restUntil = now + 30000`), trả `"KMNH_KHI_KHONG_TANG"` tối đa 1 lần / 10 phút mỗi nhân vật (`noIncLogAt`, các lần khác trả `""`).
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - Khai báo `_mKMNH` cùng dòng các field menu (dòng 32) và hằng `KMNH_KHI = 70`, `KMNH_MAU = 70` (dòng 33–34); gỡ bỏ toàn bộ ô/nhãn/cấu hình theo nhân vật (`_cboxKMNH`, `_numKMNHKhi`, `_numKMNHMau`, `grpPet` trở về như cũ).
+    - `BuildMenu` (dòng 344–353): thêm `_mKMNH = new ToolStripMenuItem("Kinh Mạch Nghịch Hành (Tinh Túc)") { CheckOnClick = true }` (mặc định không tích, `ToolTipText` theo mục 6 spec) vào menu `Thiết lập` ngay sau `_mAutoConfirmScene` và trước `ToolStripSeparator`.
+    - Lưu/nạp chung & dirty: thêm `_mKMNH` vào mảng `HookSettingEvents` (dòng 2202); lưu `menu.kmnh=` cạnh `menu.confirm=` trong `SaveSettings` (dòng 2841); đọc lại `menu.kmnh` cạnh `menu.confirm` trong `LoadSettings` (dòng 2941).
+    - Tick (`TickAccount`, ngay trước khối `1. Tự ăn máu / mana / máu pet`, dòng 4568–4596): kiểm `_mKMNH.Checked && (_tickCount % 3 == 0)`, đảm bảo nạp `AutoLua` nếu chưa nạp, gọi `KL3DUI.KMNHStep(KMNH_KHI, KMNH_MAU, now)` qua `QueryLua`, bỏ qua kết quả rỗng hoặc `"KMNH_CHUA_TINH_TUC"`, log `[KMNH][tên] ...` cho `KMNH_DUNG`, `KMNH_KHI_KHONG_TANG`, `KMNH_BUFF|...`, `KMNH_LOI|...` (đã bỏ thông báo bật Thủy Độn / thiếu 446).
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và C# .NET 4.0 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `luac`, chạy giả lập theo mục 6 và build GUI.
+- Kiểm tra (Claude, 18/12): luac LuaPlus.dll sạch (kl3d_ui_helpers.lua, gauto_adapter.lua); giả lập KMNHStep: đang Thủy Độn -> log buff 1 lần rồi bấm 447; khí đủ / máu thấp / chết / cưỡi ngựa -> không làm; không đọc được buff, khí không tăng 2 lần -> nghỉ 30 s, log 1 lần / 10 phút; chưa học 447 -> im lặng; khí tăng -> bấm tiếp tới 70%; không ca nào bấm 446. Giả lập cũ 46i-46n đạt. Build GUI file riêng 0 lỗi, không cảnh báo mới. Ô trong nhóm Phục hồi của bản đầu đã gỡ hết.

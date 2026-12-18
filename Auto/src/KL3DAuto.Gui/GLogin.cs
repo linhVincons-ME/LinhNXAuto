@@ -32,11 +32,16 @@ namespace KL3DAuto.Gui
         public string Status = "";
         public int Pid;
         public int PhaseSince, LastAction, LastSubmit, LostSince, PlayingSince;
+        public bool LostNotified;
         public int Submits, Relogs;
         public int AccSeenAt;
         public string LastMsg = "";
         public string LastScreen = "";
         public bool BackTried;
+        // SAFE-02 (46d): chờ nạp hồ sơ + Core rồi thêm 10s mới tự tích lại dòng sau khi đăng nhập lại
+        public bool PendingResume;
+        public string PendingResumeChar = "";
+        public int ResumeReadySince;
     }
 
     internal sealed class GLoginManager
@@ -50,13 +55,17 @@ namespace KL3DAuto.Gui
         public Func<string> GetLuaDir;
         public Action<string> Log;
         public Action<int> PauseRow;               // để dòng nhân vật ở trạng thái Tạm dừng
+        public Action<int> ResumeRow;              // SAFE-02 (46d): tích lại dòng nhân vật sau khi đăng nhập lại do rớt
+        public Action<int, string, bool> OnDisconnected;   // SAFE-01: báo 1 lần khi đang chơi bị rớt / thoát game (pid, tên, gameCònMở)
         public string CoreDll;
         public bool DryRun;                        // thử: dừng khi tới màn nhập tài khoản, không gửi gì
 
         public event Action Changed;               // form cập nhật cột Trạng thái
 
         private int _lastTick, _lastLaunch;
-        private const int RELOG_WAIT_MS = 30000, RELOG_MAX = 5, LAUNCH_GAP_MS = 20000;
+        private const int RELOG_WAIT_MS = 30000, RELOG_MAX = 5, LAUNCH_GAP_MS = 20000, RESUME_WAIT_MS = 10000;
+        // SAFE-02 (46d): nhớ trạng thái IsAutoEnabled gần nhất theo tên nhân vật trước khi rớt
+        private readonly Dictionary<string, bool> _wasAutoByChar = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         public GLoginManager()
         {
@@ -90,6 +99,16 @@ namespace KL3DAuto.Gui
             return null;
         }
 
+        // SAFE-01: kiểm tra PID này có đang chạy dưới 1 profile L-Login bật "Tự đăng nhập lại" hay không.
+        public bool HasAutoRelogForPid(int pid)
+        {
+            if (pid <= 0) return false;
+            foreach (var r in _runs.Values)
+                if (r.Pid == pid && r.Phase == GLPhase.Playing && r.Profile != null && r.Profile.AutoRelog)
+                    return true;
+            return false;
+        }
+
         public void Start(LoginProfile p)
         {
             var r = RunOf(p);
@@ -107,6 +126,7 @@ namespace KL3DAuto.Gui
                 if (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login || r.Phase == GLPhase.Playing)
                 {
                     r.Phase = GLPhase.Idle;
+                    r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
                     SetStatus(r, "Đã dừng");
                 }
             Say("L-Login: đã dừng tất cả (game đang mở giữ nguyên).");
@@ -120,7 +140,9 @@ namespace KL3DAuto.Gui
             r.Phase = GLPhase.WaitGame;
             r.PhaseSince = Now();
             r.Submits = 0; r.LastSubmit = 0; r.LastAction = 0; r.BackTried = false; r.AccSeenAt = 0;
+            r.LostSince = 0; r.LostNotified = false;
             r.LastMsg = ""; r.LastScreen = "";
+            r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
             SetStatus(r, "Chờ game");
         }
 
@@ -332,15 +354,70 @@ namespace KL3DAuto.Gui
             bool alive = acc != null || ProcessAlive(r.Pid);
             if (acc != null && InGame(acc))
             {
+                if (r.LostSince != 0 && !r.PendingResume)
+                    SetStatus(r, "Đang chơi: " + acc.CharName);
                 r.LostSince = 0;
+                r.LostNotified = false;
+                if (r.PendingResume)
+                {
+                    if (!string.Equals(acc.CharName, r.PendingResumeChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        r.PendingResume = false;
+                        r.PendingResumeChar = "";
+                        r.ResumeReadySince = 0;
+                        _wasAutoByChar[acc.CharName] = acc.IsAutoEnabled;
+                        SetStatus(r, "Đang chơi: " + acc.CharName);
+                    }
+                    else if (acc.IsAutoEnabled)
+                    {
+                        r.PendingResume = false;
+                        r.PendingResumeChar = "";
+                        r.ResumeReadySince = 0;
+                        _wasAutoByChar[acc.CharName] = true;
+                        SetStatus(r, "Đang chơi: " + acc.CharName);
+                    }
+                    else if (acc.HasLoadedSavedProfile && acc.Mem != null && acc.Mem.IsCoreInjected())
+                    {
+                        if (r.ResumeReadySince == 0) r.ResumeReadySince = now;
+                        if (unchecked(now - r.ResumeReadySince) >= RESUME_WAIT_MS)
+                        {
+                            r.PendingResume = false;
+                            r.PendingResumeChar = "";
+                            r.ResumeReadySince = 0;
+                            if (ResumeRow != null) ResumeRow(acc.Pid);
+                            _wasAutoByChar[acc.CharName] = acc.IsAutoEnabled;
+                            SetStatus(r, "Đang chơi: " + acc.CharName);
+                            Say("[" + r.Profile.Name + "] Đăng nhập lại xong, tự chạy tiếp auto (trước khi rớt đang chạy).");
+                        }
+                    }
+                    else
+                    {
+                        r.ResumeReadySince = 0;
+                    }
+                }
+                else
+                {
+                    _wasAutoByChar[acc.CharName] = acc.IsAutoEnabled;
+                }
                 if (r.Relogs > 0 && unchecked(now - r.PlayingSince) > 600000) r.Relogs = 0;   // chơi ổn 10 phút: xoá đếm
                 return;
             }
             if (acc == null && alive) return;   // game đang đổi cửa sổ / chưa gắn lại
-            if (r.LostSince == 0)
+            if (r.LostSince == 0) r.LostSince = now;
+            if (alive && unchecked(now - r.LostSince) < 20000)
             {
-                r.LostSince = now;
+                SetStatus(r, "Mất nhân vật, chờ xác nhận...");
+                return;
+            }
+            if (!r.LostNotified)
+            {
+                r.LostNotified = true;
                 Say("[" + r.Profile.Name + "] " + (alive ? "Nhân vật thoát khỏi game (rớt mạng?)." : "Game đã tắt."));
+                if (OnDisconnected != null)
+                {
+                    string who = (acc != null && !string.IsNullOrEmpty(acc.ProfileCharName)) ? acc.ProfileCharName : r.Profile.Name;
+                    try { OnDisconnected(r.Pid, who, alive); } catch { }
+                }
             }
             if (!r.Profile.AutoRelog)
             {
@@ -361,8 +438,30 @@ namespace KL3DAuto.Gui
             r.Phase = GLPhase.Playing;
             r.PlayingSince = now;
             r.LostSince = 0;
-            SetStatus(r, "Đang chơi: " + acc.CharName);
-            Say("[" + r.Profile.Name + "] Đã vào game: " + acc.CharName + " (PID " + acc.Pid + "). Auto để Tạm dừng, tích ô để chạy.");
+            r.LostNotified = false;
+            r.PendingResume = false;
+            r.PendingResumeChar = "";
+            r.ResumeReadySince = 0;
+
+            bool wasRunning = false;
+            if (r.Relogs > 0 && r.Profile != null && r.Profile.ResumeAutoOnRelog && !string.IsNullOrEmpty(acc.CharName))
+                _wasAutoByChar.TryGetValue(acc.CharName, out wasRunning);
+
+            if (wasRunning)
+            {
+                r.PendingResume = true;
+                r.PendingResumeChar = acc.CharName;
+                r.ResumeReadySince = (acc.HasLoadedSavedProfile && acc.Mem != null && acc.Mem.IsCoreInjected()) ? now : 0;
+                SetStatus(r, "Đang chơi: " + acc.CharName + " (chờ chạy tiếp)");
+                Say("[" + r.Profile.Name + "] Đã vào game: " + acc.CharName + " (PID " + acc.Pid + "). Sẽ tự chạy tiếp auto sau 10 giây.");
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(acc.CharName))
+                    _wasAutoByChar[acc.CharName] = acc.IsAutoEnabled;
+                SetStatus(r, "Đang chơi: " + acc.CharName);
+                Say("[" + r.Profile.Name + "] Đã vào game: " + acc.CharName + " (PID " + acc.Pid + "). Auto để Tạm dừng, tích ô để chạy.");
+            }
         }
 
         private void Fail(GLRun r, string why)
@@ -382,6 +481,7 @@ namespace KL3DAuto.Gui
         private void Stop(GLRun r, string why)
         {
             r.Phase = GLPhase.Stopped;
+            r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
             SetStatus(r, "Dừng: " + why);
             Say("[" + r.Profile.Name + "] DỪNG: " + why + ".");
         }
@@ -678,7 +778,7 @@ namespace KL3DAuto.Gui
         private readonly TextBox _txtName, _txtUser, _txtPass, _txtRoleName;
         private readonly ComboBox _cboArea, _cboServer;
         private readonly NumericUpDown _numRole;
-        private readonly CheckBox _chkRelog, _chkShow;
+        private readonly CheckBox _chkRelog, _chkResumeAuto, _chkShow;
         private List<LoginArea> _areas = new List<LoginArea>();
         private readonly string _gameDir;
 
@@ -721,6 +821,10 @@ namespace KL3DAuto.Gui
 
             _chkRelog = new CheckBox { Text = "Tự đăng nhập lại khi rớt mạng (đợi 30 giây, tối đa 5 lần)", Location = new Point(110, y), AutoSize = true };
             Controls.Add(_chkRelog);
+            y += 24;
+
+            _chkResumeAuto = new CheckBox { Text = "Đăng nhập lại do rớt thì tự chạy tiếp auto", Location = new Point(110, y), AutoSize = true };
+            Controls.Add(_chkResumeAuto);
             y += 30;
 
             var bOk = new Button { Text = "Lưu", Location = new Point(250, y), Size = new Size(76, 24) };
@@ -735,6 +839,7 @@ namespace KL3DAuto.Gui
                 _txtName.Text = p.Name; _txtUser.Text = p.User;
                 _numRole.Value = Math.Max(0, Math.Min(9, p.RoleIndex));
                 _txtRoleName.Text = p.RoleName; _chkRelog.Checked = p.AutoRelog;
+                _chkResumeAuto.Checked = p.ResumeAutoOnRelog;
             }
             LoadServers();
         }
@@ -809,6 +914,7 @@ namespace KL3DAuto.Gui
             p.RoleName = _txtRoleName.Text.Trim();
             p.GameDir = "";
             p.AutoRelog = _chkRelog.Checked;
+            p.ResumeAutoOnRelog = _chkResumeAuto.Checked;
             Result = p;
             DialogResult = DialogResult.OK;
             Close();

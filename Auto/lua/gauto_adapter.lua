@@ -244,6 +244,21 @@ function GAutoAdapter.DispelRide()
     return r or "BUFF_TAT"
 end
 
+--- Đọc danh sách buff hiện tại của nhân vật (chỉ đọc, chạy trong BuffGuarded).
+--- Trả về bảng { { tip = ..., icon = ... }, ... } hoặc nil nếu đọc buff bị tắt.
+function GAutoAdapter.BuffList()
+    return BuffGuarded(function()
+        local list = {}
+        local n = BuffCount()
+        if n > 64 then n = 64 end
+        for i = 0, n - 1 do
+            local t, ic = BuffText(i)
+            table.insert(list, { tip = t, icon = ic })
+        end
+        return list
+    end)
+end
+
 function GAutoAdapter.DichTramAllowed()
     return GAutoAdapter.Config.UseDichTram and not GAutoAdapter.IsTrader()
 end

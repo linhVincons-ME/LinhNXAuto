@@ -31,6 +31,7 @@ namespace KL3DAuto.Gui
         public string GameDir = "";     // rỗng = dùng thư mục ở tab Tiện ích
         public bool Enabled = true;
         public bool AutoRelog = false;
+        public bool ResumeAutoOnRelog = false;   // SAFE-02 (46d): đăng nhập lại do rớt thì tự chạy tiếp auto (mặc định tắt)
 
         public LoginProfile Clone() { return (LoginProfile)MemberwiseClone(); }
     }
@@ -88,6 +89,7 @@ namespace KL3DAuto.Gui
                     case "GameDir": cur.GameDir = v; break;
                     case "Enabled": cur.Enabled = v == "1"; break;
                     case "AutoRelog": cur.AutoRelog = v == "1"; break;
+                    case "ResumeAutoOnRelog": cur.ResumeAutoOnRelog = v == "1"; break;
                 }
             }
             return list;
@@ -111,6 +113,7 @@ namespace KL3DAuto.Gui
                 sb.AppendLine("GameDir=" + Clean(p.GameDir));
                 sb.AppendLine("Enabled=" + (p.Enabled ? "1" : "0"));
                 sb.AppendLine("AutoRelog=" + (p.AutoRelog ? "1" : "0"));
+                sb.AppendLine("ResumeAutoOnRelog=" + (p.ResumeAutoOnRelog ? "1" : "0"));
                 sb.AppendLine();
             }
             string tmp = FilePath + ".tmp";
