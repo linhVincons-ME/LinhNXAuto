@@ -1,0 +1,2 @@
+﻿# Menu Go: mỗi dòng  Tên hiển thị|mapId|x|y
+# Ví dụ: Tô Châu - Tiền trang|1|200|150

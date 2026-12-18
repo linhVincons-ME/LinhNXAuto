@@ -535,6 +535,157 @@ local function HandleAcceptNoMission(st, qName, missions, statesNow, afterOpts, 
 end
 
 -- ---------------------------------------------------------------------------
+-- 46n: Q3 Tô Châu tự nhặt bọc và ra khỏi phó bản (scene 80, cổng 10,21) sau khi giết boss
+-- ---------------------------------------------------------------------------
+local function CountLootBoxesInRadius(ui, rad)
+    if type(KL3D_ListTrippers) ~= "function" then return 0 end
+    local ok, raw = pcall(KL3D_ListTrippers)
+    if not ok or type(raw) ~= "string" or raw == "" then return 0 end
+    local px, py = 0, 0
+    if ui and ui.GetPos then px, py = ui.GetPos() end
+    local cnt = 0
+    local pos, n = 1, string.len(raw)
+    while pos <= n do
+        local sep = string.find(raw, ";", pos, true)
+        local seg = sep and string.sub(raw, pos, sep - 1) or string.sub(raw, pos)
+        pos = sep and (sep + 1) or (n + 1)
+        local _, _, sid, kind, sx, sy = string.find(seg, "^(%-?%d+),(%a),([%d%.%-]+),([%d%.%-]+)")
+        if sid and kind == "I" then
+            local bx, by = tonumber(sx), tonumber(sy)
+            if bx and by and ui and ui.Dist and ui.Dist(px, py, bx, by) <= rad then
+                cnt = cnt + 1
+            end
+        end
+    end
+    return cnt
+end
+
+local function StepQ3RaPhoBan(st, nowMs)
+    local ui = U()
+    if not C.Q3 then
+        st.q3pb = nil
+        return nil
+    end
+    if not ui or ui.GetScene() ~= 80 then
+        return nil
+    end
+    local m = FindMissionFor(Q.ReadMissions(), "Q3")
+    if m == nil or not m.done then
+        st.q3pb = nil
+        return nil
+    end
+    if ui.IsDead and ui.IsDead() then
+        return "Q12_Q3_PB_CHET"
+    end
+
+    local pb = st.q3pb
+    if not pb then
+        local px, py = 0, 0
+        if ui.GetPos then px, py = ui.GetPos() end
+        pb = {
+            at = nowMs,
+            phase = "NHAT",
+            noBox = 0,
+            lastBoxAt = nil,
+            raAt = nil,
+            arriveAt = nil,
+            fails = 0,
+            nudge = false,
+        }
+        st.q3pb = pb
+        Log("Q3 xong trong phó bản tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), nhặt bọc rồi ra cổng (10,21).")
+    end
+
+    if pb.phase == "NHAT" then
+        if not pb.at or nowMs < pb.at then pb.at = nowMs end
+        local elapsed = nowMs - pb.at
+        if elapsed < 3000 then
+            return "Q12_Q3_PB_NHAT"
+        end
+        local goRa = false
+        if elapsed >= 20000 then
+            goRa = true
+        else
+            local rad = tonumber(C.BanKinh) or 15
+            local boxCnt = CountLootBoxesInRadius(ui, rad)
+            if boxCnt > 0 then
+                pb.noBox = 0
+                pb.lastBoxAt = nowMs
+                if type(ui.LootBoxStep) == "function" then pcall(ui.LootBoxStep, rad, nowMs) end
+                if type(ui.PickAll) == "function" then pcall(ui.PickAll) end
+                return "Q12_Q3_PB_NHAT"
+            end
+            if (pb.noBox or 0) == 0 then
+                pb.noBox = 1
+                pb.lastBoxAt = nowMs
+                return "Q12_Q3_PB_NHAT"
+            end
+            if pb.lastBoxAt == nil or nowMs < pb.lastBoxAt or (nowMs - pb.lastBoxAt) >= 1000 then
+                pb.noBox = pb.noBox + 1
+                pb.lastBoxAt = nowMs
+            end
+            if pb.noBox >= 2 then
+                goRa = true
+            else
+                return "Q12_Q3_PB_NHAT"
+            end
+        end
+        if goRa then
+            pb.phase = "RA"
+            pb.raAt = nowMs
+            pb.arriveAt = nil
+            pb.nudge = false
+            Log("Q3 nhặt bọc xong / hết 20 s, đi ra cổng.")
+            if type(ui.SetAutoTrain) == "function" then pcall(ui.SetAutoTrain, false) end
+        end
+    end
+
+    if not pb.raAt or nowMs < pb.raAt then pb.raAt = nowMs end
+    if (nowMs - pb.raAt) >= 120000 then
+        local px, py = 0, 0
+        if ui.GetPos then px, py = ui.GetPos() end
+        Log("Q3 quá 2 phút chưa ra được phó bản tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), dừng.")
+        return Stop("Q3_KHONG_RA_DUOC_PB")
+    end
+
+    local tx, ty = 10, 21
+    if pb.nudge then
+        tx, ty = 11, 28
+    end
+    local mvSt = ""
+    if GAutoAdapter and type(GAutoAdapter.MoveTo) == "function" then
+        local okM, _, stM = pcall(GAutoAdapter.MoveTo, tx, ty, 80, nowMs, 1)
+        if okM and stM ~= nil then mvSt = tostring(stM) end
+    end
+
+    if mvSt == "ARRIVED" then
+        if pb.nudge then
+            pb.nudge = false
+            pb.arriveAt = nil
+        else
+            if pb.arriveAt == nil or nowMs < pb.arriveAt then
+                pb.arriveAt = nowMs
+            elseif (nowMs - pb.arriveAt) >= 8000 then
+                pb.fails = (pb.fails or 0) + 1
+                pb.arriveAt = nil
+                if pb.fails >= 3 then
+                    local px, py = 0, 0
+                    if ui.GetPos then px, py = ui.GetPos() end
+                    Log("Q3 tới cổng nhưng chưa ra (lần " .. tostring(pb.fails) .. "/3) tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), dừng.")
+                    return Stop("Q3_KHONG_RA_DUOC_PB")
+                end
+                Log("Q3 tới cổng nhưng chưa ra (lần " .. tostring(pb.fails) .. "/3), thử lại.")
+                pb.nudge = true
+            end
+        end
+    elseif not pb.nudge then
+        pb.arriveAt = nil
+    end
+
+    return "Q12_Q3_PB_RA"
+end
+
+-- ---------------------------------------------------------------------------
 -- Vòng chạy mới Q12-02: chỉ kiểm tra trạng thái, trả Q và nhận Q tại Tô Châu
 -- ---------------------------------------------------------------------------
 local function StepNhanTra(nowMs)
@@ -552,6 +703,11 @@ local function StepNhanTra(nowMs)
     local inToChau = Q.InScene(1)
     if not inToChau then
         st.q = nil st.pending = nil st.activeOp = nil
+        local r = StepQ3RaPhoBan(st, nowMs)
+        if r then
+            st.nextCheckAt = 0
+            return r
+        end
         local known = false
         if KLMapGraph and KLMapGraph.Known then
             known = (KLMapGraph.Known[sc] == true)
@@ -563,6 +719,11 @@ local function StepNhanTra(nowMs)
             return SetIdleWait(st, "Q12_TRONG_PB_CHO", nowMs)
         end
         return SetIdleWait(st, "Q12_KHONG_O_TO_CHAU_CHO", nowMs)
+    end
+    if st.q3pb ~= nil then
+        Log("Q3 đã ra khỏi phó bản, về Tô Châu.")
+        st.q3pb = nil
+        st.nextCheckAt = 0
     end
 
     if not LOGGED_SO_Q then

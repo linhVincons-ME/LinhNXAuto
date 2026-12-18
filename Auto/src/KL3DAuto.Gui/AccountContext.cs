@@ -73,6 +73,32 @@ namespace KL3DAuto.Gui
         public double ExpPerHour;
         public string TrainSpeedText = string.Empty;
 
+        // SAFE-01 (46c): Báo động đứng im / tử vong / mất kết nối
+        public DateTime IdleSince = DateTime.MinValue;
+        public string IdleSig = string.Empty;
+        public bool IdleAlarmed = false;
+        public bool WasInGame = false;
+        public bool DisconnectAlarmed = false;
+        public DateTime NotInGameSince = DateTime.MinValue;
+        public DateTime InGameSince = DateTime.MinValue;
+        public bool DeathAlarmed = false;
+        public DateTime LastAlarmSoundAt = DateTime.MinValue;
+        public DateTime IdleExitRequestedAt = DateTime.MinValue;
+        // MENU-01 (46k): thời điểm TickCount lúc chọn "Thoát + đăng nhập lại" từ menu chuột phải
+        public int ManualExitAt = 0;
+
+        // TEAM (46m): tự đồng ý lời mời đội từ acc trong Auto
+        public DateTime TeamAcceptAt = DateTime.MinValue;
+        public string TeamStrangerLogged = string.Empty;
+        public DateTime TeamAcceptErrAt = DateTime.MinValue;
+
+        // GO-01 (46h): Menu Go tự đi tới điểm đến khi đang Tạm dừng
+        public string GoName = string.Empty;
+        public int GoMap = -1;
+        public int GoX = 0;
+        public int GoY = 0;
+        public DateTime GoSince = DateTime.MinValue;
+
         public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();
         public bool HasLoadedSavedProfile = false;
         /// <summary>Tên nhân vật mà Settings hiện thuộc về (05/12): đổi nhân vật trong cùng cửa sổ game thì lưu hồ sơ cũ, nạp hồ sơ mới.</summary>
