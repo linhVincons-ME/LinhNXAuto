@@ -281,7 +281,16 @@ namespace KL3DAuto.Bridge
         /// <summary>Lỗi cuối cùng khi gửi lệnh Lua (rỗng nếu thành công).</summary>
         public string LastLuaError { get; private set; }
 
+        // 17/12 (review Thời trang): GUI có luồng nền (chụp 3D hàng loạt) gọi QueryLua song song với timer chính.
+        // Hai luồng cùng ghi vùng nhớ chung => lệnh đè nhau / đọc nhầm kết quả của nhau. Khoá để chỉ 1 lệnh chạy 1 lúc.
+        private readonly object _luaLock = new object();
+
         private byte[] SendLuaBytes(byte[] bytes, bool readResult, byte[] secret = null)
+        {
+            lock (_luaLock) return SendLuaBytesCore(bytes, readResult, secret);
+        }
+
+        private byte[] SendLuaBytesCore(byte[] bytes, bool readResult, byte[] secret)
         {
             LastLuaError = string.Empty;
             if (ProcessId == 0 || bytes == null || bytes.Length == 0) return null;

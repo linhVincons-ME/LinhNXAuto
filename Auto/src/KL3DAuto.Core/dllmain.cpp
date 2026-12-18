@@ -1571,6 +1571,176 @@ static int __cdecl Lua_KL3D_TakeSecret(void* L)
     return 1;
 }
 
+// KL3D_PreviewOutfit(itemId, raceId[, visId]) -> "OK" | "NO_MYSELF" | "NO_EQUIPCHANGE" | "NO_CHARDATA" | "BADARG" | "SEH_ERR"
+// raceId: 0 = Nu, 1 = Nam, -1 = giu nguyen gioi tinh nhan vat.
+// 46e (17/12, REA KL3DClient.exe 8c80ad6b): CObject_PlayerOther::UpdateEquip (0x43C830) vẽ thời trang ô 16 theo
+// mảng VISUAL charData+0x17C[16] (setter 0x470510), không theo mã vật phẩm +0x110 (setter 0x470270). Visual sai/0 thì
+// game lấy +0xA4[16] = bộ thời trang thật của nhân vật => model luôn mặc bộ đang mặc. Phải đặt cả visId.
+typedef void(__cdecl* fn_restore_fitting)();
+typedef void(__thiscall* fn_set_race)(void* charData, int raceId);
+typedef void(__thiscall* fn_set_equip)(void* charData, unsigned int point, int itemId);
+typedef void(__thiscall* fn_set_equip_visual)(void* charData, unsigned int point, int visId);
+
+// 17/12 (review, theo CLAUDE.md mục 1): 3 hàm trên đang ghi cứng RVA v100077 (game từng tự cập nhật dời địa chỉ +0x1000).
+// Gọi mù vào RVA cũ sau khi game cập nhật = nhảy giữa hàm khác, __try không cứu được hỏng bộ nhớ.
+// Trước khi gọi lần đầu: kiểm tra RVA nằm trong section thực thi của exe, byte ngay trước là đệm (CC/90/C3)
+// (hoặc cuối lệnh ret n) và byte đầu giống đầu hàm MSVC. Sai => tự tắt, trả "SIG_SAI:<rva>" và không bao giờ gọi.
+// TODO: thay bằng mẫu byte thật (đọc qua KL3D_PreviewOutfitSig() rồi ghi vào đây) để dò được khi game đổi bản.
+static const DWORD RVA_FIT_RESTORE  = 0x0AD940; // RestoreShopFitting (v100077)
+static const DWORD RVA_FIT_SET_RACE = 0x072F30; // CharData::SetRace (v100077)
+static const DWORD RVA_FIT_SET_EQUIP = 0x070270; // CharData::SetEquip(point, itemId) (v100077)
+static const DWORD RVA_FIT_SET_VISUAL = 0x070510; // CharData::SetEquipVisual(point, visId) -> +0x17C (exe 8c80ad6b)
+static int  g_fitChk = 0;            // 0 = chưa kiểm, 1 = khớp, -1 = sai (tắt hẳn)
+static char g_fitWhy[64] = "";
+static char g_fitSig[260] = "";
+
+static bool FitLooksLikeFuncStart(DWORD base, DWORD rva)
+{
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    bool inExec = false;
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        if (rva > sec->VirtualAddress && rva + 16 <= sec->VirtualAddress + sec->Misc.VirtualSize) { inExec = true; break; }
+    }
+    if (!inExec) return false;
+    const BYTE* f = (const BYTE*)(base + rva);
+    BYTE prev = f[-1];
+    bool padOk = (prev == 0xCC || prev == 0x90 || prev == 0xC3) || (prev == 0x00 && f[-3] == 0xC2); // đệm / ret / ret n
+    if (!padOk) return false;
+    switch (f[0])
+    {
+    case 0x55: case 0x53: case 0x56: case 0x57: case 0x51: case 0x83: case 0x81:
+    case 0x6A: case 0x68: case 0x8B: case 0x64: case 0xA1: case 0xE9: case 0xB8:
+        return true;
+    }
+    return false;
+}
+
+static void FitAppendSig(DWORD base, DWORD rva)
+{
+    char tmp[48];
+    const BYTE* f = (const BYTE*)(base + rva);
+    sprintf_s(tmp, "%06X:", rva);
+    strcat_s(g_fitSig, tmp);
+    for (int k = 0; k < 12; k++) { sprintf_s(tmp, "%02X", f[k]); strcat_s(g_fitSig, tmp); }
+    strcat_s(g_fitSig, " ");
+}
+
+static bool FitCheck(DWORD base)
+{
+    if (g_fitChk != 0) return g_fitChk == 1;
+    const DWORD rvas[4] = { RVA_FIT_RESTORE, RVA_FIT_SET_RACE, RVA_FIT_SET_EQUIP, RVA_FIT_SET_VISUAL };
+    g_fitSig[0] = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        if (!FitLooksLikeFuncStart(base, rvas[i]))
+        {
+            sprintf_s(g_fitWhy, "SIG_SAI:%06X", rvas[i]);
+            g_fitChk = -1;
+            return false;
+        }
+        FitAppendSig(base, rvas[i]);
+    }
+    g_fitChk = 1;
+    return true;
+}
+
+static const char* PreviewOutfitSafe(int itemId, int raceId, int visId)
+{
+    DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
+    if (!exeBase) return "NO_EXE";
+    if (!FitCheck(exeBase)) return g_fitWhy[0] ? g_fitWhy : "SIG_SAI";
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) return "NO_MYSELF";
+    DWORD equipChange = *(DWORD*)(me + 0x654);
+    if (!equipChange)
+    {
+        ((fn_restore_fitting)(exeBase + RVA_FIT_RESTORE))();
+        equipChange = *(DWORD*)(me + 0x654);
+    }
+    if (!equipChange) return "NO_EQUIPCHANGE";
+    void* charData = *(void**)(equipChange + 0x11C);
+    if (!charData) return "NO_CHARDATA";
+    if (raceId == 0 || raceId == 1)
+    {
+        ((fn_set_race)(exeBase + RVA_FIT_SET_RACE))(charData, raceId);
+    }
+    ((fn_set_equip)(exeBase + RVA_FIT_SET_EQUIP))(charData, 16u, itemId);
+    if (visId > 0)
+        ((fn_set_equip_visual)(exeBase + RVA_FIT_SET_VISUAL))(charData, 16u, visId);
+    return "OK";
+}
+
+static int __cdecl Lua_KL3D_PreviewOutfit(void* L)
+{
+    NpcInit();
+    if (!g_luaIsString(L, 1))
+    {
+        g_luaPushString(L, "BADARG");
+        return 1;
+    }
+    int itemId = atoi(g_luaToString(L, 1));
+    int raceId = g_luaIsString(L, 2) ? atoi(g_luaToString(L, 2)) : -1;
+    int visId = g_luaIsString(L, 3) ? atoi(g_luaToString(L, 3)) : 0;
+    const char* res = "SEH_ERR";
+    __try { res = PreviewOutfitSafe(itemId, raceId, visId); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { res = "SEH_ERR"; }
+    g_luaPushString(L, res);
+    return 1;
+}
+
+// KL3D_PreviewOutfitSelf(visId) -> "OK:<visual cũ>" | lỗi. 46f (17/12, Sandy: "đã hiện ở tủ đồ nhưng chưa thay ở ngoài"):
+// mặc thử thời trang lên chính nhân vật ngoài màn hình, CHỈ ở máy mình (đổi mảng visual charData+0x17C[16] của
+// PlayerMySelf qua setter của game 0x470510; không gửi gói nào, server/người khác không thấy).
+// visId = visual cũ để trả lại khi Đóng. Server gửi lại trang bị (đổi đồ, chuyển map) thì game tự vẽ lại bộ thật.
+static const char* PreviewOutfitSelfSafe(int visId, int* oldVis)
+{
+    DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
+    if (!exeBase) return "NO_EXE";
+    if (!FitCheck(exeBase)) return g_fitWhy[0] ? g_fitWhy : "SIG_SAI";
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) return "NO_MYSELF";
+    void* charData = *(void**)(me + 0x11C);
+    if (!charData) return "NO_CHARDATA";
+    DWORD raw = *(DWORD*)((DWORD)charData + 8);
+    if (!raw) return "NO_CHARDATA";
+    *oldVis = *(int*)(raw + 0x17C + 16 * 4);
+    if (visId < 0) return "BADARG";
+    ((fn_set_equip_visual)(exeBase + RVA_FIT_SET_VISUAL))(charData, 16u, visId);
+    return "OK";
+}
+
+static int __cdecl Lua_KL3D_PreviewOutfitSelf(void* L)
+{
+    NpcInit();
+    if (!g_luaIsString(L, 1)) { g_luaPushString(L, "BADARG"); return 1; }
+    int visId = atoi(g_luaToString(L, 1));
+    int oldVis = 0;
+    const char* res = "SEH_ERR";
+    __try { res = PreviewOutfitSelfSafe(visId, &oldVis); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { res = "SEH_ERR"; }
+    char buf[64];
+    if (strcmp(res, "OK") == 0) sprintf_s(buf, "OK:%d", oldVis);
+    else strcpy_s(buf, res);
+    g_luaPushString(L, buf);
+    return 1;
+}
+
+// KL3D_PreviewOutfitSig() -> 12 byte đầu của 3 hàm Thời trang (để ghi mẫu byte thật), hoặc lý do tắt.
+static int __cdecl Lua_KL3D_PreviewOutfitSig(void* L)
+{
+    DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
+    __try { if (exeBase) FitCheck(exeBase); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SEH"); }
+    g_luaPushString(L, g_fitChk == 1 ? g_fitSig : (g_fitWhy[0] ? g_fitWhy : "CHUA_KIEM"));
+    return 1;
+}
+
 static void RegisterTripperFunctions(void* L)
 {
     if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
@@ -1596,6 +1766,9 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_SelfPos", Lua_KL3D_SelfPos);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
     RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);
+    RegisterOne(L, "KL3D_PreviewOutfit", Lua_KL3D_PreviewOutfit);
+    RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);
+    RegisterOne(L, "KL3D_PreviewOutfitSelf", Lua_KL3D_PreviewOutfitSelf);
 }
 
 static void ExecuteSharedLuaSafe(WPARAM wParam)

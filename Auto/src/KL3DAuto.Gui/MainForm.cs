@@ -534,6 +534,7 @@ namespace KL3DAuto.Gui
             _tabMain.TabPages.Add(BuildTabThuongNhan());
             _tabMain.TabPages.Add(BuildTabNhiemVu());
             _tabMain.TabPages.Add(BuildTabTienIch());
+            _tabMain.TabPages.Add(BuildTabThoiTrang());
 
             Controls.Add(_tabMain);
         }
@@ -1409,6 +1410,186 @@ namespace KL3DAuto.Gui
             }
             if (tt != null && !string.IsNullOrEmpty(why)) tt.SetToolTip(c, why);
             return c;
+        }
+
+        private TabPage BuildTabThoiTrang()
+        {
+            var tab = new TabPage("Thời trang") { BackColor = Color.FromArgb(243, 229, 245) };
+            var grp = new GroupBox { Text = "Mặc thử Thời trang 3D trong game (Nam / Nữ)", Location = new Point(4, 4), Size = new Size(418, 334) };
+
+            var txtSearch = new TextBox { Location = new Point(8, 20), Size = new Size(210, 22) };
+            var lblHint = new Label { Text = "Tìm tên / ID...", Location = new Point(224, 23), AutoSize = true, ForeColor = Color.DimGray };
+
+            var rdNu = new RadioButton { Text = "Nữ (0)", Location = new Point(8, 48), AutoSize = true, Checked = true };
+            var rdNam = new RadioButton { Text = "Nam (1)", Location = new Point(78, 48), AutoSize = true };
+            var rdChar = new RadioButton { Text = "Theo NV", Location = new Point(156, 48), AutoSize = true };
+
+            var btnPreview = new Button { Text = "Mặc thử 3D", Location = new Point(236, 44), Size = new Size(88, 26), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat };
+            var btnClose = new Button { Text = "Đóng", Location = new Point(328, 44), Size = new Size(80, 26), BackColor = Color.MistyRose, FlatStyle = FlatStyle.Flat };
+
+            var lst = new ListBox { Location = new Point(8, 76), Size = new Size(400, 212) };
+            var btnCaptureOne = new Button { Text = "Chụp 1 bộ (Nam + Nữ)", Location = new Point(8, 294), Size = new Size(165, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
+            var btnCaptureAll = new Button { Text = "Chụp tất cả (hàng loạt)", Location = new Point(178, 294), Size = new Size(165, 28), BackColor = Color.FromArgb(255, 243, 224), FlatStyle = FlatStyle.Flat };
+            var lblCount = new Label { Text = "0 bộ", Location = new Point(348, 301), AutoSize = true };
+
+            var allItems = new List<string[]>();
+            string listPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_list.txt");
+            if (!File.Exists(listPath))
+                listPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "bin", "fashion_list.txt");
+            if (!File.Exists(listPath) && !string.IsNullOrEmpty(EmbeddedRuntime.RuntimeDir))
+                listPath = Path.Combine(EmbeddedRuntime.RuntimeDir, "fashion_list.txt");
+            if (File.Exists(listPath))
+            {
+                foreach (string line in File.ReadAllLines(listPath, Encoding.UTF8))
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    string[] p = line.Split('|');
+                    if (p.Length >= 3) allItems.Add(p);
+                }
+            }
+
+            Action refreshList = () =>
+            {
+                string q = (txtSearch.Text ?? "").Trim().ToLowerInvariant();
+                lst.BeginUpdate();
+                lst.Items.Clear();
+                foreach (var it in allItems)
+                {
+                    string disp = string.Format("{0} | {1} (Vis:{2})", it[0], it[1], it[2]);
+                    if (q.Length == 0 || disp.ToLowerInvariant().Contains(q))
+                        lst.Items.Add(disp);
+                }
+                lst.EndUpdate();
+                lblCount.Text = lst.Items.Count + " bộ";
+                if (lst.Items.Count > 0 && lst.SelectedIndex < 0) lst.SelectedIndex = 0;
+            };
+            txtSearch.TextChanged += (s, e) => refreshList();
+            refreshList();
+
+            Func<int> getRace = () => rdNu.Checked ? 0 : (rdNam.Checked ? 1 : -1);
+            Func<string[]> getSelected = () =>
+            {
+                if (lst.SelectedIndex < 0) return null;
+                string sel = lst.SelectedItem.ToString();
+                string id = sel.Split('|')[0].Trim();
+                foreach (var it in allItems) if (it[0] == id) return it;
+                return null;
+            };
+
+            // 46e: game vẽ thời trang theo Visual ID (cột 3 của fashion_list.txt), không theo mã vật phẩm.
+            Func<string[], int> visOf = (fx) => { int vv; return (fx.Length > 2 && int.TryParse(fx[2].Trim(), out vv)) ? vv : 0; };
+            Action<string[]> doPreview = (it) =>
+            {
+                var acc = ActiveAccount;
+                if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
+                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], getRace(), visOf(it)));
+                if (r == "CORE_CU") AppendLog("Core.dll cũ chưa có KL3D_PreviewOutfit: tắt game & Auto, chạy Build_Auto.bat rồi mở lại.");
+                else if (r.StartsWith("SIG_SAI")) AppendLog("Mặc thử 3D tự tắt: địa chỉ hàm Thời trang trong game không khớp (" + r + "), có thể game vừa cập nhật bản mới.");
+                else if (r != "OK") AppendLog("Mặc thử 3D lỗi: " + (r == "" ? acc.Mem.LastLuaError : r));
+            };
+
+            btnPreview.Click += (s, e) => { var it = getSelected(); if (it != null) doPreview(it); };
+            lst.DoubleClick += (s, e) => { var it = getSelected(); if (it != null) doPreview(it); };
+            btnClose.Click += (s, e) =>
+            {
+                var acc = ActiveAccount;
+                if (acc != null && EnsureUiHelpersLoaded(acc))
+                    acc.Mem.ExecuteLua("if KL3DUI and KL3DUI.ClosePreviewOutfit then KL3DUI.ClosePreviewOutfit() end");
+            };
+
+            Func<AccountContext, string, string, bool> captureWindowTo = (acc, itemId, outPng) =>
+            {
+                if (acc == null || acc.Mem.WindowHandle == IntPtr.Zero) return false;
+                SetForegroundWindow(acc.Mem.WindowHandle);
+                System.Threading.Thread.Sleep(250);
+                RECT rc;
+                if (!GetWindowRect(acc.Mem.WindowHandle, out rc)) return false;
+                int w = rc.Right - rc.Left, h = rc.Bottom - rc.Top;
+                if (w <= 0 || h <= 0) return false;
+                using (var bmp = new Bitmap(w, h))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.CopyFromScreen(rc.Left, rc.Top, 0, 0, new Size(w, h));
+                    Directory.CreateDirectory(Path.GetDirectoryName(outPng));
+                    bmp.Save(outPng, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                return true;
+            };
+
+            btnCaptureOne.Click += (s, e) =>
+            {
+                var it = getSelected();
+                var acc = ActiveAccount;
+                if (it == null || acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chọn 1 bộ và gắn vào game trước."); return; }
+                string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
+                foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
+                {
+                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, visOf(it)));
+                    if (r != "OK") { AppendLog("Lỗi mặc thử (" + pair.Item2 + "): " + (r == "" ? acc.Mem.LastLuaError : r)); return; }
+                    System.Threading.Thread.Sleep(350);
+                    string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
+                    captureWindowTo(acc, it[0], p);
+                }
+                AppendLog("Đã chụp 3D Nam & Nữ: " + it[1] + " -> fashion_3d/");
+            };
+
+            bool batchCancel = false;
+            btnCaptureAll.Click += (s, e) =>
+            {
+                if (btnCaptureAll.Text == "Dừng chụp") { batchCancel = true; return; }
+                var acc = ActiveAccount;
+                if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
+                batchCancel = false;
+                btnCaptureAll.Text = "Dừng chụp";
+                string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
+                // 17/12 (review): bọc try/finally để lỗi bất ngờ (ghi PNG, chụp màn hình...) không làm nút kẹt mãi ở "Dừng chụp";
+                // giá trị done chép ra biến riêng trước khi BeginInvoke (lambda đọc biến đang thay đổi).
+                System.Threading.Tasks.Task.Factory.StartNew(() =>
+                {
+                    int done = 0;
+                    string err = null;
+                    try
+                    {
+                        foreach (var it in allItems)
+                        {
+                            if (batchCancel) break;
+                            foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
+                            {
+                                if (batchCancel) break;
+                                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, visOf(it)));
+                                if (r != "OK") { err = "Dừng chụp do lỗi: " + (r == "" ? acc.Mem.LastLuaError : r); batchCancel = true; break; }
+                                System.Threading.Thread.Sleep(350);
+                                string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
+                                captureWindowTo(acc, it[0], p);
+                            }
+                            done++;
+                            int shown = done;
+                            if (shown % 10 == 0) BeginInvoke((Action)(() => lblCount.Text = shown + "/" + allItems.Count));
+                        }
+                    }
+                    catch (Exception ex) { err = "Dừng chụp do lỗi: " + ex.Message; }
+                    finally
+                    {
+                        int total = done;
+                        string e2 = err;
+                        try
+                        {
+                            BeginInvoke((Action)(() =>
+                            {
+                                if (e2 != null) AppendLog(e2);
+                                btnCaptureAll.Text = "Chụp tất cả (hàng loạt)";
+                                lblCount.Text = lst.Items.Count + " bộ";
+                                AppendLog("Hoàn tất chụp 3D: " + total + " bộ -> fashion_3d/");
+                            }));
+                        }
+                        catch { } // form đã đóng
+                    }
+                });
+            };
+
+            grp.Controls.AddRange(new Control[] { txtSearch, lblHint, rdNu, rdNam, rdChar, btnPreview, btnClose, lst, btnCaptureOne, btnCaptureAll, lblCount });
+            tab.Controls.Add(grp);
+            return tab;
         }
 
         private TabPage BuildTabTienIch()

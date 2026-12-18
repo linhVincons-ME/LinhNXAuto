@@ -4921,6 +4921,12 @@ local function InstanceFight(chu, nowMs, m)
 end
 
 ModQBang.PB_EXIT_KEYS = { "rời khỏi", "ra khỏi", "rời công", "trở về", "về thành", "thành bang", "rời đi", "truyền tống" }
+-- 46b: chữ thường + bỏ dấu cách, để so tên NPC với tên ghi trong mô tả Q
+function ModQBang._NoSpace(s)
+    local r = string.gsub(U().GL(tostring(s or "")), " ", "")
+    return r
+end
+
 local function LeaveInstance(nowMs, m, noStop)
     local st = ModQBang.State
     local scene = U().GetScene()
@@ -4964,10 +4970,11 @@ local function LeaveInstance(nowMs, m, noStop)
                 U().NpcClose()
                 return "PB_HT_CHO_CHUYEN_CANH"
             end
-            local dLow = U().GL(P.htDestName)
+            -- 46b: mô tả Q có thể viết dính tên ("DươngĐình") trong khi NPC tên "Dương Đình" => so sau khi bỏ dấu cách
+            local dLow = ModQBang._NoSpace(P.htDestName)
             local destNpc = nil
             for _, n in ipairs(ListNpcs()) do
-                if n.name == P.htDestName or (dLow ~= "" and string.find(U().GL(n.name), dLow, 1, true)) then
+                if n.name == P.htDestName or (dLow ~= "" and string.find(ModQBang._NoSpace(n.name), dLow, 1, true)) then
                     destNpc = n
                     break
                 end
@@ -5063,19 +5070,27 @@ local function LeaveInstance(nowMs, m, noStop)
         LogOptions("phó bản: NPC " .. tostring(P.cur or "") .. " không có dòng rời")
         U().NpcClose()
         if P.cur then P.tried[P.cur] = true end
+        if P.curName and P.curName ~= "" then
+            if not P.triedName then P.triedName = {} end
+            P.triedName[P.curName] = true
+        end
         P.cur = nil
+        P.curName = nil
         return "PB_THU_NPC_KHAC"
     end
     -- NPC gần nhất chưa thử (bỏ qua pet của chính mình)
-    local myPetName = nil
-    if U().GetPetName then
-        local okP, pn = pcall(U().GetPetName)
-        if okP and type(pn) == "string" and pn ~= "" then myPetName = pn end
+    -- 46b: 45z gọi U().GetPetName nhưng hàm này không có => không lọc được pet (log 17/12 23:29 nói chuyện với
+    -- pet "Hải Tặc Thử Biến Dị"). Dùng KL3DUI.MyPetNames() (an toàn, giới hạn theo GetPet_Count) và nhớ thêm theo tên.
+    local myPets = {}
+    if U().MyPetNames then
+        local okP, sk = pcall(U().MyPetNames)
+        if okP and type(sk) == "table" then myPets = sk end
     end
+    if not P.triedName then P.triedName = {} end
     local px, py = U().GetPos()
     local best, bd = nil, 9999
     for _, n in ipairs(ListNpcs()) do
-        if (not myPetName or n.name ~= myPetName) and not P.tried[n.sid] then
+        if not myPets[n.name] and not P.tried[n.sid] and not P.triedName[n.name] then
             local d = U().Dist(px, py, n.x, n.y)
             if d < bd then best, bd = n, d end
         end
@@ -5089,7 +5104,7 @@ local function LeaveInstance(nowMs, m, noStop)
                 P.leaveBackAt = nowMs
                 Log("Q bang: phó bản - chưa thấy NPC rời quanh đây, quay về cửa vào (" .. math.floor(P.x) .. "," .. math.floor(P.y) .. ") để tìm")
             end
-            if (nowMs - P.leaveBackAt) < 25000 then
+            if (nowMs - P.leaveBackAt) < 60000 then   -- 46b: 25 s -> 60 s (map 128x128)
                 GAutoAdapter.MoveTo(P.x, P.y, scene, nowMs, 3)
                 return "PB_VE_CUA_VAO"
             else
@@ -5108,10 +5123,12 @@ local function LeaveInstance(nowMs, m, noStop)
     end
     if P.talkSid == best.sid and P.talkAt and nowMs - P.talkAt > 6000 then
         P.tried[best.sid] = true   -- nói mãi không mở hộp (quái / NPC câm)
+        if best.name and best.name ~= "" then P.triedName[best.name] = true end
         return "PB_BO_" .. tostring(best.name)
     end
     if P.talkSid ~= best.sid then P.talkSid = best.sid P.talkAt = nowMs end
     P.cur = best.sid
+    P.curName = best.name
     local ok, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
     return "PB_NOI_" .. tostring(why)
 end

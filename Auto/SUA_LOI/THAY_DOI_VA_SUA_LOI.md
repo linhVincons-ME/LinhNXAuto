@@ -2637,3 +2637,44 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - Chỉ sửa `QB_BLOCK_WORDS`: thay đúng `"rời"` thành `"rời khỏi"`, `"rời bang"`, giữ nguyên thứ tự và định dạng các chữ còn lại.
   - Không đổi `KL3DUI.Version` (`lua/kl3d_ui_helpers.lua` đang có sửa dở chưa commit).
 - **Kiểm tra:** Rà soát thủ công cú pháp Lua 5.0.1 và `git diff`.
+
+### 46b. [REVIEW-1712] Review phần sửa 17/12 không qua Claude: Thời trang 3D + sửa lỗi 45z hộ tống (`SUA_LOI/2026-12-17_REVIEW_THOI_TRANG_3D_VA_QB18.md`, 17/12/2026)
+- **Thời trang 3D (tab mới, Sandy sửa 17/12, chưa commit):** `BuildTabThoiTrang` (MainForm), `KL3D_PreviewOutfit` (Core), `KL3DUI.PreviewOutfit/ClosePreviewOutfit` (helpers), `bin/fashion_list.txt`.
+  - Core: 3 RVA ghi cứng (`0x0AD940`, `0x072F30`, `0x070270`) thành hằng; `FitCheck` kiểm tra 1 lần trước khi gọi (section thực thi, byte đệm trước hàm, byte đầu hàm MSVC), sai => `SIG_SAI:<rva>`, tự tắt. Thêm `KL3D_PreviewOutfitSig()` để lấy byte thật làm mẫu dò sau này.
+  - Bridge: `SendLuaBytes` có `lock` (chụp hàng loạt chạy luồng nền song song timer chính, trước đây 2 lệnh đè vùng nhớ chung).
+  - GUI: chụp hàng loạt có `try/catch/finally` (nút không kẹt ở "Dừng chụp"), log lỗi kèm `LastLuaError`, log riêng khi `SIG_SAI`.
+- **Sửa lỗi 45z (log 17/12 23:24–23:30, scene 65, vẫn dừng `QB_DUNG_KHONG_RA_DUOC_PHO_BAN`) — `lua/modules/mod_q_bang.lua`:**
+  - Mô tả Q ghi dính `DươngĐình`, NPC tên `Dương Đình` => thêm `ModQBang._NoSpace`, so tên NPC đích sau khi bỏ dấu cách.
+  - `U().GetPetName` không tồn tại => dùng `KL3DUI.MyPetNames()`; thêm `P.triedName` để không chọn lại NPC/pet đã thử theo tên.
+  - Quay về cửa vào 25 s -> 60 s.
+- `KL3DUI.Version` = `46b`.
+- **Kiểm tra:** `luac -p` sạch 2 file Lua, rà tay cú pháp 5.0.1. C#/C++ chưa build (máy review không có trình biên dịch): chạy `Build_Auto.bat`. Chưa thử trong game.
+
+### 46c. [FIT-01] Thử đồ 3D mở khung "Thử đồ" nhưng trống (17/12/2026)
+- **Hiện tượng (Sandy 23:44, ảnh):** bấm Mặc thử 3D / chụp hàng loạt, Core trả `OK`, khung "Thử đồ" trong game hiện ra nhưng không có model.
+- **Nguyên nhân (đoán theo cách game đặt control, chưa thử):** control `Shop_Fitting_FakeObject` nằm trong bảng `Shop_Fitting_Env` (giống `Packet_Env`, `Quest_Env`), `KL3DUI.PreviewOutfit` tìm trong `_G` => nil, không gắn avatar. `Set_Display_Dress` là phương thức của `SystemSetup`. FakeObject còn được gắn TRƯỚC khi Core tạo avatar thử đồ.
+- **Sửa (`lua/kl3d_ui_helpers.lua`):** tìm control/hàm trong `Shop_Fitting_Env` trước rồi mới `_G`; gọi Core trước, sau đó `SetFakeObject("")` + `SetFakeObject("EquipChange_Player")`; bật hiện thời trang qua hàm toàn cục hoặc `SystemSetup:Set_Display_Dress(1)`, nhớ giá trị cũ để trả lại khi bấm Đóng; log 1 dòng `Thử đồ 3D: env=.. fo=.. dress=.. core=..` khi kết quả đổi. `KL3DUI.Version` = 46c.
+- **Kiểm tra:** `luac -p` sạch, rà tay Lua 5.0.1. Chỉ sửa Lua, game tự nạp lại, không cần build. Chưa thử trong game.
+
+### 46d. [FIT-02] Thử đồ 3D: model mặc bộ đang mặc thay vì bộ chọn trong danh sách (17/12/2026)
+- **Hiện tượng (Sandy 23:52, ảnh):** sau 46c khung "Thử đồ" đã có model nhưng là bộ nhân vật đang mặc.
+- **Nguyên nhân (đoán):** 46c gọi Core đổi đồ rồi mới `SetFakeObject("")` + `SetFakeObject(...)`; gắn lại FakeObject làm game nạp lại đồ thật, xoá bộ vừa mặc thử.
+- **Sửa (`lua/kl3d_ui_helpers.lua`):** Core lần 1 (chắc có avatar) -> gắn FakeObject 1 lần khi khung vừa mở (`KL3DUI._fitBound`) -> Core lần 2 đổi giới tính + mặc bộ chọn; không gắn lại ở các lần sau. `KL3DUI.Version` = 46d.
+- **Kiểm tra:** `luac -p` sạch. Chưa thử trong game. Nếu vẫn ra bộ đang mặc: nghi slot 16 hoặc tham số là Visual ID thay vì Item ID trong `KL3D_PreviewOutfit`, cần thử tiếp.
+
+### 46e. [FIT-03] Thử đồ 3D: đặt Visual ID thời trang (REA KL3DClient.exe sha256 8c80ad6b…) (17/12/2026)
+- **Hiện tượng (Sandy 23:55, ảnh):** sau 46d model vẫn mặc bộ đang mặc.
+- **REA:** `CObject_PlayerOther::UpdateEquip` (`0x43C830`, vtable+0x1C4) vẽ ô thời trang 16 theo mảng visual `charData+0x17C[16]` (setter `0x470510`), hợp lệ thì dùng, không thì lấy `+0xA4[16]` (bộ thật). `SetEquip` `0x470270` chỉ ghi mã vật phẩm `+0x110` nên không đổi hình. `RestoreShopFitting` (`0x4AD940`) = đồng bộ avatar từ nhân vật (`0x4399D0`) + gắn `Shop_Fitting_FakeObject` ← `EquipChange_Player`. Ô 16 đúng là ô thời trang. `SystemSetup:Set_Display_Dress` gửi gói lên server (cài đặt của nhân vật) — đổi rồi trả lại khi Đóng.
+- **Sửa:** Core `KL3D_PreviewOutfit(itemId, raceId, visId)` gọi thêm `SetEquipVisual(16, visId)` (RVA `0x070510`, có trong `FitCheck`); GUI truyền cột Vis của `fashion_list.txt`; Lua chuyển tham số thứ 3, log chẩn đoán lại từ đầu khi nạp file. `KL3DUI.Version` = 46e.
+- **Kiểm tra:** `luac -p` sạch. Cần build lại Core + GUI (`Build_Auto.bat`, tắt game/Auto trước). Chưa thử trong game.
+
+### 46f. [FIT-04] Mặc thử thời trang lên nhân vật ngoài màn hình (chỉ máy mình thấy) (18/12/2026)
+- **Sandy 00:09 (ảnh):** 46e đã đúng trong khung Thử đồ (Long Ẩn Thương Hạp), muốn nhân vật ngoài màn hình cũng thay.
+- **Sửa:** Core thêm `KL3D_PreviewOutfitSelf(visId)` -> `"OK:<visual cũ>"`: gọi setter của game `0x470510` cho `charData` của PlayerMySelf (`+0x11C`), ô 16, không gửi gói (server và người khác không thấy; server gửi lại trang bị thì game tự vẽ lại bộ thật). Lua `PreviewOutfit` gọi sau khi khung thử đồ thành công, nhớ visual cũ lần đầu; `ClosePreviewOutfit` trả lại. `KL3DUI.Version` = 46f.
+- **Kiểm tra:** `luac -p` sạch. Cần build lại Core. Chưa thử trong game.
+
+### 46g. [FIT-05] Thử đồ 3D: Display_Dress = 1 là ẨN thời trang của mình (18/12/2026)
+- **Sandy 00:14 (ảnh):** sau 46f khung Thử đồ đúng nhưng nhân vật ngoài vẫn không đổi.
+- **REA:** `SystemSetup:Get/Set_Display_Dress` = bit `0x100000` cờ cài đặt (`0x524800`), và `Set` gửi gói lên server. Trong `UpdateEquip` (`0x43C830`), với chính mình, bit = 1 => không vẽ ô thời trang 16. PlayerMySelf vtable+0x1C4 = `0x439140` (đồng bộ sang 3 avatar rồi vẽ). Bản 46c–46f đặt = 1 nên lại ẩn thời trang.
+- **Sửa (`lua/kl3d_ui_helpers.lua`):** khi mặc thử, nếu bit = 1 thì đặt 0 (hiện); Đóng thì trả lại giá trị cũ nếu khác 0. `KL3DUI.Version` = 46g. Chỉ Lua, không cần build.
+- **Lưu ý:** các lần thử trước có thể đã để cài đặt "ẩn thời trang" = 1 trên server; kiểm tra lại trong Thiết lập hệ thống của game.

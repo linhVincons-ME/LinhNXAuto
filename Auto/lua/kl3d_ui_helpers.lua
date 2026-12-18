@@ -9,7 +9,7 @@
 -- ============================================================================
 
 KL3DUI = KL3DUI or {}
-KL3DUI.Version = "45l / QB-12 doi muc tieu nhanh pho ban (13/12)"
+KL3DUI.Version = "46g / Thu do 3D: bo an thoi trang (18/12)"
 
 -- Kiếm Long đặt nhiều hàm trong đối tượng (DataPool:GetNPCEventList_Num, CityTable:EnumCityShop,
 -- Player:TalkToNpc, Target:GetDialogNpcName...). Fn(name) trả về hàm gọi được, dù là hàm toàn cục hay phương thức.
@@ -2724,4 +2724,131 @@ function KL3DUI.HasRecentSysMsg(keyUtf8, maxSec)
     local k = GL(ToGame(keyUtf8 or ""))
     if k == "" then return false end
     return string.find(GL(m.text), k, 1, true) ~= nil
+end
+
+-- Mặc thử Thời Trang 3D trên khung Shop_Fitting của game (raceId: 0=Nữ, 1=Nam, -1=nhân vật hiện tại)
+-- 46c (17/12): khung "Thử đồ" mở ra nhưng trống. Nguyên nhân: trên Kiếm Long control và hàm của cửa sổ nằm trong
+-- bảng Shop_Fitting_Env (như Packet_Env, Quest_Env), bản cũ tìm Shop_Fitting_FakeObject trong _G => nil, không gắn
+-- model. Set_Display_Dress là phương thức của SystemSetup, không phải hàm toàn cục. Đổi lại:
+--   1) hiện khung, 2) Core đổi đồ cho avatar thử đồ (tạo avatar nếu chưa có), 3) SAU ĐÓ mới gắn avatar vào FakeObject
+--   (gắn trước khi avatar tồn tại thì khung trống), 4) bỏ ẩn thời trang (xem 46g), nhớ giá trị cũ để trả lại khi Đóng.
+-- Log 1 dòng chẩn đoán (env/fo/dress/core) mỗi khi kết quả khác lần trước.
+KL3DUI._fitDiagLast = nil
+local function FitGet(env, name)
+    local v = nil
+    if type(env) == "table" then pcall(function() v = env[name] end) end
+    if v == nil then v = _G[name] end
+    return v
+end
+
+local function FitDressGet()
+    local v = nil
+    if type(Get_Display_Dress) == "function" then
+        pcall(function() v = Get_Display_Dress() end)
+    elseif SystemSetup and type(SystemSetup.Get_Display_Dress) == "function" then
+        pcall(function() v = SystemSetup:Get_Display_Dress() end)
+    end
+    return tonumber(v)
+end
+
+local function FitDressSet(val)
+    if type(Set_Display_Dress) == "function" then
+        return pcall(Set_Display_Dress, val)
+    elseif SystemSetup and type(SystemSetup.Set_Display_Dress) == "function" then
+        return pcall(function() SystemSetup:Set_Display_Dress(val) end)
+    end
+    return false
+end
+
+function KL3DUI.PreviewOutfit(itemId, raceId, visId)
+    if type(KL3D_PreviewOutfit) ~= "function" then
+        __KL3D_OUT = "CORE_CU"
+        return __KL3D_OUT
+    end
+    local diag = ""
+    local env = _G["Shop_Fitting_Env"]
+    if type(env) == "table" and env.this then
+        local vis = false
+        pcall(function() vis = env.this:IsVisible() end)
+        if not vis then
+            KL3DUI._fitBound = nil
+            pcall(function() env.this:Show() end)
+        end
+        diag = "env=1"
+    else
+        diag = "env=0"
+    end
+    -- 46d: gắn lại FakeObject làm game nạp lại đồ của nhân vật thật => model mặc bộ đang mặc (ảnh 23:52).
+    -- Thứ tự đúng: (1) Core lần 1 chỉ để chắc avatar thử đồ đã có, (2) gắn FakeObject 1 lần (chỉ khi khung vừa mở
+    -- hoặc chưa gắn), (3) Core lần 2 đổi giới tính + mặc bộ được chọn SAU khi gắn, không gắn lại nữa.
+    local fo = FitGet(env, "Shop_Fitting_FakeObject")
+    local ok, res = pcall(KL3D_PreviewOutfit, tostring(itemId or 0), tostring(raceId or -1), tostring(visId or 0))
+    res = ok and tostring(res or "ERR") or ("LUA_ERR:" .. tostring(res))
+    if fo and res == "OK" then
+        if not KL3DUI._fitBound then
+            local okF = pcall(function() fo:SetFakeObject("EquipChange_Player") end)
+            KL3DUI._fitBound = okF
+            diag = diag .. (okF and " fo=gan" or " fo=LOI")
+        else
+            diag = diag .. " fo=1"
+        end
+        ok, res = pcall(KL3D_PreviewOutfit, tostring(itemId or 0), tostring(raceId or -1), tostring(visId or 0))
+        res = ok and tostring(res or "ERR") or ("LUA_ERR:" .. tostring(res))
+    else
+        diag = diag .. (fo and " fo=bo" or " fo=0")
+    end
+    -- 46g (REA 0x524800 / UpdateEquip 0x43C830): bit Display_Dress = 1 nghĩa là ẨN thời trang của chính mình
+    -- (khung thử đồ không bị ảnh hưởng). Bản 46c-46f bật = 1 nên nhân vật ngoài màn hình bị ẩn thời trang.
+    -- Đúng là phải để 0 khi mặc thử; nhớ giá trị cũ để trả lại khi Đóng.
+    local d0 = FitDressGet()
+    if KL3DUI._fitDressOld == nil and d0 ~= nil then KL3DUI._fitDressOld = d0 end
+    if d0 == 1 then
+        local okD = FitDressSet(0)
+        diag = diag .. (okD and " hienTT=1" or " hienTT=LOI")
+    end
+    diag = diag .. " core=" .. res
+    -- 46f: mặc thử lên chính nhân vật ngoài màn hình (chỉ máy mình thấy), nhớ visual cũ để trả lại khi Đóng
+    local vNum = tonumber(visId) or 0
+    if res == "OK" and vNum > 0 and type(KL3D_PreviewOutfitSelf) == "function" then
+        local okS, rS = pcall(KL3D_PreviewOutfitSelf, tostring(vNum))
+        rS = okS and tostring(rS or "") or "LUA_ERR"
+        local _, _, oldV = string.find(rS, "^OK:(%-?%d+)$")
+        if oldV then
+            if KL3DUI._fitSelfOld == nil then KL3DUI._fitSelfOld = tonumber(oldV) end
+            diag = diag .. " ngoai=1"
+        else
+            diag = diag .. " ngoai=" .. rS
+        end
+    end
+    if diag ~= KL3DUI._fitDiagLast then
+        KL3DUI._fitDiagLast = diag
+        Notify(ToGame("Thử đồ 3D: " .. diag))
+    end
+    __KL3D_OUT = res
+    return __KL3D_OUT
+end
+
+function KL3DUI.ClosePreviewOutfit()
+    local env = _G["Shop_Fitting_Env"]
+    pcall(function()
+        local fo = FitGet(env, "Shop_Fitting_FakeObject")
+        if fo then fo:SetFakeObject("") end
+    end)
+    pcall(function()
+        local rs = FitGet(env, "RestoreShopFitting")
+        if type(rs) == "function" then rs() end
+    end)
+    pcall(function()
+        if type(env) == "table" and env.this then env.this:Hide() end
+    end)
+    if KL3DUI._fitSelfOld ~= nil and type(KL3D_PreviewOutfitSelf) == "function" then
+        pcall(KL3D_PreviewOutfitSelf, tostring(KL3DUI._fitSelfOld))
+    end
+    KL3DUI._fitSelfOld = nil
+    if KL3DUI._fitDressOld ~= nil and KL3DUI._fitDressOld ~= 0 then FitDressSet(KL3DUI._fitDressOld) end
+    KL3DUI._fitDressOld = nil
+    KL3DUI._fitDiagLast = nil
+    KL3DUI._fitBound = nil
+    __KL3D_OUT = "OK"
+    return __KL3D_OUT
 end

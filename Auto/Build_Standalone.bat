@@ -27,6 +27,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$root = '%~dp0'; $out = '%PAYLOAD%';" ^
     "$items = @();" ^
     "$items += [pscustomobject]@{ Rel = 'KL3DAuto.Core.dll'; Full = (Join-Path $root 'bin\KL3DAuto.Core.dll') };" ^
+    "$fl = Join-Path $root 'bin\fashion_list.txt';" ^
+    "if (Test-Path $fl) { $items += [pscustomobject]@{ Rel = 'fashion_list.txt'; Full = $fl } };" ^
     "$luaRoot = Join-Path $root 'lua';" ^
     "Get-ChildItem -Path $luaRoot -Recurse -File -Filter '*.lua' | ForEach-Object {" ^
     "  $rel = 'lua\' + $_.FullName.Substring($luaRoot.Length + 1);" ^
