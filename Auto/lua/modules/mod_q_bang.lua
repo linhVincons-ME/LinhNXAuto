@@ -2073,6 +2073,7 @@ local function BuyBooth(matchFn, qty)
     end
     return nil, itemsRead, nil
 end
+ModQBang._BuyBooth = BuyBooth
 
 -- Kiểm tra cửa hàng NPC (boothitem) đã mở chưa (nhiều NPC bán đồ như Chúc Tam Niệm mở thẳng shop không qua hộp thoại Quest_Env).
 local function BoothOpen()
@@ -2087,6 +2088,7 @@ local function BoothOpen()
     end
     return false
 end
+ModQBang._BoothOpen = BoothOpen
 
 -- QB-15e / E+: bảng người bán đã biết & tiện ích phân tích Q mua đồ
 ModQBang.KNOWN_SELLERS = {

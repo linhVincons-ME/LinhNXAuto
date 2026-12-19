@@ -559,31 +559,63 @@ local function ReadOldPos()
     return KL3DUI.RawToMap(x, y)
 end
 
+KL3DUI._pos0Logged = KL3DUI._pos0Logged or {}
+
 local function ReadCoreSelfPos()
-    if type(KL3D_SelfPos) ~= "function" then return nil, nil end
+    if type(KL3D_SelfPos) ~= "function" then return nil, nil, nil end
     local ok, raw = pcall(KL3D_SelfPos)
-    if not ok or type(raw) ~= "string" or raw == "" then return nil, nil end
+    if not ok then return nil, nil, "pcall_err:" .. tostring(raw) end
+    if type(raw) ~= "string" or raw == "" then return nil, nil, raw end
     local _, _, sx, sy = string.find(raw, "^([%-%d%.]+)|([%-%d%.]+)$")
     local cx, cy = tonumber(sx), tonumber(sy)
-    if cx and cy and (cx ~= 0 or cy ~= 0) then return cx, cy end
-    return nil, nil
+    if cx and cy and (cx ~= 0 or cy ~= 0) then return cx, cy, raw end
+    return nil, nil, raw
 end
 
 function KL3DUI.GetPos()
     local sc = KL3DUI.GetScene()
-    local cx, cy = ReadCoreSelfPos()
+    local cx, cy, coreRaw = ReadCoreSelfPos()
+    local fixed = nil
     if cx and cy then
+        fixed = IsFixedSceneForCorePos(sc)
         -- [LOG CHAN DOAN - TAT 12/12, CLEAN-01] so toạ độ cũ với toạ độ Core mỗi map 1 lần, dùng khi toạ độ lệch (45a/MV-03). Bật lại: bỏ "-- " ở các dòng bên dưới.
         -- if sc >= 0 and not KL3DUI._posCmpLogged[sc] and GAutoAdapter and GAutoAdapter.Log then
         --     local ox, oy = ReadOldPos()
         --     KL3DUI._posCmpLogged[sc] = true
         --     GAutoAdapter.Log(string.format("Map %d: GetPos cu (%.1f,%.1f) / Core (%.1f,%.1f)", sc, ox, oy, cx, cy))
         -- end
-        if IsFixedSceneForCorePos(sc) then
+        if fixed then
             return cx, cy
         end
     end
-    return ReadOldPos()
+    local rx, ry = ReadOldPos()
+    if cx and cy and (rx == 0 and ry == 0) then
+        return cx, cy
+    end
+    if math.abs(rx) < 0.5 and math.abs(ry) < 0.5 then
+        if not KL3DUI._pos0Logged[sc] and GAutoAdapter and GAutoAdapter.Log then
+            KL3DUI._pos0Logged[sc] = true
+            if fixed == nil then fixed = IsFixedSceneForCorePos(sc) end
+            local pa, pb, perr = nil, nil, ""
+            if Player and type(Player.GetPos) == "function" then
+                local okp, a, b = pcall(function() return Player:GetPos() end)
+                if okp then
+                    pa, pb = a, b
+                else
+                    perr = tostring(a)
+                end
+            else
+                perr = "khong co Player:GetPos"
+            end
+            GAutoAdapter.Log("GetPos (0,0) map " .. tostring(sc) ..
+                ": Core='" .. tostring(coreRaw) ..
+                "' fixed=" .. tostring(fixed) ..
+                " Player:GetPos=" .. tostring(pa) .. "," .. tostring(pb) ..
+                " scale=" .. tostring(KL3DUI.COORD_SCALE) ..
+                " loi=" .. perr)
+        end
+    end
+    return rx, ry
 end
 
 function KL3DUI.GetScene()
