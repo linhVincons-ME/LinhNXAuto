@@ -48,9 +48,19 @@ function KLQuest.ReadMissions()
         local ok, name, memo = pcall(function() return DataPool:GetPlayerMission_Memo(i) end)
         if ok and name and tostring(name) ~= "" then
             local id, v0 = -1, 0
+            local v1, v2, v5, v6, v7 = -1, -1, -1, -1, -1
             pcall(function() id = tonumber(DataPool:GetPlayerMission_Display(i, 7)) or -1 end)
             pcall(function() v0 = tonumber(DataPool:GetPlayerMission_Variable(i, 0)) or 0 end)
-            table.insert(out, { idx = i, name = tostring(name), memo = tostring(memo or ""), id = id, done = (v0 == 1), fail = (v0 == 2) })
+            pcall(function() local v = tonumber(DataPool:GetPlayerMission_Variable(i, 1)); if v ~= nil then v1 = v end end)
+            pcall(function() local v = tonumber(DataPool:GetPlayerMission_Variable(i, 2)); if v ~= nil then v2 = v end end)
+            pcall(function() local v = tonumber(DataPool:GetPlayerMission_Variable(i, 5)); if v ~= nil then v5 = v end end)
+            pcall(function() local v = tonumber(DataPool:GetPlayerMission_Variable(i, 6)); if v ~= nil then v6 = v end end)
+            pcall(function() local v = tonumber(DataPool:GetPlayerMission_Variable(i, 7)); if v ~= nil then v7 = v end end)
+            table.insert(out, {
+                idx = i, name = tostring(name), memo = tostring(memo or ""), id = id,
+                done = (v0 == 1), fail = (v0 == 2),
+                v1 = v1, v2 = v2, v5 = v5, v6 = v6, v7 = v7,
+            })
         end
     end
     return out
@@ -76,6 +86,32 @@ function KLQuest.ParseAim(memo)
     local _, _, x, y, sc = string.find(memo or "", "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)")
     if not x then return nil end
     return { x = tonumber(x), y = tonumber(y), scene = tonumber(sc) }
+end
+--- Trả mọi _INFOAIM trong memo dạng { { x, y, scene, name }, ... } (dùng string.find lặp, không gmatch).
+function KLQuest.AllAims(memo)
+    local out = {}
+    local s = tostring(memo or "")
+    local pos = 1
+    while true do
+        local i1, i2, x, y, sc = string.find(s, "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)", pos)
+        if not i1 then break end
+        local nm = ""
+        if string.sub(s, i2 + 1, i2 + 1) == "," then
+            local e = string.find(s, "}", i2 + 2, true)
+            if e then
+                nm = string.sub(s, i2 + 2, e - 1)
+                nm = string.gsub(nm, "^%s+", "")
+                nm = string.gsub(nm, "%s+$", "")
+                pos = e + 1
+            else
+                pos = i2 + 1
+            end
+        else
+            pos = i2 + 1
+        end
+        table.insert(out, { x = tonumber(x), y = tonumber(y), scene = tonumber(sc), name = nm })
+    end
+    return out
 end
 --- Chữ giữa a và b (bỏ khoảng trắng 2 đầu: memo KL có dạng "#R Hoàng Mi Tăng#W")
 function KLQuest.Between(memo, a, b)

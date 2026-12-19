@@ -2960,3 +2960,105 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
     - Tick (`TickAccount`, ngay trước khối `1. Tự ăn máu / mana / máu pet`, dòng 4568–4596): kiểm `_mKMNH.Checked && (_tickCount % 3 == 0)`, đảm bảo nạp `AutoLua` nếu chưa nạp, gọi `KL3DUI.KMNHStep(KMNH_KHI, KMNH_MAU, now)` qua `QueryLua`, bỏ qua kết quả rỗng hoặc `"KMNH_CHUA_TINH_TUC"`, log `[KMNH][tên] ...` cho `KMNH_DUNG`, `KMNH_KHI_KHONG_TANG`, `KMNH_BUFF|...`, `KMNH_LOI|...` (đã bỏ thông báo bật Thủy Độn / thiếu 446).
 - **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và C# .NET 4.0 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `luac`, chạy giả lập theo mục 6 và build GUI.
 - Kiểm tra (Claude, 18/12): luac LuaPlus.dll sạch (kl3d_ui_helpers.lua, gauto_adapter.lua); giả lập KMNHStep: đang Thủy Độn -> log buff 1 lần rồi bấm 447; khí đủ / máu thấp / chết / cưỡi ngựa -> không làm; không đọc được buff, khí không tăng 2 lần -> nghỉ 30 s, log 1 lần / 10 phút; chưa học 447 -> im lặng; khí tăng -> bấm tiếp tới 70%; không ca nào bấm 446. Giả lập cũ 46i-46n đạt. Build GUI file riêng 0 lỗi, không cảnh báo mới. Ô trong nhóm Phục hồi của bản đầu đã gỡ hết.
+
+### 46p. [SM-02] Q Sư Môn bản chính thức (`SUA_LOI/2026-12-19_SPEC_SM02_Q_SU_MON_BAN_CHINH_THUC.md`, 19/12/2026)
+- **Mục tiêu:** Nâng cấp `mod_su_mon.lua` từ bản demo SM-1 lên bản chính thức SM-02 đối chiếu iAuto (`Class106.method_428`) và script server gốc (`event_shimen_*.lua` 229000–229008).
+- **Sửa:**
+  - **`lua/modules/kl_quest.lua`:**
+    - `KLQuest.ReadMissions`: đọc thêm `v1, v2, v5, v6, v7` từ `DataPool:GetPlayerMission_Variable(i, n)` trong `pcall` (mặc định `-1`), giữ nguyên các trường cũ (`idx, name, memo, id, done, fail`).
+    - Thêm `KLQuest.AllAims(memo)` trả mọi `_INFOAIM` dạng `{ { x, y, scene, name }, ... }` bằng vòng lặp `string.find` với vị trí bắt đầu (không dùng `gmatch`).
+  - **`lua/modules/mod_q_bang.lua`:**
+    - Chỉ thêm bí danh công khai `ModQBang._BuyBooth = BuyBooth` và `ModQBang._BoothOpen = BoothOpen` ngay sau định nghĩa; không đổi hành vi Q bang.
+  - **`lua/modules/mod_su_mon.lua`:**
+    - Viết lại theo đặc tả SM-02 (4.1–4.5), dán bảng `ModSuMon.SECT` mục 6 (9 phái, khớp `KLQuest.MENPAI_MAP`). Giữ `ModSuMon.Config/State/Mem/Step/Reset/GIVER`, cập nhật `ModSuMon.VER = "SM-02 (19/12)"`, tiền tố trạng thái `SM_`, `Stop()` trả `SM_DUNG_<lý do>`.
+    - Nhận diện Q (`FindSM`): theo `SECT[mp].script`, dự phòng `229000..229008`, dự phòng tên `"Nhiệm vụ Sư Môn"`; bỏ `Mem.misId`.
+    - Đếm vòng theo ngày trong `ModSuMon.Mem` (`os.date("%Y%m%d")` khi có `os.date`), giới hạn theo `C.SoVong`.
+    - Nhận Q: ưu tiên `o.script == sectInfo.script`; bắt từ chối `"60 lần"` (`Stop("HET_LUOT_NGAY")`) và `"15 phút"` (`SM_CHO_15_PHUT`, thử lại mỗi 60 s tối đa 16 phút) qua cả chữ hộp thoại (`ModQBang._ReadQuestWindowText`) lẫn `KL3DUI.HasRecentSysMsg`.
+    - Ưu tiên Core.dll (quy tắc 1): hủy Q bằng `KL3DUI.MissionAbandon` (dự phòng UI); mua shop dùng chung `ModQBang._BuyBooth` (Core `KL3D_ShopBuy`); bấm dòng NPC thử `KL3DUI.EventRequest(npc.sid, script, opt)` lần đầu (lưu `ModSuMon.Mem.coreEvt`), sau 1,5 s không đổi hộp thoại/sổ Q thì chuyển sang `QuestFrameOptionClicked`. Nhận/Tiếp/Trả giữ `QuestFrameAcceptClicked`/`QuestFrameMissionContinue`/`QuestFrameMissionComplete` do Core `MissionAccept/Submit` chưa từng chạy thật.
+    - Xử lý đủ 9 loại Q theo `Variable(i, 1)` (dự phòng từ khoá memo như iAuto khi `v1 <= 0`): (1) Tìm vật/mua shop, (2) Đưa thư lọc NPC chuyển cảnh/NPC giao Q, (3) Dùng vật phẩm tại vùng (Thiên Sơn tự chọn theo món trong túi), (4) Phó bản phái (hủy Q phó bản sau khi xong), (5) Bắt thú (mặc định tắt → hủy Q; bật thì thử nghiệm scene 112 + kỹ năng 1), (6) Thu thập 5 món (ánh xạ quái Nga My + quay 4 tâm vùng, giới hạn 20 phút), (7) Khai quang, (8) Phó bản phái khác, (9) Diệt quái, kèm nhánh (0) `"có thể dùng kỹ năng"` (`đồng môn tương trợ` cấp ≥ 150 hoặc hủy/dừng) và toạ độ đặc biệt `#{GGSM_160624_10}`, `#{THSM_190727_1}`, `(183,231,0)`.
+    - Hủy Q (`AbandonSM`) và Q thất bại (`m.fail`) tự chuyển sang chờ 15 phút nhận lại thay vì dừng.
+    - Trả Q: xác nhận Q rời sổ mới tăng vòng; xử lý `MissionReply_Env` cho Q pet (`Exchange:AddPet` + `MissionReply_Accept_Clicked`, duyệt an toàn `0..PetCount()-1`) và Q trang bị (log `"cần đặt trang bị bằng tay"`, `Stop("TRA_CAN_DAT_DO")`).
+    - Log `[SM] Q mới loại=<n> script=<s> v2=<> v5=<> v6=<> v7=<> memo=<memo>` cho mỗi Q mới để hiệu chỉnh tiếp từ log thật.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - Đổi nhãn `"Quest Sư Môn (demo)"` → `"Quest Sư Môn"`, mở rộng dòng 2 (`Parent.Height = 48`, `y += 24`, bật `AutoScroll = true` cho tab Nhiệm vụ để không cắt hàng Q Bang hội ở cuối).
+    - Thêm cuối nhóm cha của `_cboxQSM`: `_numSMSoVong` (0–60, mặc định 0), `_cboxSMTuMua` (mặc định bật), `_cboxSMBatThu` (mặc định tắt), `_cboxSMHuy` (mặc định bật) kèm tooltip.
+    - Thêm `QSMSoVong`, `QSMTuMua`, `QSMBatThu`, `QSMHuy` vào `AccountRuntimeConfig`, `ReadConfigFromUi`, `ReadConfigFromDict`, và đẩy xuống Lua `ModSuMon.Config.SoVong/TuMua/BatThu/Huy`.
+    - `StopQuestBox` thêm tham số tuỳ chọn `isDoneDay = false`; `SM_DUNG_HET_LUOT_NGAY` và `SM_DUNG_DU_VONG` log là `"xong ngày"`, không báo lỗi.
+  - **`SUA_LOI/README.md`:** Thêm 1 dòng mục lục cho file spec SM-02.
+- **Chưa xác nhận trong game (mục 7 spec):**
+  - Core `KL3D_EventRequest` (tự rơi về `QuestFrameOptionClicked` nếu không đổi hộp thoại/sổ Q sau 1,5 s).
+  - Kỹ năng bắt thú DefineID `1` và tên dòng hội thoại Vân Hàm Nhi `(183,155,0)` vào Huyền Vũ Đảo (`scene 112`).
+  - Tên quái thu thập (loại 6) ở các phái ngoài Nga My.
+  - Khung trả Q `MissionReply_Env` (`Exchange:AddPet` / `MissionReply_Accept_Clicked`) và mã `v1, v2, v5, v6, v7` thật trên Kiếm Long.
+  - Chưa chạy biên dịch Lua 5.0.1 / build GUI / thử trong game (brief yêu cầu không chạy lệnh terminal).
+
+### 46q. [SM-02b] Sư Môn: sửa SEH 0xE06D7363 và nhầm hộp thoại Dịch trạm (19/12/2026)
+- **Nguyên nhân:** (A) Hộp thoại Dịch trạm (script `990010`) do code đi đường mở bị `KLQuest.TalkAt` trả `"OPEN"` ngay nên `Accept` nhầm là NPC giao Q và đóng hộp; (B) `ReadDialogText` gọi `ModQBang._ReadQuestWindowText` (gọi `DataPool:GetMissionInfo_Text()` không tham số) gây C++ SEH `0xE06D7363` ngoài `pcall`.
+- **Sửa:**
+  - **`lua/modules/mod_su_mon.lua`:**
+    - `ReadDialogText`: bỏ hẳn lời gọi `ModQBang._ReadQuestWindowText`, chỉ trả `Q.OptionsText()` (kèm ghi chú 1 dòng lý do SEH `0xE06D7363`, 19/12; không gọi bất kỳ `GetMissionInfo_*` nào).
+    - Thêm `SafeTalk(x, y, scene, nameUtf8OrRaw, raw, nowMs, key, near)`: khi `U().NpcDialogOpen()` mà khác `scene` hoặc cách `(x, y)` hơn `(near or 6) + 2` → trả `"HOP_KHAC"`, không đóng hộp; ngược lại gọi `Q.TalkAtRaw` (`raw = true`) hoặc `Q.TalkAt` (`raw = false`). Thay toàn bộ chỗ gọi `Q.TalkAt` / `Q.TalkAtRaw` trong file (`TalkGiver`, `WorkType1`, `WorkType2`, `WorkFuBen`, `WorkType5` — tổng cộng 5 chỗ, `TalkGiver` chính là dòng ~501).
+    - `TalkGiver`: khi `"OPEN"` mà không có dòng `o.script == sectScript` và có dòng `o.script == 990010` → trả `"HOP_KHAC", nil`, không đóng hộp, không tính lần nhận hụt / trả hụt. Các nhánh `r ~= "OPEN"` giữ nguyên `SM_NHAN_<r>` / `SM_TRA_<r>`.
+    - Đếm vòng/ngày theo nhân vật: thêm `CharKey()` (`pcall(function() return Player:GetName() end)`, rỗng/lỗi dùng `"?"`) và `CharRec()`; `SyncDay` / `CurrentRounds` / `AddRound` lưu ở `ModSuMon.Mem.byChar[ten] = { day = ..., rounds = ... }` thay cho `Mem.day` / `Mem.dayRounds` dùng chung.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:** thêm `"SM_CHO_15_PHUT"` vào `IdleWhitelistPrefixes`.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và C# .NET 4.0 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch / build và thử lại trong game.
+
+### 46r. [SM-02c] Dịch trạm: cạnh "Quay về môn phái" (990010/1000) về thẳng môn phái của mình (19/12/2026)
+- **Mục tiêu:** Log Sandy 19/12 16:12 (Tô Châu, Lý Thừa Phong) có dòng cấp 1 `1:990010,1000 Quay về môn phái` và `7:990010,1011 Đi đến các môn phái`. Thêm cạnh ưu tiên đi thẳng về môn phái của mình từ 3 thành chính bằng opt `1000` (không qua menu `"Đi đến các môn phái"`).
+- **Sửa (`lua/gauto_adapter.lua`):**
+  - `GAutoAdapter.GetEdges()`: lấy `my = KLQuest.MySectMap()` (gọi trong `pcall`, kiểm tra `KLQuest` tồn tại) khi `useDT` bật; nối `"MV" .. tostring(my or "")` vào khoá cache cạnh `key` để đổi nhân vật tự tạo lại cạnh.
+  - Trong khối `if useDT then` thứ hai (trước vòng tạo cạnh `mp sc>b` / `mp b>sc`): nếu `my` và `GAutoAdapter.MON_PHAI[my]`, với mỗi thành `b` trong `DICH_TRAM`, nếu không `GAutoAdapter._dt.bad["mv" .. b .. ">" .. my]`, thêm cạnh `gatetype = "mp"`, `destName = "Quay về môn phái"`, `dtOpt = 1000`, `label = "Dich tram -> ve mon phai"`, `badKey = "mv" .. b .. ">" .. my` (không có trường `menu`) để BFS cùng số bước chọn trước.
+  - `GAutoAdapter.MoveTo()` & `GAutoAdapter.UseDichTram()`: dùng `key = hop.badKey or (tostring(hop.gatetype) .. hop.mapid .. ">" .. hop.tomapid)` cho `D.key`, `D.bad[key]`, `D.pending.key`, `TrackStuck`, `D.earlyTried` và log đổi trạng thái để cạnh `"mvB>S"` hỏng không làm hỏng cạnh `"mpB>S"` và ngược lại. Giữ nguyên ưu tiên 1 `o.script == 990010 and o.opt == hop.dtOpt`.
+  - Log khi bấm dòng của cạnh mới: `Dich tram mvB>S: bam 'Quay ve mon phai'`.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `LuaPlus.dll` và thử trong game.
+
+### 46s. [SM-02d] Sư Môn đứng yên khi hộp Dịch trạm mở + toạ độ (0,0) + cạnh "Quay về môn phái" (19/12/2026)
+- **Nguyên nhân (log Sandy 19/12 16:23, ZzHàNhizZ, Tô Châu 111,160 -> Tinh Túc 16):**
+  - `SafeTalk` trả `"HOP_KHAC"` mà không gọi `GAutoAdapter.MoveTo` khi hộp Dịch trạm mở nên `UseDichTram` không chạy tiếp để bấm dòng -> đứng yên mãi.
+  - `GetEdges` không có cạnh `mv1>16` (chỉ thấy `mp1>16`).
+  - `KL3DUI.GetPos` trả `(0,0)` dù game hiện `(111,160)` làm `UseDichTram` tưởng xa NPC và kẹt.
+- **Sửa:**
+  - **`lua/modules/mod_su_mon.lua`:**
+    - `SafeTalk` (dòng 516–552): khi `NpcDialogOpen()` mà khác scene, hoặc cùng scene + `(px == 0 and py == 0)` + hộp có dòng `990010` và không có dòng script phái, hoặc cách quá `(near or 6) + 2` -> gọi tiếp `GAutoAdapter.MoveTo(x, y, scene, nowMs, 3, npcG)` (trả `"KET_CUNG"`, `"DI_" .. tostring(m)`, hoặc `"HOP_KHAC"` nếu đã `ARRIVED`).
+    - `ModSuMon.Step` (dòng 1357): gán `GAutoAdapter.MySect = sect` ngay sau khi có `sect` hợp lệ.
+  - **`lua/gauto_adapter.lua`:**
+    - `GAutoAdapter.MySect` mặc định `nil`, `_edgeLogKey` (dòng 269–271); `GetEdges()` (dòng 272–406) lấy phái theo thứ tự `GAutoAdapter.MySect` -> `KLQuest.MySectMap()` (`pcall`) -> `Player:GetData("MEMPAI")` (`pcall`) tra `KLQuest.MENPAI_MAP`; log 1 dòng khi khoá cache đổi và `useDT` bật (`"Dich tram: phai cua minh = ... (nguon ...), canh mv co|khong"`). Xác nhận lại cạnh `mv` được chèn trước cạnh `mp b>sc`.
+    - `UseDichTram` (dòng 1306, 1354–1400): khi `p.X == 0 and p.Y == 0` thì bỏ nhánh `d > 3` / `TrackStuck`, log 1 lần mỗi `key` (`"Dich tram: toa do doc (0,0), bo qua khoang cach, tim NPC truc tiep"`), gọi `ui.NpcFind(ui.ToGame(c.name), c.x, c.y, 10)`, thấy thì nói chuyện như nhánh tới nơi, không thấy thì `IssueRun` và trả `"DT_DI"`.
+  - **`lua/kl3d_ui_helpers.lua`:**
+    - `KL3DUI._pos0Logged`, `ReadCoreSelfPos` trả thêm chuỗi thô / lỗi `pcall`, `KL3DUI.GetPos` (dòng 562–617): nếu Core có `cx,cy` khác 0, `fixed=false` và kết quả cũ đúng `(0,0)` thì trả `cx,cy` của Core; khi kết quả cuối cả hai `< 0.5` (`math.abs`) thì log 1 lần mỗi scene kèm `Core`, `fixed`, `Player:GetPos` thô (trong `pcall` riêng), `scale`, `loi`.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `LuaPlus.dll` và thử trong game.
+
+### 46t. [SM-02e] Q Sư Môn loại 6 (thu thập 5 món): nhặt vật phẩm trên map phái theo iAuto (19/12/2026)
+- **Nguyên nhân:** `WorkType6` cũ gọi `Q.Fight` đánh quái trong khi Q loại 6 ("điểm Nhắc nhở màu vàng", ví dụ log 19/12 16:30 `script=229007 v6=40003022`, `Võ Đương Thủ Ô` tại `Núi Võ Đương`) là chạy trên map phái để NHẶT điểm tài nguyên (`CTripperObject_Resource`).
+- **Sửa (`lua/modules/mod_su_mon.lua`):**
+  - Đánh dấu `-- không dùng từ 46t` cho `ModSuMon.NM_GATHER_MAP` (dòng 71) và `ExtractGatherMob` (dòng 1194); không còn gọi từ `WorkType6`.
+  - Thêm bảng nhớ bền `ModSuMon.GatherType` (`[itemId] = d0`) và `ModSuMon.GatherBad` (`[itemId][d0] = true`) (dòng 77-79), sống qua các Q.
+  - Bổ sung 3 cụm từ khoá dự phòng của iAuto cho loại 6 trong `ClassifyQuest` (dòng 660): `"tìm điểm chỉ dẫn màu vàng"`, `"tìm được điểm nhắc nhở màu vàng"`, `"tìm điểm chỉ thị màu vàng"`.
+  - Thêm helper nội bộ (dòng 1212-1352): `VASCII`, `FoldMapName` (bỏ dấu VISCII, chữ thường, bỏ số cuối), `ExtractGatherItemName`, `ResolveGatherMap` (đọc `#Y...#W` sau `tại` so với `KLQuest.SceneName(9..17)`, dự phòng `sect`), `ListGatherTrippers` (`KL3D_ListTrippers`, chỉ lấy `kind == "R"` kèm `abil, d0, d1`), `ReadActionState`, `AutoMountEnabled`, `RandInt`.
+  - Viết lại `WorkType6` (dòng 1354-1599): bỏ đánh quái / `Q.Fight`; log 1 lần `[SM] thu thap <tên vật> x5 tai map <sc>`; chưa tới map thì `MoveTo` (`SM_TT_DI_MAP`); tới map thì log 1 lần danh sách `R` (8 mục/dòng), lọc ứng viên theo `GatherType` hoặc `abil <= 0` + không trong `GatherBad` + bỏ `qs.gBadSid`; quá 15 s cùng `sid` thì bỏ `sid`; cách `> 2.5` chạy tới (`AutoRunToTarget` / `MoveTo`, 1 lệnh/1,5 s, `SM_TT_TOI`); tới nơi xuống ngựa rồi gọi `KL3D_TripperActive(tostring(sid))` (`BUSY` -> `SM_TT_CHO`, `OK` -> ghi `qs.gPick`, `SM_TT_NHAT`); chờ `actState == 8` hoặc `< 8 s` (`SM_TT_CHO`); sau 8 s số món `CountBagByDefId(v6)` tăng thì học `GatherType[itemId] = d0`, không tăng 2 lần liên tiếp trên 2 `sid` khác nhau cùng `d0` (khi chưa biết `GatherType`) thì đánh dấu `GatherBad[itemId][d0] = true`; không có ứng viên thì lên ngựa (nếu Auto bật) và tuần tra điểm ngẫu nhiên trong `SECT_BY_SC[map].area` (tới `<= 4` hoặc 30 s đổi điểm, `SM_TT_TUAN_TRA`). Giữ đủ 5 món / `m.done` -> `ReturnQuest` và giới hạn 20 phút không tăng món.
+- **Ghi chú `MainForm.cs` (không sửa):** `AutoTrainOn` chỉ bật khi có `"_DANH_TRAIN"` nên các trạng thái `SM_TT_*` không bật xoay chiêu. `IdleWhitelistPrefixes` (`src/KL3DAuto.GUI/MainForm.cs:5871-5883`) chưa có `"SM_TT_CHO"` / `"SM_TT_"` (xem `.ai/briefs/SM02e_bao_cao.md`).
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `LuaPlus.dll` và thử trong game.
+
+### 46u. [SM-02f] Q Sư Môn loại 6: máy trạng thái THAO_TAC/BANG/DEM + bỏ sid hụt 3 lần + log kết quả lạ thưa 5 s (19/12/2026)
+- **Nguyên nhân:** Sau 46t, chưa biết mã `d0` thì lọc bỏ `abil > 0` (loại mất điểm `R` như `sid=8943 a=26 d0=582` tại Núi Võ Đương); sau khi bấm chỉ chờ 8 s mà không chờ "Đang thao tác" (`action state 8`) hay mở bảng "Vật phẩm" (`LootPacket_Env`) để bấm "Nhặt hết"; đồng hồ 15 s bỏ điểm chạy cả khi đang di chuyển tới và không bắt được trường hợp một `sid` luôn trả `"OK"` nhưng hụt lặp lại (vì `gPick` đặt `lastAt = nil`).
+- **Sửa (`lua/modules/mod_su_mon.lua`):**
+  - **SM-02f (máy trạng thái nhặt):** thay bước chờ 8 s sau khi `KL3D_TripperActive` trả `"OK"` bằng `qs.gPick` với 3 phase (`THAO_TAC` -> `BANG` -> `DEM`), trong cả 3 phase không chạy, không lên ngựa, không bật auto train (trả `"SM_TT_NHAT"` / `"SM_TT_CHO"`):
+    - `THAO_TAC`: chờ `action state == 8` rồi hết 8 (chờ thêm 3 s sau khi hết 8 nếu chưa thấy bảng, tối đa 15 s từ lúc bấm) hoặc thấy `KL3DUI.LootOpen() == true` thì sang `BANG`; quá 3 s đầu không thấy state 8 và không có bảng thì ghi nhận hụt (`RecordGatherMiss`).
+    - `BANG`: bảng mở thì gọi `KL3DUI.PickAll()` tối đa 1 lần / 1 s, tối đa 3 lần; bảng đóng hoặc sau lần 3 chờ 1 s thì sang `DEM`.
+    - `DEM`: chờ 1,5 s rồi đếm `CountBagByDefId(v6)`; túi tăng thì học `ModSuMon.GatherType[itemId] = d0` (log `[SM] hoc ma diem thu thap ...`), xoá `gMiss[d0]`, `gSidMiss[sid]` và `gTarget`; không tăng thì gọi `RecordGatherMiss` (2 `sid` khác nhau cùng `d0` hụt khi chưa biết `GatherType` -> `GatherBad[defId][d0] = true`).
+  - **SM-02f (lọc ứng viên, đồng hồ 15 s, log):** bỏ điều kiện `abil` khi chọn ứng viên (chỉ xếp ưu tiên: `abil <= 0` trước, `abil > 0` sau, cùng mức lấy gần nhất); đồng hồ 15 s bỏ `sid` (`qs.gTarget.nearMs`) chỉ tính khi đứng gần `<= 2.5` và dừng khi đang có `qs.gPick`; log danh sách `R` lại mỗi 60 s khi danh sách `sid` thay đổi (tối đa 10 lần/Q); log `[SM] bam diem sid=... d0=... a=... (x,y) => ...` (riêng `BUSY` giãn 2 s) và `[SM] nhat sid=... => tui <cnt0> -> <cnt1>`.
+  - **SM-02g (bỏ sid hụt 3 lần + log kết quả lạ thưa 5 s):**
+    - Thêm `BumpGatherSidMiss(qs, sid)` dùng bộ đếm `qs.gSidMiss[sid]`; cả 2 chỗ gọi `RecordGatherMiss` (`THAO_TAC` quá 3 s và `DEM` túi không tăng) đều cộng `qs.gSidMiss[sid]`. Đủ 3 lần -> `qs.gBadSid[sid] = true`, xoá `qs.gTarget = nil` nếu đang nhắm `sid` đó, log `[SM] bo diem sid=<sid> (hut 3 lan)`. Nhặt thành công (túi tăng) thì xoá `qs.gSidMiss[sid] = nil`.
+    - Kết quả `KL3D_TripperActive` lạ (không phải `OK`/`BUSY`/`NOTFOUND`/`BADTYPE`): giãn log `[SM] bam diem ...` tối đa 1 lần / 5 s (`qs.gLastUnkLogAt`), và tính là 1 lần hụt cho `sid` đó qua cùng bộ đếm `qs.gSidMiss` (ngưỡng 3 -> `gBadSid`, tối đa 1 lần / 5 s mỗi `sid` theo `qs.gSidUnkAt[sid]`; không ghi vào `GatherBad`).
+- **Ghi chú:** chưa có hàm đóng bảng Vật phẩm (`LootPacket_Env`, `lua/kl3d_ui_helpers.lua` hiện chỉ có `LootOpen` và `PickAll`; code gọi `pcall(ui.LootClose)` nếu tồn tại nên bỏ qua an toàn). Không làm `LootClose` trong đợt này.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không chạy lệnh terminal theo yêu cầu brief). Chờ biên dịch `LuaPlus.dll` và thử trong game.
+
+### 46v. [SM-02h] Q Sư Môn loại 6: bảng mã điểm thu thập cố định cho 9 phái (19/12/2026)
+- **Nguyên nhân:** Log 19/12 17:21 cho thấy Auto học mã điểm thu thập (`d0` của `KL3D_ListTrippers`) bằng cách thử từng loại mất ~50 s; bảng `ModSuMon.GatherType` chỉ nằm trong RAM nên nạp lại Auto là mất và phải thử lại từ đầu. Q loại 6 có ở cả 9 phái và KL có thể giao vật của phái khác (vd Tinh Túc nhận Võ Đương Thủ Ô). Nguồn đối chiếu: `GrowPoint.txt` server TLBB (`Public/Config`), cột 4 = 26 là điểm Q sư môn; log đã xác nhận `40003022` (Võ Đương Thủ Ô) = `581`, khớp file.
+- **Sửa (`lua/modules/mod_su_mon.lua`):**
+  - Thêm bảng cố định `ModSuMon.GATHER_GP` (27 mục cho cả 9 phái: Thiếu Lâm `sc 9`, Cái Bang `sc 10`, Minh Giáo `sc 11`, Võ Đương `sc 12`, Thiên Long `sc 13`, Tiêu Dao `sc 14`, Nga My `sc 15` — điểm `"Tiểu hoàng hầu"`/`"Tiểu hắc hầu"`/`"Tiểu bạch hầu"`, Tinh Túc `sc 16`, Thiên Sơn `sc 17`).
+  - `ResolveGatherMap(memo, sect, fallbackSc)`: giữ đọc `"tại ..."` trong memo như 46t; khi không đọc được tên map thì dùng `fallbackSc` (`gp.sc` khi có `gp`, không rơi về phái mình), món không có trong bảng giữ rơi về `sect`.
+  - `WorkType6`: tra `gp = (defId > 0) and ModSuMon.GATHER_GP[defId] or nil`; có `gp` thì ép `knownD0 = gp.gp` (chỉ chọn `R` có `t.d0 == gp.gp`, không thử loại khác), không ghi `GatherBad` trong `RecordGatherMiss` (giữ nguyên `BumpGatherSidMiss` và bỏ `sid` sau 15 s), không ghi `GatherType` / log `"hoc ma"` khi nhặt tăng túi. Món không có trong bảng giữ nguyên cơ chế tự học `GatherType`/`GatherBad` của 46t/46u.
+  - Log đúng 1 lần mỗi Q (`qs.gGpLogged`): `"[SM] thu thap <itemId> dung bang GrowPoint: ma diem <gp> map <sc>"` khi có trong bảng, hoặc `"[SM] thu thap <itemId> khong co trong bang, tu hoc ma"` khi không có.
+  - Xoá hẳn đường đánh quái Nga My cũ: xoá `ModSuMon.NM_GATHER_MAP` và `ExtractGatherMob` (đã đánh dấu không dùng từ 46t) sau khi rà `mod_su_mon.lua` không còn chỗ nào gọi.
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không `#`, `%`, `gmatch`/`match`, `...`, `s:method()`, backslash trong chuỗi) và đối chiếu đủ 27 `itemId` với `ModSuMon.SECT[mp].sj`. Không chạy lệnh terminal theo yêu cầu brief; chờ biên dịch `LuaPlus.dll` và thử trong game.
