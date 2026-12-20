@@ -1741,6 +1741,30 @@ static int __cdecl Lua_KL3D_PreviewOutfitSig(void* L)
     return 1;
 }
 
+// GHOST-01 (46w): KL3D_SelfIds() -> "cid|sid|ptr" của MySelf (chỉ đọc; không thấy khoá -> -1)
+// Ghi chú (mục 15): WalkServerMap duyệt bảng +0x58 (Client ID), WalkMap(OFF_OM_CLIENT_MAP, ...) duyệt bảng +0x60 (Server ID).
+static void SelfIdsSafe(char* out, size_t cap)
+{
+    out[0] = '\0';
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me) { strcpy_s(out, cap, "-1|-1|0x00000000"); return; }
+    SvrIdCtx cl = { me, -1, 0 };
+    WalkServerMap(VisitFindKeyByObj, &cl);
+    SvrIdCtx sv = { me, -1, 0 };
+    WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
+    sprintf_s(out, cap, "%d|%d|0x%08X", cl.found ? cl.key : -1, sv.found ? sv.key : -1, (unsigned int)me);
+}
+static int __cdecl Lua_KL3D_SelfIds(void* L)
+{
+    char buf[64];
+    buf[0] = '\0';
+    __try { SelfIdsSafe(buf, sizeof(buf)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(buf, "SEH_ERR"); }
+    g_luaPushString(L, buf);
+    return 1;
+}
+
 static void RegisterTripperFunctions(void* L)
 {
     if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
@@ -1769,6 +1793,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_PreviewOutfit", Lua_KL3D_PreviewOutfit);
     RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);
     RegisterOne(L, "KL3D_PreviewOutfitSelf", Lua_KL3D_PreviewOutfitSelf);
+    RegisterOne(L, "KL3D_SelfIds", Lua_KL3D_SelfIds);
 }
 
 static void ExecuteSharedLuaSafe(WPARAM wParam)

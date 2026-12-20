@@ -104,6 +104,15 @@ namespace KL3DAuto.Gui
         /// <summary>Tên nhân vật mà Settings hiện thuộc về (05/12): đổi nhân vật trong cùng cửa sổ game thì lưu hồ sơ cũ, nạp hồ sơ mới.</summary>
         public string ProfileCharName;
 
+        // GHOST-01 (46w): nhận diện nhân vật "hiện thành quái" (giữ cấu hình + tự đổi cảnh)
+        public bool MySelfGapSinceName = false;
+        public string GhostName = string.Empty;
+        public DateTime GhostSince = DateTime.MinValue;
+        public bool GhostAlarmed = false;
+        public int GhostCountToday = 0;
+        public string GhostCountDate = string.Empty;
+        public bool GhostLuaSynced = false;
+
         public AccountContext(int pid)
         {
             Pid = pid;

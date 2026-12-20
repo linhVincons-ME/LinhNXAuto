@@ -3062,3 +3062,178 @@ Kiểm tra: `luac -p` OK 3 file. **Chưa kiểm tra biên dịch trong game, ch�
   - Log đúng 1 lần mỗi Q (`qs.gGpLogged`): `"[SM] thu thap <itemId> dung bang GrowPoint: ma diem <gp> map <sc>"` khi có trong bảng, hoặc `"[SM] thu thap <itemId> khong co trong bang, tu hoc ma"` khi không có.
   - Xoá hẳn đường đánh quái Nga My cũ: xoá `ModSuMon.NM_GATHER_MAP` và `ExtractGatherMob` (đã đánh dấu không dùng từ 46t) sau khi rà `mod_su_mon.lua` không còn chỗ nào gọi.
 - **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 (không `#`, `%`, `gmatch`/`match`, `...`, `s:method()`, backslash trong chuỗi) và đối chiếu đủ 27 `itemId` với `ModSuMon.SECT[mp].sj`. Không chạy lệnh terminal theo yêu cầu brief; chờ biên dịch `LuaPlus.dll` và thử trong game.
+
+### 46w. [GHOST-01] Nhân vật "hiện thành quái" -> giữ cấu hình + tự đổi cảnh (19/12/2026)
+- **Nguyên nhân:** Lỗi của game khiến `CharData` của chính `MySelf` mang tên/mô hình một quái gần đó (đã gặp 3 lần trên ZzTiểuLinhzZ lúc đào khoáng). Trước đây `MainForm.cs` thấy tên khác liền gọi `SwitchProfile`, nạp cấu hình mặc định và reset toàn bộ module.
+- **Sửa:**
+  - **`src/KL3DAuto.Gui/AccountContext.cs`:** thêm các trường `MySelfGapSinceName`, `GhostName`, `GhostSince`, `GhostAlarmed`, `GhostCountToday`, `GhostCountDate`.
+  - **`src/KL3DAuto.Core/dllmain.cpp`:** thêm `KL3D_SelfIds()` (chỉ đọc, bọc `__try/__except`) trả chuỗi `"cid|sid|ptr"` của `MySelf` bằng `WalkServerMap` (+0x58, Client ID) và `WalkMap(OFF_OM_CLIENT_MAP, ...)` (+0x60, Server ID) với `SvrIdCtx`/`VisitFindKeyByObj` (không thấy khoá trả `-1`). Đăng ký cuối `RegisterTripperFunctions`.
+  - **`src/KL3DAuto.Gui/MainForm.cs`:**
+    - Đánh dấu `MySelfGapSinceName = true` khi `snap.PlayerMySelfPtr == IntPtr.Zero`; xoá cờ khi đọc lại tên hợp lệ trùng `ProfileCharName`.
+    - Khi đã nạp hồ sơ, tên mới hợp lệ khác `ProfileCharName` và `!MySelfGapSinceName` -> coi là giả đổi nhân vật, không gọi `SwitchProfile`, giữ nguyên `Settings`, `ModuleStatus`, `CharName = ProfileCharName`, cột trạng thái hiện `GHOST: <tên quái>`.
+    - Lần đầu phát hiện: tăng `GhostCountToday` (reset theo ngày), lấy `map`/toạ độ/`KL3D_SelfIds()` qua `QueryLua`, log `[GHOST] Hiện thành quái: ... ids=...`, log thêm `[GHOST] Quái gần` từ `KL3D_ListMobs` (cắt 300 ký tự), gửi `KL3DAuto.GhostBegin(<tên cũ>)` (qua `LuaStr`).
+    - Khi đọc lại đúng `ProfileCharName` trong lúc ghost: log `[GHOST] Hết hiện thành quái sau <giây> s (<tên quái>), ids=...`, gửi `KL3DAuto.GhostEnd()`, reset `GhostSince`/`GhostName`/`GhostAlarmed`.
+    - Quá 3 phút (180 s) chưa hết: gọi `RaiseAlarm` và gửi `KL3DAuto.GhostStop()`.
+    - Bỏ qua `CheckIdleAlarm` khi `GhostSince != DateTime.MinValue`; giữ `ModuleStatus` khi `KL3DAuto.Step` trả `GHOST_*`; cho `KL3DAuto.Step` chạy khi `GhostSince != DateTime.MinValue`; xoá cờ ghost khi `SwitchProfile` thật.
+  - **`lua/kl3d_auto_main.lua`:** thêm bảng `KL3DAuto.Ghost` và các hàm `GhostBegin`, `GhostEnd`, `GhostStop`, `GhostStep` (Lua 5.0.1); móc vào đầu `KL3DAuto.Step` ngay sau khối kiểm tra chết. `DOI_CANH` chọn cạnh gần nhất từ `GAutoAdapter.GetEdges()` (dùng `GAutoAdapter.Distance`, bật `UseKLGraph`/`UseDichTram`/`RideDist` như KNS) rồi gọi `GAutoAdapter.GoToMap`; `DA_DOI` đứng chờ, quá 15 s chưa hết thì đổi qua lại tối đa 3 lần rồi `DUNG`; `CHO_DOC_LAI` chờ 2 s đọc `GetSceneID()` 2 lần khớp mới tắt `Ghost.on`, xoá `GAutoAdapter._mv.lastCmd` để module tiếp tục. `GhostStop` gọi `GAutoAdapter.StopMove` (nếu có) qua `pcall` và tắt `SetAutoTrain`.
+  - **`lua/kl3d_ui_helpers.lua`:** đầu `KL3DUI.RunNgaMyBuff` trả sớm khi `KL3DAuto.Ghost.on`; thêm comment nghi vấn cạnh `SelectMyselfAsTarget`.
+- **Ghi chú:** Chưa có `GAutoAdapter.StopMove` nên `GhostStop` kiểm tra tồn tại trước khi gọi; `KL3DUI.Dist` không tồn tại nên dùng `GAutoAdapter.Distance`.
+- **Sửa theo review (19/12/2026):**
+  - **`src/KL3DAuto.Gui/MainForm.cs`:** sửa điều kiện `isGhost` để vẫn giữ trạng thái ghost nếu `acc.GhostSince != DateTime.MinValue && readName == acc.GhostName` kể cả khi `acc.MySelfGapSinceName == true` (tránh đổi cảnh làm MySelf rỗng thoáng qua rơi vào `SwitchProfile` sang tên quái); khi đang ghost mà đọc được tên mới khác cả `GhostName` lẫn `ProfileCharName` sau khoảng MySelf rỗng thì gọi `KL3DAuto.GhostEnd()` (`pcall`), reset `GhostSince`/`GhostName`/`GhostAlarmed` rồi để luồng `SwitchProfile` cũ chạy.
+  - **`lua/kl3d_auto_main.lua`:** thêm `oldName = ""` vào `KL3DAuto.Ghost`, `GhostBegin` lưu `g.oldName = oldName`; trong `GhostStep`, ở mọi pha trừ `CHO_DOC_LAI`, nếu `Player` và `Player.GetName` tồn tại và `tostring(Player:GetName()) == g.oldName` (`pcall`) thì gọi `KL3DAuto.GhostEnd()`, log `[GHOST] Lua tu thay ten that tro lai` và trả `GHOST_DOC_LAI` (tránh kẹt `Ghost.on = true` mãi nếu GUI mất trạng thái).
+  - **`src/KL3DAuto.Gui/AccountContext.cs` + `MainForm.cs`:** thêm `public bool GhostLuaSynced = false;` ở cuối nhóm trường `AccountContext`; khi đọc tên hợp lệ trùng `ProfileCharName` với `GhostSince == DateTime.MinValue`, `!acc.GhostLuaSynced` và Core đã tiêm thì `ExecuteLua` một lần `if KL3DAuto and KL3DAuto.Ghost and KL3DAuto.Ghost.on then pcall(KL3DAuto.GhostEnd) end` rồi đặt `GhostLuaSynced = true` (đồng thời đặt `true` khi gửi `GhostEnd` thành công ở nhánh kết thúc ghost để không reset timer `CHO_DOC_LAI`); đặt lại `GhostLuaSynced = false` khi MySelf rỗng (`snap.PlayerMySelfPtr == IntPtr.Zero`, cùng chỗ với `MySelfGapSinceName = true`).
+- **Kiểm tra:** Đã rà soát thủ công chuẩn Lua 5.0.1 và `git diff --stat`. Không chạy `Build_Auto.bat`, không commit/push theo yêu cầu; chờ Sandy build và test trong game.
+
+### 46x. [Q12] Q3 Tô Châu: chỉ duyệt ra phó bản khi xong boss + bọc, hoặc người kéo đã ra (`SUA_LOI/2026-12-19_SPEC_Q3_46X_DUYET_RA_PHO_BAN_SAU_BOSS.md`, 19/12/2026)
+- Lỗi: bước 12 GUI "Tự bấm đồng ý chuyển cảnh" (mặc định bật) gọi `DoConfirm` mù mỗi 12 nhịp. Người kéo chạy qua cổng ra phó bản Q3 khi chưa giết boss, thành viên đang đi theo bị kéo vào vùng cổng và Auto bấm duyệt ra luôn.
+- `lua/modules/mod_q12_to_chau.lua`: thêm `ModQ12.ExitConfirmGate()`. Chỉ áp khi ô Q3 tích và đang trong phó bản Q3 (scene 80, hoặc scene lạ có Q3 trong sổ). Cho bấm khi: Q3 trong sổ đã xong + bọc đã nhặt (chờ 3 s, hết bọc trong bán kính qua Core `KL3D_ListTrippers`, tối đa 20 s), hoặc đội viên từng ở trong scene nay đã ra (`DataPool:IsTeamMemberInScene`), hoặc đang chết / không có Q3 / lỗi (giữ hành vi cũ). Ngược lại không bấm, đóng khung `MessageBox_Self/MessageBoxCommon/MessageBox_Other` bằng `this:Hide()` và log "Q3 duyệt ra: CHẶN (lý do)". Log chẩn đoán đội 1 lần mỗi lượt phó bản.
+- 46n: tới cổng (10,21) thì tự gọi cổng chặn + `DoConfirm` mỗi 1,5 s (ra được cả khi tắt ô "Tự bấm bảng đồng ý").
+- `MainForm.cs` bước 12: gọi `ModQ12.ExitConfirmGate` trước `DoConfirm`; trả false thì bỏ qua. Không thêm ô GUI, không đổi .ini.
+- Lý do dùng Lua API game: Core chưa có hàm đội / người chơi khác; bấm/đóng hộp dùng `DoConfirm` (hàm C của game) và khung UI của game, không gửi gói.
+- Kiểm: Auto đang chạy nạp lại Lua 22:59 cho cả 2 PID sạch lỗi. **Cần build GUI** (C# đổi) khi game + Auto tắt và sau khi 46w xong.
+- **46x-2 (Sandy chốt 19/12 23:16, spec mục 6/6b/6c):** bỏ xét "người kéo đã ra" (đội trưởng kéo thì game không hiện hộp) và bỏ tự nhặt bọc (chức năng nhặt chung lo). Boss chết: Core `KL3D_ListMobs` (mob tên khớp "thủ lĩnh/đầu lĩnh/trại chủ", hp = 0 / flag = 1, hoặc biến mất khi mình đứng ≤ 15 ô chỗ boss lần cuối), dự phòng sổ Q3 xong. Chờ 5 s (trần 8 s) rồi bật cờ đang ra, tắt đánh, chạy tới (10,21). Chỉ bấm duyệt khi boss chết + đang ra + cách (10,21) ≤ 3 ô; ngược lại đóng hộp, log lý do (`CHUA_GIET_BOSS`, `CHO_5S_BOSS_CHET`, `CHUA_DANG_RA`, `XA_CONG`). Qua map log "Q3 ra phó bản: XONG". Log chẩn đoán: scene + trạng thái Q3 mỗi lần đổi scene, tên mob scene 80 một lần. Auto đang chạy nạp lại Lua 23:20 sạch lỗi cả 2 PID.
+
+### 46y. [SM-03] Q Sư Môn ở môn phái khác (`SUA_LOI/2026-12-20_SPEC_SM03_46Y_Q_SU_MON_PHAI_KHAC.md`, 20/12/2026)
+- Lỗi (log 20/12, Tinh Túc): Q loại 4 "tìm Mộ Dung Thùy ở phái Mộ Dung" → Auto nói NPC phó bản Tinh Túc rồi hủy Q; Q loại 6 "tìm 5 Khôi Giáp Thất Lạc tại Mộ Dung" → nhặt 10 phút trong map Tinh Túc.
+- Nguyên nhân: loại 4 luôn dùng phó bản phái mình; loại 6 chỉ dò tên map trong 9 phái gốc (9..17); `_INFOAIM` của phái Kiếm Long thêm ghi id scene server (284) khác id client (199 Mộ Dung Sơn Trang) và có khoảng trắng sau dấu phẩy (mẫu cũ không khớp); tuần tra loại 6 dùng vùng phái mình; về sau phó bản chỉ chấp nhận map phái mình.
+- `lua/modules/kl_quest.lua`: `ParseAim`/`AllAims` chấp nhận khoảng trắng trong `_INFOAIM`.
+- `lua/modules/mod_su_mon.lua`: `SERVER_SCENE {284=199}` + `SECT_NAME_SCENE {"mo dung"=199}`, `SceneByName` (mọi scene trong sơ đồ map), `NormalizeScene` (tự học id server theo tên phái trong memo) áp cho loại 1/2/7/8/9 qua `FilterAims`/`ParseAim`; loại 4 có điểm ở phái khác → đi như loại 8; loại 8 không đoán script phó bản theo phái gần nhất; dòng vào phó bản nhận thêm chữ khoá "khiêu chiến/phó bản/phó bổn/tiến vào" khi không biết script; về sau phó bản chấp nhận map phái đích; loại 6 dò tên map mọi scene, đi vào map qua cổng của sơ đồ, map không có bảng vùng thì tuần tra 4 ô 30x30 quanh điểm vào.
+- Kiểm: Auto đang chạy nạp lại Lua 12:09 sạch lỗi; Q loại 6 đang có lập tức đổi "tai map 16" → "tai map 199", lộ trình 16 → Tô Châu → Kính Hồ → 199.
+- **46y-2 (Sandy 12:15, ảnh Lý Thừa Phong "Đi đến các môn phái"):** `lua/gauto_adapter.lua`: thêm cạnh dịch trạm **phái → phái** (9 phái gốc, qua NPC dịch trạm của phái, menu "các môn phái", mã 990010/0..8) và **thành/phái → phái Kiếm Long** (`GAutoAdapter.KL_SECT`, hiện có Mộ Dung 199, khớp dòng "Môn Phái - Mộ Dung" theo tên rồi tự học mã opt). Chọn dòng theo tên cho cạnh tới môn phái không còn bị chữ cấm "môn phái" chặn. Log 1 lần danh sách "Môn Phái - …" kèm script/opt. Cạnh hỏng thì bỏ, đi cổng như cũ. Auto đang chạy nạp lại Lua 12:17 sạch lỗi; chưa có lượt đi thật để chứng minh (nhân vật dừng sau 12:10).
+- **46y-3 (log 12:27, Sandy báo kẹt (45,228) map 435):** dịch trạm "Môn Phái - Mộ Dung" (990010/11) đưa tới **map 435** (map môn phái Mộ Dung, "Mộ Dung Sơn Trang 2"), không phải 199 (map dã ngoại cùng tên). Auto coi 435 là sai map, tìm đường về 199 qua cổng NPC (27,137) → kẹt. Sửa: `GAutoAdapter.KL_SECT` bỏ 199, thêm `[435] = { short = "Mộ Dung", opt = 11 }`; `ModSuMon.SERVER_SCENE[284] = 435`, `SECT_NAME_SCENE["mo dung"] = 435` (gán đè để nạp lại có hiệu lực). Mã dịch trạm các phái KL khác (log): Mạn Đà 9, Đường Môn 10, Côn Luân 17, Vạn Kiếm Cốc 14, Ác Nhân Cốc 15 (chưa biết map). Nạp lại 12:28 sạch lỗi; Q loại 6 báo "tai map 435", thấy điểm thu thập a=26 (d0 803/805).
+- **46y-4 (Sandy 12:42):** Đường Môn = map 521 "Đường Gia Bảo" (dữ liệu GAuto) → `KL_SECT[521] = { short = "Đường Môn", opt = 10 }`, `SECT_NAME_SCENE["duong mon"/"duong gia bao"] = 521`. Mạn Đà / Côn Luân / Vạn Kiếm Cốc / Ác Nhân Cốc chưa có số map. Loại 6: chạy tới điểm thu thập có chống đứng im (AutoRunToTarget 8 s không tiến → đổi `GAutoAdapter.MoveTo`; 45 s không tới / KET_CUNG → bỏ điểm), log "toi diem". Lỗi gốc: log 12:39 ĐỨNG IM 10 phút ở 435 (43,287) trạng thái SM_TT_TOI. **Kết quả thật** (nạp lại 12:44): 12:44:30 đổi sang MoveTo, nhặt Khôi Giáp 0→1→…→4 (12:44:48–12:45:38, mã điểm d0=803 ở 435), 12:45:54 về qua cổng NPC 435 (27,137) → Đại Lý → dịch trạm → Tinh Túc, 12:46:25 "trả Q xong, vòng 1 (loại 6)", nhận Q mới.
+
+### 46z. [KC-01/TC-01] Kỳ Cuộc bản chính thức + Q Túc Cầu mới theo iAuto (`SUA_LOI/2026-12-20_SPEC_KC01_TC01_KY_CUOC_TUC_CAU.md`, 20/12/2026)
+- iAuto (`Class106.method_62/method_54`, dòng 28955, 29076, 20550, 20110): trong scene đánh chung, rảnh 20 s thì đi tới vị trí hiện tại ±40 ô; Kỳ Cuộc boss chết 20 s thì tới Tế Thánh (40,40) bấm 44000/0; Túc Cầu vào bằng Vu Thiên Thiên dòng "Hoành Tảo Mẫu Đơn Uyển", ra ở (37,31) "Đưa ta về Tô Châu".
+- `lua/modules/kl_quest.lua`: `KLQuest.ListMobs` (Core `KL3D_ListMobs`), `KLQuest.WanderFight` (đánh + đi lang thang ±40 ô sau 20 s rảnh, log tên quái 1 lần, nhặt 3 s); `KLQuest.Call` nhận tới 3 tham số.
+- `lua/modules/mod_ky_cuoc.lua` KC-2: log dòng cấp 1/2, chọn Nhanh/Chậm theo `C.Nhanh` (mặc định Chậm), dò boss theo tên (`BOSS_KEYS` + `C.BossKeys`), boss chết 20 s → Tế Thánh, thử 5 lần; ra khỏi 44 → `KC_DUNG_XONG`.
+- `lua/modules/mod_tuc_cau.lua` (mới) TC-1: Vu Thiên Thiên Tô Châu (187,147), tự học số scene Túc Cầu khi đổi scene sau khi bấm; đã đánh + 3 lần lang thang không gặp quái → về (37,31) bấm "Đưa ta về Tô Châu".
+- `lua/kl3d_auto_main.lua`: nhánh `ModTucCau` sau Kỳ Cuộc.
+- `MainForm.cs`: "Kỳ Cuộc (demo)" → "Kỳ Cuộc", tooltip mới; ô "Túc Cầu" cuối hàng Quest Sư Môn / Cầu Phúc / Cầu Nguyện (khoá .ini `ui._cboxTucCau`), cấu hình TucCau, chuỗi Lua, dừng `TC_DUNG`, nạp `modules\mod_tuc_cau.lua`, xoay kỹ năng khi `TC_..._DANH_TRAIN`.
+- Kiểm: nạp lại Lua 19:04 sạch lỗi cả 2 PID (Kỳ Cuộc chạy được ngay). `mod_tuc_cau.lua` chỉ được nạp sau khi **build GUI** (danh sách module nằm trong C#) — build sau khi 46w xong, game + Auto tắt. Chưa commit.
+
+## 47a. Kỳ Cuộc / Túc Cầu / Ác Tặc / Ác Bá y chang iAuto (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_47A_Y_CHANG_IAUTO_KC_TC_ATAB.md`. Toạ độ iAuto trùng toạ độ Kiếm Long; chỉ đổi số map: 61→44, 170→48, 173..181→139..147, 233→516.
+- `kl_quest.lua` `WanderFight`:
+  - đi lang thang khi rảnh 20 s, đã vào map 12 s, đứng yên 3 s; rảnh 60 s thì đi vòng tròn bán kính 40;
+  - tới nơi thì đi tiếp ngay, không chờ thêm 20 s;
+  - tham số `noWander` (Túc Cầu).
+- `mod_ky_cuoc.lua` KC-3:
+  - chỉ còn NPC Vương Tích Tân (271,88);
+  - bấm 401001/110 → 90/113 (Thường) hoặc 90/112 (Siêu tốc, dự phòng chữ "siêu tốc") → 401001/-1;
+  - ra: (40,40), gọi QuestFrameOptionClicked(-1,44000,0), rồi nói Tế Thánh;
+  - mở cả ngày.
+- `mod_tuc_cau.lua` TC-2:
+  - scene 516;
+  - chỉ bấm "Hoành Tảo Mẫu Đơn Uyển";
+  - trong map chỉ đánh, không đi lang thang;
+  - hệ thống tự đưa ra thì báo xong (`TuVe` = false).
+- `mod_ac_tac_ac_ba.lua` ATAB-3b, viết lại theo iAuto:
+  - bảng điểm `[MAP]`;
+  - Ác Tặc chọn ngẫu nhiên map 3/4/6/7/8, tìm "Ác Tặc Tạo Phản";
+  - Ác Bá đi phái được hệ thống báo, chưa có tin thì đi phái mình; tìm "Giang hồ tà đạo", không cần key đúng phái;
+  - bấm 50013/-1, không có thì bấm lần lượt mọi dòng;
+  - trong phó bản (48 / 139..147): đánh trong 18 ô, đi điểm lần lượt (Ác Bá lệch ±8 lần đầu);
+  - giờ: Ác Tặc 13/15/17/19/21/2h; Ác Bá 0/4/10/12/16/20/22h phút ≤30, cho phép từ phút 55 giờ trước;
+  - gọi từ Q chính tuyến (`force`) không theo giờ.
+- `MainForm.cs` (cần build):
+  - "Kỳ Cuộc (Thường)" + ô mới "Siêu tốc" ngay cạnh (`_cboxKCSieuToc` → `ModKyCuoc.Config.Nhanh`, mặc định tắt);
+  - "Ác Bá (demo)" → "Ác Bá";
+  - tooltip mới.
+- Đã nạp lại trong game 20:03 (2 PID), không lỗi. `mod_tuc_cau.lua` và GUI chỉ có hiệu lực sau khi build.
+
+## 47b. Sắp xếp tab Nhiệm vụ + ô chọn phái Ác Bá + boss Kỳ Cuộc (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_47B_TAB_NHIEM_VU_VA_AC_BA_PHAI.md`.
+- `MainForm.cs` `BuildTabNhiemVu` dựng lại (helper `AddRowPanel`). Thứ tự hàng:
+  - Đặt lịch / Auto PK;
+  - **TRẮNG**:
+    - Khoáng + Dược / Đứng im / Trồng Trọt [+];
+    - Ác Tặc / Ác Bá / [chọn phái];
+    - Kỳ Cuộc (Thường) / Siêu tốc / Túc Cầu;
+    - Quest Sư Môn / Bắt thú Q môn phái (thử, chữ vàng, tích được) + dòng SM: [60] vòng, Tự mua đồ, Hủy Q;
+    - Tàng Bảo Đồ + BTĐ vòng, Mở BTĐ;
+    - Q1 / Q2 / Q3 / Tự nhận / Tự trả / vòng;
+    - Q Bang hội;
+  - **DEMO**: Linh Thú (demo);
+  - **VÀNG**:
+    - Nhặt tuyết, Q Tân Thủ, Luyện Kim, Tụ Bảo Bồn;
+    - Bách Hoa Duyên, Tu Dưỡng Con, Tàng Kinh Các;
+    - PHLM, Cầu Phúc, Cầu Nguyện, YTO;
+    - Đoạt Bảo Rương, Phiêu Miễu Phong, LL Tầm Bảo.
+- Không đổi tên field, nên khoá .ini `ui.<field>` giữ nguyên (ini.version=2).
+- "Cầu Phúc (demo)" → "Cầu Phúc", khoá vàng.
+- `_numSMSoVong`: mặc định 60 (server: 60 Q/ngày, Sandy xác nhận), tối đa 100.
+- Ô mới `_cboAcBaPhai`:
+  - danh sách: Theo tin hệ thống / Tinh Túc / Tiêu Diêu / Thiếu Lâm / Thiên Sơn / Thiên Long / Nga Mi / Võ Đương / Minh Giáo / Cái Bang;
+  - → `ModAcTacAcBa.Config.AbPhai` (số map, 0 = theo tin hệ thống).
+- `mod_ac_tac_ac_ba.lua`: `C.AbPhai > 0` thì đi thẳng phái đã chọn.
+- `mod_ky_cuoc.lua`: boss `"Viễn Cổ Kỳ Hồn"` (Sandy) đứng đầu `BOSS_KEYS`.
+- Cần build GUI.
+
+## 47c. [SM-05] Sư Môn sửa A + B + C (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_SM05_SUA_A_B_C_Q_SU_MON.md`. Phân tích: `SUA_LOI/2026-12-20_PHANTICH_SM04_RA_SOAT_Q_SU_MON.md`.
+- **A. Số map:**
+  - `SERVER_SCENE` = 74 map từ GAuto `Map.MapIDforLUA` (284 → 435 theo chạy thật);
+  - `NormalizeScene` tra bảng server trước `KLMapGraph.Known`;
+  - `HVD_SCENE` 112 → 39.
+- **B. Loại 3:**
+  - phái / vùng / món theo `_INFOAIM` của Q (VD Thời Quang Cơ 40003026 = món Tiêu Dao, vùng chứa điểm);
+  - dự phòng tìm món theo tên trong memo;
+  - thiếu món thì log 10 món đầu túi rồi AbandonOrStop.
+- **C. Loại 2:**
+  - chưa có món `v7` thì đi nhặt 1 cái trước (hàm chung `GatherItems` tách từ WorkType6, giữ máy trạng thái 46y-4);
+  - bấm dòng theo thứ tự: script phái → script chứa 8898 → chữ;
+  - log hộp thoại sau khi bấm.
+- `GATHER_GP` thêm Mộ Dung 803/804/805 (map 435), Đường Môn 833/834/835 (map 521), nguồn GAuto ItemNV.
+- **Loại 5:** đi thẳng `_INFOAIM` (map 39), tìm thú trùng tên trong 10 ô; không có đường thì qua Vân Hàm Nhi.
+- `C.SoVong` mặc định 60.
+- Nạp lại trong game 20:16 (2 PID), không lỗi.
+
+## 47d. [SM-06] Sư Môn sửa D–I (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_SM06_SUA_D_I_Q_SU_MON.md`.
+- **D. `WorkFuBen`:**
+  - bấm thêm dòng có script chứa 8898/888 (như iAuto);
+  - thêm chữ "đồng ý";
+  - nhận tham số `npcName`. Hiện `KLQuest.AllAims` không trả tên NPC, nên tên vẫn rỗng: tìm NPC theo toạ độ như cũ.
+- **F. Loại 0 Q khó:** như iAuto NhiemVuKho:
+  - bấm dòng `#{TJQQ_90428_1}` rồi `#{INTERFACE_XML_557}`;
+  - cấp ≥150: "đồng môn tương trợ" + "đồng ý";
+  - chờ 30 s, chưa xong thì hủy.
+- **G.** Ghi chú NPC giao Q Mộ Dung / Đường Môn (chưa làm, Sandy chỉ chơi Tinh Túc).
+- **I1. Số vòng trong ngày lưu ra file** `kl3d_sm_<tên>.txt` (cạnh file TN):
+  - tắt game hoặc Auto không mất;
+  - hết lượt thì ghi 60.
+- **I2.** `IdleWhitelistPrefixes` thêm `SM_TT_` (miễn kiểm đứng yên khi nhặt). Cần build GUI.
+- Nạp lại trong game 20:19 (2 PID), không lỗi.
+
+## 47e. Sửa theo review tổng 46x-2..47d (20/12/2026)
+Review: `SUA_LOI/2026-12-20_REVIEW_TONG_46X_47B.md`.
+- **Lỗi 1 (Q3):** `mod_q12_to_chau.lua` `InQ3PhoBan` chỉ đúng scene 80. Bỏ điều kiện "map lạ + sổ có Q3", vốn làm chặn DoConfirm và đóng hộp xác nhận ở Tinh Túc / Mộ Dung / Kỳ Cuộc / Ác Bá…
+- **Lỗi 2a (ưu tiên):**
+  - `mod_ac_tac_ac_ba.lua` thêm `ModAcTacAcBa.ShouldRunNow()`: đã tích, và đúng giờ hoặc đang trong phó bản 48 / 139..147;
+  - `kl3d_auto_main.lua` thêm nhánh trước Sư Môn: Ác Tặc / Ác Bá chen vào đúng giờ, ngoài giờ nhường lại.
+- **Lỗi 3:** `MainForm.cs` `IdleWhitelistPrefixes` thêm `ATAB_AT_CHO_GIO`, `ATAB_AB_CHO_GIO`. Cần build.
+- **Mục 4:** `mod_su_mon.lua` `NormalizeScene`: số 0..17, `KLMapGraph.Known` / `Scenes`, `GAutoAdapter.KL_SECT` giữ nguyên, không đoán theo memo.
+- **Mục 5:** hàm `NormAim` đổi số map server → client đúng 1 lần cho mỗi điểm (cờ `a.norm`). 7 chỗ gọi đổi sang `NormAim`.
+- **Mục 6:** không cần sửa. Nhánh `st.stopReason = "HET_LUOT_NGAY"` được `Step` đưa qua `Stop()`, đã ghi 60.
+- Nạp lại trong game 20:30 (2 PID), không lỗi.
+
+## 47f. [SM-07] Sư Môn phó bản phái khác (Chiết Mai Phong) (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_47F_SM_PHO_BAN_CHIET_MAI_PHONG.md`. Lỗi gặp ở ZzTiểuLinhzZ 20:38.
+- **Vào phó bản như iAuto:** bấm dòng phó bản → AcceptClicked → bấm cấp 2 → bấm cấp 3 (dòng loại 10 / 8898 / 888 / chữ "khiêu chiến", "vào"…), log từng cấp.
+- **Chờ vào tối đa 30 s** (trước 8 s). Nhận ra đã vào phó bản khi scene đổi khỏi map đứng nói NPC.
+- **Trong phó bản:** `Q.WanderFight` đánh quái, tối đa 10 phút. Xong Q thì hủy Q phó bản để ra rồi trả Q.
+- **Không còn tự hủy Q phó bản ngay khi vừa vào.**
+- **Q Sư Môn mất khi đang trong phó bản:** hủy Q phó bản để ra; quá 20 s vẫn kẹt thì `KET_PHO_BAN`.
+- Thêm hàm chung `AbandonFbQuest`.
+- Nạp lại trong game 20:43, không lỗi.
+
+## 47g. [SM-08] Sư Môn loại 2 đưa đồ + đi về lúc chờ 15 phút (20/12/2026)
+Spec: `SUA_LOI/2026-12-20_SPEC_47G_SM_DUA_DO_VA_CHO_15_PHUT.md`. Lỗi gặp ở ZzHàNhizZ 20:38 và 12:47.
+- **NPC đích loại 2/7:** chỉ tìm theo tên (aim.name, rồi `#R…#W`), không lấy NPC gần nhất nữa. Log sid và tên NPC tìm được.
+- **Cách bấm:**
+  - lần 2 trở đi, hoặc khi không có NPC, bấm thẳng hộp thoại (`QuestFrameOptionClicked`, hàm `ClickWhereOptDirect`);
+  - lần 3 dùng chỉ số -1 như iAuto.
+- **Sau khi bấm:** chờ 1 s, log hộp thoại + `Quest_Env` / `MissionReply_Env`, rồi Continue / Complete, rồi kiểm khung đặt đồ.
+- **Chờ 15 phút:** chưa tới NPC giao Q thì gọi MoveTo mỗi nhịp (`SM_CHO_15_PHUT_VE_*`). Trước đây chỉ đi 1 bước mỗi 60 s.
+- Nạp lại trong game 20:48, không lỗi.

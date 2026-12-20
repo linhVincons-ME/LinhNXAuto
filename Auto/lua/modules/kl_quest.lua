@@ -32,10 +32,13 @@ function KLQuest.HasKey(text, list)
     return false
 end
 
-function KLQuest.Call(name, a)
+function KLQuest.Call(name, a, b, c)
     local f = _G[name]
     if type(f) ~= "function" then return end
-    if a == nil then pcall(f) else pcall(f, a) end
+    if c ~= nil then pcall(f, a, b, c)
+    elseif b ~= nil then pcall(f, a, b)
+    elseif a ~= nil then pcall(f, a)
+    else pcall(f) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -83,7 +86,7 @@ function KLQuest.ById(list, id)
     return nil
 end
 function KLQuest.ParseAim(memo)
-    local _, _, x, y, sc = string.find(memo or "", "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)")
+    local _, _, x, y, sc = string.find(memo or "", "_INFOAIM%s*(%-?%d+)%s*,%s*(%-?%d+)%s*,%s*(%-?%d+)")
     if not x then return nil end
     return { x = tonumber(x), y = tonumber(y), scene = tonumber(sc) }
 end
@@ -93,18 +96,19 @@ function KLQuest.AllAims(memo)
     local s = tostring(memo or "")
     local pos = 1
     while true do
-        local i1, i2, x, y, sc = string.find(s, "_INFOAIM(%-?%d+),(%-?%d+),(%-?%d+)", pos)
+        local i1, i2, x, y, sc = string.find(s, "_INFOAIM%s*(%-?%d+)%s*,%s*(%-?%d+)%s*,%s*(%-?%d+)", pos)
         if not i1 then break end
         local nm = ""
-        if string.sub(s, i2 + 1, i2 + 1) == "," then
-            local e = string.find(s, "}", i2 + 2, true)
+        local _, c2 = string.find(s, "^%s*,", i2 + 1)
+        if c2 then
+            local e = string.find(s, "}", c2 + 1, true)
             if e then
-                nm = string.sub(s, i2 + 2, e - 1)
+                nm = string.sub(s, c2 + 1, e - 1)
                 nm = string.gsub(nm, "^%s+", "")
                 nm = string.gsub(nm, "%s+$", "")
                 pos = e + 1
             else
-                pos = i2 + 1
+                pos = c2 + 1
             end
         else
             pos = i2 + 1
@@ -162,9 +166,7 @@ function KLQuest.TalkAt(x, y, scene, name, nowMs, key, near)
         if m == "KET_CUNG" then return "KET_CUNG" end
         if m ~= "ARRIVED" then return "DI_" .. tostring(m) end
     end
-    if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
-        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "XUONG_NGUA" end
-    end
+    -- Nói chuyện NPC (nhận/trả Q, đưa thư, vào phó bản...) KHÔNG cần xuống ngựa (chỉ xuống ngựa khi đánh/hái/dùng vật phẩm)
     local npc = nil
     if name and name ~= "" then npc = ui.NpcFind(ui.ToGame(name), x, y, 8) end
     if not npc then npc = ui.NpcFind("", x, y, 4) end
@@ -183,9 +185,7 @@ function KLQuest.TalkAtRaw(x, y, scene, rawName, nowMs, key, near)
         if m == "KET_CUNG" then return "KET_CUNG" end
         if m ~= "ARRIVED" then return "DI_" .. tostring(m) end
     end
-    if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
-        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "XUONG_NGUA" end
-    end
+    -- Nói chuyện NPC KHÔNG cần xuống ngựa
     local npc = nil
     if rawName and rawName ~= "" then npc = ui.NpcFind(rawName, x, y, 8) end
     if not npc then npc = ui.NpcFind("", x, y, 4) end
@@ -394,4 +394,190 @@ function KLQuest.FollowAim(st, m, radius, nowMs, key)
         return "DIEM_TRA_KHONG_CO_NPC"
     end
     return KLQuest.Fight(st, m.memo, aim, radius, nowMs)
+end
+
+-- ---------------------------------------------------------------------------
+-- Đọc danh sách quái từ Core KL3D_ListMobs ("sid,x,y,hp,flag,tên;...")
+-- ---------------------------------------------------------------------------
+function KLQuest.ListMobs()
+    if type(KL3D_ListMobs) ~= "function" then return nil end
+    local ok, s = pcall(KL3D_ListMobs)
+    if not ok or type(s) ~= "string" then return nil end
+    local out = {}
+    for sid, x2, y2, hp, flag, nm in string.gfind(s, "(%-?%d+),([%d%.%-]+),([%d%.%-]+),(%-?%d+),(%-?%d+),([^;]*)") do
+        if nm ~= "" then
+            table.insert(out, {
+                sid = tonumber(sid),
+                x = tonumber(x2) or 0,
+                y = tonumber(y2) or 0,
+                hp = tonumber(hp) or -1,
+                flag = tonumber(flag) or 0,
+                name = nm,
+            })
+        end
+    end
+    return out
+end
+
+local function HasAliveMobNear(mobs, px, py, radius, ui)
+    if not mobs then return false end
+    local petSkip = {}
+    if ui.MyPetNames then
+        local okp, res = pcall(ui.MyPetNames)
+        if okp and type(res) == "table" then petSkip = res end
+    end
+    for _, mb in ipairs(mobs) do
+        if mb.flag == 0 and mb.hp ~= 0 and not petSkip[mb.name] then
+            if ui.Dist(px, py, mb.x, mb.y) <= radius then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+--- Đánh + đi lang thang theo iAuto (dòng 28955 + method_62/method_423).
+--- noWander = true: không bao giờ đi lang thang (Túc Cầu). Trả chuỗi trạng thái có tiền tố tag.
+function KLQuest.WanderFight(st, scene, radius, nowMs, tag, noWander)
+    local ui = U()
+    radius = tonumber(radius) or 15
+    tag = tostring(tag or "WF")
+    local px, py = ui.GetPos()
+
+    if not st.enterAt then
+        st.enterAt = nowMs
+        st.cx, st.cy = px, py
+        st.lastFightAt = nowMs
+        st.lpX, st.lpY = px, py
+        st.stillAt = nowMs
+        st.wanders = 0
+    end
+
+    if px ~= nil and py ~= nil then
+        if st.lpX == nil or st.lpY == nil or ui.Dist(px, py, st.lpX, st.lpY) > 0.5 then
+            st.lpX, st.lpY = px, py
+            st.stillAt = nowMs
+        end
+    end
+    if not st.stillAt then st.stillAt = nowMs end
+
+    local mobs = KLQuest.ListMobs()
+    if not st.mobsLogged and mobs and table.getn(mobs) > 0 then
+        st.mobsLogged = true
+        local seen, names = {}, {}
+        for _, mb in ipairs(mobs) do
+            if mb.name and mb.name ~= "" and not seen[mb.name] then
+                seen[mb.name] = true
+                table.insert(names, mb.name)
+                if table.getn(names) >= 20 then break end
+            end
+        end
+        local txt = table.concat(names, ", ")
+        if string.len(txt) > 400 then txt = string.sub(txt, 1, 400) end
+        KLQuest.Log(tag .. ": quái trong scene: ", txt)
+    end
+
+    if ui.NpcDialogOpen() then ui.NpcClose() end
+    if ui.IsMounted and ui.IsMounted() and GAutoAdapter.Ride then
+        ui.SetAutoTrain(false)
+        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return tag .. "_XUONG_NGUA" end
+    end
+
+    local hasMob = HasAliveMobNear(mobs, px, py, radius, ui)
+    if not noWander and st.wx and st.wy then
+        if hasMob then
+            st.wx, st.wy, st.wAt = nil, nil, nil
+            st.cx, st.cy = px, py
+            st.lastFightAt = nowMs
+            st.fought = true
+            st.wanders = 0
+        else
+            ui.SetAutoTrain(false)
+            local _, m = GAutoAdapter.MoveTo(st.wx, st.wy, scene, nowMs, 3)
+            if m == "ARRIVED" or m == "KET_CUNG" or (nowMs - (st.wAt or nowMs)) >= 25000 then
+                st.wx, st.wy, st.wAt = nil, nil, nil
+                st.cx, st.cy = px, py
+                -- KHÔNG đặt lại lastFightAt (đứng yên 3 s mà vẫn rảnh thì đi tiếp ngay như iAuto)
+            else
+                if not st.pickAt or nowMs - st.pickAt >= 3000 then
+                    st.pickAt = nowMs
+                    if ui.PickAll then pcall(ui.PickAll) end
+                end
+                return tag .. "_DI_LANG_THANG"
+            end
+        end
+    end
+
+    __KL3D_OUT = nil
+    pcall(ui.FightStep, false, radius, -1, st.cx, st.cy, nowMs)
+    local fOut = tostring(__KL3D_OUT or "")
+    local fUp = string.upper(fOut)
+    local fightActive = (fOut ~= "")
+        and (not string.find(fUp, "KHONG", 1, true))
+        and (not string.find(fUp, "NONE", 1, true))
+        and (not string.find(fUp, "IDLE", 1, true))
+
+    local isFighting
+    if mobs ~= nil then
+        isFighting = hasMob
+    else
+        isFighting = fightActive
+    end
+    if isFighting then
+        st.lastFightAt = nowMs
+        st.fought = true
+        st.wanders = 0
+    elseif fOut == "NHAT" then
+        st.lastFightAt = nowMs
+    end
+
+    if not st.pickAt or nowMs - st.pickAt >= 3000 then
+        st.pickAt = nowMs
+        if ui.PickAll then pcall(ui.PickAll) end
+    end
+
+    local idleMs = nowMs - (st.lastFightAt or nowMs)
+    if (not noWander) and (idleMs >= 20000) and (nowMs - st.enterAt >= 12000) and (nowMs - st.stillAt >= 3000) and not st.wx then
+        local ix = math.floor((tonumber(px) or 0) + 0.5)
+        local iy = math.floor((tonumber(py) or 0) + 0.5)
+        local dx = math.random(-40, 40)
+        local tx, ty
+        if idleMs >= 60000 then
+            local rem = 1600 - dx * dx
+            if rem < 0 then rem = 0 end
+            local dy = math.floor(math.sqrt(rem))
+            if math.random(0, 1) == 0 then dy = -dy end
+            tx = ix + dx
+            ty = iy + dy
+        else
+            tx = ix + dx
+            ty = iy + math.random(-40, 40)
+        end
+        if tx < 5 then tx = 5 end
+        if ty < 5 then ty = 5 end
+        if type(GetSceneSize) == "function" then
+            local oks, w, h = pcall(GetSceneSize)
+            w = tonumber(w)
+            h = tonumber(h)
+            if oks and w and h and w > 10 and h > 10 then
+                local mx = math.floor(w) - 5
+                local my = math.floor(h) - 5
+                if tx > mx then tx = mx end
+                if ty > my then ty = my end
+            end
+        end
+        st.wx = tx
+        st.wy = ty
+        st.wAt = nowMs
+        st.wanders = (st.wanders or 0) + 1
+        ui.SetAutoTrain(false)
+        if idleMs >= 60000 then
+            KLQuest.Log(tag .. ": rảnh " .. tostring(math.floor(idleMs / 1000)) .. " s (vòng 40), đi tới (" .. tostring(tx) .. "," .. tostring(ty) .. ")")
+        else
+            KLQuest.Log(tag .. ": rảnh 20 s, đi tới (" .. tostring(tx) .. "," .. tostring(ty) .. ")")
+        end
+        return tag .. "_DI_LANG_THANG"
+    end
+
+    return tag .. "_DANH_" .. fOut
 end

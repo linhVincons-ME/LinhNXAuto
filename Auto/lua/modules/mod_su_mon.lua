@@ -19,14 +19,14 @@ ModSuMon.Config = ModSuMon.Config or {}
 local C = ModSuMon.Config
 if C.Enabled == nil then C.Enabled = false end
 C.BanKinh = C.BanKinh or 15
-if C.SoVong == nil then C.SoVong = 0 end
+if C.SoVong == nil then C.SoVong = 60 end
 if C.TuMua == nil then C.TuMua = true end
 if C.BatThu == nil then C.BatThu = false end
 if C.Huy == nil then C.Huy = true end
 if C.TienToiThieu == nil then C.TienToiThieu = 10000 end
 C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or { "Dương Tứ Nương", "Nhắc nhở" }
 
-ModSuMon.VER = "SM-02 (19/12)"
+ModSuMon.VER = "SM-09 (20/12)"
 ModSuMon.GIVER = {
     [9]  = { npc = "Tuệ Phương",        x = 96,  y = 82 },
     [10] = { npc = "Hồng Thông",        x = 92,  y = 77 },
@@ -38,6 +38,8 @@ ModSuMon.GIVER = {
     [16] = { npc = "Vương Ngạn",        x = 96,  y = 92 },
     [17] = { npc = "Phù Mẫn Nghi",      x = 95,  y = 60 },
 }
+-- Ghi chú phái mới (chưa làm vì chỉ chơi Tinh Túc):
+--   iAuto có Mộ Dung (69, 125, server 284 -> 435), Đường Môn (100, 64, server 615 -> 521).
 
 -- [mã MEMPAI] = { sc = map phái, script, mission, fb = {x,z,script}, item = món loại 3, sj = {3 món loại 6}, area = {{x1,z1,x2,z2},...} }
 ModSuMon.SECT = {
@@ -62,11 +64,107 @@ ModSuMon.SECT = {
           area = { {39,140,60,160}, {135,142,162,157}, {37,46,59,66}, {135,52,150,64} } },
 }
 
+-- id scene server trong _INFOAIM -> id scene client (nguồn: GAuto Map.MapIDforLUA, 74 dòng; 284 ghi đè = 435 theo chạy thật)
+ModSuMon.SERVER_SCENE = ModSuMon.SERVER_SCENE or {}
+local SRV = {
+    [112] = 39, -- Huyền Vũ Đảo
+    [166] = 123, -- Bảo Tàng Động Tầng 1
+    [169] = 126, -- Bảo Tàng Động Tầng 2
+    [191] = 148, -- Bảo Tàng Động Tầng 3
+    [192] = 149, -- Bảo Tàng Động Tầng 4
+    [193] = 150, -- Bảo Tàng Động Tầng 5
+    [199] = 156, -- Thảo Liệu Trường
+    [200] = 157, -- Miêu Nhân Động
+    [201] = 158, -- Thánh Thú Sơn
+    [202] = 159, -- Yến Vương Cổ Mộ Tầng 1
+    [203] = 160, -- Yến Vương Cổ Mộ Tầng 2
+    [204] = 161, -- Yến Vương Cổ Mộ Tầng 3
+    [205] = 162, -- Yến Vương Cổ Mộ Tầng 4
+    [206] = 163, -- Yến Vương Cổ Mộ Tầng 5
+    [207] = 164, -- Yến Vương Cổ Mộ Tầng 6
+    [208] = 165, -- Yến Vương Cổ Mộ Tầng 7
+    [209] = 166, -- Yến Vương Cổ Mộ Tầng 8
+    [210] = 167, -- Yến Vương Cổ Mộ Tầng 9
+    [211] = 168, -- Bến Tàu Sơn Động
+    [212] = 169, -- Kiếm Gia
+    [213] = 170, -- Ma Nhai Động
+    [214] = 171, -- Dã Nhân Câu
+    [215] = 172, -- Ôn Tuyền Động
+    [216] = 173, -- Hoàng Long Động
+    [217] = 174, -- Thủy Kính Hồ
+    [218] = 175, -- Tiên Vương Phần
+    [219] = 176, -- Thiên Khanh Thụ Động
+    [220] = 177, -- Đào Hoa Nguyên
+    [221] = 178, -- Hải Tặc Động
+    [222] = 179, -- Tuyết Lang Hồ
+    [229] = 188, -- Ngân Ngai Tuyết Nguyên
+    [235] = 415, -- Diêm Hồ
+    [237] = 517, -- Bạch sa diêm khanh
+    [244] = 423, -- Hỏa Diệm Sơn
+    [245] = 424, -- Cao Xương
+    [246] = 186, -- Lâu Lan
+    [247] = 425, -- Tháp Lý Mộc
+    [248] = 433, -- Côn Lôn Sơn
+    [249] = 431, -- Đại Uyển
+    [250] = 201, -- Tát Mã Nhĩ Hãn
+    [251] = 519, -- Hỏa Diệm Cốc
+    [252] = 520, -- Cao Xương Mê Cung
+    [253] = 427, -- Tháp Khắc Lạp Mã Can
+    [254] = 434, -- Côn Lôn Phúc Địa
+    [255] = 432, -- Hãn Huyết Lĩnh
+    [256] = 202, -- Thánh hỏa cung
+    [260] = 420, -- Thúc Hà Cổ Trấn
+    [262] = 400, -- Tần Hoàng Địa Cung T1
+    [263] = 401, -- Tần Hoàng Địa Cung T2
+    [264] = 402, -- Tần Hoàng Địa Cung T3
+    [283] = 445, -- Thanh Nguyên Sơn Động
+    [284] = 435, -- Mộ Dung Sơn Trang
+    [292] = 203, -- Tần Hoàng Địa Cung T4
+    [295] = 475, -- Thông Thiên Tháp Địa Cung
+    [296] = 476, -- Thông Thiên Tháp Tầng 1
+    [297] = 477, -- Thông Thiên Tháp Tầng 2
+    [298] = 478, -- Thông Thiên Tháp Tầng 3
+    [299] = 479, -- Thông Thiên Tháp Đỉnh Tháp
+    [569] = 465, -- Lâm Hải Khê Cốc
+    [573] = 466, -- Mạc Nam Thanh Nguyên
+    [574] = 467, -- Vong Xuyên Hoa Hải
+    [575] = 468, -- Thiên Kỳ Nam Hoài
+    [580] = 480, -- Phụng Minh Trấn
+    [581] = 472, -- Quân Thiên Thành
+    [582] = 473, -- La Phù Thành
+    [583] = 474, -- Triều Kinh Thành
+    [611] = 496, -- Huyền Hải
+    [612] = 497, -- Đại Côn Di Hài
+    [613] = 498, -- Thủy Nguyệt Động Thiên
+    [615] = 521, -- Đường Gia Bảo
+    [678] = 587, -- Quỷ Cốc
+    [731] = 1124, -- Đào Hoa Đảo
+    [755] = 4511, -- Biện Kinh
+    [762] = 5006, -- Kim Lăng
+}
+for k, v in pairs(SRV) do ModSuMon.SERVER_SCENE[k] = v end
+-- Tên phái (bỏ dấu, chữ thường) -> scene client, dùng khi memo ghi "ở phái #G…#W" / "tại #Y…#W"
+ModSuMon.SECT_NAME_SCENE = ModSuMon.SECT_NAME_SCENE or {}
+ModSuMon.SECT_NAME_SCENE["thieu lam"] = 9
+ModSuMon.SECT_NAME_SCENE["cai bang"] = 10
+ModSuMon.SECT_NAME_SCENE["minh giao"] = 11
+ModSuMon.SECT_NAME_SCENE["vo duong"] = 12
+ModSuMon.SECT_NAME_SCENE["vo dang"] = 12
+ModSuMon.SECT_NAME_SCENE["thien long"] = 13
+ModSuMon.SECT_NAME_SCENE["tieu dieu"] = 14
+ModSuMon.SECT_NAME_SCENE["nga my"] = 15
+ModSuMon.SECT_NAME_SCENE["nga mi"] = 15
+ModSuMon.SECT_NAME_SCENE["tinh tuc"] = 16
+ModSuMon.SECT_NAME_SCENE["thien son"] = 17
+ModSuMon.SECT_NAME_SCENE["mo dung"] = 435
+ModSuMon.SECT_NAME_SCENE["duong mon"] = 521
+ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 521
+
 ModSuMon.ACCEPT_KEYS = { { "sư môn" }, { "nhiệm vụ môn phái", "nhiệm vụ phái", "nhiệm vụ sư" }, { "nhiệm vụ" } }
 ModSuMon.FIGHT_KEYS = { "cướp", "đoạt lại", "tiêu diệt", "đánh bại", "trừng trị", "giết", "dạy dỗ", "thu phục", "đánh" }
 ModSuMon.SHOP_OPEN_KEYS = { "mua", "cửa hàng", "buôn bán", "giao dịch", "tạp hóa", "thương điếm", "bán" }
 ModSuMon.VAN_HAM_NHI = { scene = 0, x = 183, y = 155, npc = "Vân Hàm Nhi" }
-ModSuMon.HVD_SCENE = 112
+ModSuMon.HVD_SCENE = 39 -- Huyền Vũ Đảo client; server 112
 ModSuMon.HVD_PATROL = { { 60, 60 }, { 120, 60 }, { 180, 60 }, { 180, 140 }, { 120, 180 }, { 60, 180 }, { 120, 120 } }
 -- Bảng nhớ mã loại điểm thu thập (d0) cho Q loại 6 (sống qua các Q)
 ModSuMon.GatherType = ModSuMon.GatherType or {}
@@ -111,6 +209,14 @@ ModSuMon.GATHER_GP = {
     [40003042] = { gp = 592, sc = 17 },
     [40003043] = { gp = 593, sc = 17 },
     [40003044] = { gp = 594, sc = 17 },
+    -- Mộ Dung (sc 435) - GAuto ItemNV
+    [40004508] = { gp = 803, sc = 435 }, -- Khôi Giáp Thất Lạc
+    [40004509] = { gp = 804, sc = 435 }, -- Thuẫn Bài Thất Lạc
+    [40004510] = { gp = 805, sc = 435 }, -- Binh Khí Thất Lạc
+    -- Đường Môn (sc 521) - GAuto ItemNV
+    [40004680] = { gp = 833, sc = 521 }, -- Vân Trấm Linh
+    [40004681] = { gp = 834, sc = 521 }, -- Thanh Đồng
+    [40004682] = { gp = 835, sc = 521 }, -- Hàn Tuyết Đoàn Thạch
 }
 
 -- Bộ nhớ bền qua lần nạp lại module (coreEvt, byChar)
@@ -125,6 +231,12 @@ end
 local Q = KLQuest
 local function U() return KL3DUI end
 local function Log(msg, raw) Q.Log("Sư Môn: " .. tostring(msg or ""), raw) end
+local _logOnce = {}
+local function LogOnce(key, msg, raw)
+    if _logOnce[key] then return end
+    _logOnce[key] = true
+    Log(msg, raw)
+end
 
 local function Trim(s)
     s = string.gsub(tostring(s or ""), "^%s+", "")
@@ -148,14 +260,72 @@ local function CharKey()
     return "?"
 end
 
+local function StateFilePath()
+    if not (io and io.open) then return nil end
+    local dir = (KL3DUI and KL3DUI.DumpDir) or nil
+    if not dir and os and os.getenv then dir = os.getenv("TEMP") or os.getenv("TMP") end
+    if not dir or dir == "" then return nil end
+    local nm = "char"
+    pcall(function() if Player and Player.GetName then nm = tostring(Player:GetName() or "char") end end)
+    local safe = string.gsub(nm, "[^A-Za-z0-9_%-]", "_")
+    if safe == "" then safe = "char" end
+    return string.gsub(dir, string.char(92), "/") .. "/kl3d_sm_" .. safe .. ".txt"
+end
+
+local function SaveRoundState(day, rounds)
+    local path = StateFilePath()
+    if not path then return end
+    local d = day or Today()
+    if not d then return end
+    local n = tonumber(rounds) or 0
+    local nl = string.char(10)
+    pcall(function()
+        local f = io.open(path, "w")
+        if not f then return end
+        f:write("date=" .. tostring(d) .. nl)
+        f:write("rounds=" .. tostring(n) .. nl)
+        f:close()
+    end)
+end
+
+local function LoadRoundState(rec)
+    rec.loaded = true
+    local path = StateFilePath()
+    if not path then return end
+    local curDate = Today()
+    if not curDate then return end
+    local savedDate, savedRounds = nil, nil
+    pcall(function()
+        local f = io.open(path, "r")
+        if not f then return end
+        for line in f:lines() do
+            local _, _, k, v = string.find(line, "^([^=]+)=(.*)$")
+            if k == "date" and v ~= "" then
+                savedDate = Trim(v)
+            elseif k == "rounds" and tonumber(v) then
+                savedRounds = tonumber(v)
+            end
+        end
+        f:close()
+    end)
+    if savedDate == curDate and savedRounds ~= nil then
+        rec.day = curDate
+        rec.rounds = savedRounds
+        LogOnce("load_rounds:" .. CharKey() .. ":" .. curDate, "hôm nay đã làm " .. tostring(savedRounds) .. " vòng (đọc từ file)")
+    end
+end
+
 local function CharRec()
     local mem = ModSuMon.Mem
     mem.byChar = mem.byChar or {}
     local k = CharKey()
     local rec = mem.byChar[k]
     if not rec then
-        rec = { day = nil, rounds = 0 }
+        rec = { day = nil, rounds = 0, loaded = false }
         mem.byChar[k] = rec
+    end
+    if not rec.loaded then
+        LoadRoundState(rec)
     end
     return rec
 end
@@ -167,6 +337,7 @@ local function SyncDay()
     if rec.day ~= d then
         rec.day = d
         rec.rounds = 0
+        SaveRoundState(d, 0)
     end
     return rec
 end
@@ -185,6 +356,7 @@ local function AddRound()
     local rec = SyncDay()
     if rec then
         rec.rounds = (tonumber(rec.rounds) or 0) + 1
+        SaveRoundState(rec.day, rec.rounds)
     end
 end
 
@@ -193,6 +365,15 @@ local function Stop(why)
     KL3DUI.SetAutoTrain(false)
     st.q = nil
     st.stopReason = nil
+    if why == "HET_LUOT_NGAY" then
+        local rec = SyncDay()
+        if rec then
+            rec.rounds = 60
+            SaveRoundState(rec.day, 60)
+        else
+            SaveRoundState(Today(), 60)
+        end
+    end
     Log("DỪNG - ", why)
     return "SM_DUNG_" .. tostring(why or "")
 end
@@ -321,6 +502,17 @@ local function ClickWhereOpt(npc, pred, nowMs)
     for _, o in ipairs(U().NpcOptions()) do
         if pred(o) then
             ClickOption(npc, o, nowMs)
+            return o
+        end
+    end
+    return nil
+end
+
+local function ClickWhereOptDirect(pred, idxMinus1)
+    for _, o in ipairs(U().NpcOptions()) do
+        if pred(o) then
+            -- iAuto: QuestFrameOptionClicked(-1, script, opt); lần đầu dùng chỉ số dòng, lần sau dùng -1
+            U().NpcClick(idxMinus1 and -1 or o.i, o.script, o.opt)
             return o
         end
     end
@@ -572,7 +764,23 @@ local function SafeTalk(x, y, scene, nameUtf8OrRaw, raw, nowMs, key, near)
                 isOther = true
             end
         elseif ui.Dist(px, py, x, y) > ((near or 6) + 2) then
-            isOther = true
+            -- Nếu hộp thoại đang mở ĐÚNG tên NPC cần nói chuyện (VD map Mộ Dung 435 toạ độ đọc lệch) -> không coi là hộp khác!
+            local sameDlg = false
+            if nameUtf8OrRaw and nameUtf8OrRaw ~= "" and ui.Fn then
+                local fnDlg = ui.Fn("GetDialogNpcName")
+                if fnDlg then
+                    local okD, dName = pcall(fnDlg)
+                    if okD and type(dName) == "string" and dName ~= "" then
+                        local wantG = raw and nameUtf8OrRaw or ui.ToGame(nameUtf8OrRaw)
+                        if ui.GL(dName) == ui.GL(wantG) or string.find(ui.GL(dName), ui.GL(wantG), 1, true) then
+                            sameDlg = true
+                        end
+                    end
+                end
+            end
+            if not sameDlg then
+                isOther = true
+            end
         end
         if isOther then
             local npcG = nil
@@ -582,6 +790,8 @@ local function SafeTalk(x, y, scene, nameUtf8OrRaw, raw, nowMs, key, near)
             local _, m = GAutoAdapter.MoveTo(x, y, scene, nowMs, 3, npcG)
             if m == "KET_CUNG" then return "KET_CUNG" end
             if m ~= "ARRIVED" then return "DI_" .. tostring(m) end
+            -- Nếu MoveTo báo ARRIVED vì đã tự nói chuyện mở đúng NPC (toạ độ đọc lệch) -> trả OPEN luôn!
+            if ui.NpcDialogOpen() then return "OPEN" end
             return "HOP_KHAC"
         end
     end
@@ -628,7 +838,9 @@ local function AbandonSM(m, why, nowMs)
     st.qState = nil
     st.returning = nil
     st.retTries = 0
-    EnterWait15(nowMs, "sau hủy Q " .. tostring(why))
+    -- Không ép chờ 15 phút / 60 giây trước khi thử nhận: chờ 1,5 s cho game xóa Q xong rồi nhận lại ngay
+    -- (nếu server có khóa 15 phút thì Accept -> CheckRefusal sẽ tự vào EnterWait15).
+    st.afterAbandonUntil = nowMs + 1500
     return "SM_HUY_" .. tostring(why)
 end
 
@@ -663,12 +875,146 @@ local function IsSkipAim(aim, sect)
     return false
 end
 
+-- Chuyển byte VISCII chữ thường có dấu sang ASCII không dấu (phục vụ so tên map)
+local VASCII = {
+    [161]="a",[162]="a",[163]="a",[164]="a",[165]="a",[166]="a",[167]="a",[198]="a",[199]="a",[213]="a",[224]="a",[225]="a",[226]="a",[227]="a",[228]="a",[229]="a",[231]="a",
+    [168]="e",[169]="e",[170]="e",[171]="e",[172]="e",[173]="e",[174]="e",[232]="e",[233]="e",[234]="e",[235]="e",
+    [184]="i",[236]="i",[237]="i",[238]="i",[239]="i",
+    [175]="o",[176]="o",[177]="o",[178]="o",[181]="o",[182]="o",[183]="o",[189]="o",[190]="o",[222]="o",[242]="o",[243]="o",[244]="o",[245]="o",[246]="o",[247]="o",[254]="o",
+    [209]="u",[215]="u",[216]="u",[223]="u",[230]="u",[241]="u",[248]="u",[249]="u",[250]="u",[251]="u",[252]="u",
+    [207]="y",[214]="y",[219]="y",[220]="y",[253]="y",
+    [240]="d",
+}
+
+local function FoldMapName(s)
+    local low = U().GL(tostring(s or ""))
+    if low == "" then return "" end
+    local out = {}
+    local n = string.len(low)
+    for i = 1, n do
+        local b = string.byte(low, i)
+        table.insert(out, VASCII[b] or string.sub(low, i, i))
+    end
+    local r = table.concat(out)
+    r = string.gsub(r, "^%s+", "")
+    r = string.gsub(r, "%s+$", "")
+    r = string.gsub(r, "%d+$", "")
+    r = string.gsub(r, "%s+$", "")
+    r = string.gsub(r, "%s+", " ")
+    return r
+end
+
+local function ExtractAfterKey(memo, keyUtf8, tag, strictNear)
+    local s = tostring(memo or "")
+    local low = U().GL(s)
+    local keyG = U().GL(U().ToGame(keyUtf8))
+    if keyG == "" then return nil end
+    local pKey = string.find(low, keyG, 1, true)
+    if not pKey then return nil end
+    local pTag = nil
+    local searchPos = pKey
+    while searchPos do
+        local tryTag = string.find(s, tag, searchPos, true)
+        if not tryTag then break end
+        if (tryTag - searchPos) <= 20 then
+            pTag = tryTag
+            break
+        end
+        local nextKey = string.find(low, keyG, searchPos + string.len(keyG), true)
+        if nextKey and nextKey < tryTag then
+            searchPos = nextKey
+        elseif strictNear then
+            break
+        else
+            pTag = tryTag
+            break
+        end
+    end
+    if not pTag then return nil end
+    local pW = string.find(s, "#W", pTag + 2, true)
+    local raw = pW and string.sub(s, pTag + 2, pW - 1) or string.sub(s, pTag + 2)
+    raw = Trim(raw)
+    if raw == "" then return nil end
+    return raw
+end
+
+local function MemoSectName(memo)
+    return ExtractAfterKey(memo, "phái", "#G", true) or ExtractAfterKey(memo, "tại", "#Y", false)
+end
+
+local function SceneByName(rawName)
+    local want = FoldMapName(rawName)
+    if want == "" then return nil end
+    if ModSuMon.SECT_NAME_SCENE and ModSuMon.SECT_NAME_SCENE[want] ~= nil then
+        return ModSuMon.SECT_NAME_SCENE[want]
+    end
+    for sc = 9, 17 do
+        local nm = FoldMapName(Q.SceneName(sc))
+        if nm ~= "" and nm == want then return sc end
+    end
+    local scenes = (KLMapGraph and KLMapGraph.Scenes) or nil
+    if scenes then
+        for sc, name in pairs(scenes) do
+            local g = (U().ToGame and U().ToGame(name)) or name
+            local nm = FoldMapName(g)
+            if nm ~= "" and nm == want then return sc end
+        end
+    end
+    for sc = 9, 17 do
+        local nm = FoldMapName(Q.SceneName(sc))
+        if nm ~= "" and (string.find(want, nm, 1, true) or string.find(nm, want, 1, true)) then
+            return sc
+        end
+    end
+    if scenes then
+        for sc, name in pairs(scenes) do
+            local g = (U().ToGame and U().ToGame(name)) or name
+            local nm = FoldMapName(g)
+            if nm ~= "" and (string.find(want, nm, 1, true) or string.find(nm, want, 1, true)) then
+                return sc
+            end
+        end
+    end
+    return nil
+end
+
+local function NormalizeScene(sc, memo, sect)
+    if sc == nil or sc < 0 then return sect end
+    if ModSuMon.SERVER_SCENE and ModSuMon.SERVER_SCENE[sc] ~= nil then
+        return ModSuMon.SERVER_SCENE[sc]
+    end
+    -- 47e (review tổng mục 4): số 0..17 (thành + 9 phái gốc, server = client) và map đã biết thì giữ nguyên, không đoán theo memo
+    if sc <= 17 then return sc end
+    if KLMapGraph and KLMapGraph.Known and KLMapGraph.Known[sc] then return sc end
+    if KLMapGraph and KLMapGraph.Scenes and KLMapGraph.Scenes[sc] then return sc end
+    if GAutoAdapter and GAutoAdapter.KL_SECT and GAutoAdapter.KL_SECT[sc] then return sc end
+    local kq = SceneByName(MemoSectName(memo))
+    if kq ~= nil then
+        ModSuMon.SERVER_SCENE[sc] = kq
+        LogOnce("srv_learn:" .. tostring(sc), "[SM] map server " .. tostring(sc) .. " = map " .. tostring(kq) .. " (theo tên phái trong memo)")
+        return kq
+    end
+    LogOnce("srv_unk:" .. tostring(sc), "[SM] không rõ map server " .. tostring(sc) .. ", memo: ", tostring(memo or ""))
+    return sc
+end
+
+-- 47e (review tổng mục 5): đổi số map server -> client đúng 1 lần cho mỗi điểm
+-- (VD server 250 -> 201 Tát Mã Nhĩ Hãn; đổi lần 2 sẽ thành 158 Thánh Thú Sơn)
+local function NormAim(a, memo, sect)
+    if not a then return nil end
+    if not a.norm then
+        a.scene = NormalizeScene(a.scene, memo, sect)
+        a.norm = true
+    end
+    return a.scene
+end
+
 local function FilterAims(memo, sect)
     local all = Q.AllAims(memo)
     local kept = {}
     for _, a in ipairs(all) do
         if not IsSkipAim(a, sect) then
-            if a.scene < 0 then a.scene = sect end
+            NormAim(a, memo, sect)
             table.insert(kept, a)
         end
     end
@@ -718,10 +1064,27 @@ local function Accept(sect, list, nowMs)
         return Stop("DU_VONG")
     end
 
+    if st.afterAbandonUntil then
+        if nowMs < st.afterAbandonUntil then
+            return "SM_CHO_SAU_HUY"
+        end
+        st.afterAbandonUntil = nil
+    end
+
     -- Đang chờ khung 15 phút
     if st.wait15Until then
         if nowMs < st.wait15Until then
             if st.wait15TryAt and nowMs >= st.wait15TryAt and (nowMs - st.wait15TryAt) < 60000 then
+                local g = ModSuMon.GIVER[sect]
+                if g then
+                    local ui = U()
+                    local px, py = ui.GetPos()
+                    if ui.GetScene() ~= sect or ui.Dist(px, py, g.x, g.y) > 8 then
+                        local _, mv = GAutoAdapter.MoveTo(g.x, g.y, sect, nowMs, 3)
+                        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+                        return "SM_CHO_15_PHUT_VE_" .. tostring(mv)
+                    end
+                end
                 return "SM_CHO_15_PHUT"
             end
             st.wait15TryAt = nowMs
@@ -729,8 +1092,8 @@ local function Accept(sect, list, nowMs)
             st.wait15Until = nil
             st.wait15TryAt = nil
             st.tries = (st.tries or 0) + 1
-            Log("hết 16 phút chờ nhận lại Q (lần hụt " .. tostring(st.tries) .. "/2).")
-            if st.tries >= 2 then return Stop("KHONG_NHAN_DUOC") end
+            Log("hết 16 phút chờ nhận lại Q (lần hụt " .. tostring(st.tries) .. "/5).")
+            if st.tries >= 5 then return Stop("KHONG_NHAN_DUOC") end
         end
     end
 
@@ -758,8 +1121,8 @@ local function Accept(sect, list, nowMs)
             return "SM_CHO_15_PHUT"
         end
         st.tries = (st.tries or 0) + 1
-        Log("NPC không có dòng nhận Q (lần " .. tostring(st.tries) .. "/2). Các dòng: ", st.lastOpts)
-        if st.tries >= 2 then return Stop("KHONG_THAY_DONG_Q") end
+        Log("NPC không có dòng nhận Q (lần " .. tostring(st.tries) .. "/5). Các dòng: ", st.lastOpts)
+        if st.tries >= 5 then return Stop("KHONG_THAY_DONG_Q") end
         return "SM_NHAN_THU_LAI"
     end
 
@@ -803,10 +1166,16 @@ local function ReturnQuest(sect, m, qType, nowMs)
     if r ~= "OPEN" then return "SM_TRA_" .. r end
     local clicked = ClickScriptOrKeys(npc, info and info.script or -1, m.name, { ModSuMon.ACCEPT_KEYS[1], ModSuMon.ACCEPT_KEYS[2] }, nowMs)
     if not clicked then
-        Log("không thấy dòng trả Q. Các dòng: ", Q.OptionsText())
+        st.retMiss = (st.retMiss or 0) + 1
+        Log("không thấy dòng trả Q (lần " .. tostring(st.retMiss) .. "/5). Các dòng: ", Q.OptionsText())
         U().NpcClose()
-        return Stop("KHONG_THAY_DONG_TRA")
+        if st.retMiss >= 5 then
+            st.retMiss = 0
+            return Stop("KHONG_THAY_DONG_TRA")
+        end
+        return "SM_TRA_THU_LAI"
     end
+    st.retMiss = 0
     local addedPet = false
     local isPetQ = (qType == 5) or (m.v1 == 5) or Q.HasKey(m.memo or "", { "huyền vũ đảo" })
     Q.Queue(st, {
@@ -883,7 +1252,11 @@ local function WorkType1(sect, m, nowMs)
     end
 
     local aims, all = FilterAims(m.memo, sect)
-    local aim = aims[1] or all[1]
+    local aim = aims[1]
+    if not aim and all[1] then
+        NormAim(all[1], m.memo, sect)
+        aim = all[1]
+    end
     if not aim then
         Log("loại 1 không đọc được toạ độ mua, món: ", itemName .. " | memo=" .. tostring(m.memo))
         return AbandonOrStop(m, "TIM_VAT_KHONG_CO_DIEM", nil, nowMs)
@@ -951,10 +1324,30 @@ local function WorkType1(sect, m, nowMs)
     return "SM_TIM_VAT_MUA"
 end
 
+local GatherItems
+local ExtractGatherItemName
+
 local function WorkType2(sect, m, qType, nowMs)
     local st = ModSuMon.State
     local qs = st.qState
     local info = SECT_BY_SC[sect]
+    if qType == 2 then
+        local defId = tonumber(m.v7) or 0
+        if defId > 0 and CountBagByDefId(defId) < 1 then
+            if not qs.t2NeedGatherLogged then
+                qs.t2NeedGatherLogged = true
+                local itemName = Trim(ExtractTag(m.memo, "#G", "#W"))
+                if itemName == "" then itemName = ExtractGatherItemName(m.memo) end
+                if itemName ~= "" and GAutoAdapter and GAutoAdapter.Log then
+                    GAutoAdapter.Log(U().ToGame("Sư Môn: loại 2: chưa có ") .. itemName .. U().ToGame(" (" .. tostring(defId) .. ") trong túi, đi nhặt trước"))
+                else
+                    Log("loại 2: chưa có id=" .. tostring(defId) .. " trong túi, đi nhặt trước")
+                end
+            end
+            local gr = GatherItems(sect, m, defId, 1, nowMs)
+            if gr ~= "DONE" then return gr end
+        end
+    end
     local aims = FilterAims(m.memo, sect)
     local aim = aims[1]
     if not aim then
@@ -975,24 +1368,68 @@ local function WorkType2(sect, m, qType, nowMs)
     end
     if r ~= "OPEN" then return "SM_DUA_THU_" .. r end
     KL3DUI.SetAutoTrain(false)
-    local npc = U().NpcFind(npcName, aim.x, aim.y, 10) or U().NpcFind("", aim.x, aim.y, 6)
+    local npc = (npcName and npcName ~= "") and U().NpcFind(npcName, aim.x, aim.y, 10) or nil
+    if not npc then
+        local memoNpc = ExtractTag(m.memo, "#R", "#W")
+        if memoNpc and memoNpc ~= "" then
+            npc = U().NpcFind(U().ToGame(memoNpc), aim.x, aim.y, 10)
+        end
+    end
+    if not qs.t2NpcLogged then
+        qs.t2NpcLogged = true
+        if npc then
+            Log("loại " .. tostring(qType) .. ": NPC đích sid=" .. tostring(npc.sid) .. " tên=", tostring(npc.name or ""))
+        else
+            Log("loại " .. tostring(qType) .. ": không tìm thấy NPC theo tên, bấm qua hộp thoại")
+        end
+    end
     Log("nói NPC loại " .. tostring(qType) .. ". Các dòng: ", Q.OptionsText())
-    local hit = ClickScriptOrKeys(npc, info and info.script or -1, m.name, { ModSuMon.ACCEPT_KEYS[1], ModSuMon.ACCEPT_KEYS[2], ModSuMon.ACCEPT_KEYS[3] }, nowMs)
+    local useDirect = ((qs.talkTries or 0) >= 1) or (npc == nil)
+    local function PickOpt(pred)
+        if useDirect then
+            return ClickWhereOptDirect(pred, (qs.talkTries or 0) >= 2)
+        end
+        return ClickWhereOpt(npc, pred, nowMs)
+    end
+    local wantScript = info and info.script or -1
+    local hit = (wantScript > 0) and PickOpt(function(x) return x.script == wantScript end) or nil
+    if not hit then
+        hit = PickOpt(function(x) return string.find(tostring(x.script or ""), "8898", 1, true) ~= nil end)
+    end
+    if not hit and m.name and m.name ~= "" then
+        hit = PickOpt(function(x) return string.find(x.text or "", m.name, 1, true) ~= nil end)
+    end
+    if not hit then
+        local keyGroups = { ModSuMon.ACCEPT_KEYS[1], ModSuMon.ACCEPT_KEYS[2], ModSuMon.ACCEPT_KEYS[3] }
+        for _, g in ipairs(keyGroups) do
+            hit = PickOpt(function(x) return Q.HasKey(x.text or "", g) end)
+            if hit then break end
+        end
+    end
     if not hit then
         U().NpcClose()
         qs.talkTries = (qs.talkTries or 0) + 1
         return "SM_DUA_THU_KHONG_THAY_DONG"
     end
     Q.Queue(st, {
+        function() end,
+        function()
+            local qVis, rVis = nil, nil
+            if U().EnvVisible then
+                qVis = U().EnvVisible("Quest_Env")
+                rVis = U().EnvVisible("MissionReply_Env")
+            end
+            Log("sau bấm dòng Q (Quest_Env=" .. tostring(qVis) .. ", MissionReply_Env=" .. tostring(rVis) .. "): ", Q.OptionsText())
+        end,
+        function() Q.Call("QuestFrameMissionContinue", 1) end,
+        function() Q.Call("QuestFrameMissionComplete", 0) end,
         function()
             if U().EnvVisible and U().EnvVisible("MissionReply_Env") == true then
-                Log("cần đặt trang bị bằng tay")
+                Log("khung đặt vật phẩm hiện: cần đặt đồ bằng tay")
                 st.stopReason = "TRA_CAN_DAT_DO"
                 return "STOP"
             end
         end,
-        function() Q.Call("QuestFrameMissionContinue", 1) end,
-        function() Q.Call("QuestFrameMissionComplete", 0) end,
         function()
             U().NpcClose()
             qs.talkTries = (qs.talkTries or 0) + 1
@@ -1001,52 +1438,215 @@ local function WorkType2(sect, m, qType, nowMs)
     return "SM_DUA_THU"
 end
 
+local function FindBagByNameLoose(nameGame)
+    if not nameGame or nameGame == "" then return nil, nil end
+    local ui = U()
+    local wantLow = ui.GL(Trim(nameGame))
+    if wantLow == "" then return nil, nil end
+    local bagMax = (ui.BagMax and ui.BagMax()) or 60
+    local hasCore = (type(KL3D_BagItemParam) == "function")
+    local lim = hasCore and 254 or math.max(bagMax - 1, 149)
+    local subSlot, subAct = nil, nil
+    for i = 0, lim do
+        local safe = true
+        if hasCore then
+            local ok, raw = pcall(KL3D_BagItemParam, tostring(i))
+            if ok and type(raw) == "string" then
+                if raw == "EMPTY" or string.sub(raw, 1, 5) == "EMPTY" then
+                    safe = false
+                elseif i >= bagMax and string.sub(raw, 1, 3) ~= "OK|" then
+                    safe = false
+                end
+            elseif i >= bagMax then
+                safe = false
+            end
+        end
+        if safe then
+            local act = ui.BagAction(i)
+            if act and ui.ActionId(act) > 0 and ui.BagItemName then
+                local nmLow = ui.GL(Trim(ui.BagItemName(act, i) or ""))
+                if nmLow == wantLow then
+                    return i, act
+                elseif not subSlot and nmLow ~= "" and (string.find(nmLow, wantLow, 1, true) or string.find(wantLow, nmLow, 1, true)) then
+                    subSlot, subAct = i, act
+                end
+            end
+        end
+    end
+    return subSlot, subAct
+end
+
 local function WorkType3(sect, m, nowMs)
     local st = ModSuMon.State
     local qs = st.qState
-    local info = SECT_BY_SC[sect]
-    if not info then return Stop("KHONG_RO_MON_PHAI") end
+    local ui = U()
+    local aim = Q.ParseAim(m.memo)
+    local targetSc = sect
+    local tInfo = SECT_BY_SC[sect]
+    if aim then
+        NormAim(aim, m.memo, sect)
+        if aim.scene and aim.scene >= 0 then
+            targetSc = aim.scene
+            tInfo = SECT_BY_SC[aim.scene]
+        else
+            aim = nil
+        end
+    end
+    if not tInfo and not aim then return Stop("KHONG_RO_MON_PHAI") end
 
-    local itemId, areaIdx = info.item, tonumber(m.v2) or -1
+    -- Chọn vùng theo điểm (aim.x, aim.y) nếu có; không có vùng chứa thì lấy vùng có tâm gần điểm nhất
+    local rect = nil
+    local areaIdx = tonumber(m.v2) or -1
+    if tInfo and tInfo.area and table.getn(tInfo.area) > 0 then
+        local nA = table.getn(tInfo.area)
+        if aim then
+            for i = 1, nA do
+                local r = tInfo.area[i]
+                if aim.x >= r[1] and aim.x <= r[3] and aim.y >= r[2] and aim.y <= r[4] then
+                    rect = r
+                    areaIdx = i
+                    break
+                end
+            end
+            if not rect then
+                local bestD = 1e9
+                for i = 1, nA do
+                    local r = tInfo.area[i]
+                    local rcx = (r[1] + r[3]) / 2
+                    local rcy = (r[2] + r[4]) / 2
+                    local d = ui.Dist(aim.x, aim.y, rcx, rcy)
+                    if d < bestD then
+                        bestD = d
+                        rect = r
+                        areaIdx = i
+                    end
+                end
+            end
+        else
+            if areaIdx < 1 or areaIdx > nA then
+                areaIdx = 1
+                Log("loại 3: v2=" .. tostring(m.v2) .. " ngoài 1.." .. tostring(nA) .. ", tạm dùng vùng 1.")
+            end
+            rect = tInfo.area[areaIdx]
+        end
+    end
+
+    -- Chọn vật phẩm: tInfo.items (Thiên Sơn) theo vùng, không thì tInfo.item, dự phòng theo tên trong memo (không phân biệt hoa/thường, quét cả ngăn Nhiệm vụ)
+    local itemId = (tInfo and tInfo.item) or 0
     local slot, act = nil, nil
-    if info.items then
-        for idx, candId in ipairs(info.items) do
+    if tInfo and tInfo.items then
+        if areaIdx >= 1 and areaIdx <= table.getn(tInfo.items) then
+            local candId = tInfo.items[areaIdx]
             local s, a = FindBagByDefId(candId)
             if s ~= nil then
-                slot, act, itemId, areaIdx = s, a, candId, idx
-                break
+                slot, act, itemId = s, a, candId
             end
         end
-    else
+        if slot == nil then
+            for idx, candId in ipairs(tInfo.items) do
+                local s, a = FindBagByDefId(candId)
+                if s ~= nil then
+                    slot, act, itemId = s, a, candId
+                    if not aim then areaIdx = idx rect = tInfo.area and tInfo.area[areaIdx] or rect end
+                    break
+                end
+            end
+        end
+    elseif itemId > 0 then
         slot, act = FindBagByDefId(itemId)
     end
+    local memoItem = ExtractAfterKey(m.memo, "dùng", "#Y", true)
+    if slot == nil and memoItem and memoItem ~= "" and ModQBang and type(ModQBang._FindItemAllBags) == "function" then
+        local okF, s, a = pcall(ModQBang._FindItemAllBags, nil, memoItem, nil)
+        if okF and s ~= nil then
+            slot, act = s, a
+            if ui.BagItemDefId then
+                local foundDef = ui.BagItemDefId(act, slot)
+                if foundDef and foundDef > 0 then itemId = foundDef end
+            end
+        end
+    end
+    if slot == nil and memoItem and memoItem ~= "" then
+        local s, a = FindBagByNameLoose(memoItem)
+        if s ~= nil then
+            slot, act = s, a
+            if ui.BagItemDefId then
+                local foundDef = ui.BagItemDefId(act, slot)
+                if foundDef and foundDef > 0 then itemId = foundDef end
+            end
+        end
+    end
     if slot == nil then
-        Log("không có vật phẩm dùng tại vùng (id=" .. tostring(itemId) .. ") trong túi.")
-        return AbandonSM(m, "MAT_VAT_PHAM_LOAI_3", nowMs)
+        local sectRaw = Q.SceneName(targetSc)
+        if sectRaw == "" then sectRaw = tostring(targetSc) end
+        local showItemRaw = (memoItem and memoItem ~= "") and memoItem or tostring(itemId)
+        if GAutoAdapter and GAutoAdapter.Log then
+            GAutoAdapter.Log(
+                ui.ToGame("Sư Môn: loại 3: không có ") .. showItemRaw ..
+                ui.ToGame(" (id=" .. tostring(itemId) .. ") trong túi; Q do phái ") .. sectRaw ..
+                ui.ToGame(" giao, món phát khi nhận")
+            )
+            if ui.BagAction and ui.ActionId and ui.BagItemName then
+                local mx = (ui.BagMax and ui.BagMax()) or 60
+                local parts = {}
+                local found = 0
+                for i = 0, mx - 1 do
+                    local a = ui.BagAction(i)
+                    if a and ui.ActionId(a) > 0 then
+                        local nm = ui.BagItemName(a, i)
+                        local did = ui.BagItemDefId and ui.BagItemDefId(a, i) or 0
+                        table.insert(parts, tostring(i) .. ":" .. tostring(did) .. ":" .. tostring(nm))
+                        found = found + 1
+                        if found >= 10 then break end
+                    end
+                end
+                GAutoAdapter.Log(ui.ToGame("Sư Môn: túi (10 món đầu): ") .. table.concat(parts, "; "))
+            end
+        end
+        return AbandonOrStop(m, "MAT_VAT_PHAM_LOAI_3", nil, nowMs)
     end
-    if areaIdx < 1 or areaIdx > table.getn(info.area) then
-        areaIdx = 1
-        Log("loại 3: v2=" .. tostring(m.v2) .. " ngoài 1..4, tạm dùng vùng 1.")
-    end
-    local rect = info.area[areaIdx]
-    local cx = math.floor((rect[1] + rect[3]) / 2 + 0.5)
-    local cz = math.floor((rect[2] + rect[4]) / 2 + 0.5)
 
-    local ui = U()
+    -- Nếu đang vận công dùng vật phẩm (actState == 8) thì đứng yên chờ xong, không gọi MoveTo ngắt vận công
+    if type(KL3D_ActionState) == "function" then
+        local okA, av = pcall(KL3D_ActionState)
+        if okA and tonumber(av) == 8 then
+            return "SM_VP_CHO"
+        end
+    end
+
     local px, py = ui.GetPos()
-    local inArea = (ui.GetScene() == sect) and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4]
-    if not inArea or ui.Dist(px, py, cx, cz) > 4 then
+    local cx, cz, inArea, tol
+    if aim then
+        cx = aim.x
+        cz = aim.y
+        inArea = (ui.GetScene() == targetSc) and (
+            (rect and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4])
+            or (ui.Dist(px, py, cx, cz) <= 3)
+        )
+        tol = 3
+    elseif rect then
+        cx = math.floor((rect[1] + rect[3]) / 2 + 0.5)
+        cz = math.floor((rect[2] + rect[4]) / 2 + 0.5)
+        inArea = (ui.GetScene() == targetSc) and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4]
+        tol = 4
+    else
+        return AbandonOrStop(m, "LOAI_3_KHONG_CO_VUNG", "không tìm thấy vùng dùng vật phẩm.", nowMs)
+    end
+    if ui.GetScene() ~= targetSc or ui.Dist(px, py, cx, cz) > tol then
         KL3DUI.SetAutoTrain(false)
-        local _, mv = GAutoAdapter.MoveTo(cx, cz, sect, nowMs, 2)
-        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
-        if mv ~= "ARRIVED" and not inArea then return "SM_VP_DI_" .. tostring(mv) end
+        local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, 2)
+        if mv == "KET_CUNG" then
+            if not inArea then return Stop("KET_CUNG") end
+        elseif mv ~= "ARRIVED" then
+            return "SM_VP_DI_" .. tostring(mv)
+        end
     end
 
-    if qs.usedAt and nowMs >= qs.usedAt and (nowMs - qs.usedAt) < 3000 then
+    if qs.usedAt and nowMs >= qs.usedAt and (nowMs - qs.usedAt) < 4000 then
         return "SM_VP_CHO"
     end
-    if (qs.useTries or 0) >= 3 then
-        return AbandonOrStop(m, "DUNG_VP_HUT", "dùng vật phẩm tại vùng 3 lần chưa xong.", nowMs)
+    if (qs.useTries or 0) >= 4 then
+        return AbandonOrStop(m, "DUNG_VP_HUT", "dùng vật phẩm tại vùng 4 lần chưa xong.", nowMs)
     end
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "SM_VP_XUONG_NGUA" end
@@ -1055,24 +1655,217 @@ local function WorkType3(sect, m, nowMs)
     local okUse = ui.ActivateBagItem(act, slot)
     qs.usedAt = nowMs
     qs.useTries = (qs.useTries or 0) + 1
-    Log("dùng vật phẩm loại 3 (id=" .. tostring(itemId) .. ", vùng " .. tostring(areaIdx) .. ", lần " .. tostring(qs.useTries) .. ") => " .. tostring(okUse))
-    return "SM_DUNG_VP"
+    Log("dùng vật phẩm loại 3 (id=" .. tostring(itemId) .. ", map " .. tostring(targetSc) .. ", vùng " .. tostring(areaIdx) .. ", lần " .. tostring(qs.useTries) .. ") => " .. tostring(okUse))
+    return "SM_SU_DUNG_VP"
 end
 
-local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, nowMs)
+local function AbandonFbQuest(fbM, fbScript)
+    if not fbM then return false end
+    local sid = (fbScript and fbScript > 0) and fbScript or fbM.id
+    local okCore = false
+    if sid and sid > 0 and U().MissionAbandon then
+        okCore = U().MissionAbandon(sid)
+    end
+    if not okCore and DataPool and type(DataPool.Mission_Abnegate_Popup) == "function" then
+        pcall(function() DataPool:Mission_Abnegate_Popup(fbM.idx, fbM.name) end)
+        Q.Call("MessageBox_Self_OK_Clicked")
+    end
+    Log("hủy Q phó bản " .. tostring(sid) .. (okCore and " (Core)" or " (UI)"))
+    return true
+end
+
+-- Tọa độ cổng Lối Ra (chuansongdian) của từng phó bản môn phái, trích chính xác từ Scene.axp + <centre> của KL3DClient
+ModSuMon.FB_EXIT_BY_NAME = {
+    { keys = { "thủy các", "thuy cac", "tàng thư" },                 x = 14, y = 48 }, -- Mộ Dung (gusufb.scene 64x64)
+    { keys = { "đào hoa trận", "dao hoa tran" },                     x = 18, y = 52 }, -- Nga My (taohuazhen.scene 64x64)
+    { keys = { "tửu diếu", "hầm tửu", "tuu dieu", "ham tuu" },       x = 45, y = 53 }, -- Cái Bang (jiujiao.scene 64x64)
+    { keys = { "đáy cốc", "cốc địa", "day coc", "coc dia" },         x = 43, y = 57 }, -- Tiêu Dao (gudi.scene 64x64)
+    { keys = { "chiết mai", "linh tính", "chiet mai", "linh tinh" }, x = 24, y = 55 }, -- Thiên Sơn (zhemeifeng.scene 64x64)
+    { keys = { "ngũ thần", "ngu than" },                             x = 9,  y = 40 }, -- Tinh Túc (wushendong.scene 64x64)
+    { keys = { "quang minh động", "quang minh dong" },               x = 12, y = 42 }, -- Minh Giáo (guangmingdong.scene 64x64; tránh trùng Quang Minh Điện)
+    { keys = { "đồng nhân", "tháp lâm", "chân tháp", "dong nhan", "thap lam", "chan thap" }, x = 34, y = 54 }, -- Thiếu Lâm / Thiên Long (tongrenxiang/talin.scene)
+    { keys = { "đường môn", "duong mon", "đường gia" },              x = 35, y = 16 }, -- Đường Môn (tangmenfb.scene 64x64)
+    { keys = { "ác nhân", "ac nhan" },                               x = 94, y = 96 }, -- Ác Nhân Cốc (erengufb.scene 128x128)
+    { keys = { "đào hoa đảo", "dao hoa dao" },                       x = 61, y = 87 }, -- Đào Hoa Đảo (taohuadaofb.scene 128x128)
+}
+
+-- Tập mã script Q phó bản phụ các phái để tự hủy sạch (tránh đầy sổ 20/20 hoặc dính lỗi "Nhiệm vụ thất bại, xin vứt bỏ")
+local FB_SUB_SCRIPTS = {
+    [220901] = true, [221901] = true, [222901] = true, [223901] = true,
+    [224901] = true, [225901] = true, [226901] = true, [227901] = true,
+    [228901] = true, [228906] = true,
+}
+
+local function AbandonAnyFbSubQuest(list, fbScript)
+    if fbScript and fbScript > 0 then
+        local fbM = Q.ById(list, fbScript)
+        if fbM then
+            AbandonFbQuest(fbM, fbScript)
+            return true
+        end
+    end
+    for _, q in ipairs(list or {}) do
+        if q.id and FB_SUB_SCRIPTS[q.id] then
+            AbandonFbQuest(q, q.id)
+            return true
+        end
+    end
+    return false
+end
+
+local function FindFbExitByName()
+    local ui = U()
+    local sname = ui.SceneName and ui.SceneName() or ""
+    if sname ~= "" then
+        local low = ui.GL(sname)
+        for _, e in ipairs(ModSuMon.FB_EXIT_BY_NAME) do
+            for _, k in ipairs(e.keys) do
+                if string.find(low, ui.GL(ui.ToGame(k)), 1, true) then
+                    return e.x, e.y, sname
+                end
+            end
+        end
+    end
+    return nil, nil, sname
+end
+
+local function FindFbExitPoint(scNow, nowMs)
+    local ui = U()
+    -- Ưu tiên 1: đối chiếu tên map phó bản (GetCurrentSceneName) với bảng cổng Lối Ra trích từ Scene.axp
+    local nx, ny, sname = FindFbExitByName()
+    if nx and ny then return nx, ny, sname end
+    -- Ưu tiên 2: cổng dịch chuyển thực đọc từ bộ nhớ game (nếu map có CTripperObject_Transport)
+    local px, py = ui.GetPos()
+    if GAutoAdapter and GAutoAdapter.ListTransports then
+        local tps = GAutoAdapter.ListTransports(scNow, nowMs)
+        local best, bd = nil, 1e9
+        if tps then
+            for _, t in ipairs(tps) do
+                local d = ui.Dist(px, py, t.x, t.y)
+                if d < bd then bd = d best = t end
+            end
+        end
+        if best then return best.x, best.y, "tp" end
+    end
+    return nil, nil, sname
+end
+
+local function TryExitFbPortal(qs, scNow, nowMs)
+    local ex, ey, src = FindFbExitPoint(scNow, nowMs)
+    if not ex or not ey then
+        if qs and qs.fbNoTpLog ~= scNow then
+            qs.fbNoTpLog = scNow
+            Log("không thấy toạ độ Lối Ra cho phó bản map " .. tostring(scNow) .. " tên='", tostring(src or "") .. "'")
+        end
+        return nil
+    end
+    KL3DUI.SetAutoTrain(false)
+    if qs and qs.fbExitLog ~= scNow then
+        qs.fbExitLog = scNow
+        Log(string.format("Q đã hoàn thành trong phó bản (map %d), chạy thẳng ra Lối Ra (%.0f,%.0f)", scNow, ex, ey))
+    end
+    -- Dùng AutoRunToTarget(ex, ey) 2 tham số theo toạ độ lưới minimap để không bị lệch bởi SceneScale trong phó bản
+    local lastAt = qs and qs.fbExitRunAt or nil
+    if (not lastAt) or nowMs < lastAt or (nowMs - lastAt) >= 2500 then
+        if qs then qs.fbExitRunAt = nowMs end
+        if type(AutoRunToTarget) == "function" then
+            pcall(AutoRunToTarget, ex, ey)
+        elseif GAutoAdapter and GAutoAdapter.MoveTo then
+            GAutoAdapter.MoveTo(ex, ey, scNow, nowMs, 1)
+        end
+    end
+    return "SM_FB_RA_CONG"
+end
+
+local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, nowMs, npcName)
     local st = ModSuMon.State
     local qs = st.qState
     local ui = U()
+    npcName = npcName or ""
+    if (not fbScript or fbScript <= 0) and qs.fbScript and qs.fbScript > 0 then
+        fbScript = qs.fbScript
+    end
+
+    if qs.fbIn then
+        local scNow = ui.GetScene()
+        if scNow < 0 then
+            return "SM_FB_CHO_SCENE"
+        end
+        if scNow == qs.fbIn then
+            if m.done then
+                KL3DUI.SetAutoTrain(false)
+                -- Hủy Q phó bản phụ (nếu có trong sổ, VD Quang Minh động 222901) để khỏi đầy sổ Q và thoát nhanh, đồng thời chạy ra Lối Ra
+                if not qs.fbSubAbandAt or nowMs < qs.fbSubAbandAt or (nowMs - qs.fbSubAbandAt) >= 4000 then
+                    if AbandonAnyFbSubQuest(list, fbScript) then
+                        qs.fbSubAbandAt = nowMs
+                    end
+                end
+                local ex = TryExitFbPortal(qs, scNow, nowMs)
+                if ex then return ex end
+                local fbM = Q.ById(list, fbScript)
+                if fbM then
+                    AbandonFbQuest(fbM, fbScript)
+                    qs.fbAbandonNoQuest = nil
+                else
+                    qs.fbAbandonNoQuest = true
+                end
+                qs.fbAbandonWait = nowMs
+                qs.fbIn = nil
+                qs.fbInAt = nil
+                return "SM_FB_HUY"
+            end
+            if not qs.fbInAt or nowMs < qs.fbInAt then qs.fbInAt = nowMs end
+            if (nowMs - qs.fbInAt) >= 600000 then
+                Log("trong phó bản scene " .. tostring(qs.fbIn) .. " quá 10 phút chưa xong Q.")
+                local fbM = Q.ById(list, fbScript)
+                if fbM then AbandonFbQuest(fbM, fbScript) end
+                qs.fbIn = nil
+                qs.fbInAt = nil
+                return AbandonOrStop(m, "FB_QUA_10_PHUT", "trong phó bản quá 10 phút chưa xong Q.", nowMs)
+            end
+            return Q.WanderFight(qs, qs.fbIn, tonumber(C.BanKinh) or 15, nowMs, "SM_FB")
+        end
+        qs.fbIn = nil
+        qs.fbInAt = nil
+        qs.enterAt = nil
+        qs.wx, qs.wy, qs.wAt = nil, nil, nil
+        qs.mobsLogged = nil
+        st.lastFbScene = nil
+        st.lastFbScript = nil
+        st.fbOutWaitAt = nil
+        if m.done then return ReturnQuest(sect, m, qType, nowMs) end
+        qs.fbTries = (qs.fbTries or 0) + 1
+        if qs.fbTries >= 2 then
+            return AbandonOrStop(m, "FB_KHONG_XONG", "vào phó bản 2 lần nhưng Q sư môn chưa xong.", nowMs)
+        end
+        return "SM_FB_THU_LAI"
+    end
 
     if qs.fbAbandonWait then
-        if ui.GetScene() == sect then
+        local scNow = ui.GetScene()
+        if scNow == sect or scNow == targetSc then
             qs.fbAbandonWait = nil
             qs.fbWaitDone = nil
+            qs.fbAbandonNoQuest = nil
+            st.lastFbScene = nil
+            st.lastFbScript = nil
+            st.fbOutWaitAt = nil
             if m.done then return ReturnQuest(sect, m, qType, nowMs) end
             return "SM_FB_DA_VE"
         end
+        if nowMs < qs.fbAbandonWait then qs.fbAbandonWait = nowMs end
+        if scNow >= 0 then
+            local ex = TryExitFbPortal(qs, scNow, nowMs)
+            if ex then return ex end
+        end
         if nowMs - qs.fbAbandonWait >= 20000 then
-            Log("hủy Q phó bản " .. tostring(fbScript) .. " sau 20 s vẫn ở scene " .. tostring(ui.GetScene()))
+            if qs.fbAbandonNoQuest then
+                Log("hết 20 s vẫn trong phó bản scene " .. tostring(scNow) .. ", bấm Lối ra bằng tay")
+                qs.fbAbandonWait = nil
+                qs.fbAbandonNoQuest = nil
+                return Stop("FB_KHONG_RA")
+            end
+            Log("hủy Q phó bản " .. tostring(fbScript) .. " sau 20 s vẫn ở scene " .. tostring(scNow))
             qs.fbAbandonWait = nil
             if m.done then return ReturnQuest(sect, m, qType, nowMs) end
             return Stop("FB_KHONG_VE_MAP_PHAI")
@@ -1082,22 +1875,48 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
 
     if qs.fbWaitDone then
         local fbM = Q.ById(list, fbScript)
-        if m.done or (fbM and ui.GetScene() ~= targetSc) then
-            if fbM then
-                local okCore = U().MissionAbandon and U().MissionAbandon(fbScript) or false
-                if not okCore and DataPool and type(DataPool.Mission_Abnegate_Popup) == "function" then
-                    pcall(function() DataPool:Mission_Abnegate_Popup(fbM.idx, fbM.name) end)
-                    Q.Call("MessageBox_Self_OK_Clicked")
+        local scNow = ui.GetScene()
+        if m.done then
+            if qs.fbFromSc ~= nil and qs.fbFromSc >= 0 and scNow >= 0 and scNow ~= qs.fbFromSc then
+                if not qs.fbSubAbandAt or nowMs < qs.fbSubAbandAt or (nowMs - qs.fbSubAbandAt) >= 4000 then
+                    if AbandonAnyFbSubQuest(list, fbScript) then
+                        qs.fbSubAbandAt = nowMs
+                    end
                 end
-                Log("hủy Q phó bản " .. tostring(fbScript) .. (okCore and " (Core)" or " (UI)"))
+                local ex = TryExitFbPortal(qs, scNow, nowMs)
+                if ex then return ex end
+            end
+            if fbM then
+                AbandonFbQuest(fbM, fbScript)
+                qs.fbAbandonNoQuest = nil
                 qs.fbAbandonWait = nowMs
                 qs.fbWaitDone = nil
                 return "SM_FB_HUY"
             end
             qs.fbWaitDone = nil
-            if m.done then return ReturnQuest(sect, m, qType, nowMs) end
+            if qs.fbFromSc ~= nil and qs.fbFromSc >= 0 and scNow >= 0 and scNow ~= qs.fbFromSc then
+                qs.fbAbandonNoQuest = true
+                qs.fbAbandonWait = nowMs
+                st.lastFbScene = scNow
+                st.lastFbScript = fbScript
+                return "SM_FB_CHO_VE"
+            end
+            return ReturnQuest(sect, m, qType, nowMs)
         end
-        if nowMs - qs.fbWaitDone < 8000 then
+        if qs.fbFromSc ~= nil and qs.fbFromSc >= 0 and scNow >= 0 and scNow ~= qs.fbFromSc then
+            qs.fbIn = scNow
+            qs.fbInAt = nowMs
+            qs.fbWaitDone = nil
+            st.lastFbScene = qs.fbIn
+            st.lastFbScript = fbScript
+            Log("đã vào phó bản scene " .. tostring(qs.fbIn))
+            if fbM then
+                Log("memo Q phó bản (" .. tostring(fbScript) .. "): ", tostring(fbM.memo or ""))
+            end
+            return "SM_FB_VAO_XONG"
+        end
+        if nowMs < qs.fbWaitDone then qs.fbWaitDone = nowMs end
+        if nowMs - qs.fbWaitDone < 30000 then
             return "SM_FB_CHO_XONG"
         end
         qs.fbWaitDone = nil
@@ -1107,13 +1926,46 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
         end
     end
 
-    local r = SafeTalk(fbX, fbZ, targetSc, "", true, nowMs, "sm_fb", 6)
+    -- Trước khi nói chuyện NPC vào phó bản: nếu còn sót Q phó bản phụ cũ/thất bại trong sổ (VD 222901 Quang Minh động) thì hủy sạch trước
+    if (not qs.fbIn) and (not qs.fbWaitDone) and (not qs.fbAbandonWait) then
+        if not qs.fbPreCleanAt or nowMs < qs.fbPreCleanAt or (nowMs - qs.fbPreCleanAt) >= 3000 then
+            if AbandonAnyFbSubQuest(list, fbScript) then
+                qs.fbPreCleanAt = nowMs
+                return "SM_FB_DON_Q_CU"
+            end
+        end
+    end
+
+    local r = SafeTalk(fbX, fbZ, targetSc, npcName, true, nowMs, "sm_fb", 6)
     if r == "KET_CUNG" then return Stop("KET_CUNG") end
     if r ~= "OPEN" then return "SM_FB_" .. r end
     KL3DUI.SetAutoTrain(false)
-    local npc = ui.NpcFind("", fbX, fbZ, 10)
-    Log("nói NPC phó bản (" .. tostring(fbScript) .. "). Các dòng: ", Q.OptionsText())
-    local hit = ClickWhereOpt(npc, function(o) return o.t == 10 or o.script == fbScript end, nowMs)
+    local rawOpts = ui.NpcOptions()
+    local optParts = {}
+    for _, o in ipairs(rawOpts) do
+        table.insert(optParts, tostring(o.i) .. ":t=" .. tostring(o.t) .. "," .. tostring(o.script) .. "," .. tostring(o.opt) .. " " .. tostring(o.text or ""))
+    end
+    Log("nói NPC phó bản (" .. tostring(fbScript) .. "). Các dòng: ", table.concat(optParts, " / "))
+    -- SM-09: theo iAuto (Class106.method_428 / method_443):
+    --   1) Dùng QuestFrameOptionClicked (-1 ở lần đầu như iAuto, o.i ở lần thử lại) thay vì Core EventRequest
+    --      (EventRequest gửi cứng eventType=1 làm Hầm tửu 221901 / Cốc địa 225901 ra thoại lỗi "Đoan vương...").
+    --   2) Ưu tiên script chứa 8898/888, rồi dòng icon kiếm chéo (o.t == 10), rồi fbScript, rồi từ khoá tên phó bản các phái.
+    local fbKeys = {
+        "khiêu chiến", "phó bản", "phó bổn", "tiến vào", "đồng ý",
+        "hầm tửu", "cốc địa", "chiết mai phong", "ngũ thần động",
+        "thủy các", "mộc nhân", "kiếm trận", "tẩy tượng", "quang minh",
+    }
+    local useMinus1 = ((qs.fbTries or 0) == 0)
+    local function MatchFbOpt(o)
+        local scStr = tostring(o.script or "")
+        if string.find(scStr, "8898", 1, true) or string.find(scStr, "888", 1, true) then return true end
+        if o.t == 10 or (fbScript > 0 and o.script == fbScript) then return true end
+        if o.kind ~= "text" and (o.script or -1) ~= -1 and Q.HasKey(o.text or "", fbKeys) then
+            return true
+        end
+        return false
+    end
+    local hit = ClickWhereOptDirect(MatchFbOpt, useMinus1)
     if not hit then
         ui.NpcClose()
         qs.fbTries = (qs.fbTries or 0) + 1
@@ -1122,11 +1974,55 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
         end
         return "SM_FB_KHONG_THAY_DONG"
     end
+    if (not fbScript or fbScript <= 0) and hit.script and hit.script > 0 then
+        fbScript = hit.script
+        qs.fbScript = fbScript
+    end
+    local fromSc = ui.GetScene()
+    local fbKeys2 = { "khiêu chiến", "tiến vào", "đồng ý", "xác nhận", "vào" }
+    local function EnterFbIfChanged(t)
+        local scNow = ui.GetScene()
+        if scNow >= 0 and fromSc >= 0 and scNow ~= fromSc then
+            qs.fbIn = scNow
+            qs.fbInAt = t
+            qs.fbWaitDone = nil
+            qs.fbFromSc = fromSc
+            qs.fbScript = fbScript
+            st.lastFbScene = qs.fbIn
+            st.lastFbScript = fbScript
+            Log("đã vào phó bản scene " .. tostring(qs.fbIn))
+            return true
+        end
+        return false
+    end
+    local function ClickFbStep(t, label)
+        if EnterFbIfChanged(t) then return "STOP" end
+        Q.Call("QuestFrameAcceptClicked")
+        if not ui.NpcDialogOpen() then return end
+        Log(label, Q.OptionsText())
+        local hit2 = ClickWhereOptDirect(function(o)
+            local scStr = tostring(o.script or "")
+            if string.find(scStr, "8898", 1, true) or string.find(scStr, "888", 1, true) then return true end
+            if o.t == 10 then return true end
+            if o.kind ~= "text" and (o.script or -1) ~= -1 and Q.HasKey(o.text or "", fbKeys2) then return true end
+            return false
+        end, useMinus1)
+        if hit2 then
+            Q.Call("QuestFrameAcceptClicked")
+        end
+    end
+    -- Chờ ~1 s sau cú bấm cấp 1 (như iAuto method_204(1000)) rồi mới Accept / bấm cấp 2, cấp 3
     Q.Queue(st, {
-        function() Q.Call("QuestFrameAcceptClicked") end,
+        function() end,
+        function(t) return ClickFbStep(t, "phó bản cấp 2: ") end,
+        function(t) return ClickFbStep(t, "phó bản cấp 3: ") end,
         function(t)
-            ui.NpcClose()
+            if EnterFbIfChanged(t) then return "STOP" end
+            Q.Call("QuestFrameAcceptClicked")
+            if ui.NpcDialogOpen() then ui.NpcClose() end
             qs.fbWaitDone = t
+            qs.fbFromSc = fromSc
+            qs.fbScript = fbScript
         end,
     }, nowMs, "VAO_FB")
     return "SM_FB_VAO"
@@ -1139,124 +2035,19 @@ local function WorkType5(sect, m, nowMs)
     if HasPetNamed(petName) then
         return ReturnQuest(sect, m, 5, nowMs)
     end
-    if not C.BatThu then
-        return AbandonSM(m, "BO_Q_BAT_THU", nowMs)
-    end
-    if PetCountSafe() >= PetMaxSafe() then
-        return Stop("PET_DAY")
-    end
-    local ui = U()
-    local curSc = ui.GetScene()
-    if curSc ~= ModSuMon.HVD_SCENE then
-        local vhn = ModSuMon.VAN_HAM_NHI
-        local r = SafeTalk(vhn.x, vhn.y, vhn.scene, vhn.npc, false, nowMs, "sm_hvd", 6)
-        if r == "KET_CUNG" then return Stop("KET_CUNG") end
-        if r ~= "OPEN" then return "SM_BAT_THU_DI_" .. r end
-        local npc = ui.NpcFind(ui.ToGame(vhn.npc), vhn.x, vhn.y, 10) or ui.NpcFind("", vhn.x, vhn.y, 6)
-        local optsTxt = Q.OptionsText()
-        local hit = ClickScriptOrKeys(npc, -1, nil, { { "huyền vũ" } }, nowMs)
-        if not hit then
-            ui.NpcClose()
-            Log("(thử nghiệm) Vân Hàm Nhi không có dòng Huyền Vũ. Các dòng: ", optsTxt)
-            return Stop("BAT_THU_KHONG_VAO_112")
-        end
-        Log("(thử nghiệm) bấm dòng vào Huyền Vũ Đảo.")
-        return "SM_BAT_THU_VAO_112"
-    end
-
-    -- Trong Huyền Vũ Đảo (scene 112)
-    if qs.captureAt and nowMs >= qs.captureAt and (nowMs - qs.captureAt) < 6000 then
-        return "SM_BAT_THU_CHO"
-    end
-    qs.badSid = qs.badSid or {}
-    qs.missCnt = qs.missCnt or {}
-
-    local px, py = ui.GetPos()
-    local mob = nil
-    local wantLow = ui.GL(petName)
-    local mobs = ListMobsRaw()
-    if mobs ~= nil then
-        local bestD = 9999
-        for _, x in ipairs(mobs) do
-            if x.flag == 0 and x.hp ~= 0 and not qs.badSid[x.sid] then
-                if wantLow == "" or x.name == petName or string.find(ui.GL(x.name), wantLow, 1, true) then
-                    local d = ui.Dist(px, py, x.x, x.y)
-                    if d < bestD then bestD = d mob = x end
-                end
-            end
-        end
-    else
-        local found = ui.NpcFind(petName, px, py, 40)
-        if found and not qs.badSid[found.sid] then mob = found end
-    end
-
-    if not mob then
-        KL3DUI.SetAutoTrain(false)
-        qs.hvdIdx = qs.hvdIdx or 1
-        local pt = ModSuMon.HVD_PATROL[qs.hvdIdx]
-        if ui.Dist(px, py, pt[1], pt[2]) <= 4 then
-            qs.hvdIdx = qs.hvdIdx + 1
-            if qs.hvdIdx > table.getn(ModSuMon.HVD_PATROL) then qs.hvdIdx = 1 end
-            pt = ModSuMon.HVD_PATROL[qs.hvdIdx]
-        end
-        local _, mv = GAutoAdapter.MoveTo(pt[1], pt[2], ModSuMon.HVD_SCENE, nowMs, 3)
-        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
-        return "SM_BAT_THU_TIM"
-    end
-
-    if ui.Dist(px, py, mob.x, mob.y) > 3 then
-        KL3DUI.SetAutoTrain(false)
-        local _, mv = GAutoAdapter.MoveTo(mob.x, mob.y, ModSuMon.HVD_SCENE, nowMs, 2)
-        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
-        return "SM_BAT_THU_TIEP_CAN"
-    end
-    if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
-        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "SM_BAT_THU_XUONG_NGUA" end
+    -- C.BatThu = ô "Hủy Q bắt pet": tích = tự hủy Q bắt pet (chờ 15 phút); không tích = đứng yên chờ người chơi tự làm
+    if C.BatThu then
+        return AbandonSM(m, "HUY_Q_BAT_PET", nowMs)
     end
     KL3DUI.SetAutoTrain(false)
-    if Player and Player.TalkToNpc then pcall(function() Player:TalkToNpc(mob.sid) end) end
-    local okCast, via = false, ""
-    if ui.FindAndCastSkill then
-        okCast, via = ui.FindAndCastSkill(nil, 1, true, nowMs)
+    if not qs.waitPetLogged then
+        qs.waitPetLogged = true
+        Log("gặp Q bắt pet (" .. tostring(petName) .. "), ô 'Hủy Q bắt pet' đang tắt => đứng yên chờ.")
     end
-    qs.captureAt = nowMs
-    local miss = (qs.missCnt[mob.sid] or 0) + 1
-    qs.missCnt[mob.sid] = miss
-    if miss >= 3 then qs.badSid[mob.sid] = true end
-    Log("(thử nghiệm) dùng kỹ năng bắt thú (1) lên sid=" .. tostring(mob.sid) .. " ok=" .. tostring(okCast) .. " via=" .. tostring(via) .. " (" .. tostring(miss) .. "/3) tên=", tostring(mob.name))
-    return "SM_BAT_THU_CAST"
+    return "SM_CHO_BAT_PET"
 end
 
--- Chuyển byte VISCII chữ thường có dấu sang ASCII không dấu (phục vụ so tên map loại 6)
-local VASCII = {
-    [161]="a",[162]="a",[163]="a",[164]="a",[165]="a",[166]="a",[167]="a",[198]="a",[199]="a",[213]="a",[224]="a",[225]="a",[226]="a",[227]="a",[228]="a",[229]="a",[231]="a",
-    [168]="e",[169]="e",[170]="e",[171]="e",[172]="e",[173]="e",[174]="e",[232]="e",[233]="e",[234]="e",[235]="e",
-    [184]="i",[236]="i",[237]="i",[238]="i",[239]="i",
-    [175]="o",[176]="o",[177]="o",[178]="o",[181]="o",[182]="o",[183]="o",[189]="o",[190]="o",[222]="o",[242]="o",[243]="o",[244]="o",[245]="o",[246]="o",[247]="o",[254]="o",
-    [209]="u",[215]="u",[216]="u",[223]="u",[230]="u",[241]="u",[248]="u",[249]="u",[250]="u",[251]="u",[252]="u",
-    [207]="y",[214]="y",[219]="y",[220]="y",[253]="y",
-    [240]="d",
-}
-
-local function FoldMapName(s)
-    local low = U().GL(tostring(s or ""))
-    if low == "" then return "" end
-    local out = {}
-    local n = string.len(low)
-    for i = 1, n do
-        local b = string.byte(low, i)
-        table.insert(out, VASCII[b] or string.sub(low, i, i))
-    end
-    local r = table.concat(out)
-    r = string.gsub(r, "^%s+", "")
-    r = string.gsub(r, "%s+$", "")
-    r = string.gsub(r, "%d+$", "")
-    r = string.gsub(r, "%s+$", "")
-    r = string.gsub(r, "%s+", " ")
-    return r
-end
-
-local function ExtractGatherItemName(memo)
+ExtractGatherItemName = function(memo)
     local s = tostring(memo or "")
     local pG = string.find(s, "#G", 1, true)
     if not pG then return "" end
@@ -1272,45 +2063,11 @@ local function ExtractGatherItemName(memo)
 end
 
 local function ResolveGatherMap(memo, sect, fallbackSc)
-    local s = tostring(memo or "")
-    local low = U().GL(s)
-    local taiG = U().GL(U().ToGame("tại"))
-    local pTai = (taiG ~= "") and string.find(low, taiG, 1, true) or nil
-    if pTai then
-        local pY = nil
-        local searchPos = pTai
-        while searchPos do
-            local tryY = string.find(s, "#Y", searchPos, true)
-            if not tryY then break end
-            if (tryY - searchPos) <= 20 then
-                pY = tryY
-                break
-            end
-            local nextTai = string.find(low, taiG, searchPos + string.len(taiG), true)
-            if nextTai and nextTai < tryY then
-                searchPos = nextTai
-            else
-                pY = tryY
-                break
-            end
-        end
-        if pY then
-            local pW = string.find(s, "#W", pY + 2, true)
-            local rawMap = pW and string.sub(s, pY + 2, pW - 1) or string.sub(s, pY + 2)
-            local want = FoldMapName(rawMap)
-            if want ~= "" then
-                for sc = 9, 17 do
-                    local nm = FoldMapName(Q.SceneName(sc))
-                    if nm ~= "" and nm == want then return sc end
-                end
-                for sc = 9, 17 do
-                    local nm = FoldMapName(Q.SceneName(sc))
-                    if nm ~= "" and (string.find(want, nm, 1, true) or string.find(nm, want, 1, true)) then
-                        return sc
-                    end
-                end
-            end
-        end
+    local rawMap = ExtractAfterKey(memo, "tại", "#Y", false)
+    if rawMap and rawMap ~= "" then
+        local sc = SceneByName(rawMap)
+        if sc ~= nil then return sc end
+        LogOnce("gmap_unk:" .. rawMap, "[SM] thu thap: khong ro map '", rawMap .. "', tam dung map phai minh")
     end
     if fallbackSc ~= nil then return fallbackSc end
     return sect
@@ -1421,22 +2178,54 @@ local function RecordGatherMiss(qs, defId, pk)
     end
 end
 
-local function WorkType6(sect, m, nowMs)
+local function EntryDestForMap(targetMap)
+    local gates = KLMapGraph and KLMapGraph.Gates
+    if gates then
+        local fromSc = nil
+        for _, g in ipairs(gates) do
+            if g[4] == targetMap then
+                fromSc = g[1]
+                break
+            end
+        end
+        if fromSc ~= nil then
+            for _, g in ipairs(gates) do
+                if g[1] == targetMap and g[4] == fromSc then
+                    local gx, gy = g[2], g[3]
+                    local dx = (gx < 100) and 6 or ((gx > 100) and -6 or 0)
+                    local dy = (gy < 100) and 6 or ((gy > 100) and -6 or 0)
+                    return gx + dx, gy + dy
+                end
+            end
+        end
+        for _, g in ipairs(gates) do
+            if g[1] == targetMap then
+                local gx, gy = g[2], g[3]
+                local dx = (gx < 100) and 6 or ((gx > 100) and -6 or 0)
+                local dy = (gy < 100) and 6 or ((gy > 100) and -6 or 0)
+                return gx + dx, gy + dy
+            end
+        end
+    end
+    return 100, 100
+end
+
+GatherItems = function(sect, m, defId, need, nowMs)
     local st = ModSuMon.State
     local qs = st.qState
-    local info = SECT_BY_SC[sect]
     local ui = U()
-    local defId = tonumber(m.v6) or -1
+    defId = tonumber(defId) or -1
+    need = tonumber(need) or 5
     local gp = (defId > 0) and ModSuMon.GATHER_GP[defId] or nil
     local cnt = (defId > 0) and CountBagByDefId(defId) or 0
-    if cnt >= 5 or m.done then
-        return ReturnQuest(sect, m, 6, nowMs)
+    if cnt >= need or m.done then
+        return "DONE"
     end
     if qs.gatherLastCnt == nil or cnt > qs.gatherLastCnt then
         qs.gatherLastCnt = cnt
         qs.gatherLastIncAt = nowMs
     elseif nowMs >= (qs.gatherLastIncAt or nowMs) and (nowMs - (qs.gatherLastIncAt or nowMs)) >= 1200000 then
-        return AbandonOrStop(m, "THU_THAP_QUA_20_PHUT", "20 phút không tăng món thu thập (id=" .. tostring(defId) .. ", đang có " .. tostring(cnt) .. "/5).", nowMs)
+        return AbandonOrStop(m, "THU_THAP_QUA_20_PHUT", "20 phút không tăng món thu thập (id=" .. tostring(defId) .. ", đang có " .. tostring(cnt) .. "/" .. tostring(need) .. ").", nowMs)
     end
 
     if not qs.gGpLogged then
@@ -1454,7 +2243,7 @@ local function WorkType6(sect, m, nowMs)
         if not qs.gInitLogged then
             qs.gInitLogged = true
             local showName = (qs.gItemName and qs.gItemName ~= "") and qs.gItemName or tostring(defId)
-            Log("[SM] thu thap ", showName .. " x5 tai map " .. tostring(qs.gTargetMap))
+            Log("[SM] thu thap ", showName .. " x" .. tostring(need) .. " tai map " .. tostring(qs.gTargetMap))
         end
     end
     local targetMap = qs.gTargetMap
@@ -1475,11 +2264,23 @@ local function WorkType6(sect, m, nowMs)
                 local r = tInfo.area[1]
                 destX = math.floor((r[1] + r[3]) / 2 + 0.5)
                 destY = math.floor((r[2] + r[4]) / 2 + 0.5)
+            else
+                destX, destY = EntryDestForMap(targetMap)
             end
         end
         local _, mv = GAutoAdapter.MoveTo(destX, destY, targetMap, nowMs, 3)
         if mv == "KET_CUNG" then return Stop("KET_CUNG") end
         return "SM_TT_DI_MAP"
+    end
+
+    local pInfo = SECT_BY_SC[targetMap]
+    if (not pInfo or not pInfo.area or table.getn(pInfo.area) == 0) and not qs.gEntryX then
+        local ex, ey = ui.GetPos()
+        if ex and ey and (ex > 0 or ey > 0) then
+            qs.gEntryX = math.max(5, math.floor(ex + 0.5))
+            qs.gEntryY = math.max(5, math.floor(ey + 0.5))
+            Log("[SM] map " .. tostring(targetMap) .. " khong co bang vung, tuan tra quanh diem vao (" .. tostring(qs.gEntryX) .. "," .. tostring(qs.gEntryY) .. ")")
+        end
     end
 
     local actState = ReadActionState()
@@ -1628,14 +2429,32 @@ local function WorkType6(sect, m, nowMs)
     end
 
     -- Chọn ứng viên R hợp lệ (có gp thì chỉ chọn d0 == gp.gp; không có gp giữ cách học 46t/46u)
+    -- Dùng thêm gBadPos (cấm theo toạ độ 90s) vì sid client đổi mỗi lần điểm ra/vào AOI
     qs.gBadSid = qs.gBadSid or {}
+    qs.gBadPos = qs.gBadPos or {}
+    local function IsBadGatherPos(x, y)
+        local n = table.getn(qs.gBadPos)
+        for i = 1, n do
+            local bp = qs.gBadPos[i]
+            if bp and bp.untilMs and nowMs < bp.untilMs and ui.Dist(x, y, bp.x, bp.y) <= 3.5 then
+                return true
+            end
+        end
+        return false
+    end
+    local function MarkBadGatherPos(sid, x, y)
+        if sid and sid >= 0 then qs.gBadSid[sid] = true end
+        if x and y then
+            table.insert(qs.gBadPos, { x = x, y = y, untilMs = nowMs + 90000 })
+        end
+    end
     local knownD0 = (gp and gp.gp) or ((defId > 0) and ModSuMon.GatherType[defId] or nil)
     local badMap = (not gp and defId > 0) and ModSuMon.GatherBad[defId] or nil
     local px, py = ui.GetPos()
     local best, bestPrio, bestD = nil, 99, 1e9
     for i = 1, nR do
         local t = trippers[i]
-        if t.sid >= 0 and not qs.gBadSid[t.sid] then
+        if t.sid >= 0 and not qs.gBadSid[t.sid] and not IsBadGatherPos(t.x, t.y) then
             local okCand = false
             if knownD0 ~= nil then
                 okCand = (t.d0 == knownD0)
@@ -1655,19 +2474,81 @@ local function WorkType6(sect, m, nowMs)
     end
 
     if best then
-        if not qs.gTarget or qs.gTarget.sid ~= best.sid then
-            qs.gTarget = { sid = best.sid, nearMs = 0, lastAt = nil }
+        local sameTarget = qs.gTarget and (
+            qs.gTarget.sid == best.sid or
+            (qs.gTarget.x and qs.gTarget.y and ui.Dist(qs.gTarget.x, qs.gTarget.y, best.x, best.y) <= 3.5)
+        )
+        if not sameTarget then
+            qs.gTarget = {
+                sid = best.sid, x = best.x, y = best.y, d0 = best.d0,
+                nearMs = 0, lastAt = nil, bestD0 = bestD,
+                progAt = nowMs, startAt = nowMs,
+                lastPx = px, lastPy = py, moveAt = nowMs,
+            }
+            Log("[SM] toi diem sid=" .. tostring(best.sid) .. " (" .. math.floor(best.x) .. "," .. math.floor(best.y) .. ") tu (" .. math.floor(px) .. "," .. math.floor(py) .. ") d=" .. math.floor(bestD))
+        else
+            qs.gTarget.sid = best.sid
+            qs.gTarget.x = best.x
+            qs.gTarget.y = best.y
+            qs.gTarget.d0 = best.d0
+            qs.gTarget.lostAt = nil
         end
 
         if bestD > 2.5 then
             qs.gTarget.lastAt = nil
+            local gt = qs.gTarget
+            if gt.bestD0 == nil or bestD <= gt.bestD0 - 1 then
+                gt.bestD0 = bestD
+                gt.progAt = nowMs
+            elseif gt.progAt == nil or nowMs < gt.progAt then
+                gt.progAt = nowMs
+            end
+            if gt.lastPx == nil or ui.Dist(px, py, gt.lastPx, gt.lastPy) >= 1.5 then
+                gt.lastPx = px
+                gt.lastPy = py
+                gt.moveAt = nowMs
+            elseif gt.moveAt == nil or nowMs < gt.moveAt then
+                gt.moveAt = nowMs
+            end
+            if gt.startAt == nil or nowMs < gt.startAt then
+                gt.startAt = nowMs
+            end
+            local noProgMs = nowMs - gt.progAt
+            local noMoveMs = nowMs - gt.moveAt
+            local totalMs = nowMs - gt.startAt
+            if noMoveMs >= 15000 or noProgMs >= 30000 or totalMs >= 45000 then
+                MarkBadGatherPos(best.sid, best.x, best.y)
+                qs.gTarget = nil
+                Log("[SM] bo diem sid=" .. tostring(best.sid) .. " (khong toi duoc, dang o (" .. math.floor(px) .. "," .. math.floor(py) .. "), diem (" .. math.floor(best.x) .. "," .. math.floor(best.y) .. "))")
+                return "SM_TT_TIM"
+            end
+            if not gt.useMove and (noMoveMs >= 6000 or noProgMs >= 10000) then
+                gt.useMove = true
+                Log("[SM] AutoRunToTarget khong toi duoc, doi sang MoveTo")
+            end
             KL3DUI.SetAutoTrain(false)
-            if not qs.gMoveAt or nowMs < qs.gMoveAt or (nowMs - qs.gMoveAt) >= 1500 then
+            if gt.useMove then
+                if GAutoAdapter and GAutoAdapter.MoveTo then
+                    local _, mv = GAutoAdapter.MoveTo(best.x, best.y, targetMap, nowMs, 2)
+                    if mv == "KET_CUNG" then
+                        MarkBadGatherPos(best.sid, best.x, best.y)
+                        qs.gTarget = nil
+                        Log("[SM] bo diem sid=" .. tostring(best.sid) .. " (KET_CUNG, dang o (" .. math.floor(px) .. "," .. math.floor(py) .. "), diem (" .. math.floor(best.x) .. "," .. math.floor(best.y) .. "))")
+                        return "SM_TT_TIM"
+                    end
+                end
+            elseif not qs.gMoveAt or nowMs < qs.gMoveAt or (nowMs - qs.gMoveAt) >= 1500 then
                 qs.gMoveAt = nowMs
                 if type(AutoRunToTarget) == "function" then
                     pcall(AutoRunToTarget, best.x, best.y, targetMap)
                 elseif GAutoAdapter and GAutoAdapter.MoveTo then
-                    GAutoAdapter.MoveTo(best.x, best.y, targetMap, nowMs, 2)
+                    local _, mv = GAutoAdapter.MoveTo(best.x, best.y, targetMap, nowMs, 2)
+                    if mv == "KET_CUNG" then
+                        MarkBadGatherPos(best.sid, best.x, best.y)
+                        qs.gTarget = nil
+                        Log("[SM] bo diem sid=" .. tostring(best.sid) .. " (KET_CUNG, dang o (" .. math.floor(px) .. "," .. math.floor(py) .. "), diem (" .. math.floor(best.x) .. "," .. math.floor(best.y) .. "))")
+                        return "SM_TT_TIM"
+                    end
                 end
             end
             return "SM_TT_TOI"
@@ -1685,7 +2566,7 @@ local function WorkType6(sect, m, nowMs)
             qs.gTarget.lastAt = nowMs
         end
         if (qs.gTarget.nearMs or 0) >= 15000 then
-            qs.gBadSid[best.sid] = true
+            MarkBadGatherPos(best.sid, best.x, best.y)
             qs.gTarget = nil
             Log("[SM] bo diem sid=" .. tostring(best.sid) .. " d0=" .. tostring(best.d0) .. " (qua 15 s chua nhat duoc)")
             return "SM_TT_TIM"
@@ -1765,27 +2646,172 @@ local function WorkType6(sect, m, nowMs)
         return "SM_TT_CHO"
     end
 
-    -- Không có ứng viên: lên ngựa (nếu Auto bật cưỡi ngựa) và tuần tra điểm ngẫu nhiên trong SECT_BY_SC[map].area
+    -- Nếu đang chạy vòng tường tới điểm cũ mà điểm tạm rơi khỏi AOI: tiếp tục chạy tới toạ độ đã nhớ
+    -- thay vì quay đầu tuần tra (tránh kẹt bật qua bật lại ở rìa AOI)
+    if qs.gTarget and qs.gTarget.x and qs.gTarget.y then
+        local gt = qs.gTarget
+        local td = ui.Dist(px, py, gt.x, gt.y)
+        if td <= 4.5 then
+            qs.gTarget = nil
+        else
+            if gt.startAt == nil or nowMs < gt.startAt then gt.startAt = nowMs end
+            if gt.lostAt == nil or nowMs < gt.lostAt then gt.lostAt = nowMs end
+            if gt.lastPx == nil or ui.Dist(px, py, gt.lastPx, gt.lastPy) >= 1.5 then
+                gt.lastPx = px
+                gt.lastPy = py
+                gt.moveAt = nowMs
+            elseif gt.moveAt == nil or nowMs < gt.moveAt then
+                gt.moveAt = nowMs
+            end
+            local noMoveMs = nowMs - gt.moveAt
+            local totalMs = nowMs - gt.startAt
+            local lostMs = nowMs - gt.lostAt
+            if noMoveMs >= 10000 or lostMs >= 20000 or totalMs >= 35000 then
+                MarkBadGatherPos(gt.sid, gt.x, gt.y)
+                qs.gTarget = nil
+                Log("[SM] bo diem (" .. math.floor(gt.x) .. "," .. math.floor(gt.y) .. ") (khuat AOI / khong toi duoc, dang o (" .. math.floor(px) .. "," .. math.floor(py) .. "))")
+            else
+                KL3DUI.SetAutoTrain(false)
+                if not gt.useMove and noMoveMs >= 5000 then
+                    gt.useMove = true
+                end
+                if gt.useMove and GAutoAdapter and GAutoAdapter.MoveTo then
+                    local _, mv = GAutoAdapter.MoveTo(gt.x, gt.y, targetMap, nowMs, 2)
+                    if mv == "KET_CUNG" then
+                        MarkBadGatherPos(gt.sid, gt.x, gt.y)
+                        qs.gTarget = nil
+                        Log("[SM] bo diem (" .. math.floor(gt.x) .. "," .. math.floor(gt.y) .. ") (KET_CUNG)")
+                        return "SM_TT_TIM"
+                    end
+                elseif not qs.gMoveAt or nowMs < qs.gMoveAt or (nowMs - qs.gMoveAt) >= 1500 then
+                    qs.gMoveAt = nowMs
+                    if type(AutoRunToTarget) == "function" then
+                        pcall(AutoRunToTarget, gt.x, gt.y, targetMap)
+                    elseif GAutoAdapter and GAutoAdapter.MoveTo then
+                        GAutoAdapter.MoveTo(gt.x, gt.y, targetMap, nowMs, 2)
+                    end
+                end
+                return "SM_TT_TOI"
+            end
+        end
+    end
+
+    -- Không có ứng viên: lên ngựa và tuần tra theo vòng đường bộ phủ toàn map (GAutoSpecs.KhoangDuoc + bổ sung góc còn thiếu)
+    -- thay vì chỉ nhảy qua lại 4 góc Type 3 dễ kẹt chéo vách núi.
     qs.gTarget = nil
     KL3DUI.SetAutoTrain(false)
-    local pInfo = SECT_BY_SC[targetMap] or info
-    local areas = pInfo and pInfo.area or {}
-    if table.getn(areas) == 0 then
-        return AbandonOrStop(m, "THU_THAP_KHONG_CO_DIEM", "không có vùng thu thập.", nowMs)
+    ModSuMon._patrolPtsCache = ModSuMon._patrolPtsCache or {}
+    local pts = ModSuMon._patrolPtsCache[targetMap]
+    if not pts then
+        pts = {}
+        local function AddPt(x, y)
+            local n = table.getn(pts)
+            if n > 0 and ui.Dist(pts[n][1], pts[n][2], x, y) <= 3 then return end
+            table.insert(pts, { x, y })
+        end
+        if targetMap == 17 then
+            -- Thiên Sơn: vòng đường bộ an toàn né vách đá tây (x<62) & tảng đá (68,40)
+            local tsPts = {
+                { 84, 113 }, { 101, 115 }, { 121, 95 }, { 140, 120 },
+                { 132, 76 }, { 142, 56 }, { 123, 52 }, { 108, 45 },
+                { 76, 54 }, { 76, 68 }, { 82, 84 },
+            }
+            for _, p in ipairs(tsPts) do AddPt(p[1], p[2]) end
+        else
+            local srcMap = (targetMap == 435) and 195 or targetMap
+            if GAutoSpecs and GAutoSpecs.KhoangDuoc then
+                for _, kp in ipairs(GAutoSpecs.KhoangDuoc) do
+                    if kp.map == srcMap then
+                        AddPt(kp.x, kp.y)
+                    end
+                end
+            end
+            -- Bổ sung góc Đông/Đông Nam còn thiếu ở 3 phái hay có điểm Q Sư Môn
+            if targetMap == 11 then
+                AddPt(142, 115) AddPt(130, 134) AddPt(110, 136)
+            elseif targetMap == 13 then
+                AddPt(96, 115) AddPt(128, 116) AddPt(145, 92) AddPt(128, 76)
+            elseif targetMap == 15 then
+                AddPt(140, 48) AddPt(142, 100) AddPt(144, 148) AddPt(100, 125)
+            end
+            if table.getn(pts) == 0 and ModAcTacAcBa and ModAcTacAcBa.PTS and ModAcTacAcBa.PTS[targetMap] then
+                for _, ap in ipairs(ModAcTacAcBa.PTS[targetMap]) do AddPt(ap[1], ap[2]) end
+            end
+            if table.getn(pts) == 0 and pInfo and pInfo.area then
+                for _, r in ipairs(pInfo.area) do
+                    AddPt(math.floor((r[1] + r[3]) / 2), math.floor((r[2] + r[4]) / 2))
+                end
+            end
+        end
+        if table.getn(pts) > 0 then
+            ModSuMon._patrolPtsCache[targetMap] = pts
+        end
     end
+    if table.getn(pts) == 0 then
+        local ex, ey = qs.gEntryX, qs.gEntryY
+        if not ex or not ey then
+            local cx, cy = ui.GetPos()
+            ex = math.max(5, math.floor(cx + 0.5))
+            ey = math.max(5, math.floor(cy + 0.5))
+            qs.gEntryX = ex
+            qs.gEntryY = ey
+        end
+        local function Clamp5(v) if v < 5 then return 5 end return v end
+        pts = {
+            { Clamp5(ex - 25), Clamp5(ey - 25) },
+            { Clamp5(ex + 25), Clamp5(ey - 25) },
+            { Clamp5(ex + 25), Clamp5(ey + 25) },
+            { Clamp5(ex - 25), Clamp5(ey + 25) },
+        }
+    end
+    local nPts = table.getn(pts)
+    local stuckNow = (GAutoAdapter and GAutoAdapter._mv and (GAutoAdapter._mv.stuckCount or 0) >= 3)
     local needNew = false
-    if not qs.gPatrol then
+    local arrivedNow = false
+    if not qs.gPatrol or stuckNow then
         needNew = true
+        if stuckNow and GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
     else
         if nowMs < qs.gPatrol.at then qs.gPatrol.at = nowMs end
-        if ui.Dist(px, py, qs.gPatrol.x, qs.gPatrol.y) <= 4 or (nowMs - qs.gPatrol.at) >= 30000 then
+        if ui.Dist(px, py, qs.gPatrol.x, qs.gPatrol.y) <= 5 then
+            needNew = true
+            arrivedNow = true
+            qs.gPatrolSkips = 0
+        elseif (nowMs - qs.gPatrol.at) >= 25000 then
             needNew = true
         end
     end
     if needNew then
-        local idx = RandInt(1, table.getn(areas))
-        local rect = areas[idx]
-        qs.gPatrol = { x = RandInt(rect[1], rect[3]), y = RandInt(rect[2], rect[4]), at = nowMs }
+        if stuckNow then
+            qs.gPatrolSkips = (qs.gPatrolSkips or 0) + 1
+        end
+        if stuckNow and (qs.gPatrolSkips or 0) >= 2 and not (qs.gPatrol and qs.gPatrol.isHub) then
+            -- Kẹt 2 điểm liên tiếp trong góc hẹp: kéo ra trục trung tâm map trước rồi đi tiếp vòng
+            local hub = ModSuMon.GIVER[targetMap]
+            local hx = (hub and hub.x) or pts[1][1]
+            local hy = (hub and hub.y) or pts[1][2]
+            qs.gPatrol = { x = hx, y = hy, at = nowMs, isHub = true }
+            qs.gPatrolSkips = 0
+        else
+            if not qs.gPatrolIdx then
+                -- Lần đầu: bắt đầu từ điểm gần nhân vật nhất trên vòng để đi từng đoạn ngắn mượt
+                local bestI, bestDist = 1, 1e9
+                for i = 1, nPts do
+                    local d = ui.Dist(px, py, pts[i][1], pts[i][2])
+                    if d < bestDist then bestDist = d bestI = i end
+                end
+                if bestDist <= 6 then
+                    bestI = bestI + 1
+                    if bestI > nPts then bestI = 1 end
+                end
+                qs.gPatrolIdx = bestI
+            else
+                qs.gPatrolIdx = qs.gPatrolIdx + 1
+                if qs.gPatrolIdx > nPts then qs.gPatrolIdx = 1 end
+            end
+            local pt = pts[qs.gPatrolIdx]
+            qs.gPatrol = { x = pt[1], y = pt[2], at = nowMs }
+        end
     end
     if AutoMountEnabled() and GAutoAdapter and GAutoAdapter.Ride then
         if GAutoAdapter.Ride(true, nowMs) == "CASTING" then
@@ -1793,27 +2819,36 @@ local function WorkType6(sect, m, nowMs)
         end
     end
     local _, mv = GAutoAdapter.MoveTo(qs.gPatrol.x, qs.gPatrol.y, targetMap, nowMs, 3)
-    if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+    if mv == "KET_CUNG" then
+        -- Không bao giờ dừng Q chỉ vì 1 điểm tuần tra kẹt: bỏ điểm đó, chuyển điểm kế tiếp trên vòng
+        if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+        qs.gPatrolSkips = (qs.gPatrolSkips or 0) + 1
+        qs.gPatrol = nil
+        return "SM_TT_TUAN_TRA"
+    end
     return "SM_TT_TUAN_TRA"
 end
 
+local function WorkType6(sect, m, nowMs)
+    local r = GatherItems(sect, m, tonumber(m.v6), 5, nowMs)
+    if r == "DONE" then
+        return ReturnQuest(sect, m, 6, nowMs)
+    end
+    return r
+end
+
 local function WorkType8(sect, m, list, nowMs)
-    local aim = Q.ParseAim(m.memo)
+    local all = Q.AllAims(m.memo)
+    local aim = all[1]
     if not aim then
         Log("loại 8 không có toạ độ phó bản. Memo: ", m.memo)
         return AbandonOrStop(m, "FB_KHAC_KHONG_CO_DIEM", nil, nowMs)
     end
-    local targetSc = (aim.scene >= 0) and aim.scene or sect
+    NormAim(aim, m.memo, sect)
+    local targetSc = aim.scene
     local fbInfo = SECT_BY_SC[targetSc]
-    if not fbInfo then
-        local bestD = 9999
-        for _, info in pairs(ModSuMon.SECT) do
-            local d = U().Dist(aim.x, aim.y, info.fb[1], info.fb[2])
-            if d < bestD then bestD = d fbInfo = info end
-        end
-    end
-    local fbScript = fbInfo and fbInfo.fb[3] or 0
-    return WorkFuBen(sect, m, list, targetSc, aim.x, aim.y, fbScript, 8, nowMs)
+    local fbScript = fbInfo and fbInfo.fb[3] or -1
+    return WorkFuBen(sect, m, list, targetSc, aim.x, aim.y, fbScript, 8, nowMs, aim.name or "")
 end
 
 local function WorkType9(sect, m, nowMs)
@@ -1827,25 +2862,134 @@ local function WorkType9(sect, m, nowMs)
         end
         return "SM_KHONG_DOC_DUOC_DIEM"
     end
-    if aim.scene < 0 then aim.scene = sect end
+    NormAim(aim, m.memo, sect)
     aim = SpecialAimOverride(m.memo, aim, sect)
     return "SM_" .. Q.Fight(st, m.memo, aim, C.BanKinh, nowMs)
 end
 
 local function WorkType0(sect, m, nowMs)
+    local st = ModSuMon.State
+    local qs = st.qState
+    if qs.khoFail then
+        return AbandonOrStop(m, "NHIEM_VU_KHO", "Q khó: không hoàn tất nhờ trợ giúp.", nowMs)
+    end
+    if qs.khoAsked then
+        if qs.khoAt == nil or nowMs < qs.khoAt then qs.khoAt = nowMs end
+        if (nowMs - qs.khoAt) < 30000 then
+            return "SM_KHO_NHO_TRO_GIUP"
+        end
+        return AbandonOrStop(m, "NHIEM_VU_KHO", "Q khó: sau 30 s nhờ trợ giúp vẫn chưa xong.", nowMs)
+    end
+
+    local r, npc = TalkGiver(sect, nowMs)
+    if r ~= "OPEN" then return "SM_KHO_" .. r end
+
+    local g = ModSuMon.GIVER[sect]
+    local function FindGiver()
+        return U().NpcFind(U().ToGame(g.npc), g.x, g.y, 10) or U().NpcFind("", g.x, g.y, 6) or npc
+    end
+
+    local hasTjqq = false
+    for _, o in ipairs(U().NpcOptions()) do
+        if string.find(o.text or "", "#{TJQQ_90428_1}", 1, true) then
+            hasTjqq = true
+            break
+        end
+    end
+    if hasTjqq then
+        KL3DUI.SetAutoTrain(false)
+        Q.Queue(st, {
+            function(t)
+                local npc1 = FindGiver()
+                local hit = ClickWhereOpt(npc1, function(o)
+                    return string.find(o.text or "", "#{TJQQ_90428_1}", 1, true) ~= nil
+                end, t)
+                if not hit then
+                    Log("Q khó: không bấm được dòng #{TJQQ_90428_1}. Các dòng: ", Q.OptionsText())
+                    U().NpcClose()
+                    qs.khoFail = true
+                    return "STOP"
+                end
+            end,
+            function(t)
+                if not U().NpcDialogOpen() then
+                    Log("Q khó: hộp thoại đóng trước bước #{INTERFACE_XML_557}.")
+                    qs.khoFail = true
+                    return "STOP"
+                end
+                local npc2 = FindGiver()
+                local hit = ClickWhereOpt(npc2, function(o)
+                    return string.find(o.text or "", "#{INTERFACE_XML_557}", 1, true) ~= nil
+                end, t)
+                if not hit then
+                    Log("Q khó: không thấy dòng #{INTERFACE_XML_557}. Các dòng: ", Q.OptionsText())
+                    U().NpcClose()
+                    qs.khoFail = true
+                    return "STOP"
+                end
+            end,
+            function(t)
+                U().NpcClose()
+                qs.khoAsked = true
+                qs.khoAt = t
+                Log("Q khó: đã nhờ trợ giúp (TJQQ/INTERFACE_XML_557)")
+            end,
+        }, nowMs, "KHO_NHO_TRO_GIUP")
+        return "SM_KHO_NHO_TRO_GIUP"
+    end
+
     local lv = 0
     if Player and type(Player.GetData) == "function" then
         pcall(function() lv = tonumber(Player:GetData("LEVEL")) or 0 end)
     end
     if lv >= 150 then
-        local r, npc = TalkGiver(sect, nowMs)
-        if r ~= "OPEN" then return "SM_KHO_" .. r end
-        if ClickScriptOrKeys(npc, -1, nil, { { "đồng môn tương trợ" } }, nowMs) then
-            U().NpcClose()
+        local hasDmtt = false
+        for _, o in ipairs(U().NpcOptions()) do
+            if Q.HasKey(o.text or "", { "đồng môn tương trợ" }) then
+                hasDmtt = true
+                break
+            end
+        end
+        if hasDmtt then
+            KL3DUI.SetAutoTrain(false)
+            Q.Queue(st, {
+                function(t)
+                    local npc1 = FindGiver()
+                    local hit = ClickScriptOrKeys(npc1, -1, nil, { { "đồng môn tương trợ" } }, t)
+                    if not hit then
+                        Log("Q khó (cấp >= 150): không bấm được dòng đồng môn tương trợ. Các dòng: ", Q.OptionsText())
+                        U().NpcClose()
+                        qs.khoFail = true
+                        return "STOP"
+                    end
+                end,
+                function(t)
+                    if not U().NpcDialogOpen() then
+                        Log("Q khó (cấp >= 150): hộp thoại đóng trước bước đồng ý.")
+                        qs.khoFail = true
+                        return "STOP"
+                    end
+                    local npc2 = FindGiver()
+                    local hit = ClickScriptOrKeys(npc2, -1, nil, { { "đồng ý" } }, t)
+                    if not hit then
+                        Log("Q khó (cấp >= 150): không thấy dòng đồng ý. Các dòng: ", Q.OptionsText())
+                        U().NpcClose()
+                        qs.khoFail = true
+                        return "STOP"
+                    end
+                end,
+                function(t)
+                    U().NpcClose()
+                    qs.khoAsked = true
+                    qs.khoAt = t
+                    Log("Q khó: đã nhờ đồng môn tương trợ (cấp " .. tostring(lv) .. ")")
+                end,
+            }, nowMs, "KHO_TUONG_TRO")
             return "SM_KHO_TUONG_TRO"
         end
-        U().NpcClose()
     end
+
+    U().NpcClose()
     return AbandonOrStop(m, "NHIEM_VU_KHO", "Q yêu cầu kỹ năng sống.", nowMs)
 end
 
@@ -1865,9 +3009,20 @@ local function Work(sect, m, list, qType, nowMs)
     if qType == 2 then return WorkType2(sect, m, 2, nowMs) end
     if qType == 3 then return WorkType3(sect, m, nowMs) end
     if qType == 4 then
+        local aim = Q.ParseAim(m.memo)
+        if aim then
+            local aimSc = NormalizeScene(aim.scene, m.memo, sect)
+            if aimSc ~= sect then
+                if not st.qState.t4OtherLogged then
+                    st.qState.t4OtherLogged = true
+                    Log("[SM] loại 4 ở phái khác: map " .. tostring(aimSc) .. " (" .. tostring(aim.x) .. "," .. tostring(aim.y) .. ")")
+                end
+                return WorkType8(sect, m, list, nowMs)
+            end
+        end
         local info = SECT_BY_SC[sect]
         if not info then return Stop("KHONG_RO_MON_PHAI") end
-        return WorkFuBen(sect, m, list, sect, info.fb[1], info.fb[2], info.fb[3], 4, nowMs)
+        return WorkFuBen(sect, m, list, sect, info.fb[1], info.fb[2], info.fb[3], 4, nowMs, "")
     end
     if qType == 5 then return WorkType5(sect, m, nowMs) end
     if qType == 6 then return WorkType6(sect, m, nowMs) end
@@ -1921,8 +3076,8 @@ function ModSuMon.Step(nowMs)
         elseif nowMs - (st.returnAt or 0) >= 3000 then
             st.returning = nil
             st.retTries = (st.retTries or 0) + 1
-            if st.retTries >= 3 then
-                Log("trả Q 3 lần chưa xong. Các dòng: ", Q.OptionsText())
+            if st.retTries >= 5 then
+                Log("trả Q 5 lần chưa xong. Các dòng: ", Q.OptionsText())
                 return Stop("TRA_Q_KHONG_XONG")
             end
         else
@@ -1957,11 +3112,43 @@ function ModSuMon.Step(nowMs)
             end
             st.tries = (st.tries or 0) + 1
             Log("nhận hụt lần " .. tostring(st.tries) .. ". Dòng hội thoại: ", tostring(st.lastOpts) .. " || cấp 2: " .. tostring(st.lastOpts2 or ""))
-            if st.tries >= 2 then return Stop("KHONG_NHAN_DUOC") end
+            if st.tries >= 5 then return Stop("KHONG_NHAN_DUOC") end
         end
     end
 
-    if not m then return Accept(sect, list, nowMs) end
+    if not m then
+        if st.lastFbScene then
+            local scNow = U().GetScene()
+            if scNow == st.lastFbScene then
+                local ex = TryExitFbPortal(st, scNow, nowMs)
+                if ex then return ex end
+                if not st.fbOutWaitAt then
+                    st.fbOutWaitAt = nowMs
+                    local fbM = st.lastFbScript and Q.ById(list, st.lastFbScript) or nil
+                    if fbM then
+                        AbandonFbQuest(fbM, st.lastFbScript)
+                        Log("còn trong phó bản, hủy Q phó bản để ra")
+                    else
+                        Log("còn trong phó bản scene " .. tostring(scNow) .. ", không thấy Q phó bản " .. tostring(st.lastFbScript) .. " trong sổ")
+                    end
+                    return "SM_FB_RA"
+                end
+                if nowMs < st.fbOutWaitAt then st.fbOutWaitAt = nowMs end
+                if (nowMs - st.fbOutWaitAt) >= 20000 then
+                    st.fbOutWaitAt = nil
+                    return Stop("KET_PHO_BAN")
+                end
+                return "SM_FB_RA"
+            elseif scNow >= 0 then
+                st.lastFbScene = nil
+                st.lastFbScript = nil
+                st.fbOutWaitAt = nil
+            else
+                return "SM_FB_RA"
+            end
+        end
+        return Accept(sect, list, nowMs)
+    end
 
     if m.fail then
         return AbandonSM(m, "Q_THAT_BAI", nowMs)
@@ -1975,9 +3162,25 @@ function ModSuMon.Step(nowMs)
     end
 
     if m.done then
-        -- Riêng loại 4 / 8: nếu còn Q phó bản trong sổ hoặc chưa về map phái thì xử lý thoát phó bản trước
-        if (qType == 4 or qType == 8) and st.qState and (st.qState.fbAbandonWait or st.qState.fbWaitDone) then
-            return Work(sect, m, list, qType, nowMs)
+        -- Riêng loại 4 / 8: nếu đang ở trong phó bản (kể cả sau khi nạp lại Lua) thì chạy thẳng ra cổng thoát trước khi về trả Q
+        if qType == 4 or qType == 8 then
+            local scNow = U().GetScene()
+            local isSectMap = (SECT_BY_SC[scNow] ~= nil) or (GAutoAdapter and GAutoAdapter.KL_SECT and GAutoAdapter.KL_SECT[scNow] ~= nil)
+            local exByName = (not isSectMap) and (FindFbExitByName() ~= nil)
+            local isUnknown = (not isSectMap) and scNow >= 0 and KLMapGraph and KLMapGraph.Known and (not KLMapGraph.Known[scNow])
+            if exByName or isUnknown then
+                local qst = st.qState or st
+                if not qst.fbSubAbandAt or nowMs < qst.fbSubAbandAt or (nowMs - qst.fbSubAbandAt) >= 4000 then
+                    if AbandonAnyFbSubQuest(list, qst.fbScript or st.lastFbScript) then
+                        qst.fbSubAbandAt = nowMs
+                    end
+                end
+                local ex = TryExitFbPortal(qst, scNow, nowMs)
+                if ex then return ex end
+            end
+            if st.qState and (st.qState.fbIn or st.qState.fbAbandonWait or st.qState.fbWaitDone) then
+                return Work(sect, m, list, qType, nowMs)
+            end
         end
         return ReturnQuest(sect, m, qType, nowMs)
     end
