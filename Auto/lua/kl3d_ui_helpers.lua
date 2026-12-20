@@ -405,7 +405,7 @@ KL3DUI.COORD_SCALE = 1.6
 -- ở map này đơn vị toạ độ của game = vị trí/1.6/1.66). Mọi toạ độ Auto dùng (GetPos, NpcFind, danh sách NPC, bọc)
 -- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
-KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5, [435] = 1.66 }
+KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5, [435] = 1.66, [438] = 2.5 }
 KL3DUI.SCENE_SCALE_LEARNED = KL3DUI.SCENE_SCALE_LEARNED or {}
 KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 }, { k = "khoáng trường", f = 5 } }
 do

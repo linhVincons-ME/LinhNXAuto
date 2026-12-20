@@ -153,6 +153,7 @@ GAutoAdapter.MON_PHAI = {
     [15] = { x = 86,  y = 142, name = "Dương Tứ Nương",    short = "Nga Mi",    dtOpt = 5 },
     [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc",  dtOpt = 0 },
     [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn", dtOpt = 3 },
+    [438] = { x = 93, y = 43,  name = "Lục Song Song",     short = "Côn Luân",  dtOpt = 17 },
 }
 -- Phái Kiếm Long thêm đã biết scene client (chưa biết toạ độ NPC dịch trạm ở đó nên chỉ làm đích, không làm điểm xuất phát).
 -- Ghi chú mã opt (script 990010, log dịch trạm 12:27): Mạn Đà 9, Đường Môn 10, Mộ Dung 11, Côn Luân 17, Vạn Kiếm Cốc 14, Ác Nhân Cốc 15.
@@ -1434,6 +1435,12 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs, destScene, destX, destY)
     -- Log 22:40-22:42: hộp của Lý Thừa Phong CÓ mở (Sandy thấy) nhưng NpcDialogOpen() (xem khung Quest_Env) trả false,
     -- Auto nói lại lần nữa => hộp đóng. Nay: vừa nói (<= 8 s) mà danh sách dòng của game đã có dòng => coi như đang mở.
     local open = ui.NpcDialogOpen()
+    -- Nếu khung hội thoại đang mở nhưng nhân vật còn xa NPC dịch chuyển (> 12m, ví dụ còn mở hộp NPC giao Q Mục Tâm):
+    -- đóng hộp cũ thay vì đọc nhầm dòng rồi bỏ oan cạnh dịch trạm thẳng phái -> phái!
+    if open and not D.talkAt and not D.earlyAt and (p.X > 0 or p.Y > 0) and GAutoAdapter.Distance(p.X, p.Y, c.x, c.y) > 12 then
+        if ui.NpcClose then pcall(ui.NpcClose) end
+        open = false
+    end
     if not open and ((D.talkAt and nowMs >= D.talkAt and nowMs - D.talkAt < 8000) or (D.earlyAt and nowMs >= D.earlyAt and nowMs - D.earlyAt < 3000)) and ui.NpcDialogCount() > 0 then
         open = true
         if not D.loggedVis then

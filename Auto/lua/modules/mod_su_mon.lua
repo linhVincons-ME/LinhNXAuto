@@ -24,7 +24,7 @@ if C.TuMua == nil then C.TuMua = true end
 if C.BatThu == nil then C.BatThu = false end
 if C.Huy == nil then C.Huy = true end
 if C.TienToiThieu == nil then C.TienToiThieu = 10000 end
-C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or { "Dương Tứ Nương", "Nhắc nhở" }
+C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or { "Dương Tứ Nương", "Lục Song Song", "Nhắc nhở" }
 
 ModSuMon.VER = "SM-09 (20/12)"
 ModSuMon.GIVER = {
@@ -37,6 +37,7 @@ ModSuMon.GIVER = {
     [15] = { npc = "Mãnh Long",         x = 95,  y = 86 },
     [16] = { npc = "Vương Ngạn",        x = 96,  y = 92 },
     [17] = { npc = "Phù Mẫn Nghi",      x = 95,  y = 60 },
+    [438] = { npc = "Mục Tâm",          x = 36,  y = 43 },
 }
 -- Ghi chú phái mới (chưa làm vì chỉ chơi Tinh Túc):
 --   iAuto có Mộ Dung (69, 125, server 284 -> 435), Đường Môn (100, 64, server 615 -> 521).
@@ -62,6 +63,7 @@ ModSuMon.SECT = {
           area = { {54,31,67,45}, {70,57,77,69}, {117,85,130,96}, {123,46,135,57} } },
   [8] = { sc = 14, script = 229005, mission = 1085, fb = { 62, 68, 225901 }, item = 40003026, sj = { 40003027, 40003028, 40003029 },
           area = { {39,140,60,160}, {135,142,162,157}, {37,46,59,66}, {135,52,150,64} } },
+  [17] = { sc = 438, script = 229030, mission = 0, fb = { 36, 43, 0 }, item = 0, sj = {}, area = {} },
 }
 
 -- id scene server trong _INFOAIM -> id scene client (nguồn: GAuto Map.MapIDforLUA, 74 dòng; 284 ghi đè = 435 theo chạy thật)
@@ -159,6 +161,8 @@ ModSuMon.SECT_NAME_SCENE["thien son"] = 17
 ModSuMon.SECT_NAME_SCENE["mo dung"] = 435
 ModSuMon.SECT_NAME_SCENE["duong mon"] = 521
 ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 521
+ModSuMon.SECT_NAME_SCENE["con luan"] = 438
+ModSuMon.SECT_NAME_SCENE["con luan han xuyen"] = 438
 
 ModSuMon.ACCEPT_KEYS = { { "sư môn" }, { "nhiệm vụ môn phái", "nhiệm vụ phái", "nhiệm vụ sư" }, { "nhiệm vụ" } }
 ModSuMon.FIGHT_KEYS = { "cướp", "đoạt lại", "tiêu diệt", "đánh bại", "trừng trị", "giết", "dạy dỗ", "thu phục", "đánh" }
@@ -3057,6 +3061,32 @@ function ModSuMon.Step(nowMs)
 
     local sect = Q.MySectMap()
     if not sect or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
+        local ui = U()
+        local mpRaw = -1
+        pcall(function() mpRaw = tonumber(Player:GetData("MEMPAI")) or -1 end)
+        local scNow = ui.GetScene and ui.GetScene() or -1
+        local scName = ui.SceneName and ui.SceneName() or ""
+        local px, py = 0, 0
+        if ui.GetPos then px, py = ui.GetPos() end
+        local rx, ry = -1, -1
+        pcall(function() if Player and Player.GetPos then rx, ry = Player:GetPos() end end)
+        Log(string.format("KHONG_RO_MON_PHAI: MEMPAI=%s sect=%s scene=%d pos=(%.1f,%.1f) raw=(%.1f,%.1f) ten_map=",
+            tostring(mpRaw), tostring(sect), scNow, px or 0, py or 0, tonumber(rx) or -1, tonumber(ry) or -1), scName)
+        if ui.ListNpcs then
+            local near = {}
+            for _, n in ipairs(ui.ListNpcs()) do
+                table.insert(near, string.format("%s(%.0f,%.0f)", tostring(n.name or ""), n.x, n.y))
+                if table.getn(near) >= 20 then break end
+            end
+            if table.getn(near) > 0 then
+                Log("NPC quanh nhan vat: ", table.concat(near, "; "))
+            end
+        end
+        local qList = Q.ReadMissions()
+        for _, q in ipairs(qList or {}) do
+            Log(string.format("Q[%d]: id=%s v1=%s v2=%s v5=%s v6=%s v7=%s ten=",
+                q.idx or -1, tostring(q.id), tostring(q.v1), tostring(q.v2), tostring(q.v5), tostring(q.v6), tostring(q.v7)), tostring(q.name or ""))
+        end
         return Stop("KHONG_RO_MON_PHAI")
     end
     if GAutoAdapter then GAutoAdapter.MySect = sect end

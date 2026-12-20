@@ -252,8 +252,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Môn phái / scene
 -- ---------------------------------------------------------------------------
--- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD)
-KLQuest.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14 }
+-- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD; KL: 17 Côn Luân)
+KLQuest.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14, [17] = 438 }
 function KLQuest.MySectMap()
     local mp = -1
     pcall(function() mp = tonumber(Player:GetData("MEMPAI")) or -1 end)

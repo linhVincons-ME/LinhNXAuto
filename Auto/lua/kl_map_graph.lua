@@ -76,6 +76,7 @@ KLMapGraph.Scenes = {
     [199] = "Mộ Dung Sơn Trang",
     [77] = "Địa phủ",
     [194] = "Hàn Ngọc Cốc",
+    [438] = "Côn Luân Hàn Xuyên",
 }
 -- Scene có dữ liệu Tiên nhân chỉ lộ: cổng ra của scene này lấy theo bảng dưới, KHÔNG dùng dữ liệu GAuto
 KLMapGraph.Known = {
@@ -215,4 +216,5 @@ KLMapGraph.Npcs = {
     { 28, 187, 43, "Xa Truyền Phúc" },
     { 34, 204, 259, "Xa Truyền Tín" },
     { 112, 82, 30, "Qui Giai" },
+    { 438, 93, 43, "Lục Song Song" },
 }

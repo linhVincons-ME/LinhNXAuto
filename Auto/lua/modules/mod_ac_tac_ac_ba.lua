@@ -29,8 +29,8 @@ ModAcTacAcBa.AB_INST = {
     [139] = 9, [140] = 10, [141] = 11, [142] = 12, [143] = 13,
     [144] = 14, [145] = 15, [146] = 16, [147] = 17,
 }
--- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD)
-ModAcTacAcBa.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14 }
+-- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD; KL: 17 Côn Luân)
+ModAcTacAcBa.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14, [17] = 438 }
 
 -- Bảng điểm [MAP] iAuto đổi sang số Kiếm Long (chép nguyên mục 6)
 ModAcTacAcBa.PTS = {
