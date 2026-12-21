@@ -252,12 +252,20 @@ end
 -- ---------------------------------------------------------------------------
 -- Môn phái / scene
 -- ---------------------------------------------------------------------------
--- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD; KL: 17 Côn Luân)
-KLQuest.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14, [17] = 438 }
+-- Player:GetData("MEMPAI") -> map phái
+-- TLBB gốc: 0 TL(9), 1 MG(11), 2 CB(10), 3 VĐ(12), 4 NM(15), 5 TT(16), 6 TLong(13), 7 TS(17), 8 TD(14)
+-- Phái mới KL3D (Config.axp event/shimen): 10 Mộ Dung(435), 11 Đường Môn(521), 12 Mạn Đà(-1: chưa rõ scene, chờ Sandy xác minh),
+--   13 Đào Hoa Đảo(720), 14 Vạn Kiếm Cốc(318), 15 Ác Nhân Cốc(437), 16 Quỷ Cốc(197), 17 Côn Luân(438)
+KLQuest.MENPAI_MAP = {
+    [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14,
+    [10] = 435, [11] = 521, [12] = -1, [13] = 720, [14] = 318, [15] = 437, [16] = 197, [17] = 438,
+}
 function KLQuest.MySectMap()
     local mp = -1
     pcall(function() mp = tonumber(Player:GetData("MEMPAI")) or -1 end)
-    return KLQuest.MENPAI_MAP[mp]
+    local sc = KLQuest.MENPAI_MAP[mp]
+    if sc == nil or sc < 0 then return nil end
+    return sc
 end
 local function Trim(s)
     s = string.gsub(s or "", "^%s+", "")

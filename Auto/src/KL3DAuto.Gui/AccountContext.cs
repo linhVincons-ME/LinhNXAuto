@@ -113,6 +113,23 @@ namespace KL3DAuto.Gui
         public string GhostCountDate = string.Empty;
         public bool GhostLuaSynced = false;
 
+        // GĐ 1: Sắp xếp tay nải định kỳ & Tự chạy lại sau 00:05 (Reset ngày)
+        public int LastPackUpTick = 0;
+        public bool AutoResetMidnightSM = false;
+        public bool AutoResetMidnightTN = false;
+        public string LastMidnightResetDate = string.Empty;
+
+        // FIX-21c: Tự thoát mềm (A4), Triệu tập theo nhóm (B2), log chưa đặt Key (A3)
+        public DateTime SoftExitRequestedAt = DateTime.MinValue;
+        public int SummonMap = -1;
+        public int SummonX = 0;
+        public int SummonY = 0;
+        public DateTime SummonUntil = DateTime.MinValue;
+        public bool NoGroupKeyLogged = false;
+
+        // FIX-21b: Danh sách ID công thức Chế Dược đã đọc từ game của nhân vật này
+        public readonly HashSet<int> LearnedCraftIds = new HashSet<int>();
+
         public AccountContext(int pid)
         {
             Pid = pid;

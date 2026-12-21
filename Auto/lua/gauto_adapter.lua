@@ -153,15 +153,21 @@ GAutoAdapter.MON_PHAI = {
     [15] = { x = 86,  y = 142, name = "Dương Tứ Nương",    short = "Nga Mi",    dtOpt = 5 },
     [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc",  dtOpt = 0 },
     [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn", dtOpt = 3 },
-    [438] = { x = 93, y = 43,  name = "Lục Song Song",     short = "Côn Luân",  dtOpt = 17 },
+    -- Phái mới Kiếm Long 3D (mã dtOpt script 990010 từ log dịch trạm 12:27; NPC/toạ độ từ Config.axp event/shimen)
+    [435] = { x = 27,  y = 137, name = "Đặng Vân Nhân",    short = "Mộ Dung",      dtOpt = 11 },
+    [521] = { x = 126, y = 68,  name = "Đường Dư Thành",   short = "Đường Môn",    dtOpt = 10 },
+    -- Mạn Đà (dtOpt = 9, NPC U Thảo): chưa rõ scene (184 là Lôi đài theo SoDoMap), chờ Sandy xác minh
+    [720] = { x = 256, y = 169, name = "Đào Ân",           short = "Đào Hoa" },
+    [318] = { x = 60,  y = 83,  name = "Cẩn Hành",         short = "Vạn Kiếm Cốc", dtOpt = 14 },
+    [437] = { x = 123, y = 150, name = "Tôn Tam Bá",       short = "Ác Nhân Cốc",  dtOpt = 15 },
+    [197] = { x = 89,  y = 149, name = "Cửu Nhất Thông",   short = "Quỷ Cốc" },
+    [438] = { x = 93,  y = 43,  name = "Lục Song Song",    short = "Côn Luân",     dtOpt = 17 },
 }
--- Phái Kiếm Long thêm đã biết scene client (chưa biết toạ độ NPC dịch trạm ở đó nên chỉ làm đích, không làm điểm xuất phát).
--- Ghi chú mã opt (script 990010, log dịch trạm 12:27): Mạn Đà 9, Đường Môn 10, Mộ Dung 11, Côn Luân 17, Vạn Kiếm Cốc 14, Ác Nhân Cốc 15.
--- Các phái KL ngoài Mộ Dung chưa biết map đích nên chưa thêm cạnh.
+-- Đã chuyển toàn bộ phái mới lên GAutoAdapter.MON_PHAI (làm cả điểm đi lẫn điểm đến). Xoá khỏi KL_SECT tránh trùng cạnh khi hot-reload.
 GAutoAdapter.KL_SECT = GAutoAdapter.KL_SECT or {}
 GAutoAdapter.KL_SECT[199] = nil
-GAutoAdapter.KL_SECT[435] = { short = "Mộ Dung", opt = 11 }
-GAutoAdapter.KL_SECT[521] = { short = "Đường Môn", opt = 10 }
+GAutoAdapter.KL_SECT[435] = nil
+GAutoAdapter.KL_SECT[521] = nil
 -- GAutoAdapter._xp = GAutoAdapter._xp or { learned = {}, lines = {} } -- bo theo XP-01 45k, thay bang XA_PHU_LINES
 GAutoAdapter._xp = GAutoAdapter._xp or {}
 GAutoAdapter._xp.logged = GAutoAdapter._xp.logged or {}
@@ -985,9 +991,27 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
                             npcInfo = ", NpcFind=khong_thay"
                         end
                     end
-                    GAutoAdapter.Log(string.format("Chan doan KET_HAN map %d: rawPos=(%.1f,%.1f), scale=%.3f(%s), act=%s, cuoi=%d%s",
-                        p.SceneID, rawX, rawY, tonumber(scVal) or 1, tostring(scSrc),
-                        tostring(ReadActionState()), IsMountedBit(), npcInfo))
+                    local sw, sh = -1, -1
+                    if type(GetSceneSize) == "function" then
+                        local okS, w, h = SafeCall(GetSceneSize)
+                        if okS then sw, sh = tonumber(w) or -1, tonumber(h) or -1 end
+                    end
+                    local nearInfo = ""
+                    if KL3DUI and KL3DUI.ListNpcs then
+                        local near = {}
+                        for _, n in ipairs(KL3DUI.ListNpcs()) do
+                            if n.name and n.name ~= "" then
+                                table.insert(near, string.format("%s(%.0f,%.0f)", tostring(n.name), tonumber(n.x) or 0, tonumber(n.y) or 0))
+                                if table.getn(near) >= 8 then break end
+                            end
+                        end
+                        if table.getn(near) > 0 then
+                            nearInfo = ", near=[" .. table.concat(near, "; ") .. "]"
+                        end
+                    end
+                    GAutoAdapter.Log(string.format("Chan doan KET_HAN map %d: rawPos=(%.1f,%.1f), size=(%d,%d), scale=%.3f(%s), act=%s, cuoi=%d%s%s",
+                        p.SceneID, rawX, rawY, sw, sh, tonumber(scVal) or 1, tostring(scSrc),
+                        tostring(ReadActionState()), IsMountedBit(), npcInfo, nearInfo))
                 end
                 -- B3: hệ số tự học sai thì bỏ sau 2 lần KET_HAN liên tiếp ở cùng map
                 if GAutoAdapter._ketMapId == p.SceneID then
@@ -1639,7 +1663,9 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs, destScene, destX, destY)
         ui.NpcClick(pick.i, pick.script, pick.opt)
         D.clicks = (D.clicks or 0) + 1
         D.at = nowMs D.clickAt = nowMs D.talkAt = nil
-        D.pending = { key = key, ci = D.ci, to = hop.tomapid }
+        local isManDa = (pick.script == 990010 and pick.opt == 9)
+            or (pick.text and string.find(DtLow(pick.text), DtLow(ui.ToGame("mạn đà")), 1, true) ~= nil)
+        D.pending = { key = key, ci = D.ci, to = hop.tomapid, isManDa = isManDa }
         if hop.badKey and string.sub(hop.badKey, 1, 2) == "mv" then
             GAutoAdapter.Log("Dich tram " .. key .. ": bam 'Quay ve mon phai'")
         else
@@ -1812,6 +1838,10 @@ function GAutoAdapter.OnSceneChanged(scene)
     GAutoAdapter._qb10Relearned = {}
     local D = GAutoAdapter._dt
     if D.pending then
+        if D.pending.isManDa then
+            local curSc = (KL3DUI and KL3DUI.GetScene and KL3DUI.GetScene()) or scene
+            GAutoAdapter.Log("[MP] Man Da scene = " .. tostring(curSc))
+        end
         if D.pending.to == scene then
             D.good[D.pending.key] = D.pending.ci
             D.ver = D.ver + 1

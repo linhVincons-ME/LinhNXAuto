@@ -283,6 +283,13 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModKyNangSong.Step(nowMs)
+    elseif ModCheDuoc and ModCheDuoc.Config and ModCheDuoc.Config.Enabled then
+        -- FIX-21b: Chế Dược là module Kỹ năng sống, đặt ngay sau ModKyNangSong (trước các module nhiệm vụ/tuần tra)
+        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
+        GAutoAdapter.Config.RideDist = rideDist
+        GAutoAdapter.Config.UseKLGraph = true
+        GAutoAdapter.Config.UseDichTram = true
+        status = ModCheDuoc.Step(nowMs)
     elseif ModKyCuoc and ModKyCuoc.Config.Enabled then
         -- Kỳ Cuộc: sự kiện theo giờ nên xếp trước các Q lặp
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
