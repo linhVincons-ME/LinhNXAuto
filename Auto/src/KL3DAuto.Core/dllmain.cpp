@@ -530,6 +530,86 @@ static int __cdecl Lua_KL3D_FindNpc(void* L)
     return 2;
 }
 
+// ---------------------------------------------------------------------------
+// FIX-21a: Tìm NGƯỜI CHƠI khác (CObject_PlayerOther) theo tên hoặc gần nhất.
+// vtable lấy qua RTTI ".?AVCObject_PlayerOther@@"; không thấy => trả "" và trạng thái TAT.
+// ---------------------------------------------------------------------------
+static int    g_playerInit = 0;
+static void** g_vtPlayer   = NULL;
+static char   g_playerStatus[160] = "CHUA_DO";
+static char   g_playerOut[512];
+
+static void PlayerInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtPlayer = FindVtableByRtti(base, size, ".?AVCObject_PlayerOther@@");
+    if (!g_vtPlayer) { g_playerInit = -1; strcpy_s(g_playerStatus, "TAT: khong tim thay vtable CObject_PlayerOther"); return; }
+    g_playerInit = 1;
+    sprintf_s(g_playerStatus, "OK vtP=%p", g_vtPlayer);
+}
+
+static void PlayerInit()
+{
+    if (g_playerInit != 0) return;
+    __try { PlayerInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_playerInit = -1; strcpy_s(g_playerStatus, "TAT: loi khi do PlayerOther"); }
+}
+
+static int ReadObjNameSafe(DWORD obj, char* out, int cap)
+{
+    __try { return ReadObjName(obj, out, cap); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { out[0] = '\0'; return -1; }
+}
+
+struct PlayerFindCtx { const char* name; float x, y, radius; int bestKey; DWORD bestObj; float bestD; };
+static int VisitPlayer(int key, DWORD obj, void* p)
+{
+    PlayerFindCtx* c = (PlayerFindCtx*)p;
+    if (!obj || *(void***)obj != g_vtPlayer) return 1;
+    float dx = *(float*)(obj + OFF_OBJ_POS_X) - c->x, dy = *(float*)(obj + OFF_OBJ_POS_Z) - c->y;
+    float d = (float)sqrt(dx * dx + dy * dy);
+    if (d > c->radius || d >= c->bestD) return 1;
+    if (c->name && c->name[0])
+    {
+        char nm[128];
+        if (ReadObjNameSafe(obj, nm, sizeof(nm)) < 0 || strcmp(nm, c->name) != 0) return 1;
+    }
+    c->bestD = d; c->bestKey = key; c->bestObj = obj;
+    return 1;
+}
+
+static void FormatPlayer(int key, DWORD obj)
+{
+    char nm[128];
+    if (ReadObjNameSafe(obj, nm, sizeof(nm)) < 0) nm[0] = '\0';
+    for (char* q = nm; *q; q++) if (*q == '|') *q = ' ';
+    sprintf_s(g_playerOut, "%d|%.1f|%.1f|%s", key, *(float*)(obj + OFF_OBJ_POS_X), *(float*)(obj + OFF_OBJ_POS_Z), nm);
+}
+
+// KL3D_FindPlayer(tên, x, y, bán_kính) -> "key|x|z|tên" ("" nếu không có), trạng thái.
+// Tên rỗng = lấy người chơi gần (x, y) nhất trong bán kính (mặc định 80).
+static int __cdecl Lua_KL3D_FindPlayer(void* L)
+{
+    PlayerInit();
+    g_playerOut[0] = '\0';
+    const char* name = ArgStr(L, 1);
+    const char* sx = ArgStr(L, 2); const char* sy = ArgStr(L, 3); const char* sr = ArgStr(L, 4);
+    if (g_playerInit == 1 && sx && sy)
+    {
+        float rad = (sr && sr[0]) ? (float)atof(sr) : 80.0f;
+        if (rad <= 0.0f) rad = 80.0f;
+        PlayerFindCtx c = { name, (float)atof(sx), (float)atof(sy), rad, -1, 0, 1e9f };
+        __try { WalkServerMap(VisitPlayer, &c); if (c.bestObj) FormatPlayer(c.bestKey, c.bestObj); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_playerOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_playerOut);
+    g_luaPushString(L, g_playerStatus);
+    return 2;
+}
+
 struct ObjByPtrCtx { DWORD obj; int clientKey; };
 static int VisitClientKey(int key, DWORD obj, void* p)
 {
@@ -1276,9 +1356,12 @@ static void RegisterOne(void* L, const char* name, int(__cdecl* f)(void*))
 // vtable dò bằng RTTI; không thấy thì trả "" + lý do, không đọc gì.
 // ---------------------------------------------------------------------------
 static void** g_vtTransport = NULL;
+static void** g_vtPlatform  = NULL;
 static int    g_tpInit = 0;
 static char   g_mapOut[32768];
 static char   g_mapStatus[96] = "CHUA_DO";
+static char   g_platOut[4096];
+static char   g_platStatus[128] = "CHUA_DO";
 
 static void MapInit()
 {
@@ -1289,11 +1372,22 @@ static void MapInit()
         DWORD base = (DWORD)GetModuleHandleA(NULL);
         IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
         IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
-        g_vtTransport = FindVtableByRtti(base, nt->OptionalHeader.SizeOfImage, ".?AVCTripperObject_Transport@@");
+        DWORD size = nt->OptionalHeader.SizeOfImage;
+        g_vtTransport = FindVtableByRtti(base, size, ".?AVCTripperObject_Transport@@");
+        g_vtPlatform  = FindVtableByRtti(base, size, ".?AVCTripperObject_Platform@@");
         g_tpInit = 1;
         sprintf_s(g_mapStatus, "OK vtT=%p vtN=%p", g_vtTransport, g_vtNpc);
+        if (g_vtPlatform)
+            sprintf_s(g_platStatus, "OK vtPl=%p off=+0x%X", g_vtPlatform, OFF_TRIPPER_DEF);
+        else
+            strcpy_s(g_platStatus, "TAT: khong tim thay vtable CTripperObject_Platform");
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) { g_tpInit = -1; strcpy_s(g_mapStatus, "TAT: loi khi do vtable cong"); }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_tpInit = -1;
+        strcpy_s(g_mapStatus, "TAT: loi khi do vtable cong");
+        strcpy_s(g_platStatus, "TAT: loi khi do vtable platform");
+    }
 }
 
 struct MapListCtx { size_t len; int npc; };
@@ -1344,6 +1438,101 @@ static int __cdecl Lua_KL3D_ListMapObjs(void* L, int npc)
 }
 static int __cdecl Lua_KL3D_ListNpcs(void* L) { return Lua_KL3D_ListMapObjs(L, 1); }
 static int __cdecl Lua_KL3D_ListTransports(void* L) { return Lua_KL3D_ListMapObjs(L, 0); }
+
+// ---------------------------------------------------------------------------
+// FIX-21a: Liệt kê lò / bàn chế (CTripperObject_Platform) trong bán kính (mặc định 30),
+// xếp theo khoảng cách tăng dần, tối đa 16.
+// Đọc 8 DWORD (int) từ OFF_TRIPPER_DEF (+0x100..+0x11C, ngay sau phần đầu chung của tripper)
+// để Lua tự học ID lò luyện đan khi người chơi đứng cạnh lò bấm "Lấy lò".
+// ---------------------------------------------------------------------------
+static int SafeReadInt(DWORD a, int fallback)
+{
+    __try { return *(const int*)a; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return fallback; }
+}
+
+struct PlatEntry
+{
+    int key;
+    float x, y, dist;
+    int d[8];
+};
+struct PlatListCtx
+{
+    float x, y, radius;
+    PlatEntry items[16];
+    int count;
+};
+
+static int VisitPlatform(int key, DWORD obj, void* p)
+{
+    PlatListCtx* c = (PlatListCtx*)p;
+    if (!obj || !g_vtPlatform || *(void***)obj != g_vtPlatform) return 1;
+    float ox = *(float*)(obj + OFF_OBJ_POS_X);
+    float oy = *(float*)(obj + OFF_OBJ_POS_Z);
+    float dx = ox - c->x, dy = oy - c->y;
+    float dist = (float)sqrt(dx * dx + dy * dy);
+    if (dist > c->radius) return 1;
+    if (c->count >= 16 && dist >= c->items[15].dist) return 1;
+
+    PlatEntry e;
+    e.key = key;
+    e.x = ox;
+    e.y = oy;
+    e.dist = dist;
+    for (int i = 0; i < 8; i++)
+        e.d[i] = SafeReadInt(obj + OFF_TRIPPER_DEF + i * 4, -1);
+
+    int pos = c->count < 16 ? c->count : 15;
+    while (pos > 0 && dist < c->items[pos - 1].dist)
+    {
+        c->items[pos] = c->items[pos - 1];
+        pos--;
+    }
+    c->items[pos] = e;
+    if (c->count < 16) c->count++;
+    return 1;
+}
+
+// KL3D_ListPlatforms(x, y, bán_kính) -> "key|x|z|d0|d1|d2|d3|d4|d5|d6|d7;"..., trạng thái.
+static int __cdecl Lua_KL3D_ListPlatforms(void* L)
+{
+    MapInit();
+    g_platOut[0] = '\0';
+    const char* sx = ArgStr(L, 1);
+    const char* sy = ArgStr(L, 2);
+    const char* sr = ArgStr(L, 3);
+    if (g_tpInit == 1 && g_vtPlatform != NULL && sx && sy)
+    {
+        float rad = (sr && sr[0]) ? (float)atof(sr) : 30.0f;
+        if (rad <= 0.0f) rad = 30.0f;
+        PlatListCtx c;
+        c.x = (float)atof(sx);
+        c.y = (float)atof(sy);
+        c.radius = rad;
+        c.count = 0;
+        __try
+        {
+            WalkServerMap(VisitPlatform, &c);
+            size_t len = 0;
+            for (int i = 0; i < c.count; i++)
+            {
+                const PlatEntry& e = c.items[i];
+                char line[192];
+                int n = sprintf_s(line, "%d|%.1f|%.1f|%d|%d|%d|%d|%d|%d|%d|%d;",
+                    e.key, e.x, e.y, e.d[0], e.d[1], e.d[2], e.d[3], e.d[4], e.d[5], e.d[6], e.d[7]);
+                if (n <= 0 || len + (size_t)n + 1 >= sizeof(g_platOut)) break;
+                memcpy(g_platOut + len, line, n);
+                len += n;
+                g_platOut[len] = '\0';
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_platOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_platOut);
+    g_luaPushString(L, g_platStatus);
+    return 2;
+}
 
 // ---------------------------------------------------------------------------
 // QB-12 (13/12): KL3D_ListMobs() -> "sid,x,y,hp,flag,tên;...", trạng thái.
@@ -1773,6 +1962,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_TripperActive", Lua_KL3D_TripperActive);
     RegisterOne(L, "KL3D_ActionState", Lua_KL3D_ActionState);
     RegisterOne(L, "KL3D_FindNpc", Lua_KL3D_FindNpc);
+    RegisterOne(L, "KL3D_FindPlayer", Lua_KL3D_FindPlayer);
     RegisterOne(L, "KL3D_NpcByClientId", Lua_KL3D_NpcByClientId);
     RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
@@ -1789,6 +1979,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_ListMobs", Lua_KL3D_ListMobs);
     RegisterOne(L, "KL3D_SelfPos", Lua_KL3D_SelfPos);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
+    RegisterOne(L, "KL3D_ListPlatforms", Lua_KL3D_ListPlatforms);
     RegisterOne(L, "KL3D_TakeSecret", Lua_KL3D_TakeSecret);
     RegisterOne(L, "KL3D_PreviewOutfit", Lua_KL3D_PreviewOutfit);
     RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);

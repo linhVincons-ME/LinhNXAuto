@@ -1,0 +1,202 @@
+INT	STRING
+INT	STRING
+1	Đao Phủ Loại Phối Phương
+2	Thương Bổng Loại Phối Phương
+3	Đan Đoản Phối Phương
+4	Song Đoản Phối Phương
+5	Phiến Phối Phương
+6	Hoàn Phối Phương
+7	Mạo Tử Phối Phương
+8	Y Phục Phối Phương
+9	Thủ Sáo Phối Phương
+10	Hài Tử Phối Phương
+11	Hạng Liên Phối Phương
+12	Giới Chỉ Phối Phương
+13	Hộ Phù Phối Phương
+14	Hồi Phục Loại Dược Phẩm Phối Phương
+15	Tăng Cường Loại Dược Phẩm Phối Phương
+16	Chủ Thực Phối Phương
+17	Thái Hào Phối Phương
+18	Thông Dụng Phối Phương
+19	Môn Phái Phối Phương
+20	Cốc Vật Phối Phương
+21	Tạp Vật Phối Phương
+22	Thực Tài Chế Tác
+23	Hộ Oản Phối Phương
+24	Hộ Kiên Phối Phương
+25	Yêu Đái Phối Phương
+26	Chú Tạo Toái Phiến Hợp Thành Phối Phương
+27	Phùng Nhân Bố Phiến Hợp Thành Phối Phương
+28	Phụ Tài Chuyển Hóa Phối Phương
+29	Thời Trang Nguyên Liêu Hợp Thành Phối Phương
+30	Cầm Phối Phương
+31	Tạm thời 31
+32	Bách Bảo Nang Đồ Tường
+33	Tạm thời 33
+34	Tạm thời 34
+35	Tạm thời 35
+36	Nỏ Phối Phương
+37	Liêm Đao Phối Phương
+38	Tiêu Phối Phương
+39	Đao Tổ Phối Phương
+40	Công Lực Đan Phối Phương
+41	Huyền Kiếm Phối Phương
+42	Tạm thời 42
+43	Tạm thời 43
+44	Tạm thời 44
+45	Tạm thời 45
+46	Tạm thời 46
+47	Tạm thời 47
+48	Tạm thời 48
+49	Tạm thời 49
+50	Tạm thời 50
+51	Tạm thời 51
+52	Tạm thời 52
+53	Tạm thời 53
+54	Tạm thời 54
+55	Tạm thời 55
+56	Tạm thời 56
+57	Tạm thời 57
+58	Tạm thời 58
+59	Tạm thời 59
+60	Tạm thời 60
+61	Tạm thời 61
+62	Tạm thời 62
+63	Tạm thời 63
+64	Tạm thời 64
+65	Tạm thời 65
+66	Tạm thời 66
+67	Tạm thời 67
+68	Tạm thời 68
+69	Tạm thời 69
+70	Tạm thời 70
+71	Tạm thời 71
+72	Tạm thời 72
+73	Tạm thời 73
+74	Tạm thời 74
+75	Tạm thời 75
+76	Tạm thời 76
+77	Tạm thời 77
+78	Tạm thời 78
+79	Tạm thời 79
+80	Tạm thời 80
+81	Tạm thời 81
+82	Tạm thời 82
+83	Tạm thời 83
+84	Tạm thời 84
+85	Tạm thời 85
+86	Tạm thời 86
+87	Tạm thời 87
+88	Tạm thời 88
+89	Tạm thời 89
+90	Tạm thời 90
+91	Tạm thời 91
+92	Tạm thời 92
+93	Tạm thời 93
+94	Tạm thời 94
+95	Tạm thời 95
+96	Tạm thời 96
+97	Tạm thời 97
+98	Tạm thời 98
+99	Tạm thời 99
+100	Tạm thời 100
+101	Tạm thời 101
+102	Tạm thời 102
+103	Tạm thời 103
+104	Tạm thời 104
+105	Tạm thời 105
+106	Tạm thời 106
+107	Tạm thời 107
+108	Tạm thời 108
+109	Tạm thời 109
+110	Tạm thời 110
+111	Tạm thời 111
+112	Tạm thời 112
+113	Tạm thời 113
+114	Tạm thời 114
+115	Tạm thời 115
+116	Tạm thời 116
+117	Tạm thời 117
+118	Tạm thời 118
+119	Tạm thời 119
+120	Tạm thời 120
+121	Tạm thời 121
+122	Tạm thời 122
+123	Tạm thời 123
+124	Tạm thời 124
+125	Tạm thời 125
+126	Tạm thời 126
+127	Tạm thời 127
+128	Tạm thời 128
+129	Tạm thời 129
+130	Tạm thời 130
+131	Tạm thời 131
+132	Tạm thời 132
+133	Tạm thời 133
+134	Tạm thời 134
+135	Tạm thời 135
+136	Tạm thời 136
+137	Tạm thời 137
+138	Tạm thời 138
+139	Tạm thời 139
+140	Tạm thời 140
+141	Tạm thời 141
+142	Tạm thời 142
+143	Tạm thời 143
+144	Tạm thời 144
+145	Tạm thời 145
+146	Tạm thời 146
+147	Tạm thời 147
+148	Tạm thời 148
+149	Tạm thời 149
+150	Tạm thời 150
+151	Tạm thời 151
+152	Tạm thời 152
+153	Tạm thời 153
+154	Tạm thời 154
+155	Tạm thời 155
+156	Tạm thời 156
+157	Tạm thời 157
+158	Tạm thời 158
+159	Tạm thời 159
+160	Tạm thời 160
+161	Tạm thời 161
+162	Tạm thời 162
+163	Tạm thời 163
+164	Tạm thời 164
+165	Tạm thời 165
+166	Tạm thời 166
+167	Tạm thời 167
+168	Tạm thời 168
+169	Tạm thời 169
+170	Tạm thời 170
+171	Tạm thời 171
+172	Tạm thời 172
+173	Tạm thời 173
+174	Tạm thời 174
+175	Tạm thời 175
+176	Tạm thời 176
+177	Tạm thời 177
+178	Tạm thời 178
+179	Tạm thời 179
+180	Tạm thời 180
+181	Tạm thời 181
+182	Tạm thời 182
+183	Tạm thời 183
+184	Tạm thời 184
+185	Tạm thời 185
+186	Tạm thời 186
+187	Tạm thời 187
+188	Tạm thời 188
+189	Tạm thời 189
+190	Tạm thời 190
+191	Tạm thời 191
+192	Tạm thời 192
+193	Tạm thời 193
+194	Tạm thời 194
+195	Tạm thời 195
+196	Tạm thời 196
+197	Tạm thời 197
+198	Tạm thời 198
+199	Tạm thời 199
+200	Tạm thời 200

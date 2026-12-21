@@ -1,0 +1,61 @@
+﻿=== akas.dll (39 types) ===
+TYPE: <PrivateImplementationDetails> [Base: Object]
+TYPE: <PrivateImplementationDetails>+$$struct0x600003d-1 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x600006a-1 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c3-1 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c3-2 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c3-3 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c4-1 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c4-2 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c4-3 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c5-1 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c5-2 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>+$$struct0x60000c5-3 [Base: ValueType]
+TYPE: Mono.Math.BigInteger [Base: Object]
+  METHODS: Parse, op_Implicit, op_Implicit, op_Implicit, op_Addition, op_Subtraction, op_Modulus, op_Modulus, op_Modulus, op_Division, op_Division, op_Multiply, op_Multiply, op_LeftShift, op_RightShift, genRandom, genRandom, randomize, randomize, bitCount, testBit, testBit, setBit, clearBit, setBit, LowestSetBit, getBytes, op_Equality, op_Inequality, op_Equality, op_Inequality, op_GreaterThan, op_LessThan, op_GreaterThanOrEqual, op_LessThanOrEqual, Compare, ToString, ToString, Normalize, Clear, GetHashCode, ToString, Equals, gcd, modInverse, modPow, isProbablePrime, isProbablePrime, NextHightestPrime, genPseudoPrime, Incr2
+TYPE: Mono.Math.BigInteger+Kernel [Base: Object]
+  METHODS: AddSameSign, Subtract, MinusEq, PlusEq, Compare, SingleByteDivideInPlace, DwordMod, DwordDiv, DwordDivMod, multiByteDivide, LeftShift, RightShift, MultiplyByDword, Multiply, MultiplyMod2p32pmod, SquarePositive, Double, gcd, modInverse, modInverse
+TYPE: Mono.Math.BigInteger+ModulusRing [Base: Object]
+  METHODS: BarrettReduction, Multiply, Difference, Pow, EvenPow, OddPow, Pow, OddPow, EvenPow, EvenModTwoPow, OddModTwoPow
+TYPE: Mono.Math.BigInteger+Montgomery [Base: Object]
+  METHODS: Inverse, ToMont, Reduce, Reduce
+TYPE: Mono.Math.BigInteger+Sign [Base: Enum]
+TYPE: Mono.Math.Prime.ConfidenceFactor [Base: Enum]
+TYPE: Mono.Math.Prime.Generator.NextPrimeFinder [Base: SequentialSearchPrimeGeneratorBase]
+  METHODS: GenerateSearchBase
+TYPE: Mono.Math.Prime.Generator.PrimeGeneratorBase [Base: Object]
+  METHODS: PostTrialDivisionTests, GenerateNewPrime
+TYPE: Mono.Math.Prime.Generator.SequentialSearchPrimeGeneratorBase [Base: PrimeGeneratorBase]
+  METHODS: GenerateSearchBase, GenerateNewPrime, GenerateNewPrime, IsPrimeAcceptable
+TYPE: Mono.Math.Prime.PrimalityTest [Base: MulticastDelegate]
+  METHODS: Invoke, BeginInvoke, EndInvoke
+TYPE: Mono.Math.Prime.PrimalityTests [Base: Object]
+  METHODS: GetSPPRounds, RabinMillerTest, SmallPrimeSppTest
+TYPE: Mono.Xml.MiniParser [Base: Object]
+  METHODS: Reset, StrEquals, FatalErr, Xlat, Parse
+TYPE: Mono.Xml.MiniParser+ActionCode [Base: Enum]
+TYPE: Mono.Xml.MiniParser+AttrListImpl [Base: Object]
+  METHODS: GetName, GetValue, GetValue, ChangeValue, Clear, Add, Remove, Remove, CopyFrom
+TYPE: Mono.Xml.MiniParser+CharKind [Base: Enum]
+TYPE: Mono.Xml.MiniParser+HandlerAdapter [Base: Object]
+  METHODS: OnStartParsing, OnStartElement, OnEndElement, OnChars, OnEndParsing
+TYPE: Mono.Xml.MiniParser+IAttrList [Base: ]
+  METHODS: GetName, GetValue, GetValue, ChangeValue
+TYPE: Mono.Xml.MiniParser+IHandler [Base: ]
+  METHODS: OnStartParsing, OnStartElement, OnEndElement, OnChars, OnEndParsing
+TYPE: Mono.Xml.MiniParser+IMutableAttrList [Base: ]
+  METHODS: Clear, Add, CopyFrom, Remove, Remove
+TYPE: Mono.Xml.MiniParser+IReader [Base: ]
+  METHODS: Read
+TYPE: Mono.Xml.MiniParser+XMLError [Base: Exception]
+  METHODS: ToString
+TYPE: Mono.Xml.SecurityParser [Base: MiniParser]
+  METHODS: LoadXml, ToXml, Read, OnStartParsing, OnStartElement, OnEndElement, OnChars, OnEndParsing
+TYPE: Org.Mentalis.Security.Cryptography.DHKeyGeneration [Base: Enum]
+TYPE: Org.Mentalis.Security.Cryptography.DHParameters [Base: ValueType]
+TYPE: Org.Mentalis.Security.Cryptography.DiffieHellman [Base: AsymmetricAlgorithm]
+  METHODS: Create, Create, CreateKeyExchange, DecryptKeyExchange, ExportParameters, ImportParameters, GetNamedParam, FromXmlString, ToXmlString
+TYPE: Org.Mentalis.Security.Cryptography.DiffieHellmanManaged [Base: DiffieHellman]
+  METHODS: Initialize, CreateKeyExchange, DecryptKeyExchange, Dispose, ExportParameters, ImportParameters, Finalize, GenerateKey
+TYPE: TestApp [Base: Object]
+  METHODS: Main, PrintBytes

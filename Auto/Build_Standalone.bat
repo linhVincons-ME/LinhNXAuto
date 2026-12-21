@@ -34,6 +34,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "  $rel = 'lua\' + $_.FullName.Substring($luaRoot.Length + 1);" ^
     "  $items += [pscustomobject]@{ Rel = $rel; Full = $_.FullName };" ^
     "};" ^
+    "$luaData = Join-Path $luaRoot 'data';" ^
+    "if (Test-Path $luaData) {" ^
+    "  Get-ChildItem -Path $luaData -File -Filter '*.txt' | ForEach-Object {" ^
+    "    $rel = 'lua\data\' + $_.Name;" ^
+    "    $items += [pscustomobject]@{ Rel = $rel; Full = $_.FullName };" ^
+    "  };" ^
+    "};" ^
     "$fs = [System.IO.File]::Create($out);" ^
     "$gz = New-Object System.IO.Compression.GZipStream($fs, [System.IO.Compression.CompressionMode]::Compress);" ^
     "$bw = New-Object System.IO.BinaryWriter($gz, [System.Text.Encoding]::UTF8);" ^

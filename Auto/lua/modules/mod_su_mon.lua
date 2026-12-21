@@ -24,9 +24,12 @@ if C.TuMua == nil then C.TuMua = true end
 if C.BatThu == nil then C.BatThu = false end
 if C.Huy == nil then C.Huy = true end
 if C.TienToiThieu == nil then C.TienToiThieu = 10000 end
-C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or { "Dương Tứ Nương", "Lục Song Song", "Nhắc nhở" }
+C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or {
+    "Dương Tứ Nương", "Lục Song Song", "Cẩn Hành", "Đặng Vân Nhân", "Đường Dư Thành",
+    "U Thảo", "Tôn Tam Bá", "Đào Ân", "Cửu Nhất Thông", "Nhắc nhở",
+}
 
-ModSuMon.VER = "SM-09 (20/12)"
+ModSuMon.VER = "SM-12 (21/12)"
 ModSuMon.GIVER = {
     [9]  = { npc = "Tuệ Phương",        x = 96,  y = 82 },
     [10] = { npc = "Hồng Thông",        x = 92,  y = 77 },
@@ -37,10 +40,16 @@ ModSuMon.GIVER = {
     [15] = { npc = "Mãnh Long",         x = 95,  y = 86 },
     [16] = { npc = "Vương Ngạn",        x = 96,  y = 92 },
     [17] = { npc = "Phù Mẫn Nghi",      x = 95,  y = 60 },
-    [438] = { npc = "Mục Tâm",          x = 36,  y = 43 },
+    -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
+    [435] = { npc = "Mộ Dung Thắng",    x = 69,  y = 125 }, -- Mộ Dung
+    [521] = { npc = "Đường Thanh Thu",  x = 99,  y = 64 },  -- Đường Môn
+    -- Mạn Đà Sơn Trang (Vương An Ca 129,106): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
+    [720] = { npc = "Tiêu Thanh Yết",   x = 159, y = 78 },  -- Đào Hoa Đảo
+    [318] = { npc = "Thất Thúc",        x = 60,  y = 33 },  -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
+    [437] = { npc = "Nhạc Lão Tam",     x = 182, y = 181 }, -- Ác Nhân Cốc
+    [197] = { npc = "Vương Huyền Phong", x = 96, y = 98 },  -- Quỷ Cốc
+    [438] = { npc = "Mục Tâm",          x = 36,  y = 43 },  -- Côn Luân
 }
--- Ghi chú phái mới (chưa làm vì chỉ chơi Tinh Túc):
---   iAuto có Mộ Dung (69, 125, server 284 -> 435), Đường Môn (100, 64, server 615 -> 521).
 
 -- [mã MEMPAI] = { sc = map phái, script, mission, fb = {x,z,script}, item = món loại 3, sj = {3 món loại 6}, area = {{x1,z1,x2,z2},...} }
 ModSuMon.SECT = {
@@ -63,7 +72,15 @@ ModSuMon.SECT = {
           area = { {54,31,67,45}, {70,57,77,69}, {117,85,130,96}, {123,46,135,57} } },
   [8] = { sc = 14, script = 229005, mission = 1085, fb = { 62, 68, 225901 }, item = 40003026, sj = { 40003027, 40003028, 40003029 },
           area = { {39,140,60,160}, {135,142,162,157}, {37,46,59,66}, {135,52,150,64} } },
-  [17] = { sc = 438, script = 229030, mission = 0, fb = { 36, 43, 0 }, item = 0, sj = {}, area = {} },
+  -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
+  [10] = { sc = 435, script = 229013, mission = 1060, fb = { 69, 109, 0 }, item = 0, sj = { 40004508, 40004509, 40004510 }, area = {} }, -- Mộ Dung
+  [11] = { sc = 521, script = 229014, mission = 1060, fb = { 99, 64, 0 },  item = 0, sj = { 40004680, 40004681, 40004682 }, area = {} }, -- Đường Môn
+  [12] = { sc = -1,  script = 229015, mission = 1060, fb = { 129, 106, 0 }, item = 0, sj = {}, area = {} }, -- Mạn Đà: chưa rõ scene, chờ Sandy xác minh
+  [13] = { sc = 720, script = 229016, mission = 1060, fb = { 159, 78, 0 },  item = 0, sj = {}, area = {} }, -- Đào Hoa Đảo
+  [14] = { sc = 318, script = 229017, mission = 1060, fb = { 102, 57, 0 }, item = 0, sj = {}, area = {} }, -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
+  [15] = { sc = 437, script = 229018, mission = 1060, fb = { 84, 27, 0 },   item = 0, sj = {}, area = {} }, -- Ác Nhân Cốc
+  [16] = { sc = 197, script = 229019, mission = 1060, fb = { 96, 98, 0 },   item = 0, sj = {}, area = {} }, -- Quỷ Cốc
+  [17] = { sc = 438, script = 229030, mission = 1060, fb = { 36, 43, 0 },   item = 0, sj = {}, area = {} }, -- Côn Luân
 }
 
 -- id scene server trong _INFOAIM -> id scene client (nguồn: GAuto Map.MapIDforLUA, 74 dòng; 284 ghi đè = 435 theo chạy thật)
@@ -138,13 +155,18 @@ local SRV = {
     [611] = 496, -- Huyền Hải
     [612] = 497, -- Đại Côn Di Hài
     [613] = 498, -- Thủy Nguyệt Động Thiên
+    [495] = 521, -- Đường Gia Bảo (g_SceneID trong event_shimen_tangmen)
+    -- [592]: Mạn Đà Sơn Trang: chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
     [615] = 521, -- Đường Gia Bảo
-    [678] = 587, -- Quỷ Cốc
-    [731] = 1124, -- Đào Hoa Đảo
+    [678] = 197, -- Quỷ Cốc
+    [731] = 720, -- Đào Hoa Đảo
     [755] = 4511, -- Biện Kinh
     [762] = 5006, -- Kim Lăng
+    [824] = 318, -- Vạn Kiếm Cốc (Tuyệt Tình)
+    [987] = 437, -- Ác Nhân Cốc
 }
 for k, v in pairs(SRV) do ModSuMon.SERVER_SCENE[k] = v end
+ModSuMon.SERVER_SCENE[592] = nil
 -- Tên phái (bỏ dấu, chữ thường) -> scene client, dùng khi memo ghi "ở phái #G…#W" / "tại #Y…#W"
 ModSuMon.SECT_NAME_SCENE = ModSuMon.SECT_NAME_SCENE or {}
 ModSuMon.SECT_NAME_SCENE["thieu lam"] = 9
@@ -159,8 +181,20 @@ ModSuMon.SECT_NAME_SCENE["nga mi"] = 15
 ModSuMon.SECT_NAME_SCENE["tinh tuc"] = 16
 ModSuMon.SECT_NAME_SCENE["thien son"] = 17
 ModSuMon.SECT_NAME_SCENE["mo dung"] = 435
+ModSuMon.SECT_NAME_SCENE["mo dung son trang"] = 435
 ModSuMon.SECT_NAME_SCENE["duong mon"] = 521
 ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 521
+ModSuMon.SECT_NAME_SCENE["man da"] = nil -- chưa rõ scene, chờ Sandy xác minh
+ModSuMon.SECT_NAME_SCENE["man da son trang"] = nil -- chưa rõ scene, chờ Sandy xác minh
+ModSuMon.SECT_NAME_SCENE["dao hoa"] = 720
+ModSuMon.SECT_NAME_SCENE["dao hoa dao"] = 720
+ModSuMon.SECT_NAME_SCENE["van kiem"] = 318
+ModSuMon.SECT_NAME_SCENE["van kiem coc"] = 318
+ModSuMon.SECT_NAME_SCENE["tuyet tinh"] = 318
+ModSuMon.SECT_NAME_SCENE["tuyet tinh coc"] = 318
+ModSuMon.SECT_NAME_SCENE["ac nhan"] = 437
+ModSuMon.SECT_NAME_SCENE["ac nhan coc"] = 437
+ModSuMon.SECT_NAME_SCENE["quy coc"] = 197
 ModSuMon.SECT_NAME_SCENE["con luan"] = 438
 ModSuMon.SECT_NAME_SCENE["con luan han xuyen"] = 438
 
@@ -228,8 +262,14 @@ ModSuMon.Mem = ModSuMon.Mem or {}
 ModSuMon.State = { tries = 0, rounds = 0 }
 
 local SECT_BY_SC = {}
+local SECT_SCRIPTS = {}
 for _, info in pairs(ModSuMon.SECT) do
-    SECT_BY_SC[info.sc] = info
+    if info.sc and info.sc >= 0 then
+        SECT_BY_SC[info.sc] = info
+    end
+    if info.script and info.script > 0 then
+        SECT_SCRIPTS[info.script] = true
+    end
 end
 
 local Q = KLQuest
@@ -406,7 +446,7 @@ local function FindSM(list, sect)
         end
     end
     for _, m in ipairs(list) do
-        if m.id and m.id >= 229000 and m.id <= 229008 then return m end
+        if m.id and SECT_SCRIPTS[m.id] then return m end
     end
     local wantName = U().GL(U().ToGame("Nhiệm vụ Sư Môn"))
     for _, m in ipairs(list) do
@@ -807,7 +847,50 @@ end
 
 local function TalkGiver(sect, nowMs)
     local g = ModSuMon.GIVER[sect]
+    local ui = U()
+    -- Nếu đang đứng ở map phái mà thấy NPC giao Q trong tầm nhìn ở toạ độ khác (VD phái mới lệch vài ô),
+    -- tự cập nhật toạ độ thật từ Core để chạy thẳng tới đúng NPC thay vì kẹt.
+    if g and ui and ui.GetScene and ui.GetScene() == sect and ui.NpcFind and ui.GetPos then
+        local px, py = ui.GetPos()
+        local fn = ui.NpcFind(ui.ToGame(g.npc), px or g.x, py or g.y, 200)
+        if fn and fn.x and fn.y and (fn.x > 0 or fn.y > 0) then
+            local fx, fy = math.floor(fn.x + 0.5), math.floor(fn.y + 0.5)
+            if ui.Dist(fx, fy, g.x, g.y) > 3 then
+                Log(string.format("Cap nhat toa do NPC giao Q map %d: (%d,%d) -> (%d,%d)", sect, g.x, g.y, fx, fy))
+                g.x, g.y = fx, fy
+            end
+        end
+    end
     local r = SafeTalk(g.x, g.y, sect, g.npc, false, nowMs, "su_mon")
+    if r == "KHONG_THAY_NPC" then
+        local st = ModSuMon.State
+        if not st.noGiverLogAt or nowMs < st.noGiverLogAt or (nowMs - st.noGiverLogAt) >= 15000 then
+            st.noGiverLogAt = nowMs
+            local px, py = 0, 0
+            if ui and ui.GetPos then px, py = ui.GetPos() end
+            local rx, ry = -1, -1
+            pcall(function() if Player and Player.GetPos then rx, ry = Player:GetPos() end end)
+            local sw, sh = -1, -1
+            pcall(function() if type(GetSceneSize) == "function" then sw, sh = GetSceneSize() end end)
+            Log(string.format("KHONG_THAY_NPC giao Q '%s' tai (%d,%d) map %d | pos=(%.1f,%.1f) raw=(%.1f,%.1f) size=(%s,%s)",
+                tostring(g.npc), g.x, g.y, sect, tonumber(px) or 0, tonumber(py) or 0,
+                tonumber(rx) or -1, tonumber(ry) or -1, tostring(sw), tostring(sh)))
+            if ui and ui.ListNpcs then
+                local near = {}
+                for _, n in ipairs(ui.ListNpcs()) do
+                    if n.name and n.name ~= "" then
+                        table.insert(near, string.format("%s(%.0f,%.0f)", tostring(n.name), tonumber(n.x) or 0, tonumber(n.y) or 0))
+                        if table.getn(near) >= 20 then break end
+                    end
+                end
+                if table.getn(near) > 0 then
+                    Log("NPC quanh nhan vat map " .. tostring(sect) .. ": ", table.concat(near, "; "))
+                else
+                    Log("NPC quanh nhan vat map " .. tostring(sect) .. ": (trong)")
+                end
+            end
+        end
+    end
     local npc = nil
     if r == "OPEN" then
         local info = SECT_BY_SC[sect]
@@ -1625,22 +1708,25 @@ local function WorkType3(sect, m, nowMs)
         cz = aim.y
         inArea = (ui.GetScene() == targetSc) and (
             (rect and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4])
-            or (ui.Dist(px, py, cx, cz) <= 3)
+            or (ui.Dist(px, py, cx, cz) <= 5)
         )
-        tol = 3
+        tol = inArea and 5 or 3
     elseif rect then
         cx = math.floor((rect[1] + rect[3]) / 2 + 0.5)
         cz = math.floor((rect[2] + rect[4]) / 2 + 0.5)
         inArea = (ui.GetScene() == targetSc) and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4]
-        tol = 4
+        tol = 5
     else
         return AbandonOrStop(m, "LOAI_3_KHONG_CO_VUNG", "không tìm thấy vùng dùng vật phẩm.", nowMs)
     end
     if ui.GetScene() ~= targetSc or ui.Dist(px, py, cx, cz) > tol then
         KL3DUI.SetAutoTrain(false)
-        local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, 2)
-        if mv == "KET_CUNG" then
-            if not inArea then return Stop("KET_CUNG") end
+        local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, tol)
+        if mv == "KET_CUNG" or mv == "KET_HAN" then
+            if not inArea then
+                if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+                return "SM_VP_DI_" .. tostring(mv)
+            end
         elseif mv ~= "ARRIVED" then
             return "SM_VP_DI_" .. tostring(mv)
         end
@@ -3060,7 +3146,7 @@ function ModSuMon.Step(nowMs)
     end
 
     local sect = Q.MySectMap()
-    if not sect or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
+    if not sect or sect < 0 or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
         local ui = U()
         local mpRaw = -1
         pcall(function() mpRaw = tonumber(Player:GetData("MEMPAI")) or -1 end)
@@ -3070,7 +3156,7 @@ function ModSuMon.Step(nowMs)
         if ui.GetPos then px, py = ui.GetPos() end
         local rx, ry = -1, -1
         pcall(function() if Player and Player.GetPos then rx, ry = Player:GetPos() end end)
-        Log(string.format("KHONG_RO_MON_PHAI: MEMPAI=%s sect=%s scene=%d pos=(%.1f,%.1f) raw=(%.1f,%.1f) ten_map=",
+        Log(string.format("KHONG_RO_MAP: MEMPAI=%s sect=%s scene=%d pos=(%.1f,%.1f) raw=(%.1f,%.1f) ten_map=",
             tostring(mpRaw), tostring(sect), scNow, px or 0, py or 0, tonumber(rx) or -1, tonumber(ry) or -1), scName)
         if ui.ListNpcs then
             local near = {}
@@ -3087,7 +3173,7 @@ function ModSuMon.Step(nowMs)
             Log(string.format("Q[%d]: id=%s v1=%s v2=%s v5=%s v6=%s v7=%s ten=",
                 q.idx or -1, tostring(q.id), tostring(q.v1), tostring(q.v2), tostring(q.v5), tostring(q.v6), tostring(q.v7)), tostring(q.name or ""))
         end
-        return Stop("KHONG_RO_MON_PHAI")
+        return Stop("KHONG_RO_MAP")
     end
     if GAutoAdapter then GAutoAdapter.MySect = sect end
 

@@ -1,0 +1,338 @@
+﻿=== DfsShlEx32.dll (183 types) ===
+TYPE: <Module>{3764B61D-0805-49A2-9090-FF24CC327FFA} [Base: Object]
+TYPE: <PrivateImplementationDetails>{48439576-89C2-4118-8024-14D180621F19} [Base: Object]
+TYPE: <PrivateImplementationDetails>{48439576-89C2-4118-8024-14D180621F19}+__StaticArrayInitTypeSize=129 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{48439576-89C2-4118-8024-14D180621F19}+__StaticArrayInitTypeSize=16 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634} [Base: Object]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=16 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=18 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=256 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=30 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=32 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=40 [Base: ValueType]
+TYPE: <PrivateImplementationDetails>{DFED1381-8E7C-41CF-B266-CC19BADE5634}+__StaticArrayInitTypeSize=64 [Base: ValueType]
+TYPE: aoGjNf8ygGZINN3Slt.LdnV2U0nNubdhxfvRa [Base: QJHuvvfVLUrKk5fHVD]
+  METHODS: start
+TYPE: cHFKfWs90gYjlrd1rg.jHWRjFvoDQVlKK7q2n [Base: Object]
+  METHODS: VS7JvZ9zMhLhi
+TYPE: dG7KLX5DBYNhZJHZv3.VaiXJiqULYmDMVvGM6 [Base: OutputStream]
+  METHODS: Write, Ku6cP84C0R, Close
+TYPE: EdkUaFIBjffPRpAf1y.yNdtEPGp2OpHqhKUpY [Base: Object]
+  METHODS: OHuJvZ997NNBf
+TYPE: EdkUaFIBjffPRpAf1y.yNdtEPGp2OpHqhKUpY+SFU4mbT3GMret7THonf [Base: MulticastDelegate]
+  METHODS: Invoke, BeginInvoke, EndInvoke
+TYPE: Eempv7ixUrRna2n1qp.PUOjOEDyE1KenD5WDy [Base: Object]
+  METHODS: request, waitForReply
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP [Base: Object]
+  METHODS: eq7JvZ93744AA, UqAbjNAweP, YSVbmd0CKD, NKwbSJSLYR, mO8b4bFyHv, aHpbfqT4RG, XoibU4oDaE, l66b0tlLbG, Xvub8NdyFD, KusbgBfIl8, hoTbnB301U, HdEbAVJSK4, NV3b9iZNnZ, XykbYd7TuT, Whsb2h9rZ9, BZJbp47OS0, dZ3bTRAInR, t06bG2jHtU, NcNbI6L1tZ, jBAbFxgxyK, m85bwbUyo7, Q0PbJr8V1R, qvhbeLIkgQ, Nbobls71px, jb2bLFEIOE, EVObhQ9CVb, XLHboO77Q4, FkYbBYTg93, emNbaGYmnO, rerbvGvkfj
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+AIoNJmhuSaCTtZ12lt [Base: MulticastDelegate]
+  METHODS: Invoke, BeginInvoke, EndInvoke
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+FUF2LgoayKeSwb7vfp [Base: MulticastDelegate]
+  METHODS: Invoke, BeginInvoke, EndInvoke
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+i6cIJGa5UOdbuSTN5C [Base: Enum]
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+mHKENELwQVyJ94lVvV [Base: Object]
+  METHODS: ce4DmfsmSrOT856tDgfrkMb, mq7CiaS7Bx
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+WvLcgIBmycKbhblyvx [Base: ValueType]
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+WxVIUoJNMrYWwcXQpG [Base: Attribute]
+TYPE: F2tHPKwOHLTGcXsNJ1.URV4meFj6YLXpcooJP+WxVIUoJNMrYWwcXQpG+Twdeeoe68xqlTEwOlg`1 [Base: Object]
+TYPE: FQAQWu2p2KQ5JcSR1o.cThJ3WYePdR1KlyBCu [Base: QJHuvvfVLUrKk5fHVD]
+  METHODS: start
+TYPE: FwFN3MUO4sA3Zm5er2.QJHuvvfVLUrKk5fHVD [Base: Object]
+  METHODS: start
+TYPE: LYLIONbIhHIC35wXgk.lV2u4Ix8La7byCYTvB [Base: Channel]
+  METHODS: f2fc8RQRvs, EDgcgNKIth, CELcnTpSZH, BLYcAbmPeq, OmBc9B6MP8, run, write, disconnect, jmPcYlF7jo
+TYPE: mMmSJd3fu9YEn7YSpP.KPJqhSKHZY9oum9DOi [Base: Object]
+  METHODS: request, waitForReply
+TYPE: mSngxt9IPpIHkjW9TC.dUppk1AvwdghYCZ6V8 [Base: QJHuvvfVLUrKk5fHVD]
+  METHODS: start
+TYPE: nimmgjXEuNek8ZZ9vR.ivPFoR7r2oRZul7EPN [Base: Object]
+  METHODS: ux3V4myV2R, CGbVHvJsgv, getPublicKeyBlob, iaQyHRvaa5, bjSyDQbF99, zGYVWCwh7Z, rNMyiJ2QK0, d2wyRNUnWR, dEhV3UA9lE, MJxyMZWxZx, IUHyKIUhbi, s45VT4dcj0, getName, jBXy3NfOtY, cFuy1Kjb3m, dKSyjXs4dw, JNMym2TjMH, n6JyScvTbr, frjy4OM2Ze
+TYPE: O13SHDS0HbILjfBwGB.eNmiLgmVXkOf8Cq7Ql [Base: Object]
+  METHODS: DqaqeWvfYq, request, waitForReply
+TYPE: OQYMZQMKwnxBUiYVRY.jrmsnrREKOIm2r03Af [Base: Object]
+  METHODS: dl2qYkk6oD, request, waitForReply
+TYPE: rKYM5kcjIfuBaTU8Jo.TGGbx1EDc2sJIZQGFU [Base: Object]
+TYPE: SMkvkskdFidQTsAtuF.UK17Gi65QkBxNyqiVG [Base: ]
+  METHODS: CGbVHvJsgv, getPublicKeyBlob, zGYVWCwh7Z, dEhV3UA9lE, ux3V4myV2R, getName, s45VT4dcj0
+TYPE: Tamir.SharpSsh.FileTransferEvent [Base: MulticastDelegate]
+  METHODS: Invoke, BeginInvoke, EndInvoke
+TYPE: Tamir.SharpSsh.ITransferProtocol [Base: ]
+  METHODS: Connect, Close, Cancel, Get, Put, Mkdir
+TYPE: Tamir.SharpSsh.java.Err [Base: Object]
+  METHODS: print, println
+TYPE: Tamir.SharpSsh.java.Exception [Base: Exception]
+  METHODS: toString
+TYPE: Tamir.SharpSsh.java.io.File [Base: Object]
+  METHODS: getCanonicalPath, isDirectory, Length, length, isAbsolute, list
+TYPE: Tamir.SharpSsh.java.io.FileInputStream [Base: InputStream]
+  METHODS: Close, Read, Seek
+TYPE: Tamir.SharpSsh.java.io.FileOutputStream [Base: OutputStream]
+  METHODS: Write, Flush, Close, Seek
+TYPE: Tamir.SharpSsh.java.io.InputStream [Base: Stream]
+  METHODS: read, read, read, close, WriteByte, Write, Flush, SetLength, Seek, skip
+TYPE: Tamir.SharpSsh.java.io.JStream [Base: Stream]
+  METHODS: Read, ReadByte, read, read, read, close, Close, WriteByte, Write, write, write, Flush, SetLength, Seek, skip, available, flush
+TYPE: Tamir.SharpSsh.java.io.OutputStream [Base: Stream]
+  METHODS: Read, ReadByte, write, close, flush, Flush, SetLength, Seek
+TYPE: Tamir.SharpSsh.java.lang.Class [Base: Object]
+  METHODS: forName, newInstance
+TYPE: Tamir.SharpSsh.java.lang.Integer [Base: Object]
+  METHODS: intValue, parseInt
+TYPE: Tamir.SharpSsh.java.lang.Runnable [Base: ]
+  METHODS: run
+TYPE: Tamir.SharpSsh.java.lang.StringBuffer [Base: Object]
+  METHODS: append, append, append, delete, ToString, toString
+TYPE: Tamir.SharpSsh.java.lang.Thread [Base: Object]
+  METHODS: setName, start, isAlive, yield, interrupt, notifyAll, Sleep, sleep, currentThread
+TYPE: Tamir.SharpSsh.java.net.InetAddress [Base: Object]
+  METHODS: isAnyLocalAddress, equals, equals, ToString, Equals, getHostAddress, GetHashCode, getByName
+TYPE: Tamir.SharpSsh.java.net.ServerSocket [Base: TcpListener]
+  METHODS: accept, close
+TYPE: Tamir.SharpSsh.java.net.Socket [Base: Object]
+  METHODS: SetSocketOption, getInputStream, getOutputStream, isConnected, setTcpNoDelay, setSoTimeout, close, getInetAddress, getPort
+TYPE: Tamir.SharpSsh.java.Out [Base: Object]
+  METHODS: print, println
+TYPE: Tamir.SharpSsh.java.Platform [Base: Object]
+TYPE: Tamir.SharpSsh.java.RuntimeException [Base: Exception]
+TYPE: Tamir.SharpSsh.java.String [Base: Object]
+  METHODS: op_Implicit, op_Implicit, op_Addition, getBytes, ToString, toLowerCase, startsWith, indexOf, indexOf, indexOf, charAt, substring, subString, substring, subString, Length, length, endsWith, lastIndexOf, lastIndexOf, equals, Equals, GetHashCode, getString, getString, getStringUTF8, getStringUTF8, getBytes, getBytesUTF8
+TYPE: Tamir.SharpSsh.java.System [Base: Object]
+  METHODS: arraycopy
+TYPE: Tamir.SharpSsh.java.util.Arrays [Base: Object]
+  METHODS: SyG65KA5r
+TYPE: Tamir.SharpSsh.java.util.Enumeration [Base: Object]
+  METHODS: hasMoreElements, nextElement
+TYPE: Tamir.SharpSsh.java.util.Hashtable [Base: Object]
+  METHODS: put, get, keys
+TYPE: Tamir.SharpSsh.java.util.JavaString [Base: String]
+TYPE: Tamir.SharpSsh.java.util.Vector [Base: ArrayList]
+  METHODS: size, addElement, add, removeElement, remove, elementAt, get, clear, toString
+TYPE: Tamir.SharpSsh.jsch.Buffer [Base: Object]
+  METHODS: putByte, putByte, putByte, putString, putString, putInt, putLong, dG7PKLXDB, INhNZJHZv, putMPInt, getLength, getOffSet, setOffSet, getLong, getInt, wOVr2u4I8, getByte, getByte, Sa7HbyCYT, getByte, getMPInt, getMPIntBits, getString, WBGDYLION, reset, shift, NhHiIC35w
+TYPE: Tamir.SharpSsh.jsch.Channel [Base: Object]
+  METHODS: IyF10faK1, nGij5QkBx, qyqmiVGhM, SUnAgVa33b, HdZAlFVuFU, init, connect, setXForwarding, start, isEOF, rbHAb6QfE6, setInputStream, setInputStream, setOutputStream, setOutputStream, setExtOutputStream, setExtOutputStream, getInputStream, getExtInputStream, getOutputStream, kUwA8xMIC8, tHJAUs7AxL, Sm4AzYqRTZ, mBvV5Ef7Th, ffMVcFPPi0, gveVnwcgs5, run, write, write, tbwVLeAfLt, ixYVIXdiJ9, GaJVjO9RnZ, close, isClosed, nvkSsdFid, disconnect, isConnected, sendSignal, xUTV24hwuO, getExitStatus, lG7VXj67xt, getSession, getId
+TYPE: Tamir.SharpSsh.jsch.Channel+kSNp6nZkLNt26KEtdk [Base: PipedInputStream]
+TYPE: Tamir.SharpSsh.jsch.Channel+LvHK2OtrRoswnoPYlI [Base: PipedOutputStream]
+TYPE: Tamir.SharpSsh.jsch.Channel+x8hOZsyfStK7r0FmJS [Base: kSNp6nZkLNt26KEtdk]
+  METHODS: close
+TYPE: Tamir.SharpSsh.jsch.ChannelDirectTCPIP [Base: Channel]
+  METHODS: init, connect, run, setInputStream, setOutputStream, setHost, setPort, setOrgIPAddress, setOrgPort
+TYPE: Tamir.SharpSsh.jsch.ChannelExec [Base: ChannelSession]
+  METHODS: setXForwarding, setPty, start, setCommand, init, setErrStream, getErrStream
+TYPE: Tamir.SharpSsh.jsch.ChannelForwardedTCPIP [Base: Channel]
+  METHODS: init, run, rbHAb6QfE6, WRaQOVoGjN, BygQ6GZINN, wSlQkthD45, Nq4Q7QEubE, UFnQXYFsMq, xFXQP0HyJc, AjqQNPXOcU, getRemotePort, KpkQr1vwdg
+TYPE: Tamir.SharpSsh.jsch.ChannelSession [Base: Channel]
+  METHODS: run
+TYPE: Tamir.SharpSsh.jsch.ChannelSftp [Base: ChannelSession]
+  METHODS: init, start, quit, exit, lcd, cd, put, put, put, put, put, put, put, put, xoLQ1XviPL, T5LQjRsYFL, put, put, put, put, get, get, get, get, get, get, JhoQmRZ8rd, get, get, get, get, ls, readlink, symlink, rename, rm, KMyQSHpwZC, chgrp, chown, chmod, setMtime, rmdir, mkdir, stat, lstat, N7qQ4xjNdt, setStat, cPpQf2OpHq, pwd, lpwd, version, getHome, TKUQUpY8dk, CaFQ0BjffP, upAQ8f1yBR, a4mQgej6YL, opcQnooJPg, JtHQAPKOHL, LGcQ9XsNJ1, WxVQYIUoNM, rYWQ2wcXQp, LhwQpdeeo6, ExqQTlTEwO, QgmQGRAu8l, NMWQIliOmd, RBPQFkHKEN, bwQQwVyJ94, RVvQJVSIoN, PmuQeSaCTt, d12QlltgUF, JLgQLayKeS, Ob7Qhvfpsv, RcgQoImycK, jhbQBlyvxx, mcIQaJG5UO, XbuQvSTN5C, jHWQsRjFoD, bVlQdKK7q2, FcHQuFKfW9, DgYQzjlrd1, rgKEVdhCAF, eZhEQpEvIc, Td1EEStcbR, disconnect, addRunningThread, clearRunningThreads, EHfEclFbr7, XeiEZ5Q2nd, KkeEy3hqMW, mrREtIttoC, o0kEWNpLCO, XOeEqBcj2V, R6yE5wp0XK
+TYPE: Tamir.SharpSsh.jsch.ChannelSftp+InputStreamGet [Base: InputStream]
+  METHODS: ReadByte, Read, Read, Close
+TYPE: Tamir.SharpSsh.jsch.ChannelSftp+LsEntry [Base: Object]
+  METHODS: getFilename, WmMccOh5Bk, getLongname, t8tcZvA7rA, getAttrs, JAJcy7RAXE, ToString, toString
+TYPE: Tamir.SharpSsh.jsch.ChannelSftp+SthyG5WKA5r6dnTJo0 [Base: Object]
+TYPE: Tamir.SharpSsh.jsch.ChannelShell [Base: ChannelSession]
+  METHODS: setXForwarding, setPty, start, init, setPtySize
+TYPE: Tamir.SharpSsh.jsch.ChannelSubsystem [Base: ChannelSession]
+  METHODS: setXForwarding, setPty, setWantReply, setSubsystem, start, init, setErrStream, getErrStream
+TYPE: Tamir.SharpSsh.jsch.Cipher [Base: Object]
+  METHODS: getIVSize, getBlockSize, init, update
+TYPE: Tamir.SharpSsh.jsch.Compression [Base: Object]
+  METHODS: init, compress, uncompress
+TYPE: Tamir.SharpSsh.jsch.DH [Base: ]
+  METHODS: init, setP, setG, getE, setF, getK
+TYPE: Tamir.SharpSsh.jsch.DHG1 [Base: KeyExchange]
+  METHODS: init, next, getKeyType, getState
+TYPE: Tamir.SharpSsh.jsch.DHGEX [Base: KeyExchange]
+  METHODS: init, next, getKeyType, getState
+TYPE: Tamir.SharpSsh.jsch.examples.AES [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.AES+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.ChangePassphrase [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.ConsoleProgressBar [Base: Object]
+  PINVOKE: VN0ZLgf5Kf, LHWZhTSC4j, Q6VZou6YJX
+  METHODS: VN0ZLgf5Kf, LHWZhTSC4j, Q6VZou6YJX, SetCursorPos, GetCursorPos, Update, yMOZBJPWJP
+TYPE: Tamir.SharpSsh.jsch.examples.ConsoleProgressBar+COORD [Base: ValueType]
+TYPE: Tamir.SharpSsh.jsch.examples.ConsoleProgressBar+foDZvgOISs7ENYyF0f [Base: ValueType]
+TYPE: Tamir.SharpSsh.jsch.examples.ConsoleProgressBar+ojnttDCLVM1x6cj6jl [Base: ValueType]
+TYPE: Tamir.SharpSsh.jsch.examples.InputForm [Base: Form]
+  METHODS: Vdoy5FAkES, GetUserInput, GetUserInput, GetUserInput, GetFileFromUser, PromptYesNo, ShowMessage, Dispose, cDZytJsgxR, NDHyWtql49, wbNyqpCefK, PromptForInput, getText
+TYPE: Tamir.SharpSsh.jsch.examples.KeyGen [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.KnownHosts [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.KnownHosts+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.PortForwardingL [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.PortForwardingL+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.PortForwardingR [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.PortForwardingR+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.ScpFrom [Base: Object]
+  METHODS: Main, IfdZ0CCZlV
+TYPE: Tamir.SharpSsh.jsch.examples.ScpFrom+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.ScpTo [Base: Object]
+  METHODS: Main, scPZgEHSgg
+TYPE: Tamir.SharpSsh.jsch.examples.ScpTo+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.Sftp [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.Sftp+MyProgressMonitor [Base: SftpProgressMonitor]
+  METHODS: init, count, end, WFpZ2FseG9
+TYPE: Tamir.SharpSsh.jsch.examples.Sftp+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.Shell [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.Shell+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.StreamForwarding [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.StreamForwarding+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.examples.UserAuthPubKey [Base: Object]
+  METHODS: Main
+TYPE: Tamir.SharpSsh.jsch.examples.UserAuthPubKey+MyUserInfo [Base: Object]
+  METHODS: getPassword, promptYesNo, getPassphrase, promptPassphrase, promptPassword, showMessage
+TYPE: Tamir.SharpSsh.jsch.ForwardedTCPIPDaemon [Base: ]
+  METHODS: setChannel, setArg
+TYPE: Tamir.SharpSsh.jsch.HASH [Base: Object]
+  METHODS: init, getBlockSize, update, digest
+TYPE: Tamir.SharpSsh.jsch.HostKey [Base: Object]
+  METHODS: getHost, getType, getKey, getFingerPrint
+TYPE: Tamir.SharpSsh.jsch.HostKeyRepository [Base: Object]
+  METHODS: check, add, remove, remove, getKnownHostsRepositoryID, getHostKey, getHostKey
+TYPE: Tamir.SharpSsh.jsch.IO [Base: Object]
+  METHODS: setOutputStream, setOutputStream, setExtOutputStream, setExtOutputStream, setInputStream, setInputStream, put, MBBysfn69V, kylydN4URm, r2nyu6mmab, zrSyzT7W8H, iFrtVK1Hs4, close
+TYPE: Tamir.SharpSsh.jsch.jce.AES128CBC [Base: Cipher]
+  METHODS: getIVSize, getBlockSize, init, update, ToString
+TYPE: Tamir.SharpSsh.jsch.jce.BlowfishCBC [Base: Object]
+TYPE: Tamir.SharpSsh.jsch.jce.DH [Base: Object]
+  METHODS: init, getE, getK, setP, setG, setF
+TYPE: Tamir.SharpSsh.jsch.jce.HMACMD5 [Base: Object]
+  METHODS: getBlockSize, init, update, update, doFinal, getName
+TYPE: Tamir.SharpSsh.jsch.jce.HMACMD596 [Base: Object]
+  METHODS: getBlockSize, init, update, update, doFinal, getName
+TYPE: Tamir.SharpSsh.jsch.jce.HMACSHA1 [Base: Object]
+  METHODS: getBlockSize, init, update, update, doFinal, getName
+TYPE: Tamir.SharpSsh.jsch.jce.HMACSHA196 [Base: Object]
+  METHODS: getBlockSize, init, update, update, doFinal, getName
+TYPE: Tamir.SharpSsh.jsch.jce.KeyPairGenDSA [Base: Object]
+  METHODS: init, getX, getY, getP, getQ, getG
+TYPE: Tamir.SharpSsh.jsch.jce.KeyPairGenRSA [Base: Object]
+  METHODS: init, getD, getE, getN, getC, getEP, getEQ, getP, getQ
+TYPE: Tamir.SharpSsh.jsch.jce.MD5 [Base: HASH]
+  METHODS: getBlockSize, init, update, digest
+TYPE: Tamir.SharpSsh.jsch.jce.Random [Base: Object]
+  METHODS: fill
+TYPE: Tamir.SharpSsh.jsch.jce.SHA1 [Base: HASH]
+  METHODS: getBlockSize, init, update, digest
+TYPE: Tamir.SharpSsh.jsch.jce.SignatureDSA [Base: Object]
+  METHODS: init, setPubKey, setPrvKey, sign, update, verify
+TYPE: Tamir.SharpSsh.jsch.jce.SignatureRSA [Base: Object]
+  METHODS: init, setPubKey, setPrvKey, setPrvKey, setPrvKey, sign, update, verify
+TYPE: Tamir.SharpSsh.jsch.jce.TripleDESCBC [Base: Cipher]
+  METHODS: getIVSize, getBlockSize, init, update, ToString
+TYPE: Tamir.SharpSsh.jsch.JSch [Base: Object]
+  METHODS: Init, getSession, getSession, AAytzVuM7w, setHostKeyRepository, setKnownHosts, setKnownHosts, getHostKeyRepository, addIdentity, addIdentity, B1IWVyxbah, NQYWQR6ljo, y1sWEC2vS7, b9cWcQrLQ8, setConfig
+TYPE: Tamir.SharpSsh.jsch.JSchAuthCancelException [Base: JSchException]
+TYPE: Tamir.SharpSsh.jsch.JSchException [Base: Exception]
+TYPE: Tamir.SharpSsh.jsch.JSchPartialAuthException [Base: JSchException]
+  METHODS: getMethods
+TYPE: Tamir.SharpSsh.jsch.KeyExchange [Base: Object]
+  METHODS: init, next, getKeyType, getState, Moxch9b1t0, getFingerPrint, TCecoWqI6B, SypcBGg9ua, YENcaEO2pq, p2scvmiijw
+TYPE: Tamir.SharpSsh.jsch.KeyPair [Base: Object]
+  METHODS: genKeyPair, genKeyPair, eM2VCc1N3M, eRgVDyGgVd, HY5VwgUIKg, getKeySize, XQSVpNrrsO, Dp0WxLf067, writePrivateKey, F0uVEkYAwA, getKeyType, getPublicKeyBlob, writePublicKey, writePublicKey, writeSECSHPublicKey, writeSECSHPublicKey, writePrivateKey, getFingerPrint, zQOWbwcdwK, NT5VusknLR, BR5WCjK0uo, beYWOx7WfA, oABW6GKOim, KkgWk0QmBj, uHrW7dxSVh, NxQWX9M80S, L7YWPHq26I, srEWN9T3Tj, bHrWroUIlO, setPassphrase, setPassphrase, isEncrypted, decrypt, load, load, VgRWHfuk87, ThHWD8nADS, dispose
+TYPE: Tamir.SharpSsh.jsch.KeyPairDSA [Base: KeyPair]
+  METHODS: eM2VCc1N3M, eRgVDyGgVd, HY5VwgUIKg, XQSVpNrrsO, NT5VusknLR, getPublicKeyBlob, F0uVEkYAwA, getKeyType, getKeySize, dispose
+TYPE: Tamir.SharpSsh.jsch.KeyPairGenDSA [Base: ]
+  METHODS: init, getX, getY, getP, getQ, getG
+TYPE: Tamir.SharpSsh.jsch.KeyPairGenRSA [Base: ]
+  METHODS: init, getD, getE, getN, getC, getEP, getEQ, getP, getQ
+TYPE: Tamir.SharpSsh.jsch.KeyPairRSA [Base: KeyPair]
+  METHODS: eM2VCc1N3M, eRgVDyGgVd, HY5VwgUIKg, XQSVpNrrsO, NT5VusknLR, getPublicKeyBlob, F0uVEkYAwA, getKeyType, getKeySize, dispose
+TYPE: Tamir.SharpSsh.jsch.KnownHosts [Base: HostKeyRepository]
+  METHODS: WE5WvSFjHV, SsQWsJ06tM, PVYWd5DJQe, XIjWuFoxdg, getKnownHostsRepositoryID, check, add, getHostKey, getHostKey, remove, remove, K8bWzFaOJx, uNNqVPwZvx, uqSqQkbhEV, oaYqEsbZNn, tWgqcLIt2f, aKwqZOA0SK, kBpqy2gNvO
+TYPE: Tamir.SharpSsh.jsch.MAC [Base: ]
+  METHODS: getName, getBlockSize, init, update, update, doFinal
+TYPE: Tamir.SharpSsh.jsch.Packet [Base: Object]
+  METHODS: H5xqbYQFHr, reset, qXMqCUG5NY, lG4qOMARhq, dUGq6BimJa
+TYPE: Tamir.SharpSsh.jsch.Proxy [Base: ]
+  METHODS: connect, getInputStream, getOutputStream, getSocket, close
+TYPE: Tamir.SharpSsh.jsch.ProxyHTTP [Base: Object]
+  METHODS: setUserPasswd, connect, getInputStream, getOutputStream, getSocket, close, getDefaultPort
+TYPE: Tamir.SharpSsh.jsch.Random [Base: ]
+  METHODS: fill
+TYPE: Tamir.SharpSsh.jsch.RequestSftp [Base: Object]
+  METHODS: request, waitForReply
+TYPE: Tamir.SharpSsh.jsch.RequestSubsystem [Base: Object]
+  METHODS: request, request, waitForReply
+TYPE: Tamir.SharpSsh.jsch.RequestWindowChange [Base: Object]
+  METHODS: setSize, request, waitForReply
+TYPE: Tamir.SharpSsh.jsch.ServerSocketFactory [Base: ]
+  METHODS: createServerSocket
+TYPE: Tamir.SharpSsh.jsch.Session [Base: Object]
+  METHODS: connect, connect, PjkqlbbxaB, rekey, TiVqLWgGw2, xtIqhyA5lR, gDnqoeU8HU, openChannel, encode, read, bgcqBIjyAc, PtRqawcycg, aU3qvkJh4R, write, write, Vt8qsiO4kE, run, disconnect, setPortForwardingL, setPortForwardingL, setPortForwardingL, delPortForwardingL, delPortForwardingL, getPortForwardingL, setPortForwardingR, setPortForwardingR, setPortForwardingR, setPortForwardingR, SPaqddbuBE, delPortForwardingR, gLequf51Mx, getConfig, setProxy, setHost, setPort, J6NqzDlPMO, setPassword, setUserInfo, setInputStream, setOutputStream, setX11Host, setX11Port, setX11Cookie, setConfig, setConfig, setSocketFactory, isConnected, getTimeout, setTimeout, getServerVersion, getClientVersion, setClientVersion, sendIgnore, sendKeepAliveMsg, getHostKey, getHost, getUserName, getPort, getMac, getCipher
+TYPE: Tamir.SharpSsh.jsch.Session+srpHqs4lUAyRtywMtM [Base: Object]
+  METHODS: WKJ5eFUmxt, aoy5l9hj4Z, gqy5LOIBs1, vh75hZLoYB
+TYPE: Tamir.SharpSsh.jsch.SftpATTRS [Base: Object]
+  METHODS: getPermissionsString, getAtimeString, getMtimeString, QL55angF53, dXn5vv4naq, cs05sYMqrP, PfW5dmdkUJ, Rm35uQFLge, setSIZE, setUIDGID, setACMODTIME, setPERMISSIONS, isDir, isLink, getFlags, getSize, getUId, getGId, getPermissions, getATime, getMTime, getExtended, toString, ToString
+TYPE: Tamir.SharpSsh.jsch.SftpException [Base: Exception]
+  METHODS: toString
+TYPE: Tamir.SharpSsh.jsch.SftpProgressMonitor [Base: Object]
+  METHODS: init, count, end
+TYPE: Tamir.SharpSsh.jsch.SignatureDSA [Base: ]
+  METHODS: init, setPubKey, setPrvKey, update, verify, sign
+TYPE: Tamir.SharpSsh.jsch.SignatureRSA [Base: ]
+  METHODS: init, setPubKey, setPrvKey, update, verify, sign
+TYPE: Tamir.SharpSsh.jsch.SocketFactory [Base: ]
+  METHODS: createSocket, getInputStream, getOutputStream
+TYPE: Tamir.SharpSsh.jsch.UIKeyboardInteractive [Base: ]
+  METHODS: promptKeyboardInteractive
+TYPE: Tamir.SharpSsh.jsch.UserInfo [Base: ]
+  METHODS: getPassphrase, getPassword, promptPassword, promptPassphrase, promptYesNo, showMessage
+TYPE: Tamir.SharpSsh.jsch.Util [Base: Object]
+  METHODS: Time_T2DateTime, A0YxSpr8On, kvux4DLkH7, kwLxfyE0hM, gIExUxS18M, B3Kx0TxFZi, YCpx87R5xh, pykxgLZ3YA, BXfxnp1XDo, prtxAqnBCw, getString, getStringUTF8, getString, getStringUTF8, getBytes, getBytesUTF8, regionMatches, ToUInt32, ToInt32, ToUInt16, ArrayContains, ArrayContains, ArrayContains, stripLeadingZeros, FixDsaSig, print, hex, Dump, Meix9UILPN
+TYPE: Tamir.SharpSsh.jsch.Util+SXviPLpo5LRsYFL2ho [Base: Object]
+  METHODS: FFyxpo69yn
+TYPE: Tamir.SharpSsh.Scp [Base: SshTransferProtocolBase]
+  METHODS: ConnectChannel, Cancel, Mkdir, Put, Get, To, To, yeAxoDgvCY, From, From, SCP_CheckConnectivity, SCP_ConnectTo, SCP_ConnectFrom, SCP_SendFile, SCP_ReceiveFile, SCP_EnterIntoDir, SCP_EnterIntoParent, BHTxBNx3Ns, jEcxaIWS3S
+TYPE: Tamir.SharpSsh.Sftp [Base: SshTransferProtocolBase]
+  METHODS: iTVxungn9L, kVExzUDixQ, Cancel, Get, Get, Get, Get, Put, Put, Put, Put, Mkdir, GetFileList
+TYPE: Tamir.SharpSsh.Sftp+uZ8rdpTMyHpwZCF7qx [Base: SftpProgressMonitor]
+  METHODS: init, count, end, JafbcDnNSr
+TYPE: Tamir.SharpSsh.SshBase [Base: Object]
+  METHODS: AddIdentityFile, AddIdentityFile, Connect, Connect, ConnectSession, ConnectChannel, OnConnected, OnChannelReceived, Close, C88xw5SpMk
+TYPE: Tamir.SharpSsh.SshBase+KeyboardInteractiveUserInfo [Base: Object]
+  METHODS: promptKeyboardInteractive, promptYesNo, promptPassword, getPassword, promptPassphrase, getPassphrase, showMessage
+TYPE: Tamir.SharpSsh.SshExec [Base: SshBase]
+  METHODS: ConnectChannel, GetChannelExec, RunCommand, RunCommand
+TYPE: Tamir.SharpSsh.SshShell [Base: SshBase]
+  METHODS: Init, OnChannelReceived, WriteLine, Write, Write, Write, GetStream, SetStream, SetStream, RedirectToConsole, Expect, Expect, Expect, HandleTerminalChars
+TYPE: Tamir.SharpSsh.SshStream [Base: Stream]
+  METHODS: Read, Read, ReadByte, WriteByte, Write, Write, Write, Close, Flush, SetLength, Seek, ReadResponse, Eu6b7I6iEt
+TYPE: Tamir.SharpSsh.SshTransferException [Base: Exception]
+TYPE: Tamir.SharpSsh.SshTransferProtocolBase [Base: SshBase]
+  METHODS: Get, Put, Mkdir, Cancel, SendStartMessage, SendEndMessage, SendProgressMessage
+TYPE: Tamir.Streams.CombinedStream [Base: Stream]
+  METHODS: Read, Read, ReadByte, WriteByte, Write, Write, Close, Flush, SetLength, Seek
+TYPE: Tamir.Streams.InputStreamWrapper [Base: InputStream]
+  METHODS: Read
+TYPE: Tamir.Streams.PipedInputStream [Base: InputStream]
+  METHODS: connect, Nm2lr03Af, OQYLMZQKw, GxBhUiYVR, IpPoJqhSH, dY9Boum9D, read, read, available, close, likaMmSJd, Read, ReadByte, WriteByte, Write, Close, Flush, SetLength, Seek
+TYPE: Tamir.Streams.PipedOutputStream [Base: OutputStream]
+  METHODS: connect, write, write, write, flush, close, Read, ReadByte, WriteByte, Write, Write, Close, Flush, SetLength, Seek
+TYPE: Tamir.Streams.ProtectedConsoleStream [Base: Stream]
+  METHODS: Read, BeginRead, BeginWrite, Close, CreateObjRef, EndRead, EndWrite, Equals, Flush, GetHashCode, InitializeLifetimeService, ReadByte, Seek, SetLength, ToString, Write, WriteByte
+TYPE: ubLHSBjXxkoXHYwRJI.FQyZZ919aSVtKnpllJ [Base: Object]
+  METHODS: t7iq2pucVS, request, waitForReply
+TYPE: UgmnQfN1V6ULwK8Qh4.BBRlvEPlpRMUAD9YRp [Base: Object]
+  METHODS: BxxqPRcc4Y, GRKqNdJXEU, BEXqrGVhxc, nUGqHKVOBQ, ep1qDrH1Nw, run, fwrqikO0vP
+TYPE: WMq1FXn0HyJcSjqPXO.SD45Fqg4QEubEBFnYF [Base: QJHuvvfVLUrKk5fHVD]
+  METHODS: start, cTsxKX8om8
+TYPE: XruDvnHYAcmd7HBc7N.uwieUeribxXEhryKGq [Base: ]
+  METHODS: waitForReply, request

@@ -29,8 +29,13 @@ ModAcTacAcBa.AB_INST = {
     [139] = 9, [140] = 10, [141] = 11, [142] = 12, [143] = 13,
     [144] = 14, [145] = 15, [146] = 16, [147] = 17,
 }
--- Player:GetData("MEMPAI") -> map phái (TLBB: 0 TL, 1 MG, 2 CB, 3 VĐ, 4 NM, 5 TT, 6 TLong, 7 TS, 8 TD; KL: 17 Côn Luân)
-ModAcTacAcBa.MENPAI_MAP = { [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14, [17] = 438 }
+-- Player:GetData("MEMPAI") -> map phái
+-- TLBB gốc: 0 TL(9), 1 MG(11), 2 CB(10), 3 VĐ(12), 4 NM(15), 5 TT(16), 6 TLong(13), 7 TS(17), 8 TD(14)
+-- Phái mới KL3D: 10 Mộ Dung(435), 11 Đường Môn(521), 12 Mạn Đà(-1: chưa rõ scene, chờ Sandy xác minh), 13 Đào Hoa Đảo(720), 14 Vạn Kiếm Cốc(318), 15 Ác Nhân Cốc(437), 16 Quỷ Cốc(197), 17 Côn Luân(438)
+ModAcTacAcBa.MENPAI_MAP = {
+    [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14,
+    [10] = 435, [11] = 521, [12] = -1, [13] = 720, [14] = 318, [15] = 437, [16] = 197, [17] = 438,
+}
 
 -- Bảng điểm [MAP] iAuto đổi sang số Kiếm Long (chép nguyên mục 6)
 ModAcTacAcBa.PTS = {
@@ -82,6 +87,14 @@ local SECT_KEYS = {
     { map = 15, name = "Nga My",     keys = { "nga my", "nga mi" } },
     { map = 16, name = "Tinh Túc",   keys = { "tinh túc" } },
     { map = 17, name = "Thiên Sơn",  keys = { "thiên sơn" } },
+    { map = 435, name = "Mộ Dung",       keys = { "mộ dung" } },
+    { map = 521, name = "Đường Môn",     keys = { "đường môn", "đường gia bảo" } },
+    { map = -1,  name = "Mạn Đà",        keys = { "mạn đà" } }, -- chưa rõ scene, chờ Sandy xác minh
+    { map = 720, name = "Đào Hoa Đảo",   keys = { "đào hoa đảo" } },
+    { map = 318, name = "Vạn Kiếm Cốc",  keys = { "vạn kiếm", "tuyệt tình" } },
+    { map = 437, name = "Ác Nhân Cốc",   keys = { "ác nhân" } },
+    { map = 197, name = "Quỷ Cốc",       keys = { "quỷ cốc" } },
+    { map = 438, name = "Côn Luân",      keys = { "côn luân" } },
 }
 
 local function GetNowHM()
@@ -149,6 +162,10 @@ local function CheckSysMsg(st, ui, nowMs)
     if not Q.HasKey(txt, { "tà đạo", "giang hồ" }) then return end
     for _, s in ipairs(SECT_KEYS) do
         if Q.HasKey(txt, s.keys) then
+            if not s.map or s.map < 0 then
+                Log("Ác Bá: hệ thống báo Giang hồ tà đạo ở " .. s.name .. " nhưng chưa rõ scene (chờ Sandy xác minh), bỏ qua.")
+                return
+            end
             local prev = st.abSect
             st.abSect = s.map
             st.abSectAt = nowMs
@@ -419,7 +436,7 @@ local function StepAcBaOutside(st, scene, nowMs)
         st.abPickLog = nil
     end
     local sect = pick > 0 and pick or (st.abSect or ModAcTacAcBa.MySect())
-    if not sect then return "ATAB_AB_KHONG_RO_MON_PHAI" end
+    if not sect or sect < 0 then return "ATAB_AB_KHONG_RO_MAP" end
 
     if RunClickQueue(st, ui, nowMs) then return "ATAB_AB_BAM_DONG" end
     if st.abSid and st.abFirstAt and (nowMs - st.abFirstAt) >= 10000 then

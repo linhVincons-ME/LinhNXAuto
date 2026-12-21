@@ -3237,3 +3237,59 @@ Spec: `SUA_LOI/2026-12-20_SPEC_47G_SM_DUA_DO_VA_CHO_15_PHUT.md`. Lỗi gặp ở
 - **Sau khi bấm:** chờ 1 s, log hộp thoại + `Quest_Env` / `MissionReply_Env`, rồi Continue / Complete, rồi kiểm khung đặt đồ.
 - **Chờ 15 phút:** chưa tới NPC giao Q thì gọi MoveTo mỗi nhịp (`SM_CHO_15_PHUT_VE_*`). Trước đây chỉ đi 1 bước mỗi 60 s.
 - Nạp lại trong game 20:48, không lỗi.
+
+## FIX-21a (21/12)
+Brief: `.ai/briefs/FIX21a_core_nguoi_choi_va_lo.md`. Đặc tả: `SUA_LOI/2026-12-21_SPEC_FIX21_SUA_THEO_REVIEW_VA_CHE_DUOC.md`.
+- `src/KL3DAuto.Core/dllmain.cpp`:
+  - Thêm `KL3D_FindPlayer(tên, x, y, bán_kính)` -> `"key|x|z|tên"` (hoặc `""`) + trạng thái. Dò vtable `.?AVCObject_PlayerOther@@` qua RTTI, duyệt `WalkServerMap`, so tên bằng `ReadObjNameSafe` (bọc SEH), mặc định bán kính 80, tên rỗng lấy người chơi gần nhất. Không thấy vtable thì tự tắt (`TAT: khong tim thay vtable CObject_PlayerOther`).
+  - Thêm `KL3D_ListPlatforms(x, y, bán_kính)` -> `"key|x|z|d0|d1|d2|d3|d4|d5|d6|d7;"...` + trạng thái. Dò vtable `.?AVCTripperObject_Platform@@` qua RTTI cùng `MapInit`, đọc 8 DWORD (`int`) an toàn từ `OFF_TRIPPER_DEF` (`+0x100..+0x11C`), lọc trong bán kính (mặc định 30), xếp tăng dần theo khoảng cách, tối đa 16.
+  - Đăng ký `KL3D_FindPlayer` cạnh `KL3D_FindNpc` và `KL3D_ListPlatforms` cạnh `KL3D_ListTransports`. Không đổi hành vi các hàm Core cũ.
+- `lua/kl3d_ui_helpers.lua` (thêm cuối file, chuẩn Lua 5.0.1):
+  - `KL3DUI.PlayerFind(name, x, y, r)` -> `{ sid, x, y, name }` hoặc `nil` (tên đi qua `KL3DUI.ToGame`).
+  - `KL3DUI.ListPlatforms(x, y, r)` -> mảng `{ sid, x, y, d = { d0..d7 } }` xếp gần trước (Core cũ trả `{}`).
+- Cần build lại `KL3DAuto.Core.dll` (khi đã tắt game) để 2 hàm C++ mới có hiệu lực.
+
+## FIX-21b (21/12)
+Brief: `.ai/briefs/FIX21b_che_duoc_kieu_trong_trot.md`. Đặc tả: `SUA_LOI/2026-12-21_SPEC_FIX21_SUA_THEO_REVIEW_VA_CHE_DUOC.md` mục 1–2.
+- `lua/modules/mod_che_duoc.lua` (viết lại theo chuẩn Lua 5.0.1):
+  - Sửa bảng tên 14 nghề `CRAFT_AB` đúng theo `lua/data/che_duoc_recipes.txt`.
+  - Thêm `ModCheDuoc.CaptureLo()`: gọi `KL3DUI.ListPlatforms(px, py, 8)`, có lò thì lấy lò gần nhất trả `"OK|scene|x|y|d0..d7"` và log đủ `d0..d7`; không có thì trả `"POS|scene|px|py"`.
+  - Viết lại `ModCheDuoc.Step(nowMs)` thành máy trạng thái: kiểm tra đã học (cache 60 s -> `CD_DUNG_CHUA_HOC`), tự đi tới lò bằng `GAutoAdapter.MoveTo` khi `NeedLo` (ưu tiên tọa độ đã lưu, chưa lưu thì quét `ListPlatforms(px, py, 30)` và so chữ ký lò bỏ qua giá trị ngoài `-1..65535`; kẹt cứng -> `CD_DUNG_KET_DUONG`, không có lò -> `CD_DUNG_CHUA_CO_LO`), tắt auto-train & xuống ngựa, chờ `ActionState == 8` và `TimeMs + 800 ms`, đếm thành công thực tế theo `after < before` của `GetPrescr_Item_Maximum`, 3 lần liên tiếp không giảm thì dừng `CD_DUNG_KHONG_CHE_DUOC`, hết NL -> `CD_DUNG_HET_NL`, đủ SL -> `CD_XONG`. Log 1 dòng mỗi khi đổi trạng thái, tự reset bộ đếm khi đổi công thức / số lượng / bật lại.
+- `lua/kl3d_auto_main.lua`:
+  - Dời nhánh `ModCheDuoc` lên ngay sau `ModKyNangSong` (trước các module nhiệm vụ/tuần tra), bật `UseRunFast`, `RideDist`, `UseKLGraph`, `UseDichTram` để đi liên map tới lò.
+- `src/KL3DAuto.Gui/MainForm.cs` & `src/KL3DAuto.Gui/AccountContext.cs`:
+  - Đọc `lua\data\che_duoc_recipes.txt` một lần (thiếu file thì combo rỗng và log 1 dòng).
+  - Thêm ô tích **Chế Dược** vào cuối hàng Kỹ năng sống (`p1`) và nhóm **Chế Dược** vào cuối `_pnlKnsDetail` (dưới `grpTT`, nới vùng cuộn và dời 2 nút xuống dưới): combo Nghề, combo Vật phẩm (`Tên (Cấp N, HL x)`, xếp theo cấp, lưu ID công thức), Số lượng (0 = tới hết), nhóm Lò (Thành, X, Y, nút "Lấy lò" — chỉ bật khi nghề có `can_lo=1`), nút "Đọc từ game" (đánh dấu ✓ các công thức đã học theo từng nhân vật), nhãn gợi ý.
+  - Cập nhật `AccountRuntimeConfig` (`CheDuoc`, `CDPrescr`, `CDCount`, `CDLoMap`, `CDLoX`, `CDLoY`, `CDLoSig`), thêm `CheDuoc` vào `AnyModuleOn`, hiện chữ `"Chế Dược"` ở cột Chế độ, đẩy config `ModCheDuoc.Config` trong `BuildModuleConfigLua`, gọi `StopQuestBox` khi `CD_XONG` / `CD_DUNG_*` (và trong `StopActiveModulesForIdle`).
+  - Bỏ menu "Tự Chế Dược / Nghề Môn Phái..." và hàm `ShowCheDuocDialog` (giữ menu Cất Thương khố).
+- `Build_Standalone.bat`: bổ sung đóng gói `lua\data\*.txt` vào `LinhNXAuto.payload.gz` để bản standalone `LinhNXAuto.exe` mang theo `che_duoc_recipes.txt`.
+
+## FIX-21c (21/12)
+Brief: `.ai/briefs/FIX21c_loi_con_lai.md`. Đặc tả: `SUA_LOI/2026-12-21_SPEC_FIX21_SUA_THEO_REVIEW_VA_CHE_DUOC.md` mục 3.
+- **A3 Đánh theo Key:**
+  - `lua/kl3d_ui_helpers.lua` (`FightStep`): tìm Key qua `KL3DUI.PlayerFind(keyName, x, y, 80)` thay cho `NpcFind`; không thấy thì đánh như 1:1 và log 1 lần mỗi 60 s `"Key '<tên>' không ở gần"`.
+  - `src/KL3DAuto.Gui/MainForm.cs`: thêm mục cuối menu chuột phải `_lvMenu` **"Đặt làm Key nhóm"** lưu `group.key.<nhóm>=<Tên>` vào cấu hình chung `.ini`; `FindGroupLeaderName` trả đúng Key nhóm (nhân vật chính là Key thì trả rỗng; chưa đặt thì trả rỗng và log 1 lần); kiểm tra `_numGroup` đã có sẵn trong `_controlKeys` (lưu theo nhân vật, mặc định 1).
+- **A4 Tự thoát game khi xong ngày:**
+  - `src/KL3DAuto.Gui/MainForm.cs` & `AccountContext.cs`: trong `StopQuestBox`, sau khi bỏ tích ô vừa dừng sẽ đọc lại `ReadConfigForAccount(acc)` và chỉ thoát khi `!AnyModuleOn`; thoát mềm bằng `CloseMainWindow()`, sau 10 s chưa thoát mới `Kill()` (kiểm theo nhịp trong `TickAccount`, không chặn UI).
+  - Menu "Tự thoát game khi xong ngày" và "Tự chạy lại sau 00:05" loại trừ nhau (tích cái này bỏ tích cái kia và log lý do).
+  - Cờ chạy lại SM/TN lưu bền vào `acc.Settings` (`auto.reset0h.sm`, `auto.reset0h.tn`, `auto.reset0h.date`).
+- **A5 Tự đổi Pet:**
+  - `lua/kl3d_ui_helpers.lua` (`AutoSwitchPet`): máy trạng thái `KL3DUI._petSw = { phase, from, to, at, tries }`: `Go_Relax(from)` → chờ ≥ 3 s → `Go_Fight(to)` (kiểm `ActivePetIndex() == to`, thử tối đa 3 lần cách 5 s; hỏng thì `Go_Fight(from)` và trả `SWITCH_FAIL`). Không trả `NO_ACTIVE` dừng hẳn khi đang chuyển.
+- **B1 Trị liệu / sửa đồ:**
+  - `lua/kl3d_ui_helpers.lua` (`HealAndRepairAtCity`): chỉ gọi `RepairAll` khi `IsNpcShopOpen()` đúng và cách lần trước ≥ 60 s; đi tới NPC bằng `GAutoAdapter.MoveTo(x, y, sc, nowMs, 3)`; `NO_NPC` 3 lần liên tiếp ở một thành thì log 1 dòng kèm tối đa 15 NPC gần từ `KL3DUI.ListNpcs()` rồi bỏ qua thành đó tới khi đổi map.
+  - `src/KL3DAuto.Gui/MainForm.cs` (12d): thay `string.IsNullOrEmpty(acc.ModuleStatus)` bằng `!cfg.AnyModuleOn`.
+- **B2 Triệu tập:**
+  - `src/KL3DAuto.Gui/AccountContext.cs` & `MainForm.cs`: thêm `SummonMap/SummonX/SummonY/SummonUntil`; nút Triệu tập chỉ đặt đích cho acc **cùng nhóm** (hạn 3 phút, bỏ điều kiện Tự theo); trong `TickAccount` còn hạn thì gọi `GAutoAdapter.MoveTo(x, y, sc, now, 3)` mỗi 3 nhịp, tạm dừng `FightStep`, tới nơi (`ARRIVED`) hoặc hết hạn thì xóa đích và log.
+- **B3 Gom quái:**
+  - `lua/kl3d_ui_helpers.lua` (`FightStep`): dời đoạn Gom xuống sau bước tính `prioTok/ignTok` và kiểm ra khỏi bãi; lọc bỏ quái chết, pet của mình và quái khớp Bỏ qua, chỉ lấy quái trong Tâm đánh và trong bán kính bãi (nếu bật), xếp Ưu tiên lên đầu rồi theo khoảng cách, chọn mục tiêu bằng `Player:TalkToNpc(pick.sid)`.
+- **B4 Scene 184 (Lôi đài, bỏ gán Mạn Đà):**
+  - Bỏ Mạn Đà = 184 ở `GAutoAdapter.MON_PHAI[184]`, `KLMapGraph.Npcs`, `KLQuest.MENPAI_MAP[12]`, `ModAcTacAcBa.MENPAI_MAP[12]` / `SECT_KEYS`, `ModSuMon.GIVER[184]` / `SECT[12].sc` / `SRV[592]` / `SECT_NAME_SCENE["man da*"]`; đặt `-1` (chờ Sandy xác minh); SM và AT-AB dừng với `KHONG_RO_MAP` khi chưa rõ map.
+  - `lua/gauto_adapter.lua`: khi bấm dịch trạm dòng Mạn Đà (opt 9 / chữ "mạn đà") và đổi map, log `"[MP] Man Da scene = <scene>"`.
+- **B5 Core/Lua nhúng:**
+  - `src/KL3DAuto.Gui/MainForm.cs`: thêm `IsPackagedRuntime()` (chỉ true khi `EmbeddedRuntime.RuntimeDir` khác rỗng và cạnh exe không có `KL3DAuto.Core.dll` lẫn `..\lua\kl3d_ui_helpers.lua`); chạy `bin\KL3DAuto.Gui.exe` ưu tiên `bin\` và `lua\` như trước.
+- **B6 Sắp túi:**
+  - `lua/kl3d_ui_helpers.lua` (`PackUpBag(force, nowMs)`): giãn nhịp 60 s bằng `nowMs` thay `os.clock()`; sửa 2 chỗ gọi trong `MainForm.cs` truyền `now` / `NowMs()`.
+- **C1, C2, C7, C9 & VER:**
+  - `lua/modules/mod_su_mon.lua`: sửa `px, py` trong `TalkGiver` (C1); `FindSM` tra bảng `SECT_SCRIPTS` dựng từ `ModSuMon.SECT[*].script` thay cho dải 229000–229035 (C2); xóa ghi chú phái mới cũ (C9); đổi `ModSuMon.VER` thành `"SM-12 (21/12)"`.
+  - `src/KL3DAuto.Gui/MainForm.cs` (`SplitGameWindows`): khi `targets.Count > cols * rows` thì tự tăng `rows = ceil(count / cols)` (C7).
+- Cần build lại `KL3DAuto.Gui.exe` để các sửa C# có hiệu lực.

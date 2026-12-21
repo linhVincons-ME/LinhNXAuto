@@ -1,0 +1,290 @@
+# Cong thuc che (nguon: Config.axp itemcompound.txt + ability.txt, tao 21/12/2026). id|nghe|ten_nghe|cap|hoat_luc|tinh_luc|thoi_gian_ms|can_lo|ten
+163|2|Chế Dược|1|10|-1|3000|1|Sơ cấp dược
+164|2|Chế Dược|4|15|-1|3000|1|Trung cấp dược
+165|2|Chế Dược|7|30|-1|3000|1|Cao cấp dược
+166|2|Chế Dược|3|10|-1|3000|1|Kim sang dược
+167|2|Chế Dược|3|10|-1|3000|1|Quy linh hoàn
+168|2|Chế Dược|3|10|-1|3000|1|Thiên ma cao
+169|2|Chế Dược|3|10|-1|3000|1|Thúy ba tán
+170|2|Chế Dược|3|10|-1|3000|1|Lôi trạch tán
+171|2|Chế Dược|3|10|-1|3000|1|Hỏa hộ tán
+172|2|Chế Dược|3|10|-1|3000|1|Tị độc tán
+173|2|Chế Dược|3|10|-1|3000|1|Tí hộ tán
+174|2|Chế Dược|6|15|-1|3000|1|Thủ ô đan
+175|2|Chế Dược|6|15|-1|3000|1|Quỳnh đan
+176|2|Chế Dược|6|15|-1|3000|1|Hồng nhan cao
+177|2|Chế Dược|6|15|-1|3000|1|Bá vương hoàn
+178|2|Chế Dược|6|15|-1|3000|1|Tiên ngọc hoàn
+179|2|Chế Dược|6|15|-1|3000|1|Vô hồi hoàn
+180|2|Chế Dược|6|15|-1|3000|1|Thê vân hoàn
+181|2|Chế Dược|6|15|-1|3000|1|Thần định hoàn
+182|2|Chế Dược|6|15|-1|3000|1|Chướng la hoàn
+183|2|Chế Dược|6|15|-1|3000|1|Huy nguyệt hoàn
+184|2|Chế Dược|9|30|-1|3000|1|Tiên đan hồn phách
+185|2|Chế Dược|10|30|-1|3000|1|Tiên đan vãng sinh
+186|2|Chế Dược|9|30|-1|3000|1|Tiên đan kim nguyên
+187|2|Chế Dược|10|30|-1|3000|1|Tiên đan thần thông
+188|2|Chế Dược|9|15|-1|3000|1|Duyên thọ cao
+189|2|Chế Dược|10|15|-1|3000|1|Bất lão cao
+190|2|Chế Dược|10|15|-1|3000|1|Lực hám địa
+191|2|Chế Dược|10|15|-1|3000|1|Linh tiên la
+192|2|Chế Dược|10|15|-1|3000|1|Thể thiên nhược
+193|2|Chế Dược|10|15|-1|3000|1|Mẫn phi thăng
+194|2|Chế Dược|10|15|-1|3000|1|Định trí viễn
+195|2|Chế Dược|10|15|-1|3000|1|Phòng liệt trận
+196|2|Chế Dược|10|15|-1|3000|1|Phòng âm dương
+197|2|Chế Dược|9|15|-1|3000|1|Long nha tán
+198|2|Chế Dược|9|15|-1|3000|1|Bá linh tán
+199|2|Chế Dược|9|15|-1|3000|1|Băng linh tán
+200|2|Chế Dược|9|15|-1|3000|1|Kim lôi tán
+201|2|Chế Dược|9|15|-1|3000|1|Chân hỏa tán
+202|2|Chế Dược|9|15|-1|3000|1|Cửu lê tán
+203|2|Chế Dược|9|15|-1|3000|1|Thiên nhãn đan
+204|2|Chế Dược|11|15|-1|3000|1|Tiểu kinh nghiệm đan
+205|2|Chế Dược|12|15|-1|3000|1|Đại kinh nghiệm đan
+206|2|Chế Dược|12|15|-1|3000|1|Vương mẫu tiên đan
+207|2|Chế Dược|9|15|-1|3000|1|Anh nguyệt tán
+208|2|Chế Dược|9|15|-1|3000|1|Hỏa long đan
+209|2|Chế Dược|9|15|-1|3000|1|Thiên xích đan
+210|2|Chế Dược|9|15|-1|3000|1|Định khí tán
+211|2|Chế Dược|9|15|-1|3000|1|Minh ý tán
+212|2|Chế Dược|9|15|-1|3000|1|Linh xúc tán
+234|16|Chế Độc|1|10|-1|3000|0|Tiểu huyết chú
+235|16|Chế Độc|3|10|-1|3000|0|Hồng huyết chú
+236|16|Chế Độc|5|15|-1|3000|0|Xích huyết chú
+237|16|Chế Độc|7|30|-1|3000|0|Thiên huyết chú
+238|16|Chế Độc|9|30|-1|3000|0|Vạn huyết chú
+239|16|Chế Độc|2|10|-1|3000|0|Tiểu ma chú
+240|16|Chế Độc|4|15|-1|3000|0|Đại ma chú
+241|16|Chế Độc|6|15|-1|3000|0|Địa ma chú
+242|16|Chế Độc|8|30|-1|3000|0|Quỷ ma chú
+243|16|Chế Độc|10|30|-1|3000|0|Thiên ma chú
+244|11|Khai Quang|1|10|-1|3000|0|Đại lực xá lợi
+245|11|Khai Quang|4|15|-1|3000|0|Tượng lực xá lợi
+246|11|Khai Quang|10|30|-1|3000|0|Thần lực xá lợi
+247|12|Thuật Thánh Hỏa|1|10|-1|3000|0|Tiểu chiến hỏa
+248|12|Thuật Thánh Hỏa|4|15|-1|3000|0|Lang yên hỏa
+249|12|Thuật Thánh Hỏa|10|30|-1|3000|0|Liên thiên hỏa
+250|13|Nấu Tửu|1|10|-1|3000|0|Hoa tử mã nghĩ tửu
+251|13|Nấu Tửu|4|15|-1|3000|0|Hoa tử ngô công tửu
+252|13|Nấu Tửu|10|30|-1|3000|0|Hoa tử mãng xà tửu
+253|18|Luyện Đan|1|10|-1|3000|0|Thông linh đan
+254|18|Luyện Đan|4|15|-1|3000|0|Thái cực đan
+255|18|Luyện Đan|10|30|-1|3000|0|Thánh linh đan
+256|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Thông linh thiếp
+257|19|Kỳ Môn Độn Giáp|4|15|-1|3000|0|Thái cực thiếp
+258|19|Kỳ Môn Độn Giáp|10|30|-1|3000|0|Thánh linh thiếp
+259|15|Chế Cổ|1|10|-1|3000|0|Thông linh cổ
+260|15|Chế Cổ|4|15|-1|3000|0|Thái cực cổ
+261|15|Chế Cổ|10|30|-1|3000|0|Thánh linh cổ
+262|14|Huyền Băng Thuật|1|10|-1|3000|0|Tráng cốt tinh
+263|14|Huyền Băng Thuật|4|15|-1|3000|0|Cường thân tinh
+264|14|Huyền Băng Thuật|10|30|-1|3000|0|Hộ thể tinh
+265|11|Khai Quang|1|10|-1|3000|0|Tráng cốt xá lợi
+266|11|Khai Quang|4|15|-1|3000|0|Cường thân xá lợi
+267|11|Khai Quang|9|30|-1|3000|0|Hộ thể xá lợi
+268|18|Luyện Đan|1|10|-1|3000|0|Tráng cốt đan
+269|18|Luyện Đan|4|15|-1|3000|0|Cường thân đan
+270|18|Luyện Đan|9|30|-1|3000|0|Hộ thể đan
+271|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Tráng cốt thiếp
+272|19|Kỳ Môn Độn Giáp|4|15|-1|3000|0|Cường thân thiếp
+273|19|Kỳ Môn Độn Giáp|9|30|-1|3000|0|Hộ thể thiếp
+274|15|Chế Cổ|1|10|-1|3000|0|Tráng cốt cổ
+275|15|Chế Cổ|4|15|-1|3000|0|Cường thân cổ
+276|15|Chế Cổ|9|30|-1|3000|0|Hộ thể cổ
+277|15|Chế Cổ|1|10|-1|3000|0|Linh xảo cổ
+278|15|Chế Cổ|4|15|-1|3000|0|Yến hành cổ
+279|15|Chế Cổ|7|30|-1|3000|0|Thần hành cổ
+280|12|Thuật Thánh Hỏa|1|10|-1|3000|0|Linh xảo hỏa
+281|12|Thuật Thánh Hỏa|4|15|-1|3000|0|Yến hành hỏa
+282|12|Thuật Thánh Hỏa|9|30|-1|3000|0|Thần hành hỏa
+283|13|Nấu Tửu|1|10|-1|3000|0|Linh xảo tửu
+284|13|Nấu Tửu|4|15|-1|3000|0|Yến hành tửu
+285|13|Nấu Tửu|7|30|-1|3000|0|Thần hành tửu
+286|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Linh xảo thiếp
+287|19|Kỳ Môn Độn Giáp|4|15|-1|3000|0|Yến hành thiếp
+288|19|Kỳ Môn Độn Giáp|7|30|-1|3000|0|Thần hành thiếp
+289|14|Huyền Băng Thuật|1|10|-1|3000|0|Linh xảo tinh
+290|14|Huyền Băng Thuật|4|15|-1|3000|0|Yến hành tinh
+291|14|Huyền Băng Thuật|7|30|-1|3000|0|Thần hành tinh
+292|11|Khai Quang|1|10|-1|3000|0|Tiểu phật xá lợi
+293|11|Khai Quang|4|15|-1|3000|0|Đại phật xá lợi
+294|11|Khai Quang|7|30|-1|3000|0|Di lặc xá lợi
+295|15|Chế Cổ|3|10|-1|3000|0|Thiểm tị cổ
+296|15|Chế Cổ|5|15|-1|3000|0|Đóa thiểm cổ
+297|11|Khai Quang|3|10|-1|3000|0|Bồ đề xá lợi
+298|11|Khai Quang|5|15|-1|3000|0|La hán xá lợi
+299|12|Thuật Thánh Hỏa|1|10|-1|3000|0|Tinh luyện hỏa
+300|12|Thuật Thánh Hỏa|4|15|-1|3000|0|Xích luyện hỏa
+301|12|Thuật Thánh Hỏa|7|30|-1|3000|0|Thần luyện hỏa
+302|13|Nấu Tửu|1|10|-1|3000|0|Huyền phòng trùng tửu
+303|13|Nấu Tửu|3|10|-1|3000|0|Huyền phòng dược tửu
+304|13|Nấu Tửu|5|15|-1|3000|0|Huyền phòng xà tửu
+305|13|Nấu Tửu|7|30|-1|3000|0|Hoa tử trùng tửu
+306|13|Nấu Tửu|9|30|-1|3000|0|Hoa tử xà tửu
+307|16|Chế Độc|1|10|-1|3000|0|Chướng khí độc
+308|16|Chế Độc|4|15|-1|3000|0|Hàn thấp độc
+309|16|Chế Độc|7|30|-1|3000|0|Vân khí độc
+310|18|Luyện Đan|1|10|-1|3000|0|Đồng bì đan
+311|18|Luyện Đan|3|15|-1|3000|0|Thiết bì đan
+312|18|Luyện Đan|7|30|-1|3000|0|Long cốt đan
+313|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Viễn sơn thiếp
+314|19|Kỳ Môn Độn Giáp|4|15|-1|3000|0|Lưu vân thiếp
+315|19|Kỳ Môn Độn Giáp|7|30|-1|3000|0|Tàn dương thiếp
+316|17|Chế Phù|1|10|-1|3000|0|Thủy kính phù
+317|17|Chế Phù|4|15|-1|3000|0|Hàn băng phù
+318|17|Chế Phù|10|30|-1|3000|0|Huyền băng phù
+319|17|Chế Phù|1|10|-1|3000|0|Tị điện phù
+320|17|Chế Phù|4|15|-1|3000|0|Tị lôi phù
+321|17|Chế Phù|9|30|-1|3000|0|Vô điện phù
+322|17|Chế Phù|1|10|-1|3000|0|Tị hỏa phù
+323|17|Chế Phù|4|15|-1|3000|0|Tị viêm phù
+324|17|Chế Phù|7|30|-1|3000|0|Tị diễm phù
+325|17|Chế Phù|1|10|-1|3000|0|Tị độc phù
+326|17|Chế Phù|4|15|-1|3000|0|Tị chướng phù
+327|17|Chế Phù|7|30|-1|3000|0|Tị quỷ phù
+328|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Kim thể thiếp ( vật dụng )
+329|19|Kỳ Môn Độn Giáp|4|15|-1|3000|0|Ngọc thể thiếp ( vật dụng )
+330|19|Kỳ Môn Độn Giáp|7|30|-1|3000|0|Đạt ma thiếp ( vật dụng )
+331|19|Kỳ Môn Độn Giáp|1|10|-1|3000|0|Vi phong thiếp
+332|19|Kỳ Môn Độn Giáp|3|15|-1|3000|0|Tật phong thiếp
+333|19|Kỳ Môn Độn Giáp|7|30|-1|3000|0|Cuồng phong thiếp
+334|14|Huyền Băng Thuật|1|10|-1|3000|0|Từ bi tinh
+335|14|Huyền Băng Thuật|3|10|-1|3000|0|Cam lâm tinh
+336|14|Huyền Băng Thuật|5|15|-1|3000|0|Phổ độ tinh
+337|14|Huyền Băng Thuật|7|30|-1|3000|0|Hoạt băng tinh
+338|14|Huyền Băng Thuật|9|30|-1|3000|0|Tuyết băng tinh
+339|17|Chế Phù|2|10|-1|3000|0|Thủy hàn phù
+340|17|Chế Phù|5|15|-1|3000|0|Băng hàn phù
+341|17|Chế Phù|8|30|-1|3000|0|Thiên hàn phù
+342|14|Huyền Băng Thuật|2|10|-1|3000|0|Tiểu băng tinh
+343|14|Huyền Băng Thuật|5|15|-1|3000|0|Hải băng tinh
+344|14|Huyền Băng Thuật|8|30|-1|3000|0|Thiên băng tinh
+345|11|Khai Quang|2|10|-1|3000|0|Phật đà xá lợi
+346|11|Khai Quang|5|15|-1|3000|0|Đại đà xá lợi
+347|11|Khai Quang|8|30|-1|3000|0|Phật minh xá lợi
+348|18|Luyện Đan|2|10|-1|3000|0|Huy huyền đan
+349|18|Luyện Đan|5|15|-1|3000|0|Tinh huyền đan
+350|18|Luyện Đan|8|30|-1|3000|0|Nguyệt huyền đan
+351|12|Thuật Thánh Hỏa|2|10|-1|3000|0|Liệt hỏa
+352|12|Thuật Thánh Hỏa|5|15|-1|3000|0|Chân hỏa
+353|12|Thuật Thánh Hỏa|8|30|-1|3000|0|Thánh hỏa
+354|19|Kỳ Môn Độn Giáp|2|10|-1|3000|0|Điện hỏa thiếp
+355|19|Kỳ Môn Độn Giáp|5|15|-1|3000|0|Lôi hỏa thiếp
+356|19|Kỳ Môn Độn Giáp|8|30|-1|3000|0|Thiên hỏa thiếp
+357|16|Chế Độc|2|10|-1|3000|0|Trùng độc
+358|16|Chế Độc|5|15|-1|3000|0|Thi độc
+359|16|Chế Độc|8|30|-1|3000|0|Quỷ độc
+360|13|Nấu Tửu|2|10|-1|3000|0|Hoa tử tri chu tửu
+361|13|Nấu Tửu|5|15|-1|3000|0|Hoa tử độc hạt tửu
+362|13|Nấu Tửu|8|30|-1|3000|0|Hoa tử độc xà tửu
+363|12|Thuật Thánh Hỏa|2|10|-1|3000|0|Địa hỏa
+364|12|Thuật Thánh Hỏa|6|15|-1|3000|0|Thiên hỏa
+365|12|Thuật Thánh Hỏa|8|30|-1|3000|0|Minh hỏa
+366|19|Kỳ Môn Độn Giáp|2|10|-1|3000|0|Nhân ý thiếp
+367|19|Kỳ Môn Độn Giáp|5|15|-1|3000|0|Địa ý thiếp
+368|19|Kỳ Môn Độn Giáp|8|30|-1|3000|0|Thiên ý thiếp
+369|14|Huyền Băng Thuật|2|10|-1|3000|0|Mịch nhân tinh
+370|14|Huyền Băng Thuật|5|15|-1|3000|0|Mịch vật tinh
+371|14|Huyền Băng Thuật|8|30|-1|3000|0|Mịch tâm tinh
+372|15|Chế Cổ|2|10|-1|3000|0|Ưng nhãn cổ
+373|15|Chế Cổ|5|15|-1|3000|0|Thiên nhãn cổ
+374|15|Chế Cổ|8|30|-1|3000|0|Thần nhãn cổ
+375|11|Khai Quang|4|15|-1|3000|0|Xá miễn xá lợi
+376|12|Thuật Thánh Hỏa|4|15|-1|3000|0|Vinh diễm hỏa
+377|13|Nấu Tửu|4|15|-1|3000|0|Tô tỉnh tửu
+378|17|Chế Phù|3|10|-1|3000|0|Vô úy phù
+379|16|Chế Độc|4|15|-1|3000|0|Bách hóa độc
+380|18|Luyện Đan|6|15|-1|3000|0|Trừ bệnh đan
+381|14|Huyền Băng Thuật|4|15|-1|3000|0|Dũ thể tinh
+382|19|Kỳ Môn Độn Giáp|6|15|-1|3000|0|Thanh tỉnh thiếp
+383|15|Chế Cổ|4|15|-1|3000|0|Bách mạch cổ
+384|13|Nấu Tửu|4|15|-1|3000|0|Đa chủy tửu
+385|16|Chế Độc|6|15|-1|3000|0|Diễm độc
+386|11|Khai Quang|6|15|-1|3000|0|Như lai xá lợi
+387|14|Huyền Băng Thuật|6|15|-1|3000|0|Huyền băng tinh
+388|15|Chế Cổ|6|15|-1|3000|0|Long tình cổ
+389|17|Chế Phù|6|15|-1|3000|0|Ba quang phù
+390|14|Huyền Băng Thuật|6|15|-1|3000|0|Ngưng độc tinh
+391|11|Khai Quang|6|15|-1|3000|0|Dũ hợp xá lợi
+392|13|Nấu Tửu|6|15|-1|3000|0|Hoa tử băng tửu
+393|19|Kỳ Môn Độn Giáp|3|10|-1|3000|0|Bổ khuyết thiếp
+394|11|Khai Quang|6|15|-1|3000|0|Kiện thể xá lợi
+395|12|Thuật Thánh Hỏa|3|10|-1|3000|0|Noãn ý hỏa
+465|2|Chế Dược|3|10|-1|3000|1|Tuyền tinh tán dược phương
+466|2|Chế Dược|3|10|-1|3000|1|Thiên xích đan dược phương
+467|2|Chế Dược|3|10|-1|3000|1|Phích lịch tán dược phương
+468|2|Chế Dược|3|10|-1|3000|1|Quy tâm hoàn dược phương
+469|2|Chế Dược|6|15|-1|3000|1|Băng long đan dược phương
+470|2|Chế Dược|6|15|-1|3000|1|Quy giáp tán dược phương
+471|2|Chế Dược|6|15|-1|3000|1|Kim lôi hoàn dược phương
+472|2|Chế Dược|6|15|-1|3000|1|Ngũ độc tán dược phương
+473|2|Chế Dược|9|30|-1|3000|1|Tiên đan băng lan dược phương
+474|2|Chế Dược|9|30|-1|3000|1|Tiên đan tị tà dược phương
+475|2|Chế Dược|9|30|-1|3000|1|Tiên đan huyền viêm dược phương
+476|2|Chế Dược|9|30|-1|3000|1|Tiên đan phượng châu dược phương
+528|2|Chế Dược|1|1|-1|3000|1|Hàn tuyền kỳ thủy
+533|18|Luyện Đan|4|15|-1|3000|0|Lạc huyền đan
+534|18|Luyện Đan|6|15|-1|3000|0|Toái huyền đan
+535|12|Thuật Thánh Hỏa|4|15|-1|3000|0|Thối thần hỏa
+536|12|Thuật Thánh Hỏa|6|15|-1|3000|0|Diệt thiên hỏa
+537|16|Chế Độc|4|15|-1|3000|0|Phệ tâm độc
+538|16|Chế Độc|6|15|-1|3000|0|Phụ cốt độc
+539|14|Huyền Băng Thuật|4|15|-1|3000|0|Băng huyền tinh
+540|14|Huyền Băng Thuật|6|15|-1|3000|0|Sương nguyệt tinh
+1100|52|Ma Lệ Thuật|1|10|-1|3000|0|Tẩu Tốt Binh Phù
+1101|52|Ma Lệ Thuật|3|10|-1|3000|0|Hành Quân Binh Phù
+1102|52|Ma Lệ Thuật|5|15|-1|3000|0|Chiến Cổ Binh Phù
+1103|52|Ma Lệ Thuật|7|30|-1|3000|0|Lệ Khí Binh Phù
+1104|52|Ma Lệ Thuật|9|30|-1|3000|0|Tương Lệnh Binh Phù
+1105|52|Ma Lệ Thuật|1|10|-1|3000|0|Tam Tài Binh Phù
+1106|52|Ma Lệ Thuật|4|15|-1|3000|0|Lục Hợp Binh Phù
+1107|52|Ma Lệ Thuật|10|30|-1|3000|0|Bát Quái Binh Phù
+1108|52|Ma Lệ Thuật|1|10|-1|3000|0|Ngự Địch Binh Phù
+1109|52|Ma Lệ Thuật|4|15|-1|3000|0|Thuẫn Phòng Binh Phù
+1110|52|Ma Lệ Thuật|7|30|-1|3000|0|Kết Trận Binh Phù
+1111|52|Ma Lệ Thuật|1|10|-1|3000|0|Trùng Kích Binh Phù
+1112|52|Ma Lệ Thuật|4|15|-1|3000|0|Phá Quân Binh Phù
+1113|52|Ma Lệ Thuật|9|30|-1|3000|0|Sát Trận Binh Phù
+1114|52|Ma Lệ Thuật|6|15|-1|3000|0|Ổn Tâm Binh Phù
+1118|52|Ma Lệ Thuật|3|10|-1|3000|0|Hoạt Huyết Linh Quả
+1119|52|Ma Lệ Thuật|5|15|-1|3000|0|Huân Cốt Linh Quả
+1120|52|Ma Lệ Thuật|8|30|-1|3000|0|Tu Thân Linh Quả
+1121|52|Ma Lệ Thuật|10|30|-1|3000|0|Hoán Thể Linh Quả
+1122|52|Ma Lệ Thuật|9|30|-1|3000|0|Ngưng Thần Bàn Căn
+1239|56|Cẩm Nang Đường Môn|7|30|-1|3000|0|Thiên mệnh cẩm nang
+1240|56|Cẩm Nang Đường Môn|6|30|-1|3000|0|Hữu tâm cẩm nang
+1241|56|Cẩm Nang Đường Môn|8|30|-1|3000|0|Thanh ninh cẩm nang
+1275|58|Phù Lục Phương Tề|1|10|-1|3000|0|Thải linh phù lục phương tề
+1276|58|Phù Lục Phương Tề|4|15|-1|3000|0|Tụ linh phù lục phương tề
+1277|58|Phù Lục Phương Tề|10|30|-1|3000|0|Hoán linh phù lục phương tề
+1278|58|Phù Lục Phương Tề|3|10|-1|3000|0|Cố nguyên phù lục phương tề
+1279|58|Phù Lục Phương Tề|6|15|-1|3000|0|Bồi nguyên phù lục phương tề
+1280|58|Phù Lục Phương Tề|9|30|-1|3000|0|Chủng nguyên phù lục phương tề
+1281|58|Phù Lục Phương Tề|2|10|-1|3000|0|Linh huyền phù lục phương tề
+1282|58|Phù Lục Phương Tề|5|15|-1|3000|0|Ngọc huyền phù lục phương tề
+1283|58|Phù Lục Phương Tề|8|30|-1|3000|0|Thần huyền phù lục phương tề
+1284|58|Phù Lục Phương Tề|4|15|-1|3000|0|Lưu hỏa phù lục phương tề
+1285|58|Phù Lục Phương Tề|6|15|-1|3000|0|Chân hỏa phù lục phương tề
+1286|58|Phù Lục Phương Tề|8|30|-1|3000|0|Thiên hỏa phù lục phương tề
+1287|58|Phù Lục Phương Tề|1|10|-1|3000|0|Minh tình phù lục phương tề
+1288|58|Phù Lục Phương Tề|3|10|-1|3000|0|Kim tình phù lục phương tề
+1289|58|Phù Lục Phương Tề|5|15|-1|3000|0|Thiên tình phù lục phương tề
+1290|58|Phù Lục Phương Tề|7|30|-1|3000|0|Thanh tâm phù lục phương tề
+1328|60|Lục Điển Đào Hoa|1|10|-1|3000|0|[hám địa lục điển]
+1329|60|Lục Điển Đào Hoa|4|15|-1|3000|0|[diêu sơn lục điển]
+1330|60|Lục Điển Đào Hoa|10|30|-1|3000|0|[chấn nhạc lục điển]
+1331|60|Lục Điển Đào Hoa|3|10|-1|3000|0|[ngưng nguyên lục điển]
+1332|60|Lục Điển Đào Hoa|6|15|-1|3000|0|[định nguyên lục điển]
+1333|60|Lục Điển Đào Hoa|9|30|-1|3000|0|[quy nguyên lục điển]
+1334|60|Lục Điển Đào Hoa|2|10|-1|3000|0|[băng tâm lục điển]
+1335|60|Lục Điển Đào Hoa|5|15|-1|3000|0|[băng kinh lục điển]
+1336|60|Lục Điển Đào Hoa|8|30|-1|3000|0|[tụ băng lục điển]
+1337|60|Lục Điển Đào Hoa|4|15|-1|3000|0|[mạn đà lục điển]
+1338|60|Lục Điển Đào Hoa|6|15|-1|3000|0|[xuyên ô lục điển]
+1339|60|Lục Điển Đào Hoa|8|30|-1|3000|0|[trấm vũ lục điển]
+1340|60|Lục Điển Đào Hoa|1|10|-1|3000|0|[thương hàn lục điển]
+1341|60|Lục Điển Đào Hoa|3|10|-1|3000|0|[khư hàn lục điển]
+1342|60|Lục Điển Đào Hoa|5|15|-1|3000|0|[giải hàn lục điển]
+1343|60|Lục Điển Đào Hoa|7|30|-1|3000|0|[thanh thư lục điển]
+1344|60|Lục Điển Đào Hoa|8|30|-1|3000|0|[minh mục lục điển]

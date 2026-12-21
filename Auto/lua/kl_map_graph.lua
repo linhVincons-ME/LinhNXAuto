@@ -76,7 +76,13 @@ KLMapGraph.Scenes = {
     [199] = "Mộ Dung Sơn Trang",
     [77] = "Địa phủ",
     [194] = "Hàn Ngọc Cốc",
+    [197] = "Quỷ Cốc",
+    [318] = "Vạn Kiếm Cốc",
+    [435] = "Mộ Dung Sơn Trang",
+    [437] = "Ác Nhân Cốc",
     [438] = "Côn Luân Hàn Xuyên",
+    [521] = "Đường Gia Bảo",
+    [720] = "Đào Hoa Đảo",
 }
 -- Scene có dữ liệu Tiên nhân chỉ lộ: cổng ra của scene này lấy theo bảng dưới, KHÔNG dùng dữ liệu GAuto
 KLMapGraph.Known = {
@@ -216,5 +222,12 @@ KLMapGraph.Npcs = {
     { 28, 187, 43, "Xa Truyền Phúc" },
     { 34, 204, 259, "Xa Truyền Tín" },
     { 112, 82, 30, "Qui Giai" },
+    -- Mạn Đà (U Thảo): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
+    { 197, 89, 149, "Cửu Nhất Thông" },
+    { 318, 60, 83, "Cẩn Hành" },
+    { 435, 27, 137, "Đặng Vân Nhân" },
+    { 437, 123, 150, "Tôn Tam Bá" },
     { 438, 93, 43, "Lục Song Song" },
+    { 521, 126, 68, "Đường Dư Thành" },
+    { 720, 256, 169, "Đào Ân" },
 }

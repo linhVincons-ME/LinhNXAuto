@@ -1,0 +1,117 @@
+﻿[
+    {
+        "Name":  "AssemblyLoaderx86.dll",
+        "Length":  339968,
+        "SHA256":  "9266630542276c9ab851818c879a44f0e2f6cbb1b9f307cb01730bb5121780e2"
+    },
+    {
+        "Name":  "GAuto_Auto_None.exe",
+        "Length":  4184576,
+        "SHA256":  "90504c59257ce0c526102d6ea98e6d4456d67a2ac8e047a4779388356ff4845b"
+    },
+    {
+        "Name":  "GAuto_Auto_None.pdb",
+        "Length":  2848256,
+        "SHA256":  "4425785ba7990e6a06abd938c347f525032391a3f3a068493815a10025b8805e"
+    },
+    {
+        "Name":  "GAuto_Auto_None.vshost.exe",
+        "Length":  22712,
+        "SHA256":  "83e315d855ea8bf04550455015bd68f7767b5e7b09e8d3620c447f0e01d0bd9a"
+    },
+    {
+        "Name":  "GAuto_Auto_None.vshost.exe.manifest",
+        "Length":  490,
+        "SHA256":  "c0085eb467d2fc9c9f395047e057183b3cd1503a4087d0db565161c13527a76f"
+    },
+    {
+        "Name":  "ghandle.exe",
+        "Length":  159232,
+        "SHA256":  "968c748450a798ddf6960582aa337c376b9f21722c821ab7470f11d57baf3097"
+    },
+    {
+        "Name":  "GLauncher.exe",
+        "Length":  10240,
+        "SHA256":  "830c59f7430d8b1e1723876f21bc3ee00fd6df8aab7c52f84a686330f5cbe188"
+    },
+    {
+        "Name":  "glogin.dll",
+        "Length":  253952,
+        "SHA256":  "5b857ad536d17647020584d4391ccda9553567e95b8f88282649ebb4b232fabd"
+    },
+    {
+        "Name":  "gpilot.dll",
+        "Length":  91648,
+        "SHA256":  "13a5ff4e95911d063c63617949eae027ec3bbd1ca2fef2679cbe2a653bfebd00"
+    },
+    {
+        "Name":  "Ionic.Zip.dll",
+        "Length":  462336,
+        "SHA256":  "3b3e541682e48f3fd2872f85a06278da2f3e7877ee956da89b90d732a1eaa0bd"
+    },
+    {
+        "Name":  "LOGIN.json",
+        "Length":  2268,
+        "SHA256":  "e215109cf0b6980d84a75d704e0bd8f56c3ce9fe1dc7686a0a747a335872047e"
+    },
+    {
+        "Name":  "msvcp120.dll",
+        "Length":  455328,
+        "SHA256":  "87c42ca155473e4e71857d03497c8cbc28fa8ff7f2c8d72e8a1f39b71078f608"
+    },
+    {
+        "Name":  "msvcr120.dll",
+        "Length":  970912,
+        "SHA256":  "86e39b5995af0e042fcdaa85fe2aefd7c9ddc7ad65e6327bd5e7058bc3ab615f"
+    },
+    {
+        "Name":  "MyBase.json",
+        "Length":  21534,
+        "SHA256":  "5b9ef3e952cdc69b3f104e2c7a28bd650788e85253c472b689cdb2b500e8e347"
+    },
+    {
+        "Name":  "Newtonsoft.Json.dll",
+        "Length":  498688,
+        "SHA256":  "9a19ef049430af9ac49ff719cbfb73dc6c6b0d0ef53914479dd282260771518b"
+    },
+    {
+        "Name":  "Newtonsoft.Json.xml",
+        "Length":  572193,
+        "SHA256":  "e4220cff891cbe84b18c5d35abfd888c03f2591ae7a2b922425c733ac1d6090f"
+    },
+    {
+        "Name":  "ObjectListView.dll",
+        "Length":  444928,
+        "SHA256":  "7fa4aa2e77f76b9517312c80c116d78ee085af25b2f32ab9a22c1781598cedeb"
+    },
+    {
+        "Name":  "settings.dat",
+        "Length":  13312,
+        "SHA256":  "e5b0774eba0f7b0a5bfea822d71128699e2ad24b6f7c8cfdc35b8ccbaa9ab020"
+    },
+    {
+        "Name":  "System.Data.SQLite.dll",
+        "Length":  286720,
+        "SHA256":  "6dfe5461fdabc158175d75c00781985fc797352df0d5acac3cbbfa095818e6c1"
+    },
+    {
+        "Name":  "System.Data.SQLite.xml",
+        "Length":  704577,
+        "SHA256":  "293797538c0da0af9fd47824bb93af7035632c625dd4a4ca98b3e0ec4c93d046"
+    },
+    {
+        "Name":  "tinydll.dll",
+        "Length":  295936,
+        "SHA256":  "c5fc125bf4a2e56b319795d8e0bf5898d3fc1804e83b2a1bb962d612a33ce007"
+    },
+    {
+        "Name":  "TLBB.db",
+        "Length":  2752512,
+        "SHA256":  "795dcc18133cfe616ede8744df3df42394a9ebf07cf353b51e430c7b619cd6a4"
+    },
+    {
+        "Name":  "versions.txt",
+        "Length":  11064,
+        "SHA256":  "1f0d30fa512e9721dbaedb76989376eea7e342f60b992a9fd24629bb1b0765b0"
+    }
+]

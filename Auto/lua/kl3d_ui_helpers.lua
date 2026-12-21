@@ -405,7 +405,7 @@ KL3DUI.COORD_SCALE = 1.6
 -- ở map này đơn vị toạ độ của game = vị trí/1.6/1.66). Mọi toạ độ Auto dùng (GetPos, NpcFind, danh sách NPC, bọc)
 -- đều đổi sang đơn vị game hiện/AutoRunToTarget dùng bằng hệ số này. Mặc định 1; thành bang 1.66 (mod Q bang đặt
 -- qua SceneScaleHook); GAutoAdapter.MoveTo tự học khi kẹt mà vị trí/đích có cùng tỉ lệ.
-KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5, [435] = 1.66, [438] = 2.5 }
+KL3DUI.SCENE_SCALE = { [295] = 1.66, [181] = 2.5, [318] = 2.5, [435] = 1.66, [438] = 2.5 }
 KL3DUI.SCENE_SCALE_LEARNED = KL3DUI.SCENE_SCALE_LEARNED or {}
 KL3DUI.SCALE_BY_NAME = KL3DUI.SCALE_BY_NAME or { { k = "công địa", f = 5 }, { k = "công trường", f = 5 }, { k = "gongdi", f = 5 }, { k = "tiền trang", f = 2.5 }, { k = "khoáng trường", f = 5 } }
 do
@@ -2125,13 +2125,38 @@ local function MyPetNamesSafe()
     return {}
 end
 
-function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv)
+function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv, gomCount, keyLeaderName)
     nowMs = tonumber(nowMs) or 0
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return end
     radius = tonumber(radius) or 0
     trainMap = tonumber(trainMap) or -1
+    gomCount = tonumber(gomCount) or 0
+    local keyName = Trim(tostring(keyLeaderName or ""))
     local scene = KL3DUI.GetScene()
     local x, y = KL3DUI.GetPos()
+    -- GĐ 2 / FIX-21c (A3): Chế độ Đánh theo Key (->Key): tìm người chơi Key qua Core KL3DUI.PlayerFind
+    if keyName ~= "" and KL3DUI.PlayerFind then
+        local keyObj = KL3DUI.PlayerFind(keyName, x, y, 80)
+        if keyObj and keyObj.x and keyObj.y and (keyObj.x > 0 or keyObj.y > 0) then
+            local dk = Dist(x, y, keyObj.x, keyObj.y)
+            if dk > math.max(8, tonumber(tamDanh) or 15) then
+                KL3DUI.SetAutoTrain(false)
+                if Ready("follow_key", nowMs, 1000) then
+                    Mark("follow_key", nowMs)
+                    if type(AutoRunToTarget) == "function" then
+                        pcall(AutoRunToTarget, math.floor(keyObj.x), math.floor(keyObj.y))
+                    end
+                end
+                __KL3D_OUT = "THEO_KEY"
+                return
+            end
+        else
+            if Ready("key_miss", nowMs, 60000) then
+                Mark("key_miss", nowMs)
+                FightLog(nil, ToGame("Key '" .. keyName .. "' không ở gần"), nowMs)
+            end
+        end
+    end
     local outside = false
     if useRadius and radius > 0 and trainX and trainY then
         if (trainMap >= 0 and scene ~= trainMap) or Dist(x, y, trainX, trainY) > radius then outside = true end
@@ -2162,6 +2187,50 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
     local ignTok = PipeTokens(ignoreCsv)
     local hasPrio = table.getn(prioTok) > 0
     local hasIgn = table.getn(ignTok) > 0
+    -- GĐ 2 / FIX-21c (B3): Chế độ Gom quái (Lure): lọc quái sống, không phải pet/Bỏ qua, trong Tâm đánh & bán kính bãi,
+    -- xếp ưu tiên lên đầu rồi theo khoảng cách, chọn bằng Player:TalkToNpc(mob.sid)
+    if gomCount > 1 and Ready("gom_pick", nowMs, 1500) then
+        local mobs = ListMobsLocal()
+        if mobs and table.getn(mobs) > 0 then
+            local petSkip = MyPetNamesSafe()
+            local searchRad = math.max(5, tonumber(tamDanh) or 20)
+            local cands = {}
+            for _, m in ipairs(mobs) do
+                if m.sid and m.sid > 0 and not IsMobDeadLocal(m) and not petSkip[m.name] then
+                    local dm = Dist(x, y, m.x, m.y)
+                    if dm <= searchRad then
+                        local inArea = true
+                        if useRadius and radius > 0 and trainX and trainY then
+                            if Dist(m.x, m.y, trainX, trainY) > radius then inArea = false end
+                        end
+                        if inArea then
+                            local low = GL(m.name)
+                            if not (hasIgn and MatchAny(low, ignTok)) then
+                                local rk = hasPrio and PrioRank(low, prioTok) or nil
+                                table.insert(cands, { sid = m.sid, d = dm, pr = rk or 999999 })
+                            end
+                        end
+                    end
+                end
+            end
+            if table.getn(cands) > 0 then
+                table.sort(cands, function(a, b)
+                    if a.pr ~= b.pr then return a.pr < b.pr end
+                    return a.d < b.d
+                end)
+                local lim = math.min(gomCount, table.getn(cands))
+                KL3DUI._gomIdx = math.mod(KL3DUI._gomIdx or 0, lim) + 1
+                local pick = cands[KL3DUI._gomIdx]
+                if pick and pick.sid and Player and Player.TalkToNpc then
+                    Mark("gom_pick", nowMs)
+                    pcall(function() Player:TalkToNpc(pick.sid) end)
+                    KL3DUI.SetAutoTrain(not onlyPet)
+                    __KL3D_OUT = "TRAIN"
+                    return
+                end
+            end
+        end
+    end
     local wantName = Trim(tostring(targetName or ""))
     if wantName ~= "" then
         local searchRad = math.max(5, tonumber(tamDanh) or 20)
@@ -3857,4 +3926,353 @@ function KL3DUI.DiagBankCheck()
 
     __KL3D_OUT = table.concat(lines, nl)
     return __KL3D_OUT
+end
+
+-- ============================================================================
+-- GĐ 1 / FIX-21c (B6): Sắp xếp tay nải (PackUpPacket) an toàn, giãn nhịp bằng nowMs (60 s)
+-- ============================================================================
+KL3DUI._lastPackUpAt = KL3DUI._lastPackUpAt or 0
+function KL3DUI.PackUpBag(force, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    if not force and KL3DUI._lastPackUpAt > 0 and nowMs >= KL3DUI._lastPackUpAt and (nowMs - KL3DUI._lastPackUpAt) < 60000 then
+        __KL3D_OUT = "CHO"
+        return "CHO"
+    end
+    local okCall = false
+    if PlayerPackage and type(PlayerPackage.PackUpPacket) == "function" then
+        local ok0 = pcall(function() PlayerPackage:PackUpPacket(0) end)
+        pcall(function() PlayerPackage:PackUpPacket(1) end)
+        okCall = ok0 and true or false
+    elseif type(PackUpPacket) == "function" then
+        local ok0 = pcall(PackUpPacket, 0)
+        pcall(PackUpPacket, 1)
+        okCall = ok0 and true or false
+    elseif type(Packet_PackUp_Clicked) == "function" then
+        local ok0 = pcall(Packet_PackUp_Clicked)
+        okCall = ok0 and true or false
+    end
+    if okCall then
+        KL3DUI._lastPackUpAt = nowMs
+        __KL3D_OUT = "OK"
+        return "OK"
+    end
+    __KL3D_OUT = "NO_API"
+    return "NO_API"
+end
+
+-- ============================================================================
+-- GĐ 2 / FIX-21c (B1): Tự trị liệu ở NPC 3 thành chính & Sửa trang bị khi shop NPC mở
+-- ============================================================================
+KL3DUI.CITY_HEALERS = {
+    [0] = { x = 134, y = 121, npc = "Trương Trọng Cảnh" }, -- Lạc Dương
+    [1] = { x = 129, y = 113, npc = "Bình Nhất Chỉ" },     -- Tô Châu
+    [2] = { x = 160, y = 158, npc = "Chu Thiên Sư" },      -- Đại Lý
+}
+
+function KL3DUI.CheckRepairNeeded()
+    local n = 0
+    if type(GetItemRepairCount) == "function" then
+        local ok, v = pcall(GetItemRepairCount)
+        if ok and tonumber(v) then n = tonumber(v) end
+    elseif PlayerPackage and type(PlayerPackage.GetItemRepairCount) == "function" then
+        local ok, v = pcall(function() return PlayerPackage:GetItemRepairCount() end)
+        if ok and tonumber(v) then n = tonumber(v) end
+    end
+    __KL3D_OUT = tostring(n)
+    return n
+end
+
+function KL3DUI.HealAndRepairAtCity(hpPct, mpPct, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return "DEAD" end
+    -- Chỉ gọi RepairAll khi shop NPC đang mở (IsNpcShopOpen) và cách lần trước >= 60 s
+    local shopOpen = false
+    if type(IsNpcShopOpen) == "function" then
+        pcall(function() local v = IsNpcShopOpen() shopOpen = (v == true or v == 1) end)
+    end
+    if shopOpen and Ready("city_repair", nowMs, 60000) and KL3DUI.CheckRepairNeeded() > 0 then
+        Mark("city_repair", nowMs)
+        if NpcShop and type(NpcShop.RepairAll) == "function" then
+            pcall(function() NpcShop:RepairAll() end)
+        elseif type(RepairAll) == "function" then
+            pcall(RepairAll)
+        end
+    end
+    local sc = KL3DUI.GetScene()
+    KL3DUI._healNoNpc = KL3DUI._healNoNpc or { scene = -1, count = 0, skip = false }
+    local hn = KL3DUI._healNoNpc
+    if hn.scene ~= sc then
+        hn.scene = sc
+        hn.count = 0
+        hn.skip = false
+    end
+    local h = KL3DUI.CITY_HEALERS[sc]
+    if not h then __KL3D_OUT = "NOT_CITY" return "NOT_CITY" end
+    if hn.skip then __KL3D_OUT = "NO_NPC_SKIP" return "NO_NPC_SKIP" end
+    local needHeal = (tonumber(hpPct) or 100) < 65 or (tonumber(mpPct) or 100) < 65
+    if not needHeal then __KL3D_OUT = "FULL" return "FULL" end
+    if not Ready("city_heal", nowMs, 15000) then __KL3D_OUT = "CHO" return "CHO" end
+    local px, py = KL3DUI.GetPos()
+    if Dist(px, py, h.x, h.y) > 5 then
+        if GAutoAdapter and GAutoAdapter.MoveTo then
+            pcall(GAutoAdapter.MoveTo, h.x, h.y, sc, nowMs, 3)
+        elseif type(AutoRunToTarget) == "function" then
+            pcall(AutoRunToTarget, h.x, h.y)
+        end
+        __KL3D_OUT = "DI_HEAL"
+        return "DI_HEAL"
+    end
+    if not KL3DUI.NpcDialogOpen() then
+        local npc = KL3DUI.NpcFind(KL3DUI.ToGame(h.npc), h.x, h.y, 10)
+        if npc then
+            hn.count = 0
+            KL3DUI.NpcTalk(npc, nowMs, "city_heal")
+            __KL3D_OUT = "MO_HEAL"
+            return "MO_HEAL"
+        end
+        hn.count = (hn.count or 0) + 1
+        if hn.count >= 3 then
+            hn.skip = true
+            local near = {}
+            if KL3DUI.ListNpcs then
+                for _, n in ipairs(KL3DUI.ListNpcs()) do
+                    if n.name and n.name ~= "" then
+                        table.insert(near, string.format("%s(%.0f,%.0f)", SafeStr(n.name), tonumber(n.x) or 0, tonumber(n.y) or 0))
+                        if table.getn(near) >= 15 then break end
+                    end
+                end
+            end
+            Notify(ToGame("Trị liệu thành " .. tostring(sc) .. ": không thấy NPC '" .. h.npc .. "' 3 lần, bỏ qua tới khi đổi map. NPC gần: ") .. table.concat(near, "; "))
+        end
+        __KL3D_OUT = "NO_NPC"
+        return "NO_NPC"
+    end
+    for _, o in ipairs(KL3DUI.NpcOptions()) do
+        local low = GL(o.text)
+        if string.find(low, GL(KL3DUI.ToGame("trị liệu")), 1, true)
+           or string.find(low, GL(KL3DUI.ToGame("hồi phục")), 1, true)
+           or string.find(low, GL(KL3DUI.ToGame("chữa")), 1, true) then
+            KL3DUI.NpcClick(o.i, o.script, o.opt)
+            Mark("city_heal", nowMs)
+            __KL3D_OUT = "HEALED"
+            return "HEALED"
+        end
+    end
+    __KL3D_OUT = "NO_OPT"
+    return "NO_OPT"
+end
+
+-- ============================================================================
+-- GĐ 3: Cất vật phẩm theo danh sách tên vào Thương khố đang mở
+-- ============================================================================
+function KL3DUI.BankStoreItems(csvNames, maxMove)
+    if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return "DEAD" end
+    local benv = _G["Bank_Env"]
+    local bVis = false
+    if benv and benv.this and type(benv.this.IsVisible) == "function" then
+        local ok, v = pcall(function() return benv.this:IsVisible() end)
+        if ok and v then bVis = true end
+    end
+    if not bVis then
+        __KL3D_OUT = "BANK_CLOSED"
+        return "BANK_CLOSED"
+    end
+    local pats = {}
+    local raw = tostring(csvNames or "")
+    for seg in string.gfind(raw, "[^,;]+") do
+        local s = Trim(seg)
+        if s ~= "" then
+            table.insert(pats, GL(KL3DUI.ToGame(s)))
+        end
+    end
+    if table.getn(pats) == 0 then
+        __KL3D_OUT = "NO_LIST"
+        return "NO_LIST"
+    end
+    maxMove = tonumber(maxMove) or 10
+    if maxMove < 1 then maxMove = 1 end
+    if maxMove > 20 then maxMove = 20 end
+    local moved = 0
+    for slot = 0, 89 do
+        if moved >= maxMove then break end
+        local act = BagAction(slot)
+        if act then
+            local nm = ""
+            pcall(function()
+                if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+            end)
+            if nm ~= "" then
+                local low = GL(nm)
+                local hit = false
+                for i = 1, table.getn(pats) do
+                    if string.find(low, pats[i], 1, true) then
+                        hit = true
+                        break
+                    end
+                end
+                if hit then
+                    local okUse = ActivateBagItem(act, slot)
+                    if okUse then moved = moved + 1 end
+                end
+            end
+        end
+    end
+    __KL3D_OUT = "OK|" .. tostring(moved)
+    return __KL3D_OUT
+end
+
+-- ============================================================================
+-- GĐ 3: Tự đổi Pet luyện cấp khi Pet đang xuất đạt mốc cấp (mặc định 30)
+-- ============================================================================
+local function GetPetLevelSafe(idx)
+    if not Pet then return -1 end
+    if type(Pet.GetLevel) == "function" then
+        local ok, lv = pcall(function() return Pet:GetLevel(idx) end)
+        if ok and tonumber(lv) then return tonumber(lv) end
+    end
+    if type(Pet.GetPetINFO) == "function" then
+        local ok, lv = pcall(function() return Pet:GetPetINFO(idx, "LEVEL") end)
+        if ok and tonumber(lv) then return tonumber(lv) end
+    end
+    return -1
+end
+
+function KL3DUI.AutoSwitchPet(maxLv, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    maxLv = tonumber(maxLv) or 30
+    if maxLv <= 0 or not Pet then
+        KL3DUI._petSw = nil
+        __KL3D_OUT = "SKIP"
+        return "SKIP"
+    end
+    -- FIX-21c (A5): máy trạng thái thu pet cũ -> chờ >= 3 s -> Go_Fight(to) (thử tối đa 3 lần cách 5 s) -> lỗi thì hoàn tác Go_Fight(from)
+    local sw = KL3DUI._petSw
+    if sw then
+        if nowMs < (sw.at or 0) then sw.at = nowMs end
+        local cur = ActivePetIndex()
+        if cur == sw.to then
+            KL3DUI._petSw = nil
+            Mark("switch_pet", nowMs)
+            __KL3D_OUT = "SWITCHED|" .. tostring(sw.from) .. "->" .. tostring(sw.to)
+            return __KL3D_OUT
+        end
+        if sw.phase == "RELAX" then
+            if (nowMs - sw.at) < 3000 then
+                __KL3D_OUT = "SWITCH_WAIT_RELAX"
+                return __KL3D_OUT
+            end
+            sw.phase = "FIGHT"
+            sw.tries = 1
+            sw.at = nowMs
+            if type(Pet.Go_Fight) == "function" then
+                pcall(function() Pet:Go_Fight(sw.to) end)
+            end
+            __KL3D_OUT = "SWITCH_FIGHT_1"
+            return __KL3D_OUT
+        end
+        if sw.phase == "FIGHT" then
+            if (nowMs - sw.at) < 5000 then
+                __KL3D_OUT = "SWITCH_WAIT_FIGHT"
+                return __KL3D_OUT
+            end
+            if (sw.tries or 0) < 3 then
+                sw.tries = (sw.tries or 0) + 1
+                sw.at = nowMs
+                if type(Pet.Go_Fight) == "function" then
+                    pcall(function() Pet:Go_Fight(sw.to) end)
+                end
+                __KL3D_OUT = "SWITCH_FIGHT_" .. tostring(sw.tries)
+                return __KL3D_OUT
+            end
+            if sw.from ~= nil and sw.from >= 0 and type(Pet.Go_Fight) == "function" then
+                pcall(function() Pet:Go_Fight(sw.from) end)
+            end
+            KL3DUI._petSw = nil
+            Mark("switch_pet", nowMs)
+            Notify(ToGame("Tự đổi Pet: xuất pet #" .. tostring(sw.to) .. " thất bại 3 lần, xuất lại pet cũ #" .. tostring(sw.from)))
+            __KL3D_OUT = "SWITCH_FAIL"
+            return "SWITCH_FAIL"
+        end
+        KL3DUI._petSw = nil
+    end
+
+    if not Ready("switch_pet", nowMs, 10000) then __KL3D_OUT = "CHO" return "CHO" end
+    local cnt = PetCount()
+    if cnt <= 1 then __KL3D_OUT = "ONE_PET" return "ONE_PET" end
+    if cnt > 10 then cnt = 10 end
+    local cur = ActivePetIndex()
+    if cur < 0 then __KL3D_OUT = "NO_ACTIVE" return "NO_ACTIVE" end
+    local curLv = GetPetLevelSafe(cur)
+    if curLv < maxLv then __KL3D_OUT = "OK_LV_" .. tostring(curLv) return __KL3D_OUT end
+    -- Tìm pet khác có cấp < maxLv
+    local nextIdx = -1
+    for i = 0, cnt - 1 do
+        if i ~= cur then
+            local lv = GetPetLevelSafe(i)
+            if lv > 0 and lv < maxLv then
+                nextIdx = i
+                break
+            end
+        end
+    end
+    if nextIdx < 0 then
+        __KL3D_OUT = "ALL_MAX"
+        return "ALL_MAX"
+    end
+    if type(Pet.Go_Relax) == "function" then
+        pcall(function() Pet:Go_Relax(cur) end)
+    end
+    KL3DUI._petSw = { phase = "RELAX", from = cur, to = nextIdx, at = nowMs, tries = 0 }
+    __KL3D_OUT = "SWITCH_START|" .. tostring(cur) .. "->" .. tostring(nextIdx)
+    return __KL3D_OUT
+end
+
+-- ============================================================================
+-- FIX-21a: Bọc hàm Core tìm người chơi khác và liệt kê lò/bàn chế
+-- ============================================================================
+--- Tìm người chơi khác (CObject_PlayerOther) tên `name` (UTF-8, rỗng = gần nhất) quanh (x, y) trong bán kính r (mặc định 80).
+--- Trả { sid, x, y, name } hoặc nil.
+function KL3DUI.PlayerFind(name, x, y, r)
+    if type(KL3D_FindPlayer) ~= "function" then return nil end
+    local gname = (name and name ~= "") and KL3DUI.ToGame(tostring(name)) or ""
+    local ok, res = pcall(KL3D_FindPlayer, gname, tostring(x or 0), tostring(y or 0), tostring(r or 80))
+    if not ok or type(res) ~= "string" or res == "" then return nil end
+    local f = SplitPipe(res)
+    if table.getn(f) < 3 then return nil end
+    local sid = tonumber(f[1])
+    if not sid then return nil end
+    return { sid = sid, x = tonumber(f[2]) or 0, y = tonumber(f[3]) or 0, name = f[4] or "" }
+end
+
+--- Liệt kê lò/bàn chế (CTripperObject_Platform) quanh (x, y) trong bán kính r (mặc định 30), xếp gần trước.
+--- Trả mảng { { sid, x, y, d = { d0..d7 } }, ... }. Core cũ chưa có hàm thì trả {}.
+function KL3DUI.ListPlatforms(x, y, r)
+    local out = {}
+    if type(KL3D_ListPlatforms) ~= "function" then return out end
+    if x == nil or y == nil then
+        local px, py = KL3DUI.GetPos()
+        if x == nil then x = px end
+        if y == nil then y = py end
+    end
+    local ok, raw = pcall(KL3D_ListPlatforms, tostring(x or 0), tostring(y or 0), tostring(r or 30))
+    if not ok or type(raw) ~= "string" or raw == "" then return out end
+    for seg in string.gfind(raw, "([^;]+)") do
+        local f = SplitPipe(seg)
+        if table.getn(f) >= 11 then
+            local sid = tonumber(f[1])
+            if sid then
+                local d = {}
+                for i = 1, 8 do
+                    d[i] = tonumber(f[3 + i]) or 0
+                end
+                table.insert(out, {
+                    sid = sid,
+                    x = tonumber(f[2]) or 0,
+                    y = tonumber(f[3]) or 0,
+                    d = d,
+                })
+            end
+        end
+    end
+    return out
 end

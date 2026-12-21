@@ -1,0 +1,248 @@
+﻿=== CS2PHPCryptography.RequestOption ===
+  Post = 0
+  Get = 1
+
+=== SmartBot.AllEnums+ActionResults ===
+  NORMAL = 0
+  MTVOHIEU = 1
+  THANHCONG = 2
+
+=== SmartBot.AllEnums+AfterDeathSettings ===
+  ExitGame = 0
+  BackToTrainSpot = 1
+  HappyTea = 2
+
+=== SmartBot.AllEnums+AIModes ===
+  DANHQUANHDIEM = 0
+  DANHTUDO = 1
+  HOTRO = 2
+  KHAIKHOANG_HAIDUOC = 3
+  TRONGTROT = 4
+  THUONGNHAN = 5
+  SCRIPTING = 6
+  NHIEMVU = 7
+
+=== SmartBot.AllEnums+AutoModes ===
+  Lite = 5
+  Deluxe = 4088
+  Pro = 1045820
+
+=== SmartBot.AllEnums+BuyingItemTypes ===
+  Dược = 1
+  Thú = 2
+  KNB = 3
+
+=== SmartBot.AllEnums+CharStatuses ===
+  IDLE = 0
+  REG_MOVE = 2
+  MOUNT = 100
+  EATING = 101
+  STALLING = 102
+  SEND_SKILL = 200
+  CLEAN_INVENTORY = 201
+  MOVE_TO_TARGET = 205
+  GOGOGO = 250
+  NHATBOC = 251
+  VETHANH = 350
+  NMBUFFMAU = 351
+  SELLING_NPC = 352
+  BUYING_NPC = 353
+  LENLAIBAITRAIN = 354
+  RUNNING_THUONGNHAN = 9996
+  MOVE_LONG_PATH = 9997
+  PET_HEALING = 9998
+  SELF_HEALING = 9999
+  TRIEUTAP = 10000
+  TRIEUTAPNOW = 10001
+  DUNGPHUDIVE = 10002
+
+=== SmartBot.AllEnums+CharTypes ===
+  TANKER = 0
+  NUKER = 1
+
+=== SmartBot.AllEnums+FightingModes ===
+  DANHTUNGCON = 0
+  DANHGOMQUAI = 1
+  DANHPETONLY = 2
+
+=== SmartBot.AllEnums+GateTypes ===
+  NPC = 0
+  Portal = 1
+
+=== SmartBot.AllEnums+InjectionStatus ===
+  FoundProcess = 0
+  Started = 1
+  Injected = 2
+  ThreadStarted = 3
+  Ejected = 4
+
+=== SmartBot.AllEnums+ItemSources ===
+  Chưa_biết = 0
+  Đồ_nhặt = 1
+  Đồ_full = 2
+  Đồ_Quest = 3
+  Đồ_cần_GĐ = 21
+  Đồ_Chế = 22
+
+=== SmartBot.AllEnums+LogActions ===
+  NhanPhieu = 1
+  MuaTN = 2
+  BanTN = 3
+  TraPhieu = 4
+  NgatKetNoi = 5
+  ChetDiaPhu = 6
+  SavePKName = 7
+  None = 8
+  PKKilled = 9
+
+=== SmartBot.AllEnums+Menpais ===
+  THIEULAM = 0
+  MINHGIAO = 1
+  CAIBANG = 2
+  VODANG = 3
+  NGAMI = 4
+  TINHTUC = 5
+  THIENLONG = 6
+  THIENSON = 7
+  TIEUDAO = 8
+  NOMENPAI = 9
+  MODUNG = 10
+  DUONGMON = 11
+  QUYCOC = 12
+  ALLPHAI = 99
+
+=== SmartBot.AllEnums+NgaMyBuffModes ===
+  BuffSelfOnly = 0
+  BuffParty = 1
+
+=== SmartBot.AllEnums+NhatItemModes ===
+  NHATHET = 0
+  NHATLIST = 1
+  NHATLOAITRU = 2
+
+=== SmartBot.AllEnums+NPCStates ===
+  RUNNING = 0
+  FIGHTING = 1
+  WALKING = 2
+  STALLING = 3
+  MEDITATING = 4
+  TRADING = 5
+  MOUTING = 6
+  IDLE = 7
+
+=== SmartBot.AllEnums+NPCTypes ===
+  SELF = 0
+  PLAYERS = 1
+  NPC = 2
+  MOBS = 3
+
+=== SmartBot.AllEnums+PetActions ===
+  XuatChien = 1
+  CS_HT = 2
+
+=== SmartBot.AllEnums+ScriptStatuses ===
+  IDLE = 0
+  RUNNING = 2
+  FINISHED = 4
+  LOADED = 5
+
+=== SmartBot.AllEnums+TraderModes ===
+  Chạy_Đi = 0
+  Chạy_Về = 1
+  Chạy_Full_Trip = 2
+  Về_Thành_Lớn = 3
+  IDLE = 4
+  SellBuy = 5
+
+=== SmartBot.BGMessageButtons ===
+  YESNO = 0
+  OKCANCEL = 1
+  CLOSEONLY = 2
+
+=== SmartBot.frmMain+KeyModifier ===
+  None = 0
+  Alt = 1
+  Control = 2
+  Shift = 4
+  WinKey = 8
+
+=== SmartBot.GA+LoginCode ===
+  LOGIN_OK = 1
+  LOGIN_EXPIRES = -2
+  LOGIN_USERNAME_PASSWORD_ERROR = -1
+
+=== SmartBot.MyDLL+DLLInjectResults ===
+  DllNotFound = 0
+  ProcessNotFound = 1
+  Failed = 2
+  Success = 3
+  AccessIsDenied = 4
+  NoLoadLibraryA = 5
+  CannotAllocateMemory = 6
+  CannotWriteDLLToMemory = 7
+  VersionMismatch = 8
+  Others = 9
+
+=== SmartBot.MyDLL+FileMapProtection ===
+  PageReadonly = 2
+  PageReadWrite = 4
+  PageWriteCopy = 8
+  PageExecuteRead = 32
+  PageExecuteReadWrite = 64
+  SectionImage = 16777216
+  SectionReserve = 67108864
+  SectionCommit = 134217728
+  SectionNoCache = 268435456
+
+=== SmartBot.MyDLL+FileSystemFeature ===
+  CaseSensitiveSearch = 1
+  CasePreservedNames = 2
+  UnicodeOnDisk = 4
+  PersistentACLS = 8
+  FileCompression = 16
+  VolumeQuotas = 32
+  SupportsSparseFiles = 64
+  SupportsReparsePoints = 128
+  VolumeIsCompressed = 32768
+  SupportsObjectIDs = 65536
+  SupportsEncryption = 131072
+  NamedStreams = 262144
+  ReadOnlyVolume = 524288
+  SequentialWriteOnce = 1048576
+  SupportsTransactions = 2097152
+  SupportsHardLinks = 4194304
+  SupportsExtendedAttributes = 8388608
+  SupportsOpenByFileId = 16777216
+  SupportsUsnJournal = 33554432
+  DaxVolume = 536870912
+
+=== SmartBot.MyDLL+HookType ===
+  WH_JOURNALRECORD = 0
+  WH_JOURNALPLAYBACK = 1
+  WH_KEYBOARD = 2
+  WH_GETMESSAGE = 3
+  WH_CALLWNDPROC = 4
+  WH_CBT = 5
+  WH_SYSMSGFILTER = 6
+  WH_MOUSE = 7
+  WH_HARDWARE = 8
+  WH_DEBUG = 9
+  WH_SHELL = 10
+  WH_FOREGROUNDIDLE = 11
+  WH_CALLWNDPROCRET = 12
+  WH_KEYBOARD_LL = 13
+  WH_MOUSE_LL = 14
+
+=== SmartBot.MyDLL+Protection ===
+  PAGE_NOACCESS = 1
+  PAGE_READONLY = 2
+  PAGE_READWRITE = 4
+  PAGE_WRITECOPY = 8
+  PAGE_EXECUTE = 16
+  PAGE_EXECUTE_READ = 32
+  PAGE_EXECUTE_READWRITE = 64
+  PAGE_EXECUTE_WRITECOPY = 128
+  PAGE_GUARD = 256
+  PAGE_NOCACHE = 512
+  PAGE_WRITECOMBINE = 1024
+

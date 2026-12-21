@@ -1,0 +1,53 @@
+INT	STRING	INT	INT	STRING	INT	INT	INT	FLOAT	INT	INT	STRING	INT	STRING	INT	STRING	INT	INT	INT	INT	INT
+ID	名称$1$	所需等级	最高等级	升级需求和消耗表	操作时间基数	工具ID	工具ID2	辅助平台的有效距离	辅助平台ID	操作动作ID	图标	对应动作表现工具编号（Itemvisuallocator)	技能说明$1$	是否有合成界面	进度条显示的字$1$	消耗活力还是精力（0表示不消耗活力精力，1表示消耗活力，2表示消耗精力，3表示消耗活力和精力）	开始时播放的声音	是否循环 0：不循环 1：循环	成功时播放的声音	失败时播放的声音
+1	 Nấu nướng 	-1	10	pengren.txt	5000	-1	-1	5	-1	118	CommonLiveSkill_6	-1	"Con người xem thực phẩm như trời, thực phẩm là một phần quan trọng để phục hồi thể lực và nội lực"	1	 Nấu nướng 	1	250	0	-1	-1
+2	 Chế dược 	15	10	zhiyao.txt	5000	-1	-1	5	1	118	CommonLiveSkill_10	-1	Không muốn bệnh? Muốn trở thành cường tráng? Cầm lấy thảo dược đến lò luyện đan bên cạnh luyện đan dược đi	1	 Chế dược 	1	252	0	-1	-1
+3	 Khảm 	-1	10	putongshenghuo.txt	5000	-1	-1	-1	-1	118	CommonLiveSkill_4	-1	Thêm vào trang bị của ngươi Bảo Thạch vừa lộng lẫy vừa có giá trị sử dụng này có thể tăng sức chiến đấu của ngươi	2	 Khảm 	2	253	1	-1	-1
+4	 Đúc khuôn 	20	10	zhuzao.txt	5000	-1	-1	5	2	118	CommonLiveSkill_7	-1	"Muốn làm tốt các công việc, phải có dụng cụ tốt. Hãy dùng quặng trên dàn để đúc ra một lưỡi đao sắc bén mà ngươi yêu thích đi"	1	 đúc khuôn 	1	253	1	-1	-1
+5	 May mặc 	25	10	fengren.txt	5000	-1	-1	5	4	118	CommonLiveSkill_5	-1	"Vũ y nghê thường, ngân giáp kim khải, chỉ cần ngươi thích thì lấy các sản phẩm dệt này đi may đi"	1	 May mặc 	1	254	0	-1	-1
+6	 Công nghệ 	25	10	gongyi.txt	5000	-1	-1	5	5	118	CommonLiveSkill_11	-1	"Các loại trang sức đẹp đẽ, đồ vật xinh xắn ngươi đều có thể làm, có điều tốt nhất ngươi nên tìm một công xưởng"	1	 Công nghệ 	2	252	1	-1	-1
+7	 Khai khoáng 	20	10	caikuang.txt	6000	10102012	-1	3	-1	142	CommonLiveSkill_3	363	"Khoáng thạch lấp lánh chôn dấu ngoài đồng hoang, hãy dùng cuốc đào quặng đào lên đi"	-1	 Khai khoáng 	1	248	1	-1	-1
+8	 Hái dược 	15	10	caiyao.txt	6000	10102013	-1	3	-1	121	CommonLiveSkill_2	361	"Ngươi sẽ thấy ngoài đồng có rất nhiều thảo dược, hãy dùng liềm hái dược đi hái về đi"	-1	 Hái dược 	1	249	1	-1	-1
+9	 Câu cá 	10	10	diaoyu.txt	41000	10100031	10100032	3	-1	119	CommonLiveSkill_9	362	"Hãy cầm cần câu đến bờ sông đi, cá đang đợi ngươi"	-1	 Câu cá 	0	251	0	-1	-1
+10	 Trồng trọt 	10	10	zhongzhi.txt	5000	-1	-1	3	-1	120	CommonLiveSkill_1	-1	Có thể gieo hạt và thu hoạch trên đồng ruộng	-1	 Gặt 	1	249	1	-1	-1
+11	 Khai quang 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_1	-1	"Với sự gia trì của Phật ấn, dược liệu sẽ trở nên thần kỳ"	1	 khai quang 	1	252	0	-1	-1
+12	 Thuật thánh hỏa 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_2	-1	Lửa luyện đan có thể tôi luyện thảo dược thành vật phẩm mạnh mẽ hơn	1	 Thuật thánh hỏa 	1	252	0	-1	-1
+13	 Nấu tửu 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_3	-1	"Dùng tửu làm nguyên liệu, cho thêm thảo dược và côn trùng vào chế thành tửu thuốc"	1	 Nấu tửu 	1	252	0	-1	-1
+14	 Huyền băng thuật 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_4	-1	Băng tinh ngàn năm hấp thu tinh hoa của dược liệu trở nên thần kỳ hơn	1	 Huyền băng thuật 	2	252	0	-1	-1
+15	 Chế cổ 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_9	-1	Cho trùng độc ăn dược liệu nó sẽ giúp ngươi được nhiều việc	1	 Chế cổ 	2	252	0	-1	-1
+16	 Chế độc 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_5	-1	Thật khó tưởng tượng thảo dược cứu người và trùng độc hại người trộn lẫn với nhau sẽ tạo ra cái gì	1	Chế độc	2	252	0	-1	-1
+17	 Chế phù 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_6	-1	Lấy nước thuốc vẽ bùa lên giấy sẽ có công hiệu mà ngươi không thể nghĩ đến	1	 Chế phù 	2	252	0	-1	-1
+18	 Luyện đan 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_7	-1	Tác dụng của số đan dược này là dược phẩm thông thường khó mà địch nổi	1	 Luyện đan 	1	252	0	-1	-1
+19	 Kỳ môn độn giáp 	10	10	menpaishenghuo.txt	5000	-1	-1	-1	-1	118	MenpaiLiveSkill_8	-1	Nước thuốc vẽ thành tranh có tác dụng thần kỳ	1	 Kỳ môn độn giáp 	1	252	0	-1	-1
+20	 Công trình học 	10	99	assistant.txt	5000	-1	-1	-1	-1	118	Food_1	-1	Tạm vô	1	 Công trình học 	1	-1	0	-1	-1
+21	 Xua đuổi ma quỷ 	10	200	assistant.txt	5000	-1	-1	1	-1	132	Food_1	-1	Tạm vô	-1	X ua đuổi ma quỷ	1	-1	0	-1	-1
+22	 Đào báu vật 	10	100	assistant.txt	5000	-1	-1	1	-1	132	Food_1	-1	"Kho báu của người xưa ở đâu? Kỹ năng đào bảo vật dạy ngươi, tìm bảo vật, đào bảo vật"	-1	 Đào báu vật 	1	-1	0	-1	-1
+23	 Bào thương 	10	50	assistant.txt	0	-1	-1	-1	-1	-1	Food_1	-1	Muốn làm cho mình giàu có nhất thiên hạ không? Vậy thì hãy làm một thương nhân thông minh sáng suốt đi	-1	Bào thương	1	-1	0	-1	-1
+24	 Ép giá 	10	1	assistant.txt	0	-1	-1	-1	-1	-1	Food_1	-1	"Phải ép giá là chính, mua vào với giá thấp sẽ giúp ngươi tiết kiệm tiền"	-1	Ép giá	1	-1	0	-1	-1
+25	 Bán chạy 	10	1	assistant.txt	0	-1	-1	-1	-1	-1	Food_1	-1	Tăng giá cả hàng hóa ngươi có thể kiếm lời nhiều hơn một chút	-1	Bán chạy	1	-1	0	-1	-1
+26	 Đang thao tác 	-1	12	assistant.txt	5000	-1	-1	2	-1	118	Food_1	-1	"Trong thao tác, Kỹ năng này không cần hiển thị, để sử dụng cho nhiệm vụ mở hàng hóa"	-1	Đang thao tác	1	-1	0	-1	-1
+27	 Dược lý 	10	99	yaoli.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_10	-1	"Bổ trợ kỹ năng chế dược, giảm độ tiêu hao hoạt lực khi chế dược."	-1	 Dược lý 	0	-1	0	-1	-1
+28	 Dưỡng sinh pháp 	10	99	yangsheng.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_11	-1	"Bổ trợ kỹ năng nấu ăn, giảm độ tiêu hao hoạt lực khi nấu ăn."	-1	 Dưỡng sinh pháp 	0	-1	0	-1	-1
+29	 Phật pháp 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_1	-1	"Bổ trợ kỹ năng khai quang, giảm độ tiêu hao hoạt lực khi khai quang, kỹ năng sống độc môn của phái Thiếu Lâm."	-1	 Phật pháp 	0	-1	0	-1	-1
+30	 Thái hỏa thuật 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_2	-1	"Bổ trợ kỹ năng thánh hỏa thuật, giảm độ tiêu hao hoạt lực của thánh hỏa thuật, kỹ năng sống độc môn của phái Minh Giáo."	-1	 Thái hỏa thuật 	0	-1	0	-1	-1
+31	 Liên hoa lạc 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_3	-1	"Bổ trợ kỹ năng nấu tửu, giảm độ tiêu hao hoạt lực khi nấu tửu, kỹ năng sống độc môn của phái Cái Bang."	-1	 Liên hoa lạc 	0	-1	0	-1	-1
+32	 Thái băng thuật 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_4	-1	"Bổ trợ kỹ năng huyền băng thuật, giảm độ tiêu hao hoạt lực của huyền băng thuật, kỹ năng sống độc môn của phái Thiên Sơn."	-1	 Thái băng thuật 	0	-1	0	-1	-1
+33	 Bách quyết kinh mạch 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_9	-1	"Kỹ năng chế cổ bổ trợ, giảm tiêu hao hoạt lực chế cổ, kỹ năng sinh hoạt của Thiên Long Phái. "	-1	 Bách quyết kinh mạch 	0	-1	0	-1	-1
+34	 Dẫn Trùng thuật 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_5	-1	"Bổ trợ kỹ năng chế độc, giảm độ tiêu hao hoạt lực khi chế độc, kỹ năng sống độc môn của phái Tinh Túc."	-1	 Dẫn Trùng thuật 	0	-1	0	-1	-1
+35	 Tâm Linh thuật 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_6	-1	"Bổ trợ kỹ năng chế phù, giảm độ tiêu hao hoạt lực khi chế phù, kỹ năng sống độc môn của phái Nga My."	-1	 Tâm Linh thuật 	0	-1	0	-1	-1
+36	 Đạo pháp 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_7	-1	"Bổ trợ kỹ năng luyện đan, giảm độ tiêu hao hoạt lực khi luyện đan, kỹ năng sống độc môn của phái Võ Đương."	-1	 Đạo pháp 	0	-1	0	-1	-1
+37	 Lục nghệ phong cốt 	10	100	shenghuofuzhu.txt	5000	-1	-1	-1	-1	-1	MenpaiLiveSkill_8	-1	"Bổ trợ kỹ năng kỳ môn độn giáp, giảm độ tiêu hao hoạt lực của kỳ môn độn giáp, kỹ năng sống độc môn của phái Tiêu Diêu."	-1	 Lục nghệ phong cốt 	0	-1	0	-1	-1
+38	 Kỵ thuật 	30	1	assistant.txt	5000	-1	-1	-1	-1	-1	RideHeader1_1	-1	Kỵ thuật	-1	Kỵ thuật	0	-1	0	-1	-1
+39	 Chỉ Xích Thiên Nhai	10	3	dingweifu.txt	10000	-1	-1	-1	-1	118	Charm_4	-1	Sử dụng kỹ năng này có thể chế tạo ra loại phù trở về địa điểm đã định.	1	 Chỉ Xích Thiên Nhai	1	-1	0	-1	-1
+40	 Hoạt huyết 	10	100	assistant.txt	0	-1	-1	-1	-1	-1	CommonLiveSkill_12	-1	Tăng giới hạn máu	-2	Hoạt huyết	0	-1	0	-1	-1
+41	 Dưỡng khí	10	100	assistant.txt	0	-1	-1	-1	-1	-1	CommonLiveSkill_13	-1	Tăng giới hạn khí	-2	 Dưỡng khí	0	-1	0	-1	-1
+42	 Cường thân 	10	100	assistant.txt	0	-1	-1	-1	-1	-1	CommonLiveSkill_14	-1	Tăng cường giới hạn hoạt lực	-2	Cường thân	0	-1	0	-1	-1
+43	 Kiện thể	10	100	assistant.txt	0	-1	-1	-1	-1	-1	CommonLiveSkill_15	-1	Tăng giới hạn tinh lực	-2	 Kiện thể	0	-1	0	-1	-1
+44	 Tu thân	10	100	assistant.txt	0	-1	-1	-1	-1	-1	CommonLiveSkill_16	-1	Tăng tốc độ phát triển hoạt lực	-2	 Tu thân	0	-1	0	-1	-1
+45	 Tố thể	10	100	assistant.txt	0	-1	-1	-1	-1	-1	MenpaiLiveSkill2_8	-1	Đẩy mạnh tốc độ phát triển tinh lực	-2	 Tố thể	0	-1	0	-1	-1
+46	 Tinh luyện 	10	1	assistant.txt	5000	-1	-1	-1	-1	118	TaskTools4_13	-1	"Tinh luyện thiên chú, thần binh hợp thành, vũ khí sắc bén"	1	Tinh luyện	0	253	1	-1	-1
+47	 Tinh chế 	10	1	assistant.txt	5000	-1	-1	-1	-1	118	TaskTools4_14	-1	"Tinh chế tiên chức, cẩm bao ngọc đái, hộ thể thần giáp"	1	Tinh chế	0	254	1	-1	-1
+48	 Tinh công 	10	1	assistant.txt	5000	-1	-1	-1	-1	118	TaskTools4_15	-1	"Tinh công linh tạo, hiền khí thành hình, hộ chủ tinh hồn"	1	Tinh công	0	252	1	-1	-1
+49	 Gia công nguyên liệu 	10	1	cailiaojiagong.txt	5000	-1	-1	-1	-1	118	CommonLiveSkill2_1	-1	"Sử dụng kỹ năng này có thể gia công thành những nguyên liệu mà kỹ năng sống may mặc, đúc, công nghệ cần."	1	Gia công nguyên liệu	0	252	1	-1	-1
+50	 Chi viện triều đình 	-1	12	assistant.txt	120000	-1	-1	2	-1	118	Food_1	-1	Chi viện triều đình	-1	Chi viện triều đình	0	-1	0	-1	-1
+51	 Bang hội tuyên chiến đào khoáng 	-1	12	assistant.txt	15000	-1	-1	2	-1	142	Food_1	-1	Bang hội tuyên chiến đào khoáng	-1	 Khai khoáng 	0	248	1	-1	-1

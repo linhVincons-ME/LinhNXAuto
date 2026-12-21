@@ -1,0 +1,15 @@
+{
+  "client_ver": "100077",
+  "launcher_ver": "101",
+  "kl3dclient_sha256": "69a1c40c2ee1098e2b21d9d1a51bd20adeabe52739068ce998514c1308808b65",
+  "kl3dclient_size": 2613760,
+  "rva_shift_from_v100059": "+0x3000",
+  "rvas": {
+    "RVA_OBJECT_MANAGER": "0x002727C0",
+    "RVA_SCENE_MANAGER": "0x00272698",
+    "RVA_SCRIPT_SYSTEM": "0x002850E0",
+    "RVA_WORLD_MANAGER": "0x00285108",
+    "RVA_MAIN_HWND": "0x00272620",
+    "Booth_SellItem_VA": "0x004ac9ad"
+  }
+}
