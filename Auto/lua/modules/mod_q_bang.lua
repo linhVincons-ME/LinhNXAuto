@@ -43,7 +43,7 @@ if ModQBang.Config.QbStateVer ~= 16 then
     ModQBang.Config.QbStateVer = 16
 end
 -- Nạp lại module (mở lại Auto): bỏ mốc 15 phút và thao tác dở của phiên trước
-ModQBang.State.stepAt = nil ModQBang.State.memoAt = nil ModQBang.State.q = nil ModQBang.State.lastLogStatus = nil ModQBang.State.noNpcSince = nil ModQBang.State.thieu = nil ModQBang.State.hai = nil ModQBang.State.buyThieu = nil ModQBang.State.poorSince = nil
+ModQBang.State.stepAt = nil ModQBang.State.memoAt = nil ModQBang.State.lastDone = nil ModQBang.State.q = nil ModQBang.State.lastLogStatus = nil ModQBang.State.noNpcSince = nil ModQBang.State.thieu = nil ModQBang.State.hai = nil ModQBang.State.buyThieu = nil ModQBang.State.poorSince = nil
 local function U() return KL3DUI end
 -- GUI đọc log Lua theo VISCII (mã game). Chữ có dấu viết trong file này là UTF-8 => ToGame trước khi ghi.
 -- Chữ lấy từ game (memo, tên NPC) đã là VISCII => ghi thẳng (tham số raw).
@@ -831,18 +831,32 @@ local function ExitCandidates()
     local sp = st.citySpawn
     local px, py = U().GetPos()
     local ox, oy = (sp and sp.x) or px, (sp and sp.y) or py
+    local pets = (U().MyPetNames and U().MyPetNames()) or {}
     local named, near = {}, {}
     for _, n in ipairs(ListNpcs()) do
         local d = U().Dist(n.x, n.y, ox, oy)
         n.d = d
         if HasAny(U().GL(n.name), ModQBang.EXIT_NAME_KEYS) then table.insert(named, n)
-        elseif d <= 25 then table.insert(near, n) end
+        elseif d <= 25 and not pets[n.name] then table.insert(near, n) end
     end
     table.sort(named, function(a, b) return a.d < b.d end)
     table.sort(near, function(a, b) return a.d < b.d end)
     for _, n in ipairs(named) do table.insert(out, n) end
-    for _, n in ipairs(near) do table.insert(out, n) end
+    -- FIX-22.R3: chỉ lấy tối đa 3 NPC gần nhất
+    local maxNear = math.min(table.getn(near), 3)
+    for i = 1, maxNear do table.insert(out, near[i]) end
     return out
+end
+
+-- FIX-22.1: chuyển sang NPC kế trong ExitCity và xoá trạng thái tạm của NPC cũ
+function ModQBang._ExitNext(E)
+    E.ci = (E.ci or 1) + 1
+    E.talkAt = nil
+    E.openAt = nil
+    E.menu = 0
+    E.noRow = nil
+    E.missAt = nil
+    E.talkFail = 0
 end
 
 local function ExitCity(dest, nowMs)
@@ -851,7 +865,9 @@ local function ExitCity(dest, nowMs)
     local want = ModQBang.CityToward(dest)
     local E = st.exit
     if not E or E.scene ~= scene or not E.since or nowMs < E.since or nowMs - E.since > 300000 then
-        E = { scene = scene, since = nowMs, ci = 1, tried = 0 }
+        -- FIX-22.R3: tạo lại vì quá 300 s trên cùng scene thì giữ round cũ để vẫn dừng sau 3 vòng
+        local keepRound = (E and E.scene == scene and E.since and nowMs >= E.since and (nowMs - E.since) > 300000) and E.round or nil
+        E = { scene = scene, since = nowMs, ci = 1, tried = 0, round = keepRound }
         st.exit = E
     end
     -- 1) Phù tới thành chính: thành muốn tới trước, rồi 2 thành kia
@@ -861,17 +877,40 @@ local function ExitCity(dest, nowMs)
         if r then return "PHU_" .. r end
     end
     -- 2) NPC ra thành
+    -- FIX-22.1: nghỉ 5 s giữa các vòng ra thành
+    if E.waitUntil then
+        if nowMs < E.waitUntil and (E.waitUntil - nowMs) <= 10000 then
+            return "CHO_VONG_RA_THANH"
+        end
+        E.waitUntil = nil
+    end
     if E.clickAt then
+        if nowMs < E.clickAt then E.clickAt = nowMs end
         if nowMs - E.clickAt < 10000 then
             if nowMs - E.clickAt > 800 then Call("DoConfirm") end
             return "CHO_RA_THANH"
         end
         E.clickAt = nil
-        E.ci = E.ci + 1
+        ModQBang._ExitNext(E)
     end
     if not E.list then E.list = ExitCandidates() end
     local c = E.list[E.ci]
     if not c then
+        -- FIX-22.1: tối đa 3 vòng (round 0 -> 1 -> 2), nghỉ 5 s rồi quét lại danh sách
+        if (E.round or 0) < 2 then
+            E.round = (E.round or 0) + 1
+            E.list = nil
+            E.ci = 1
+            E.missAt = nil
+            E.talkAt = nil
+            E.openAt = nil
+            E.menu = 0
+            E.noRow = nil
+            E.talkFail = 0
+            E.waitUntil = nowMs + 5000
+            Log("Q bang: ra thành bang - hết vòng " .. tostring(E.round) .. "/3, nghỉ 5 s rồi thử lại.")
+            return "CHO_VONG_RA_THANH"
+        end
         local lx, ly = U().GetPos()
         LogNpcsNear("không tìm được NPC ra thành bang", math.floor(lx), math.floor(ly), 60)
         st.exit = nil
@@ -886,16 +925,37 @@ local function ExitCity(dest, nowMs)
             if s ~= "ARRIVED" then return "DI_NPC_" .. tostring(s) end
         end
         local npc = U().NpcFind(c.name, c.x, c.y, 4)   -- NPC dịch chuyển: không cần xuống ngựa (Sandy 06/12)
-        if not npc then E.ci = E.ci + 1 return "KHONG_THAY_" .. tostring(c.name) end
+        -- FIX-22.1: thử lại bán kính 10, chờ tối đa 10 s cho NPC kịp hiện trước khi bỏ
+        if not npc then npc = U().NpcFind(c.name, c.x, c.y, 10) end
+        if not npc then
+            if not E.missAt or nowMs < E.missAt then E.missAt = nowMs end
+            if (nowMs - E.missAt) < 10000 then
+                return "CHO_NPC_RA_THANH"
+            end
+            ModQBang._ExitNext(E)
+            return "KHONG_THAY_" .. tostring(c.name)
+        end
+        E.missAt = nil
         E.openAt = nil
         local okt, why = U().NpcTalk(npc, nowMs, "qb_exit")
+        if why == "OK" or okt then E.talkAt = nowMs end
         if not okt and why ~= "OK" and why ~= "CHO" then
             E.talkFail = (E.talkFail or 0) + 1
-            if E.talkFail >= 3 then E.talkFail = 0 E.ci = E.ci + 1 end
+            if E.talkFail >= 3 then ModQBang._ExitNext(E) end
         end
         return "NOI_" .. tostring(why)
     end
-    if not E.openAt then E.openAt = nowMs return "CHO_HOI_THOAI" end
+    -- FIX-22.1: hộp thoại đang mở sẵn mà Auto chưa nói với ai trong lượt này -> đóng hộp thoại lạ
+    if not E.talkAt and (E.menu or 0) == 0 then
+        U().NpcClose()
+        E.openAt = nil
+        if not E.oddDlgLogged then
+            E.oddDlgLogged = true
+            Log("Q bang: ra thành bang - đóng hộp thoại lạ.")
+        end
+        return "DONG_HOP_LA"
+    end
+    if not E.openAt or nowMs < E.openAt then E.openAt = nowMs return "CHO_HOI_THOAI" end
     if nowMs - E.openAt < 800 then return "CHO_HOI_THOAI" end
     local opts = Options()
     local function ok(o) return not HasAny(U().GL(o.text), ModQBang.EXIT_NEVER_KEYS) end
@@ -966,8 +1026,15 @@ local function ExitCity(dest, nowMs)
     end
     LogOptions("NPC " .. tostring(c.name) .. " không có dòng ra thành")
     U().NpcClose()
-    E.menu = 0
-    E.ci = E.ci + 1
+    -- FIX-22.1: cùng 1 NPC nói lại tối đa 3 lần, lần 3 mới chuyển NPC khác
+    E.noRow = (E.noRow or 0) + 1
+    if E.noRow < 3 then
+        E.talkAt = nil
+        E.openAt = nil
+        E.menu = 0
+        return "NOI_LAI"
+    end
+    ModQBang._ExitNext(E)
     return "THU_NPC_KHAC"
 end
 
@@ -1990,7 +2057,7 @@ local function Stop(why)
     KL3DUI.SetAutoTrain(false)
     st.q = nil
     -- lần bật sau đếm lại 15 phút từ đầu (trạng thái Lua còn giữ trong game khi tắt/mở Auto)
-    st.memoAt = nil st.lastMemo = nil st.aimTalk = 0 st.poorSince = nil
+    st.memoAt = nil st.lastMemo = nil st.lastDone = nil st.aimTalk = 0 st.poorSince = nil
     st.stoppedAt = st.stepAt
     st.stoppedWhy = why
     Log("Q bang: DỪNG - ", why)
@@ -4256,6 +4323,103 @@ function ModQBang._StepPbSweep(P, scene, nowMs)
     return "PB_QUET_DI"
 end
 
+-- FIX-22.R1: kiểm tra sid đã gỡ badSid quá 12 lần không giảm máu (coi như không đánh được)
+function ModQBang._BadExhausted(P, sid)
+    if not (P and P.badUnlockN and sid) then return false end
+    return (P.badUnlockN[sid] or 0) > 12
+end
+
+-- FIX-22.R2: tìm quái P.badFocusSid nếu còn sống, chưa exhausted và trong 15 ô quanh đệ tử; ngược lại xoá
+function ModQBang._GetBadFocusMob(P, escortNpc)
+    if not (P and P.badFocusSid) then return nil end
+    if not escortNpc or ModQBang._BadExhausted(P, P.badFocusSid) then
+        P.badFocusSid = nil
+        return nil
+    end
+    for _, n in ipairs(GetMobList()) do
+        if n.sid == P.badFocusSid then
+            if IsMobDead(n) or ModQBang._IsSweepSkipped(P, n) or U().Dist(escortNpc.x, escortNpc.y, n.x, n.y) > 15 then
+                P.badFocusSid = nil
+                return nil
+            end
+            return n
+        end
+    end
+    P.badFocusSid = nil
+    return nil
+end
+
+-- FIX-22.8: tìm quái sống gần nhất đang bị badSid (bỏ pet mình, đệ tử, _IsSweepSkipped, đã exhausted)
+function ModQBang._LiveBadNear(x, y, r, nowMs)
+    local skip = BuildMobSkipSet()
+    local pb = ModQBang.State.pb
+    local detuKey = U().GL(U().ToGame("đệ tử"))
+    local best, bd = nil, (tonumber(r) or 12) + 0.001
+    for _, n in ipairs(GetMobList()) do
+        if n.sid and not IsMobDead(n) and IsBadSid(n.sid, nowMs) and not ModQBang._IsSweepSkipped(pb, n) and not ModQBang._BadExhausted(pb, n.sid) then
+            local isDetu = (detuKey ~= "" and string.find(U().GL(n.name), detuKey, 1, true) ~= nil)
+            if not skip[n.name] and not isDetu then
+                local d = U().Dist(x, y, n.x, n.y)
+                if d < bd then bd = d best = n end
+            end
+        end
+    end
+    return best
+end
+
+-- FIX-22.8 / R1: gỡ badSid cho sid tối đa 1 lần / 5 s, xoá lastHpSid cũ và giới hạn 12 lần không giảm máu
+function ModQBang._TryUnlockBadSid(P, st, mob, nowMs)
+    if not (mob and mob.sid and st.badSid) then return false end
+    if ModQBang._BadExhausted(P, mob.sid) then return false end
+    P.badUnlockAt = P.badUnlockAt or {}
+    local lastU = P.badUnlockAt[mob.sid]
+    if lastU and nowMs >= lastU and (nowMs - lastU) < 5000 then
+        return false
+    end
+    P.badUnlockN = P.badUnlockN or {}
+    P.badUnlockHp = P.badUnlockHp or {}
+    local curHp = (mob.hp ~= nil) and tonumber(mob.hp) or -1
+    local prevHp = P.badUnlockHp[mob.sid]
+    local n = P.badUnlockN[mob.sid] or 0
+    if curHp >= 0 and prevHp ~= nil and prevHp >= 0 and curHp < prevHp then
+        n = 0
+    end
+    n = n + 1
+    if n > 12 then
+        P.badUnlockN[mob.sid] = n
+        Log("Q bang: hộ tống - bỏ gỡ badSid (quá 12 lần không giảm máu) sid=" .. tostring(mob.sid) .. " tên=", tostring(mob.name or ""))
+        return false
+    end
+    P.badUnlockN[mob.sid] = n
+    P.badUnlockHp[mob.sid] = curHp
+    P.badUnlockAt[mob.sid] = nowMs
+    st.badSid[mob.sid] = nil
+    if st.lastHpSid == mob.sid then
+        st.lastHpSid = nil
+        st.lastHpVal = nil
+        st.lastHpAt = nil
+    end
+    Log("Q bang: hộ tống - gỡ badSid lần " .. tostring(n) .. "/12 cho quái sống cạnh đệ tử sid=" .. tostring(mob.sid) .. " tên=", tostring(mob.name or ""))
+    return true
+end
+
+-- FIX-22.8: bỏ phó bản KT và chuyển chữ khác (giống kẹt 15 phút), KHÔNG dừng cả Q bang
+function ModQBang._KtBoPhoBan(chu, m, nowMs, why)
+    local st = ModQBang.State
+    local memo = (m and m.memo) or ""
+    Log("Q bang: phó bản Khuếch Trương bỏ phó bản (" .. tostring(why) .. ") - rời phó bản và chuyển chữ khác, memo: ", Clean(memo))
+    st.stuck = st.stuck or {}
+    st.stuck[chu.id] = memo
+    KL3DUI.SetAutoTrain(false)
+    st.q = nil
+    st.lastMemo = nil
+    st.lastDone = nil
+    st.memoAt = nowMs
+    ResetPbFightState()
+    st.leaveStuck = chu.id
+    return "KET_ROI_PB_" .. tostring(why)
+end
+
 local function InstanceFight(chu, nowMs, m)
     local st = ModQBang.State
     if KL3DUI then KL3DUI._qbNoLootUntil = (tonumber(nowMs) or 0) + 3000 end
@@ -4473,6 +4637,7 @@ local function InstanceFight(chu, nowMs, m)
                     ClickO(pick)
                     U().NpcClose()
                     P.detuTalkAt = nowMs
+                    P.detuEscorted = true
                     P.detuAskAt = nil
                     P.detuRetryAfter = nil
                     local refPos = P.detuSeen and { x = P.detuSeen.x, y = P.detuSeen.y } or nil
@@ -4491,7 +4656,7 @@ local function InstanceFight(chu, nowMs, m)
                     P.detuRetryAfter = nowMs + 2000
                     P.detuRetry = (P.detuRetry or 0) + 1
                     gc.RideDist = oldRide
-                    if P.detuRetry > 10 then return Stop("KT_DE_TU_KHONG_CHAY") end
+                    if P.detuRetry > 10 then return ModQBang._KtBoPhoBan(chu, m, nowMs, "KT_DE_TU_KHONG_CHAY") end
                     return "PB_DETU_SAI_DONG"
                 end
             else
@@ -4554,10 +4719,17 @@ local function InstanceFight(chu, nowMs, m)
             end
             P.detuSeen = { x = escortNpc.x, y = escortNpc.y, name = escortNpc.name, sid = escortNpc.sid, at = nowMs }
             P.detuWasLive = true
+            P.detuLostAt = nil
+            P.detuLostLogged = nil
         elseif P.detuSeen then
-            if rescueQ and P.detuTalkAt and P.detuWasLive then
-                P.detuWasLive = false
-                LogNpcsNear("hộ tống - không thấy đệ tử", math.floor((P.detuSeen.x or 0) + 0.5), math.floor((P.detuSeen.y or 0) + 0.5), 30)
+            -- FIX-22.8: chỉ in log "không thấy đệ tử" khi mất dấu liên tục > 5 s
+            if rescueQ and P.detuTalkAt then
+                if not P.detuLostAt or nowMs < P.detuLostAt then P.detuLostAt = nowMs end
+                if P.detuWasLive and not P.detuLostLogged and (nowMs - P.detuLostAt) > 5000 then
+                    P.detuWasLive = false
+                    P.detuLostLogged = true
+                    LogNpcsNear("hộ tống - không thấy đệ tử", math.floor((P.detuSeen.x or 0) + 0.5), math.floor((P.detuSeen.y or 0) + 0.5), 30)
+                end
             end
             if nowMs < P.detuSeen.at then
                 P.detuSeen.at = nowMs
@@ -4569,16 +4741,35 @@ local function InstanceFight(chu, nowMs, m)
             else
                 P.detuSeen = nil
                 P.detuWasLive = false
+                P.detuLostAt = nil
+                P.detuLostLogged = nil
                 Log("Q bang: phó bản Khuếch Trương - mất dấu đệ tử, tuần tra tiếp")
             end
         end
-        -- QB-15d / D+: log chẩn đoán mỗi 10 s + dừng KT_DUNG_YEN nếu 3 phút không đổi vị trí và không đánh
+        -- QB-15d / D+: log chẩn đoán mỗi 10 s + rời phó bản KT_DUNG_YEN nếu 3 phút không đổi vị trí và không đánh
         if ModQBang._KtDiagAndStuck(P, st, scene, nowMs, escortNpc, rescueQ) then
             gc.RideDist = oldRide
-            return Stop("KT_DUNG_YEN")
+            return ModQBang._KtBoPhoBan(chu, m, nowMs, "KT_DUNG_YEN")
         end
         if rescueQ and P.detuTalkAt then
             local mobNearHT = escortNpc and PbMobsNear(escortNpc.x, escortNpc.y, 12, nowMs) or 0
+            -- FIX-22.8 / R2: quái sống nằm trong badSid cạnh đệ tử -> gỡ badSid hoặc giữ đánh nếu chưa exhausted
+            local badMobHT = nil
+            if escortNpc and mobNearHT == 0 then
+                local cand = ModQBang._LiveBadNear(escortNpc.x, escortNpc.y, 12, nowMs)
+                if cand and not ModQBang._BadExhausted(P, cand.sid) then
+                    if ModQBang._TryUnlockBadSid(P, st, cand, nowMs) then
+                        P.badFocusSid = cand.sid
+                        mobNearHT = 1
+                        badMobHT = cand
+                    elseif not ModQBang._BadExhausted(P, cand.sid) then
+                        P.detuStopSince = nowMs
+                        P.badFocusSid = cand.sid
+                        mobNearHT = 1
+                        badMobHT = cand
+                    end
+                end
+            end
             if not P.hotongLogAt or nowMs < P.hotongLogAt or nowMs - P.hotongLogAt >= 5000 then
                 P.hotongLogAt = nowMs
                 local rx = math.floor((pxD or 0) + 0.5)
@@ -4611,7 +4802,7 @@ local function InstanceFight(chu, nowMs, m)
                         KL3DUI.SetAutoTrain(false)
                         if U().NpcDialogOpen() then U().NpcClose() end
                         gc.RideDist = oldRide
-                        if P.detuRetry > 10 then return Stop("KT_DE_TU_KHONG_CHAY") end
+                        if P.detuRetry > 10 then return ModQBang._KtBoPhoBan(chu, m, nowMs, "KT_DE_TU_KHONG_CHAY") end
                         return "PB_DETU_NOI_LAI"
                     end
                 else
@@ -4627,12 +4818,19 @@ local function InstanceFight(chu, nowMs, m)
                         KL3DUI.SetAutoTrain(false)
                         if U().NpcDialogOpen() then U().NpcClose() end
                         gc.RideDist = oldRide
-                        if P.detuRetry > 10 then return Stop("KT_DE_TU_KHONG_CHAY") end
+                        if P.detuRetry > 10 then return ModQBang._KtBoPhoBan(chu, m, nowMs, "KT_DE_TU_KHONG_CHAY") end
                         return "PB_DETU_NOI_LAI"
                     end
                 end
             end
             if escortNpc then
+                -- FIX-22.R2: giữ tâm Fight theo P.badFocusSid nếu còn sống và trong 15 ô quanh đệ tử
+                local focusMob = badMobHT or ModQBang._GetBadFocusMob(P, escortNpc)
+                if focusMob then
+                    local r = Fight({ x = focusMob.x, y = focusMob.y, scene = scene, rad = 10, pb = true }, nowMs)
+                    gc.RideDist = oldRide
+                    return r
+                end
                 local ex, ey = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
                 if mobNearHT > 0 then
                     local r = Fight({ x = ex, y = ey, scene = scene, rad = 10, pb = true }, nowMs)
@@ -4652,13 +4850,26 @@ local function InstanceFight(chu, nowMs, m)
             end
         elseif escortNpc then
             local mobNear = PbMobsNear(escortNpc.x, escortNpc.y, 15, nowMs)
+            -- FIX-22.8 / R2: không gọi nói khi còn quái sống trong badSid (chưa exhausted) cạnh đệ tử
+            if mobNear == 0 then
+                local cand = ModQBang._LiveBadNear(escortNpc.x, escortNpc.y, 12, nowMs)
+                if cand and not ModQBang._BadExhausted(P, cand.sid) then
+                    local unlocked = ModQBang._TryUnlockBadSid(P, st, cand, nowMs)
+                    if unlocked or not ModQBang._BadExhausted(P, cand.sid) then
+                        P.badFocusSid = cand.sid
+                        local r = Fight({ x = cand.x, y = cand.y, scene = scene, rad = 10, pb = true }, nowMs)
+                        gc.RideDist = oldRide
+                        return r
+                    end
+                end
+            end
             -- Nếu 600026 vừa gọi nói (detuAskAt) mà quá 4 s không mở hộp => xoá detuAskAt để nói lại
             if rescueQ and P.detuAskAt and nowMs >= P.detuAskAt and (nowMs - P.detuAskAt) >= 4000 then
                 P.detuAskAt = nil
                 st.detuAt = nil
                 P.detuRetry = (P.detuRetry or 0) + 1
                 Log("Q bang: phó bản Khuếch Trương - hộp thoại đệ tử không mở, nói lại lần " .. tostring(P.detuRetry))
-                if P.detuRetry > 10 then gc.RideDist = oldRide return Stop("KT_DE_TU_KHONG_CHAY") end
+                if P.detuRetry > 10 then gc.RideDist = oldRide return ModQBang._KtBoPhoBan(chu, m, nowMs, "KT_DE_TU_KHONG_CHAY") end
             end
             local talkCd = rescueQ and 3500 or 10000
             local retryReady = (not P.detuRetryAfter) or nowMs >= P.detuRetryAfter or (P.detuRetryAfter - nowMs) > 10000
@@ -4680,6 +4891,17 @@ local function InstanceFight(chu, nowMs, m)
                     P.detuRetryAfter = nil
                     local okt, why = U().NpcTalk(escortNpc, nowMs, "qb_detu")
                     if rescueQ then
+                        -- FIX-22.8: đệ tử đã được hộ tống mà nói lại trả TU_CHOI => khôi phục trạng thái hộ tống
+                        if P.detuEscorted and why == "TU_CHOI" then
+                            P.detuTalkAt = nowMs
+                            P.detuMoved = true
+                            P.detuStopSince = nowMs
+                            P.detuLastMovePos = { x = escortNpc.x, y = escortNpc.y }
+                            P.detuAskAt = nil
+                            Log("Q bang: phó bản Khuếch Trương - đệ tử trả TU_CHOI (vẫn đang hộ tống), khôi phục trạng thái hộ tống.")
+                            gc.RideDist = oldRide
+                            return "PB_DETU_HOTONG_LAI"
+                        end
                         P.detuAskAt = nowMs
                         Log("Q bang: phó bản Khuếch Trương - nói NPC đệ tử (", tostring(escortNpc.name or "") .. ", sid=" .. tostring(escortNpc.sid or "?") .. U().ToGame(") NpcTalk=") .. tostring(okt) .. "/" .. tostring(why))
                     else
@@ -4715,6 +4937,12 @@ local function InstanceFight(chu, nowMs, m)
     if isKT then tx, ty = AwayFromDoor(P, P.x, P.y, 10) end
     if escortNpc then
         -- Chưa vào chế độ hộ tống (đang dọn quái quanh đệ tử trước khi nói chuyện): bám sát đệ tử nhưng tránh cửa
+        local focusMob = ModQBang._GetBadFocusMob(P, escortNpc)
+        if focusMob then
+            local r = Fight({ x = focusMob.x, y = focusMob.y, scene = scene, rad = 10, pb = true }, nowMs)
+            gc.RideDist = oldRide
+            return r
+        end
         tx, ty = AwayFromDoor(P, escortNpc.x, escortNpc.y, 8)
         rad = 15
         local r = Fight({ x = tx, y = ty, scene = scene, rad = rad, pb = true }, nowMs)
@@ -5541,7 +5769,8 @@ StepInner = function(nowMs)
                 Log("Q bang: chữ " .. chu.chu .. " (" .. chu.ten .. ") nhận lại Q sau khi hủy (sau " .. tostring(waitedSec) .. " s).")
             end
         end
-        if m.memo ~= st.lastMemo then
+        -- FIX-22.2: Q mới = memo đổi HOẶC lần trước thấy Q đã xong (lastDone) mà nay chưa xong
+        if m.memo ~= st.lastMemo or (st.lastDone and not m.done) then
             st.lastMemo = m.memo st.memoAt = nowMs st.toolAt = nil st.aimTalk = 0 st.badMob = nil st.lastMob = nil
             ModQBang._ResetQpState(st)
             st.nameMissSince = nil st.nameMissLogged = nil st.nameUnlockUntil = nil st.retaliateStart = nil st.hpDropAt = nil st.lastSelfHp = nil st.lockCheckAt = nil
@@ -5549,15 +5778,21 @@ StepInner = function(nowMs)
             ResetPbFightState()
             Log("Q bang: Q " .. chu.ten .. " (id " .. tostring(m.id) .. (m.done and ", XONG" or "") .. "): ", Clean(m.memo))
         end
-        if nowMs - (st.memoAt or nowMs) > 900000 then
+        st.lastDone = m.done and true or false
+        if not st.memoAt or nowMs < st.memoAt then st.memoAt = nowMs end
+        -- FIX-22.2: đang trong phó bản và quái có mất máu trong 30 s gần nhất -> không cắt ở 15 phút, chỉ cắt trần 30 phút
+        local activePbFight = InInstance(scene) and st.lastHpAt and nowMs >= st.lastHpAt and (nowMs - st.lastHpAt) < 30000
+        local cutLimit = activePbFight and 1800000 or 900000
+        if (nowMs - st.memoAt) > cutLimit then
             -- QB-16: không dừng cả Q bang và không hủy Q; đánh dấu chữ này kẹt và chuyển chữ khác
-            Log("Q bang: kẹt quá 15 phút ở " .. chu.ten .. " (id=" .. tostring(m.id) .. ", trạng thái cuối=" .. tostring(st.lastLogStatus or "?") .. ") - chuyển chữ khác, memo: ", Clean(m.memo))
+            Log("Q bang: kẹt quá " .. (activePbFight and "30" or "15") .. " phút ở " .. chu.ten .. " (id=" .. tostring(m.id) .. ", trạng thái cuối=" .. tostring(st.lastLogStatus or "?") .. ") - chuyển chữ khác, memo: ", Clean(m.memo))
             ModQBang._StopHai()
             st.stuck = st.stuck or {}
             st.stuck[chu.id] = m.memo
             KL3DUI.SetAutoTrain(false)
             st.q = nil
             st.lastMemo = nil
+            st.lastDone = nil
             st.memoAt = nowMs
             st.toolAt = nil
             st.aimTalk = 0
@@ -5573,6 +5808,10 @@ StepInner = function(nowMs)
             end
             return "QB_KET_15P_CHUYEN_" .. chu.id
         end
+    else
+        -- FIX-22.2: không có Q của chữ này -> xoá lastMemo/lastDone để Q nhận sau đếm lại từ đầu
+        st.lastMemo = nil
+        st.lastDone = nil
     end
 
     -- phó bản (map ngoài sơ đồ, không phải thành bang): luôn đánh hoặc rời phó bản,
