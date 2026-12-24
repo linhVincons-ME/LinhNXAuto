@@ -3293,3 +3293,22 @@ Brief: `.ai/briefs/FIX21c_loi_con_lai.md`. Đặc tả: `SUA_LOI/2026-12-21_SPEC
   - `lua/modules/mod_su_mon.lua`: sửa `px, py` trong `TalkGiver` (C1); `FindSM` tra bảng `SECT_SCRIPTS` dựng từ `ModSuMon.SECT[*].script` thay cho dải 229000–229035 (C2); xóa ghi chú phái mới cũ (C9); đổi `ModSuMon.VER` thành `"SM-12 (21/12)"`.
   - `src/KL3DAuto.Gui/MainForm.cs` (`SplitGameWindows`): khi `targets.Count > cols * rows` thì tự tăng `rows = ceil(count / cols)` (C7).
 - Cần build lại `KL3DAuto.Gui.exe` để các sửa C# có hiệu lực.
+
+## FIX-22 (25/12): 8 lỗi tái diễn trong log 22–24/12
+Spec: `SUA_LOI/2026-12-25_SPEC_FIX22_8_LOI_LOG_22_24_12.md`, review: `SUA_LOI/2026-12-25_REVIEW_FIX22.md`. agy viết code, Claude review.
+- **Ra Thành Bang (297)** (`mod_q_bang.lua`): chờ Trịnh Vô Danh 10 s, đóng hộp thoại lạ (thông báo máy chủ), nói lại 3 lần, thử 3 vòng rồi mới dừng. `gauto_adapter.lua`: bỏ cảnh báo sai "qua cong mong sang map" do `expectScene` sót.
+- **Kỹ Thuật 600014**: Q mới cùng memo vẫn đếm lại 15 phút; đang đánh có mất máu thì trần 30 phút.
+- **Trồng trọt**: `MainForm.cs` xử lý `TT_DUNG` (bỏ tích riêng Trồng trọt); tích lại ô là chạy tiếp.
+- **Thương nhân**: nhận phiếu thử 3 vòng cách 20 s, log hộp thoại; mọi mã dừng hẳn đổi sang `TN_DUNG_*` để GUI bỏ tích; tích lại ô là chạy tiếp.
+- **Tàng Bảo Đồ 229020** (`mod_tang_bao_do.lua`): nhận biết đã gọi ra quái qua `v5` đổi / quái "đoạt bảo" / hết lệnh; chưa gọi ra thì dùng lại lệnh mỗi 8 s; ưu tiên quái "đoạt bảo"; giới hạn 6 phút không tiến triển (trần 20 phút).
+- **Xuống ngựa**: chờ sau đổi map / vừa lên ngựa; hỏng lần 1 thì gỡ buff cưỡi (`Player:DispelBuffByIndex`, Core chưa có hàm xuống ngựa riêng).
+- **Dịch trạm**: không khớp tên thì dùng NPC gần nhất trong 5 ô và ghi tên thật; NPC từ chối 3 lần thì đổi ông khác.
+- **Hộ tống Khuếch Trương**: đánh lại quái sống bị `badSid` cạnh đệ tử (tối đa 12 lần), `TU_CHOI` thì tiếp tục hộ tống; kẹt thì rời phó bản chuyển chữ khác, không dừng cả Q bang.
+
+## FIX-23 (25/12): Q1/Q2/Q3 Tô Châu tự bỏ tích khi đủ số vòng
+Spec: `SUA_LOI/2026-12-25_SPEC_FIX23_Q123_BO_TICH_KHI_DU_VONG.md`. agy viết code, Claude review.
+- **Nguyên nhân**: chỉ dừng khi MỌI ô đang tích đều đủ vòng; số vòng đếm lúc nhận Q; lúc 02:03 nhận nhầm Q2 khi đang nhận Q3 (hộp thoại Hoa Kiếm Vũ mở sẵn).
+- `lua/modules/mod_q12_to_chau.lua`: ô nào trả đủ số vòng thì trả `Q12_XONG_Qx`, ô khác chạy tiếp; đếm lúc trả xong (`C.DemTra`); đóng hộp thoại khi đứng xa NPC cần gặp; không ghi nhầm mã Q của ô khác.
+- `MainForm.cs`: đếm theo `Q12_Qx_DA_TRA`, bỏ tích riêng ô khi có `Q12_XONG_Qx`, đổi tooltip.
+- Không thêm hàm Core: đây là logic đếm và ô tích của Auto, thao tác với game giữ nguyên.
+- Đã kiểm: biên dịch Lua 5.0.1, build GUI, giả lập 5 tình huống. Chưa thử trong game.

@@ -22,6 +22,7 @@ if C.SoVong == nil then C.SoVong = 5 end
 if C.Dem1 == nil then C.Dem1 = 0 end
 if C.Dem2 == nil then C.Dem2 = 0 end
 if C.Dem3 == nil then C.Dem3 = 0 end
+if C.DemTra == nil then C.DemTra = false end
 if C.CheDo == nil then C.CheDo = "NHAN_TRA" end
 C.BanKinh = C.BanKinh or 15
 
@@ -33,6 +34,14 @@ ModQ12.IDS = ModQ12.IDS or {}
 if not ModQ12.IDS.Q1 or ModQ12.IDS.Q1 <= 0 then ModQ12.IDS.Q1 = 50100 end
 if not ModQ12.IDS.Q2 or ModQ12.IDS.Q2 <= 0 then ModQ12.IDS.Q2 = 50101 end
 if not ModQ12.IDS.Q3 or ModQ12.IDS.Q3 <= 0 then ModQ12.IDS.Q3 = 50102 end
+for _, qName in ipairs(ModQ12.ORDER) do
+    for _, other in ipairs(ModQ12.ORDER) do
+        if other ~= qName and ModQ12.IDS[qName] == ModQ12.SERVER[other].script then
+            ModQ12.IDS[qName] = ModQ12.SERVER[qName].script
+            break
+        end
+    end
+end
 ModQ12.NPC = {
     Q1 = {
         scene = 1, npc = "Tiền Hoành Vũ", npcKey = "TIEN",
@@ -238,7 +247,15 @@ end
 
 local function TalkToNpcNhanTra(n, nowMs, key)
     local ui = U()
-    if ui.NpcDialogOpen() then return "OPEN" end
+    if ui.NpcDialogOpen() then
+        local px0, py0 = ui.GetPos()
+        if ui.GetScene() == n.scene and px0 ~= nil and py0 ~= nil and ui.Dist(px0, py0, n.x, n.y) <= 8 then
+            return "OPEN"
+        end
+        ui.NpcClose()
+        -- Chưa đóng được thì chờ nhịp sau, không bấm nhầm hộp của NPC khác
+        if ui.NpcDialogOpen() then return "DONG_HOP_CU" end
+    end
     if GAutoAdapter and GAutoAdapter.Config then
         GAutoAdapter.Config.RideDist = 0
     end
@@ -450,6 +467,8 @@ local function ClickReturnOption(m, n)
     end
     for _, g in ipairs(ModQ12.KEYS1) do
         local o = Q.ClickWhere(function(x)
+            local xsc = tonumber(x.script)
+            if IsQ12Script(xsc) and (not n or xsc ~= n.script) then return false end
             return (not IsEnterOption(x)) and Q.HasKey(x.text, g)
         end)
         if o then return o end
@@ -470,6 +489,8 @@ local function ClickAcceptOption(n)
     end
     for _, g in ipairs(ModQ12.KEYS1) do
         local o = Q.ClickWhere(function(x)
+            local xsc = tonumber(x.script)
+            if IsQ12Script(xsc) and (not n or xsc ~= n.script) then return false end
             return (not IsEnterOption(x)) and Q.HasKey(x.text, g)
         end)
         if o then return o end
@@ -1002,7 +1023,15 @@ local function StepNhanTra(nowMs)
                 st.lastState[p.q] = m and MissionState(m) or "KHONG_CO"
                 st.pending = nil
                 st.nextCheckAt = 0
-                Log("đã trả " .. p.q .. " (xong vòng " .. st.rounds .. ").")
+                if C.DemTra == true then
+                    if p.q == "Q1" then C.Dem1 = (tonumber(C.Dem1) or 0) + 1
+                    elseif p.q == "Q2" then C.Dem2 = (tonumber(C.Dem2) or 0) + 1
+                    elseif p.q == "Q3" then C.Dem3 = (tonumber(C.Dem3) or 0) + 1
+                    end
+                end
+                local sv = tonumber(C.SoVong) or 5
+                if sv < 1 then sv = 1 end
+                Log("đã trả " .. p.q .. " (" .. tostring(GetDem(p.q)) .. "/" .. tostring(sv) .. ", xong vòng " .. tostring(st.rounds) .. ").")
                 return tag .. "DA_TRA"
             end
             if nowMs >= p.at and (nowMs - p.at) < 5000 then
@@ -1022,6 +1051,17 @@ local function StepNhanTra(nowMs)
             local newM = Q.NewMission(missions, p.before)
             if newM then
                 if newM.id and newM.id > 0 then
+                    for _, k in ipairs(ModQ12.ORDER) do
+                        local srvK = ModQ12.SERVER[k]
+                        if k ~= p.q and srvK and newM.id == srvK.script then
+                            st.lastState[k] = MissionState(newM)
+                            st.lastReturnedQ = nil
+                            st.pending = nil
+                            st.nextCheckAt = 0
+                            Log("nhận nhầm " .. k .. " khi đang nhận " .. p.q .. " (id=" .. tostring(newM.id) .. ") ", newM.name)
+                            return "Q12_" .. k .. "_NHAN_NHAM"
+                        end
+                    end
                     local srv = ModQ12.SERVER[p.q]
                     local srvId = srv and srv.script or nil
                     if srvId and newM.id ~= srvId and not st.diffIdLogged[p.q] then
@@ -1088,6 +1128,19 @@ local function StepNhanTra(nowMs)
                 st.retryAfter[qName] = nil
                 st.wait30pUntil[qName] = nil
             end
+        end
+    end
+
+    -- B1b. Bỏ tích từng ô đã đủ số vòng hôm nay (áp dụng cả khi tắt Tự nhận Q; không bỏ tích khi đang làm / chờ trả)
+    for _, qName in ipairs(ModQ12.ORDER) do
+        if C[qName] and states[qName] == "KHONG_CO" and IsDuVong(qName) then
+            local sv = tonumber(C.SoVong) or 5
+            if sv < 1 then sv = 1 end
+            Log(qName .. ": đã đủ " .. tostring(GetDem(qName)) .. "/" .. tostring(sv) .. " vòng hôm nay, bỏ tích. Muốn chạy thêm thì tăng số vòng rồi tích lại.")
+            C[qName] = false
+            st.activeOp = nil
+            st.nextCheckAt = 0
+            return "Q12_XONG_" .. qName
         end
     end
 

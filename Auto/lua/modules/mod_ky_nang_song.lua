@@ -1523,6 +1523,12 @@ end
 -- Trả về: trạng thái, waiting (true = đang chờ cây chín, có thể làm việc khác)
 local function StepTrongTrot(nowMs)
     local tt = ModKyNangSong.TTState
+    -- FIX-22.3: tích lại ô Trồng trọt sau khi đã dừng -> dọn trạng thái tạm (giữ ruộng đã trồng) và chạy tiếp
+    if tt.stopped and tt.lastStepAt and (nowMs < tt.lastStepAt or (nowMs - tt.lastStepAt) > 3000) then
+        ModKyNangSong.ResetTrongTrotTam()
+        GAutoAdapter.Log("Trong trot: tich lai, chay tiep.")
+    end
+    tt.lastStepAt = nowMs
     if tt.stopped then
         -- Hết lệnh: đóng hộp còn treo rồi đứng yên (không gieo nữa).
         if DialogCount() > 0 and Every("tt_close", nowMs, 1500) then CloseNpcDialog() end

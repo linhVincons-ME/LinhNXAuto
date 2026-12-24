@@ -1175,13 +1175,20 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
     if mv.lastScene ~= p.SceneID then
         if mv.lastScene then
             GAutoAdapter.Log(string.format("Doi map: %s -> %s (dich map %d)", tostring(mv.lastScene), tostring(p.SceneID), destScene))
-            -- Xác nhận đúng scene: qua cổng mà sang map khác dự tính thì ghi log, BFS lại từ map đang đứng
-            if mv.expectScene and mv.expectScene ~= p.SceneID then
+            -- FIX-22.1b: chỉ cảnh báo khi expectScene khớp đúng chặng vừa đi (không sót từ lộ trình trước)
+            if mv.expectScene and mv.expectScene ~= p.SceneID
+               and mv.expectFrom == mv.lastScene
+               and mv.expectDest == destScene
+               and mv.expectAt and nowMs >= mv.expectAt and (nowMs - mv.expectAt) < 60000
+               and p.SceneID ~= destScene then
                 GAutoAdapter.Log(string.format("Canh bao: qua cong mong sang map %s nhung dang o map %s, tim lai duong.", tostring(mv.expectScene), tostring(p.SceneID)))
             end
         end
         mv.lastScene = p.SceneID
         mv.expectScene = nil
+        mv.expectFrom = nil
+        mv.expectDest = nil
+        mv.expectAt = nil
         mv.hopKey = nil
         GAutoAdapter.OnSceneChanged(p.SceneID)
     end
@@ -1255,6 +1262,10 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
     if mv.hopKey ~= hk then
         mv.hopKey = hk
         mv.expectScene = hop.tomapid
+        -- FIX-22.1b
+        mv.expectFrom = p.SceneID
+        mv.expectDest = destScene
+        mv.expectAt = nowMs
         GAutoAdapter.Log(string.format("Di map: %s -> %s qua cong (%d,%d)%s", GN(tostring(hop.mapname or p.SceneID)), GN(tostring(hop.tomapname or hop.tomapid)),
             math.floor(gx), math.floor(gy), (hop.gatetype == "npc" and " [NPC]") or (hop.gatetype == "dt" and " [DICH TRAM]") or ""))
     end
@@ -1389,7 +1400,7 @@ local function DtNext(D, why)
     GAutoAdapter.Log("Dich tram/xa phu " .. D.key .. ": ong " .. tostring(D.ci) .. " khong duoc (" .. why .. "), thu ong khac.")
     if KL3DUI.NpcDialogOpen() then KL3DUI.NpcClose() end
     D.tried[D.ci] = true
-    D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.talkAt = nil
+    D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.talkAt = nil D.waitNpcAt = nil D.rejects = 0
 end
 
 -- Tìm NPC dịch chuyển chịu được sai khác dấu/chính tả (altNames + khớp tiền tố 2 chữ qua ListNpcs)
@@ -1437,7 +1448,7 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs, destScene, destX, destY)
     if not (ui and ui.NpcFind and ui.NpcTalk and ui.NpcOptions and ui.NpcClick) then return "DT_KHONG_CO_API" end
     local key = hop.badKey or (tostring(hop.gatetype) .. hop.mapid .. ">" .. hop.tomapid)
     if D.key ~= key or not D.since or nowMs < D.since or nowMs - D.since > 180000 then
-        D.key = key D.since = nowMs D.tried = {} D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.fails = 0 D.talks = 0 D.pos0LogKey = nil
+        D.key = key D.since = nowMs D.tried = {} D.ci = nil D.clicks = 0 D.menu = 0 D.at = nil D.clickAt = nil D.fails = 0 D.talks = 0 D.rejects = 0 D.pos0LogKey = nil
     end
     local cands = hop.cands or GAutoAdapter.DICH_TRAM[hop.mapid] or {}
     if not D.ci then
@@ -1543,36 +1554,81 @@ function GAutoAdapter.UseDichTram(hop, p, nowMs, destScene, destX, destY)
                 if (nowMs - D.waitNpcAt) < 3000 then
                     return "DT_CHO_NPC"
                 end
-                D.waitNpcAt = nil
-                DtNext(D, "khong thay NPC " .. GN(c.name))
-                -- Nếu map phái chỉ có 1 NPC dịch chuyển mà không thấy, bỏ luôn mọi cạnh mp<map>>* để không lặp 11 lần (45s)
-                if hop.gatetype == "mp" and table.getn(cands) == 1 then
-                    local pfx = "mp" .. tostring(hop.mapid) .. ">"
-                    for sc2, _ in pairs(GAutoAdapter.MON_PHAI) do
-                        D.bad[pfx .. tostring(sc2)] = true
+                -- FIX-22.7: sau 3 s vẫn không khớp tên -> tìm NPC gần (c.x, c.y) nhất trong 5 ô (có tên, không pet mình, không "đệ tử")
+                if ui.ListNpcs then
+                    local pets = (ui.MyPetNames and ui.MyPetNames()) or {}
+                    local detuKey = DtLow(ui.ToGame("đệ tử"))
+                    local bestNear, bestD = nil, 5.001
+                    local near16 = {}
+                    for _, n in ipairs(ui.ListNpcs()) do
+                        local nm = tostring(n.name or "")
+                        local d = GAutoAdapter.Distance(c.x, c.y, n.x, n.y)
+                        if nm ~= "" and d <= 16 and table.getn(near16) < 8 then
+                            table.insert(near16, string.format("%s(%.0f,%.0f)", nm, tonumber(n.x) or 0, tonumber(n.y) or 0))
+                        end
+                        if nm ~= "" and d < bestD and not pets[nm] then
+                            local nl = DtLow(nm)
+                            if detuKey == "" or not string.find(nl, detuKey, 1, true) then
+                                bestD = d
+                                bestNear = n
+                            end
+                        end
                     end
-                    for b, _ in pairs(GAutoAdapter.DICH_TRAM) do
-                        D.bad[pfx .. tostring(b)] = true
+                    if bestNear then
+                        npc = bestNear
+                        D.fbLogged = D.fbLogged or {}
+                        local fbKey = key .. ":" .. tostring(D.ci)
+                        if not D.fbLogged[fbKey] then
+                            D.fbLogged[fbKey] = true
+                            GAutoAdapter.Log(string.format("Dich tram %s: dung NPC gan nhat '%s' (%.0f,%.0f) (thay cho %s)",
+                                key, tostring(npc.name), tonumber(npc.x) or 0, tonumber(npc.y) or 0, GN(c.name)))
+                        end
+                    else
+                        GAutoAdapter.Log("Dich tram " .. key .. ": khong thay NPC quanh (" .. tostring(c.x) .. "," .. tostring(c.y) .. "), trong 16 o co: " .. table.concat(near16, ", "))
                     end
-                    for t, _ in pairs(GAutoAdapter.KL_SECT or {}) do
-                        D.bad[pfx .. tostring(t)] = true
-                    end
-                    D.ver = (D.ver or 0) + 1
-                    GAutoAdapter._edgeCache = nil
                 end
-                return "DT_KHONG_THAY_NPC"
+                if not npc then
+                    D.waitNpcAt = nil
+                    DtNext(D, "khong thay NPC " .. GN(c.name))
+                    -- Nếu map phái chỉ có 1 NPC dịch chuyển mà không thấy, bỏ luôn mọi cạnh mp<map>>* để không lặp 11 lần (45s)
+                    if hop.gatetype == "mp" and table.getn(cands) == 1 then
+                        local pfx = "mp" .. tostring(hop.mapid) .. ">"
+                        for sc2, _ in pairs(GAutoAdapter.MON_PHAI) do
+                            D.bad[pfx .. tostring(sc2)] = true
+                        end
+                        for b, _ in pairs(GAutoAdapter.DICH_TRAM) do
+                            D.bad[pfx .. tostring(b)] = true
+                        end
+                        for t, _ in pairs(GAutoAdapter.KL_SECT or {}) do
+                            D.bad[pfx .. tostring(t)] = true
+                        end
+                        D.ver = (D.ver or 0) + 1
+                        GAutoAdapter._edgeCache = nil
+                    end
+                    return "DT_KHONG_THAY_NPC"
+                end
+            else
+                D.waitNpcAt = nil
             end
-            D.waitNpcAt = nil
         end
         -- Sandy 06/12 22:36: nói với NPC dịch chuyển KHÔNG cần xuống ngựa
         D.at = nil
         local _, why = ui.NpcTalk(npc, nowMs, "dt")
         if why == "OK" then
+            D.rejects = 0
             D.talkAt = nowMs
             D.talks = (D.talks or 0) + 1
             if D.talks > 4 then
                 D.talks = 0
                 DtNext(D, "noi chuyen 4 lan khong mo duoc hoi thoai (sid " .. tostring(npc.sid) .. ")")
+                return "DT_KHONG_MO_DUOC"
+            end
+        elseif why == "TU_CHOI" or why == "ERR" then
+            -- FIX-22.R4: đếm NPC từ chối / lỗi (vd NPC thay thế là pet người khác) để không kẹt vô hạn
+            D.rejects = (D.rejects or 0) + 1
+            if D.rejects >= 3 then
+                D.rejects = 0
+                DtNext(D, "NPC tu choi noi chuyen")
                 return "DT_KHONG_MO_DUOC"
             end
         end
@@ -2240,38 +2296,116 @@ end
 -- KHÔNG ra lệnh chạy, lệnh chạy cắt ngang lúc niệm làm hỏng). Lên ngựa hỏng 2 lần liền (chưa có thú
 -- cưỡi, chỗ cấm cưỡi...) thì đi bộ 2 phút rồi mới thử lại.
 -- ---------------------------------------------------------------------------
-GAutoAdapter._ride = GAutoAdapter._ride or { castUntil = 0, castAt = 0, castWant = false, fails = 0, failUntil = 0, lastWhy = "" }
+GAutoAdapter._ride = GAutoAdapter._ride or { castUntil = 0, castAt = 0, castWant = false, castHp = 0, anDonAt = 0, anDonWaitUntil = 0, fails = 0, failUntil = 0, lastWhy = "" }
 -- Nạp lại (mở lại Auto): bỏ khoá "đi bộ 2 phút" và lý do lỗi cũ để log ghi lại lỗi ngựa của phiên mới
-GAutoAdapter._ride.lastWhy = "" GAutoAdapter._ride.failUntil = 0 GAutoAdapter._ride.fails = 0
+GAutoAdapter._ride.lastWhy = "" GAutoAdapter._ride.failUntil = 0 GAutoAdapter._ride.fails = 0 GAutoAdapter._ride.anDonWaitUntil = 0 GAutoAdapter._ride.dmStep = 0 GAutoAdapter._ride.dmFailUntil = 0
+local function ReadCurHpForRide()
+    if not Player or type(Player.GetData) ~= "function" then return 0 end
+    local ok, hp = pcall(function() return tonumber(Player:GetData("HP")) end)
+    return (ok and hp and hp > 0) and hp or 0
+end
 function GAutoAdapter.Ride(want, nowMs)
     local R = GAutoAdapter._ride
     local ui = KL3DUI
     if not (ui and ui.IsMounted and ui.ToggleMount) then return "READY" end
+    -- FIX-22.6: theo dõi đổi map và đồng hồ lùi để không bấm xuống ngựa ngay khi vừa chuyển cảnh / vừa lên ngựa
+    if ui.GetScene then
+        local sc = ui.GetScene()
+        if R.sceneSeen ~= sc then
+            R.sceneSeen = sc
+            R.sceneAt = nowMs
+        elseif R.sceneAt and nowMs < R.sceneAt then
+            R.sceneAt = nowMs
+        end
+    end
+    if R.mountOkAt and nowMs < R.mountOkAt then R.mountOkAt = nowMs end
     local m = ui.IsMounted()
+    -- Đang chờ 0.35s sau khi bật Sơ Cấp Ẩn Độn (248) để quái mất mục tiêu rồi mới gọi thú cưỡi
+    if R.anDonWaitUntil and R.anDonWaitUntil ~= 0 then
+        if m == true then
+            R.anDonWaitUntil = 0
+            return "READY"
+        end
+        if nowMs >= R.anDonAt and nowMs < R.anDonWaitUntil then
+            return "CASTING"
+        end
+        R.anDonWaitUntil = 0
+    end
     if R.castUntil ~= 0 then
-        if nowMs < R.castAt then R.castUntil = 0 end
+        if nowMs < R.castAt then R.castUntil = 0 R.dmStep = 0 end
         if m == R.castWant then
             R.castUntil = 0
             R.fails = 0
+            R.dmStep = 0
+            if R.castWant then R.mountOkAt = nowMs end
             GAutoAdapter.Log(R.castWant and "Len ngua => OK" or "Xuong ngua => OK")
             GAutoAdapter._mv.lastCmd = nil   -- lệnh chạy cũ đã bị hủy khi niệm: gửi lại ngay
             return "READY"
         end
-        if R.castUntil ~= 0 and nowMs < R.castUntil then return "CASTING" end
-        R.castUntil = 0
-        GAutoAdapter.Log((R.castWant and "Len ngua" or "Xuong ngua") .. " => loi: het thoi gian cho (bi ngat / cho cam cuoi / dang chien dau)")
-        if R.castWant then
-            R.fails = R.fails + 1
-            if R.fails >= 2 then
-                -- 06/12: hay hỏng ngay sau khi đánh quái (quái còn đánh / auto đánh chưa dừng) => chỉ đi bộ 30 s rồi thử lại
+        -- Phát hiện bị quái đánh cắt ngang niệm thú cưỡi (HP tụt trong lúc niệm) => hủy chờ 4s ngay!
+        if R.castWant and R.castHp and R.castHp > 0 then
+            local curHp = ReadCurHpForRide()
+            if curHp > 0 and curHp < R.castHp then
+                R.castUntil = 0
+                R.castHp = 0
+                local canAnDon = ui.CastAnDon and (not R.anDonAt or nowMs < R.anDonAt or (nowMs - R.anDonAt) >= 30000)
+                if canAnDon then
+                    local okAd, whyAd = ui.CastAnDon()
+                    if okAd then
+                        R.anDonAt = nowMs
+                        R.anDonWaitUntil = nowMs + 350
+                        GAutoAdapter.Log("Ngua: bi danh ngat niem -> bat So Cap An Don (248) roi goi ngua lai.")
+                        return "CASTING"
+                    end
+                    GAutoAdapter.Log("Ngua: bi danh ngat niem, An Don=" .. tostring(whyAd) .. " -> di bo thoat 25 giay.")
+                else
+                    GAutoAdapter.Log("Ngua: bi danh ngat niem (An Don dang hoi) -> di bo thoat 25 giay.")
+                end
                 R.fails = 0
-                R.failUntil = nowMs + 30000
-                GAutoAdapter.Log("Ngua: goi thu cuoi khong duoc 2 lan (bi ngat / dang chien dau / cho nay cam cuoi) - di bo 30 giay.")
+                R.failUntil = nowMs + 25000
+                return "READY"
             end
+        end
+        if R.castUntil ~= 0 and nowMs < R.castUntil then return "CASTING" end
+        -- FIX-22.6: xuống ngựa hết 1500 ms vẫn cưỡi -> lần thử 2 gỡ buff cưỡi bằng Player:DispelBuffByIndex
+        -- (Core.dll chưa có hàm xuống ngựa riêng; Player:DispelBuffByIndex là hàm của chính game, chạy trên luồng game, không thể lỡ tay lên ngựa lại).
+        if not R.castWant then
+            if (R.dmStep or 0) == 1 then
+                local g = GAutoAdapter.DispelRide()
+                if string.sub(g, 1, 8) == "GO_BUFF_" and g ~= "GO_BUFF_LOI" then
+                    R.dmStep = 2
+                    R.castWant = false
+                    R.castAt = nowMs
+                    R.castUntil = nowMs + 1500
+                    return "CASTING"
+                end
+                R.castUntil = 0
+                R.castHp = 0
+                R.dmStep = 0
+                R.dmFailUntil = nowMs + 3000
+                GAutoAdapter.Log("Xuong ngua => loi: het thoi gian cho va go buff that bai (" .. tostring(g) .. ") - nghi 3 giay.")
+                return "READY"
+            end
+            R.castUntil = 0
+            R.castHp = 0
+            R.dmStep = 0
+            R.dmFailUntil = nowMs + 3000
+            GAutoAdapter.Log("Xuong ngua => loi: het thoi gian cho ca 2 cach (nut cuoi + go buff) - nghi 3 giay.")
+            return "READY"
+        end
+        R.castUntil = 0
+        R.castHp = 0
+        GAutoAdapter.Log("Len ngua => loi: het thoi gian cho (bi ngat / cho cam cuoi / dang chien dau)")
+        R.fails = R.fails + 1
+        if R.fails >= 2 then
+            -- 06/12: hay hỏng ngay sau khi đánh quái (quái còn đánh / auto đánh chưa dừng) => chỉ đi bộ 30 s rồi thử lại
+            R.fails = 0
+            R.failUntil = nowMs + 30000
+            GAutoAdapter.Log("Ngua: goi thu cuoi khong duoc 2 lan (bi ngat / dang chien dau / cho nay cam cuoi) - di bo 30 giay.")
         end
         return "READY"
     end
-    if m == want then return "READY" end
+    if m == want then R.dmStep = 0 return "READY" end
     if want then
         if R.failUntil ~= 0 and nowMs < R.failUntil and nowMs >= R.failUntil - 120000 then return "READY" end
         -- còn auto đánh (vừa đánh xong) thì tắt trước, không thì gọi ngựa bị ngắt
@@ -2279,14 +2413,25 @@ function GAutoAdapter.Ride(want, nowMs)
         local act = -1
         if type(KL3D_ActionState) == "function" then pcall(function() act = tonumber(KL3D_ActionState()) or -1 end) end
         if act == 8 or act == 5 then return "READY" end
+    else
+        -- FIX-22.6: nghỉ 3 s sau khi xuống ngựa hỏng cả 2 cách; chờ 1200 ms sau đổi map hoặc 800 ms sau lên ngựa OK
+        if R.dmFailUntil and R.dmFailUntil ~= 0 then
+            if nowMs < R.dmFailUntil and (R.dmFailUntil - nowMs) <= 10000 then return "READY" end
+            R.dmFailUntil = 0
+        end
+        if (R.sceneAt and nowMs >= R.sceneAt and (nowMs - R.sceneAt) < 1200)
+           or (R.mountOkAt and nowMs >= R.mountOkAt and (nowMs - R.mountOkAt) < 800) then
+            return "CASTING"
+        end
     end
     local ok, why = ui.ToggleMount()
     if not ok and not want then
-        -- không có nút kỹ năng thú cưỡi: gỡ buff cưỡi
+        -- không có nút kỹ năng thú cưỡi: gỡ buff cưỡi (Player:DispelBuffByIndex, hàm của chính game trên luồng game)
         local g = GAutoAdapter.DispelRide()
         if string.sub(g, 1, 8) == "GO_BUFF_" and g ~= "GO_BUFF_LOI" then
             if R.lastWhy ~= g then R.lastWhy = g GAutoAdapter.Log("Xuong ngua bang go buff cuoi: " .. g) end
             R.castWant, R.castAt = false, nowMs
+            R.dmStep = 2
             R.castUntil = nowMs + 1500
             return "CASTING"
         end
@@ -2297,10 +2442,12 @@ function GAutoAdapter.Ride(want, nowMs)
             R.lastWhy = why
             GAutoAdapter.Log((want and "Len ngua" or "Xuong ngua") .. " => loi: khong bam duoc ky nang thu cuoi (" .. tostring(why) .. ")" .. (want and " - di bo 30 giay." or " - van tiep tuc (noi chuyen / danh khi dang cuoi)."))
         end
-        if want then R.failUntil = nowMs + 30000 end
+        if want then R.failUntil = nowMs + 30000 else R.dmFailUntil = nowMs + 3000 end
         return "READY"
     end
     R.castWant, R.castAt = want, nowMs
+    R.dmStep = (not want) and 1 or 0
+    R.castHp = want and ReadCurHpForRide() or 0
     GAutoAdapter._mv.lastCmd = nil
     R.castUntil = nowMs + (want and 4000 or 1500)
     return "CASTING"

@@ -3031,6 +3031,53 @@ function KL3DUI.ToggleMount()
     return false, "ERR"
 end
 
+--- Kỹ năng chung "Sơ Cấp Ẩn Độn" (DefineID 248): tức thì 0s, ẩn thân 5s, hồi 30s, tốn 50 Khí.
+--- Dùng để thoát mục tiêu quái khi gọi thú cưỡi bị đánh cắt ngang trên map cấp cao.
+function KL3DUI.CastAnDon()
+    if Player and type(Player.GetData) == "function" then
+        local okMp, mp = pcall(function() return tonumber(Player:GetData("MP")) end)
+        if okMp and mp and mp < 50 then return false, "HET_KHI" end
+    end
+    local aid = -1
+    local cd = 0
+    pcall(function()
+        local n = GetActionNum("skill") or 0
+        local k = 0
+        while k < n do
+            local a = EnumAction(k, "skill")
+            if a and a:GetDefineID() == 248 then
+                aid = a:GetID()
+                if a.GetCoolDown then
+                    local okC, c = pcall(function() return tonumber(a:GetCoolDown()) end)
+                    if okC and c and c > 0 then cd = c end
+                end
+                break
+            end
+            k = k + 1
+        end
+    end)
+    if aid < 0 then return false, "CHUA_HOC" end
+    if cd > 0 then return false, "DANG_HOI" end
+    local env = _G["CommonSkill_Env"]
+    if type(env) == "table" then
+        for i = 1, 60 do
+            local w = env["CommonSkill_Skill" .. i]
+            local id = -1
+            if w then pcall(function() id = w:GetActionItem() end) end
+            if id == aid then
+                local ok = pcall(function() w:DoAction() end)
+                if ok then return true, "OK" end
+            end
+        end
+    end
+    local tmp = (type(env) == "table" and env["CommonSkill_Skill1"]) or GetAnyActionButton()
+    if tmp then
+        local ok = pcall(function() tmp:SetActionItem(aid) tmp:DoAction() end)
+        if ok then return true, "OK_GAN_TAM" end
+    end
+    return false, "KHONG_BAM_DUOC"
+end
+
 --- MENU-01 (46k): Lên (want=1) / Xuống (want=0) ngựa từ menu chuột phải.
 function KL3DUI.MenuMount(want)
     if KL3DUI.IsDead() then __KL3D_OUT = "BO_QUA|dang chet" return end
