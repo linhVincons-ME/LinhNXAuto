@@ -11,3 +11,9 @@ Thumbs.db
 # G-Login: tai khoan + mat khau (DPAPI) - KHONG BAO GIO commit
 KL3DAuto.accounts
 KL3DAuto.accounts.*
+
+# Cau hinh token tu cap nhat - KHONG BAO GIO commit
+update_config.ini
+*.token
+version.txt
+LinhNXAuto.prev.exe

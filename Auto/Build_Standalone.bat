@@ -76,5 +76,10 @@ if not "%ERR%"=="0" (
     exit /b 1
 )
 
+if exist "%~dp0Update_LinhNXAuto.bat" copy /y "%~dp0Update_LinhNXAuto.bat" "%OUT_DIR%\Update_LinhNXAuto.bat" >nul
+if exist "%~dp0Update_LinhNXAuto.ps1" copy /y "%~dp0Update_LinhNXAuto.ps1" "%OUT_DIR%\Update_LinhNXAuto.ps1" >nul
+if exist "%~dp0update_config.example.ini" copy /y "%~dp0update_config.example.ini" "%OUT_DIR%\update_config.example.ini" >nul
+
 echo [OK] Da xuat phan mem doc lap tai: "%OUT_EXE%"
+echo [OK] Da kem file cap nhat trong: "%OUT_DIR%"
 exit /b 0

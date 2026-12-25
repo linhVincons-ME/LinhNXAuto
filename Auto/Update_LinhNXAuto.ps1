@@ -1,0 +1,319 @@
+param(
+    [Parameter(Mandatory = $true)][string]$AppDir,
+    [switch]$CheckOnly,
+    [switch]$Force
+)
+
+$ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Read-IniConfig([string]$path) {
+    $cfg = @{
+        Repo         = "linhVincons-ME/Auto_free_mk_123456"
+        Branch       = "main"
+        Token        = ""
+        DirectZipUrl = ""
+        AutoStart    = "1"
+    }
+    if (Test-Path $path) {
+        Get-Content $path -Encoding UTF8 | ForEach-Object {
+            $line = $_.Trim()
+            if ($line -eq "" -or $line.StartsWith("#") -or $line.StartsWith(";")) { return }
+            $idx = $line.IndexOf("=")
+            if ($idx -gt 0) {
+                $k = $line.Substring(0, $idx).Trim()
+                $v = $line.Substring($idx + 1).Trim()
+                if ($v -ne "") { $cfg[$k] = $v }
+            }
+        }
+    }
+    if (-not $cfg["Token"] -and $env:LNX_GITHUB_TOKEN) {
+        $cfg["Token"] = $env:LNX_GITHUB_TOKEN.Trim()
+    }
+    return $cfg
+}
+
+function Stop-LinhNXAuto {
+    $procs = Get-Process -Name "LinhNXAuto" -ErrorAction SilentlyContinue
+    if (-not $procs) { return $false }
+    Write-Host "[*] Dang dong LinhNXAuto.exe..." -ForegroundColor Yellow
+    foreach ($p in $procs) {
+        try { $null = $p.CloseMainWindow() } catch {}
+    }
+    Start-Sleep -Seconds 2
+    $procs = Get-Process -Name "LinhNXAuto" -ErrorAction SilentlyContinue
+    if ($procs) {
+        Write-Host "[*] Cho dong hoan tat (ep tat neu can)..." -ForegroundColor Yellow
+        $procs | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+    }
+    return $true
+}
+
+function Find-GitRoot([string]$startDir) {
+    $d = $startDir
+    for ($i = 0; $i -lt 3; $i++) {
+        if (Test-Path (Join-Path $d ".git")) { return $d }
+        $parent = Split-Path -Parent $d
+        if (-not $parent -or $parent -eq $d) { break }
+        $d = $parent
+    }
+    return $null
+}
+
+function Invoke-BuildFromSource([string]$autoDir, [string]$targetOutDir, [string]$sourceUpdateBat, [string]$sourceUpdatePs1, [string]$sourceExampleIni) {
+    $buildAuto = Join-Path $autoDir "Build_Auto.bat"
+    $buildStandalone = Join-Path $autoDir "Build_Standalone.bat"
+
+    # Neu may co san C++ Build Tools (vcvars32.bat) thi build lai Core.dll truoc
+    $hasVc = $false
+    foreach ($w in @(
+        "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe",
+        "${env:ProgramFiles}\Microsoft Visual Studio\Installer\vswhere.exe"
+    )) {
+        if (Test-Path $w) {
+            try {
+                $inst = & $w -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+                if ($inst -and (Test-Path (Join-Path $inst "VC\Auxiliary\Build\vcvars32.bat"))) { $hasVc = $true }
+            } catch {}
+        }
+    }
+    if (-not $hasVc) {
+        foreach ($r in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+            foreach ($y in @("2022", "2019", "2017")) {
+                foreach ($e in @("BuildTools", "Community", "Professional", "Enterprise")) {
+                    if ($r -and (Test-Path (Join-Path $r "Microsoft Visual Studio\$y\$e\VC\Auxiliary\Build\vcvars32.bat"))) {
+                        $hasVc = $true
+                    }
+                }
+            }
+        }
+    }
+
+    if ($hasVc -and (Test-Path $buildAuto)) {
+        Write-Host "[*] Phat hien Visual Studio C++ Tools -> dang build lai Core.dll / Gui..." -ForegroundColor Cyan
+        cmd /c "echo. | `"$buildAuto`""
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[CANH BAO] Build_Auto.bat loi, thu dung KL3DAuto.Core.dll co san trong ban tai ve." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "[INFO] Khong co Visual Studio C++ Tools -> dung KL3DAuto.Core.dll co san & chi build lai C# + Lua." -ForegroundColor Gray
+    }
+
+    if (-not (Test-Path $buildStandalone)) {
+        throw "Khong tim thay Build_Standalone.bat tai: $buildStandalone"
+    }
+
+    Write-Host "[*] Dang build file doc lap LinhNXAuto.exe..." -ForegroundColor Cyan
+    cmd /c "echo. | `"$buildStandalone`""
+    if ($LASTEXITCODE -ne 0) {
+        throw "Build_Standalone.bat that bai (ma loi $LASTEXITCODE)."
+    }
+
+    $builtExe = Join-Path (Split-Path -Parent $autoDir) "Release\LinhNXAuto.exe"
+    if (-not (Test-Path $builtExe)) {
+        throw "Khong tim thay file sau build: $builtExe"
+    }
+
+    $destExe = Join-Path $targetOutDir "LinhNXAuto.exe"
+    $destPrev = Join-Path $targetOutDir "LinhNXAuto.prev.exe"
+
+    # Sao luu ban cu va chep ban moi neu dang build o thu muc tam
+    if (([System.IO.Path]::GetFullPath($builtExe)).ToLowerInvariant() -ne ([System.IO.Path]::GetFullPath($destExe)).ToLowerInvariant()) {
+        if (Test-Path $destExe) {
+            Copy-Item -Path $destExe -Destination $destPrev -Force
+        }
+        Copy-Item -Path $builtExe -Destination $destExe -Force
+    }
+
+    # Cap nhat luon file update trong thu muc dich
+    if (Test-Path $sourceUpdateBat) { Copy-Item -Path $sourceUpdateBat -Destination (Join-Path $targetOutDir "Update_LinhNXAuto.bat") -Force }
+    if (Test-Path $sourceUpdatePs1) { Copy-Item -Path $sourceUpdatePs1 -Destination (Join-Path $targetOutDir "Update_LinhNXAuto.ps1") -Force }
+    if (Test-Path $sourceExampleIni) { Copy-Item -Path $sourceExampleIni -Destination (Join-Path $targetOutDir "update_config.example.ini") -Force }
+}
+
+$AppDir = [System.IO.Path]::GetFullPath($AppDir)
+$cfgPath = Join-Path $AppDir "update_config.ini"
+$verPath = Join-Path $AppDir "version.txt"
+$cfg = Read-IniConfig $cfgPath
+$localVer = if (Test-Path $verPath) { (Get-Content $verPath -Raw).Trim() } else { "" }
+
+Write-Host "=====================================================" -ForegroundColor Cyan
+Write-Host "         CAP NHAT & TU BUILD LINHNXAUTO" -ForegroundColor Cyan
+Write-Host "=====================================================" -ForegroundColor Cyan
+Write-Host "Thu muc dich : $AppDir"
+Write-Host "Repo         : $($cfg['Repo']) ($($cfg['Branch']))"
+Write-Host ""
+
+$wasRunning = $false
+$gitRoot = Find-GitRoot $AppDir
+
+# ---------------------------------------------------------------------------
+# CHE DO 1: Co DirectZipUrl (khong can login GitHub, khong can token)
+# ---------------------------------------------------------------------------
+if ($cfg["DirectZipUrl"]) {
+    Write-Host "[1/3] Dang tai ban moi tu DirectZipUrl (khong can GitHub)..." -ForegroundColor Green
+    if ($CheckOnly) {
+        Write-Host "[CHE DO THU] Se tai tu: $($cfg['DirectZipUrl'])"
+        exit 0
+    }
+    $tmpRoot = Join-Path $env:TEMP ("lnx_upd_" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
+    try {
+        $zipPath = Join-Path $tmpRoot "src.zip"
+        $headers = @{ "User-Agent" = "LinhNXAuto-Updater" }
+        if ($cfg["Token"]) { $headers["Authorization"] = "Bearer $($cfg['Token'])" }
+        Invoke-WebRequest -Uri $cfg["DirectZipUrl"] -Headers $headers -OutFile $zipPath -UseBasicParsing
+
+        Write-Host "[2/3] Dang giai nen va kiem tra ma nguon..." -ForegroundColor Green
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $extractDir = Join-Path $tmpRoot "ext"
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
+
+        $autoDir = Get-ChildItem -Path $extractDir -Recurse -Directory -Filter "Auto" |
+            Where-Object { Test-Path (Join-Path $_.FullName "Build_Standalone.bat") } |
+            Select-Object -First 1 -ExpandProperty FullName
+        if (-not $autoDir) {
+            throw "File zip khong chua thu muc Auto\Build_Standalone.bat hop le."
+        }
+
+        $wasRunning = Stop-LinhNXAuto
+        Write-Host "[3/3] Dang build ban moi..." -ForegroundColor Green
+        Invoke-BuildFromSource $autoDir $AppDir `
+            (Join-Path $autoDir "Update_LinhNXAuto.bat") `
+            (Join-Path $autoDir "Update_LinhNXAuto.ps1") `
+            (Join-Path $autoDir "update_config.example.ini")
+
+        Set-Content -Path $verPath -Value ("direct:" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss")) -Encoding UTF8
+        Write-Host "[OK] Cap nhat va build thanh cong!" -ForegroundColor Green
+    } finally {
+        Remove-Item -Path $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+# ---------------------------------------------------------------------------
+# CHE DO 2: Co Token GitHub (Fine-grained Read-only) -> KHONG can login GitHub
+# ---------------------------------------------------------------------------
+elseif ($cfg["Token"]) {
+    Write-Host "[1/3] Dang kiem tra phien ban moi tren GitHub (bang Token chi doc)..." -ForegroundColor Green
+    $repo = $cfg["Repo"]
+    $branch = $cfg["Branch"]
+    $headers = @{
+        "Authorization"        = "Bearer $($cfg['Token'])"
+        "User-Agent"           = "LinhNXAuto-Updater"
+        "Accept"               = "application/vnd.github+json"
+        "X-GitHub-Api-Version" = "2022-11-28"
+    }
+    $commitUrl = "https://api.github.com/repos/$repo/commits/$branch"
+    $resp = Invoke-RestMethod -Uri $commitUrl -Headers $headers -UseBasicParsing
+    $remoteSha = [string]$resp.sha
+    $shortRemote = if ($remoteSha.Length -ge 7) { $remoteSha.Substring(0, 7) } else { $remoteSha }
+    $commitMsg = ([string]$resp.commit.message).Split("`n")[0]
+
+    Write-Host "Ban tren GitHub : $shortRemote - $commitMsg"
+    if ($localVer) { Write-Host "Ban dang co     : $localVer" }
+
+    if (-not $Force -and $localVer -eq $remoteSha -and (Test-Path (Join-Path $AppDir "LinhNXAuto.exe"))) {
+        Write-Host "[OK] Ban dang dung da la ban moi nhat ($shortRemote). Dung /force de build lai." -ForegroundColor Green
+        exit 0
+    }
+    if ($CheckOnly) {
+        Write-Host "[CHE DO THU] Co ban cap nhat moi ($shortRemote). Bo /thu de tai va build." -ForegroundColor Yellow
+        exit 0
+    }
+
+    $tmpRoot = Join-Path $env:TEMP ("lnx_upd_" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
+    try {
+        $zipUrl = "https://api.github.com/repos/$repo/zipball/$branch"
+        $zipPath = Join-Path $tmpRoot "src.zip"
+        Write-Host "[2/3] Dang tai ma nguon moi ($shortRemote)..." -ForegroundColor Green
+        Invoke-WebRequest -Uri $zipUrl -Headers $headers -OutFile $zipPath -UseBasicParsing
+
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $extractDir = Join-Path $tmpRoot "ext"
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
+
+        $autoDir = Get-ChildItem -Path $extractDir -Recurse -Directory -Filter "Auto" |
+            Where-Object { Test-Path (Join-Path $_.FullName "Build_Standalone.bat") } |
+            Select-Object -First 1 -ExpandProperty FullName
+        if (-not $autoDir) {
+            throw "Khong tim thay thu muc Auto\Build_Standalone.bat trong goi tai ve."
+        }
+
+        $wasRunning = Stop-LinhNXAuto
+        Write-Host "[3/3] Dang build ban moi..." -ForegroundColor Green
+        Invoke-BuildFromSource $autoDir $AppDir `
+            (Join-Path $autoDir "Update_LinhNXAuto.bat") `
+            (Join-Path $autoDir "Update_LinhNXAuto.ps1") `
+            (Join-Path $autoDir "update_config.example.ini")
+
+        Set-Content -Path $verPath -Value $remoteSha -Encoding UTF8
+        Write-Host "[OK] Cap nhat thanh cong len ban $shortRemote!" -ForegroundColor Green
+    } finally {
+        Remove-Item -Path $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+# ---------------------------------------------------------------------------
+# CHE DO 3: Dang nam trong kho Git cuc bo -> dung git pull + build standalone
+# ---------------------------------------------------------------------------
+elseif ($gitRoot -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Host "[1/3] Dang kiem tra ban moi qua Git ($gitRoot)..." -ForegroundColor Green
+    Push-Location $gitRoot
+    try {
+        $branch = $cfg["Branch"]
+        git fetch origin $branch
+        if ($LASTEXITCODE -ne 0) {
+            throw "Khong ket noi duoc GitHub (git fetch loi). Neu khong muon login GitHub, hay cau hinh Token hoac DirectZipUrl trong update_config.ini."
+        }
+        $oldHead = (git rev-parse HEAD).Trim()
+        $newHead = (git rev-parse "origin/$branch").Trim()
+        $behind = [int](git rev-list --count "HEAD..origin/$branch").Trim()
+
+        if ($behind -eq 0 -and -not $Force) {
+            Write-Host "[OK] Ma nguon da la ban moi nhat ($($oldHead.Substring(0,7)))." -ForegroundColor Green
+            if ($CheckOnly) { exit 0 }
+        } else {
+            Write-Host "Co $behind ban cap nhat moi:" -ForegroundColor Yellow
+            git log --oneline "HEAD..origin/$branch"
+            if ($CheckOnly) {
+                Write-Host "[CHE DO THU] Khong thay doi gi." -ForegroundColor Yellow
+                exit 0
+            }
+            git pull --ff-only origin $branch
+            if ($LASTEXITCODE -ne 0) {
+                throw "Khong git pull --ff-only duoc (nhanh hien tai co thay doi cuc bo chua merge)."
+            }
+        }
+
+        $autoDir = Join-Path $gitRoot "Auto"
+        $wasRunning = Stop-LinhNXAuto
+        Write-Host "[2/3] Dang build ban moi..." -ForegroundColor Green
+        Invoke-BuildFromSource $autoDir $AppDir `
+            (Join-Path $autoDir "Update_LinhNXAuto.bat") `
+            (Join-Path $autoDir "Update_LinhNXAuto.ps1") `
+            (Join-Path $autoDir "update_config.example.ini")
+
+        $nowHead = (git rev-parse HEAD).Trim()
+        Set-Content -Path $verPath -Value $nowHead -Encoding UTF8
+        Write-Host "[3/3] [OK] Hoan tat! Phien ban: $($nowHead.Substring(0,7))" -ForegroundColor Green
+    } finally {
+        Pop-Location
+    }
+}
+else {
+    Write-Host "[LOI] Chua co cau hinh cap nhat!" -ForegroundColor Red
+    Write-Host "Repo '$($cfg['Repo'])' dang o che do Private, nen de tu tai khong can dang nhap GitHub, hay:" -ForegroundColor Yellow
+    Write-Host "  1. Doi ten 'update_config.example.ini' thanh 'update_config.ini'" -ForegroundColor White
+    Write-Host "  2. Dien 'Token=' (Fine-grained PAT chi quyen Contents: Read-only cho dung repo nay)" -ForegroundColor White
+    Write-Host "     HOAC dien 'DirectZipUrl=' (link tai truc tiep file .zip tu VPS / R2 / Google Drive / Public Repo)." -ForegroundColor White
+    exit 1
+}
+
+if ($cfg["AutoStart"] -eq "1" -and $wasRunning) {
+    $exe = Join-Path $AppDir "LinhNXAuto.exe"
+    if (Test-Path $exe) {
+        Write-Host "[*] Dang mo lai LinhNXAuto.exe..." -ForegroundColor Cyan
+        Start-Process -FilePath $exe -WorkingDirectory $AppDir
+    }
+}
+exit 0
