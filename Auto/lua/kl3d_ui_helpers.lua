@@ -1287,8 +1287,12 @@ end
 -- ---------------------------------------------------------------------------
 -- Kỹ năng
 -- ---------------------------------------------------------------------------
-local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
+local function FindAndCastSkill(keywords, skillId, diagNm, nowMs, checkCd, minMp)
     if type(EnumAction) ~= "function" then return false, "" end
+    if minMp and minMp > 0 and Player and type(Player.GetData) == "function" then
+        local okMp, mp = pcall(function() return tonumber(Player:GetData("MP")) end)
+        if okMp and mp and mp < minMp then return false, "HET_MP" end
+    end
     local maxN = 59
     if type(GetActionNum) == "function" then
         local okN, n = pcall(GetActionNum, "skill")
@@ -1296,6 +1300,7 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
     end
     if maxN > 120 then maxN = 120 end
     local tNow = tonumber(nowMs) or 0
+    local foundOnCd = false
     for i = 0, maxN do
         local ok, act = pcall(EnumAction, i, "skill")
         if ok and act and ActionId(act) > 0 then
@@ -1313,6 +1318,15 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
                 hit = MatchAny(GL(name), keywords)
             end
             if hit then
+                if checkCd and type(act.GetCoolDown) == "function" then
+                    local okCd, cd = pcall(function() return tonumber(act:GetCoolDown()) end)
+                    if okCd and cd and cd > 0 then
+                        foundOnCd = true
+                        hit = false
+                    end
+                end
+            end
+            if hit then
                 local actId = ActionId(act)
                 if type(act.DoAction) == "function" then
                     local okD, errD = pcall(function() act:DoAction() end)
@@ -1321,9 +1335,6 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
                         Mark("nmdoerr", tNow)
                         Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng DoAction lỗi: ") .. tostring(errD))
                     end
-                elseif diagNm and Ready("nmnodo", tNow, 60000) then
-                    Mark("nmnodo", tNow)
-                    Notify(ToGame("Buff Nga My: thấy ") .. tostring(defId) .. "-" .. SafeStr(name) .. ToGame(" nhưng không có DoAction (kiểu ") .. tostring(type(act)) .. ")")
                 end
                 if type(act.DoSubAction) == "function" then
                     local okS = pcall(function() act:DoSubAction() end)
@@ -1357,6 +1368,7 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs)
             end
         end
     end
+    if foundOnCd then return false, "DANG_HOI" end
     return false, ""
 end
 KL3DUI.FindAndCastSkill = FindAndCastSkill
@@ -1632,29 +1644,83 @@ function KL3DUI.UseRunFastSkill(nowMs)
 end
 
 -- ---------------------------------------------------------------------------
--- Buff Nga My (GAutoFree NgaMyBuffModes / CharStatuses.NMBUFFMAU)
+-- Buff Nga My (NM-02: chuẩn hoá theo KL3D skilltemplate_v1 / KL3DClient.exe + iAuto)
+--   * 424 = Thanh Tâm Phổ Thiện Chú (ưu tiên tuyệt đối: niệm 1s, hồi 1.3s, tầm 15m, MP 21)
+--   * 407 = Xung Hư Dưỡng Khí (dự phòng khi chưa học 424: niệm 4s, hồi 1.3s, tầm 15m, MP 24)
+--   * 406 = Phật Quang Phổ Chiếu (niệm 3s, bán kính 7m, MP 24; chỉ niệm khi có >= 1 người tụt máu)
+--   * 408 = Khởi Tử Hồi Sinh (niệm 10s, tầm 2m, MP 250; tự chạy lại sát xác đồng đội <= 2m)
 -- ---------------------------------------------------------------------------
 local NM_HEAL_KEYS = K{ "thanh tâm", "thanh tam", "tĩnh tâm" }
 local NM_XHDK_KEYS = K{ "xung hư dưỡng khí", "xung hu duong khi", "dưỡng khí", "duong khi" }
 local NM_PQ_KEYS = K{ "phật quang", "phat quang" }
 local NM_REVIVE_KEYS = K{ "khởi tử", "khoi tu", "hồi sinh", "hoi sinh" }
 
+KL3DUI._nmCastUntil = KL3DUI._nmCastUntil or 0
+
+local function NmSelectSelf()
+    if Player and type(Player.SelectMyselfAsTarget) == "function" then
+        pcall(function() Player:SelectMyselfAsTarget() end)
+        return true
+    end
+    if type(SelectMyselfAsTarget) == "function" then
+        pcall(SelectMyselfAsTarget)
+        return true
+    end
+    return false
+end
+
+local function NmSelectPet()
+    if Pet and type(Pet.SetFightPetAsMainTarget) == "function" then
+        pcall(function() Pet:SetFightPetAsMainTarget() end)
+        return true
+    end
+    if type(SetFightPetAsMainTarget) == "function" then
+        pcall(SetFightPetAsMainTarget)
+        return true
+    end
+    return false
+end
+
+local function NmSelectTeamMember(idx)
+    if DataPool and type(DataPool.SelectAsTargetByUIIndex) == "function" then
+        local ok = pcall(function() DataPool:SelectAsTargetByUIIndex(idx) end)
+        if ok then return true end
+    end
+    if type(SetMainTargetFromList) == "function" then
+        local ok = pcall(SetMainTargetFromList, idx)
+        if ok then return true end
+    end
+    return false
+end
+
 local function CastNmHeal(skillId, nowMs)
     local id = tonumber(skillId) or 0
     -- Loại trừ hẳn Hồi Thiên Thuật (411) kể cả khi chọn tay
     if id > 0 and id ~= 411 then
-        local okC, viaC = FindAndCastSkill(nil, id, true, nowMs)
-        if okC then return true, "chiêu #" .. tostring(id) .. " [" .. tostring(viaC or "?") .. "]" end
+        local okC, viaC = FindAndCastSkill(nil, id, true, nowMs, true, 21)
+        if okC then
+            local cMs = (id == 407) and 4200 or 1300
+            return true, "chiêu #" .. tostring(id) .. " [" .. tostring(viaC or "?") .. "]", cMs
+        end
+        if viaC == "DANG_HOI" or viaC == "HET_MP" then
+            return false, viaC, 0
+        end
         if Ready("nmselmiss", tonumber(nowMs) or 0, 60000) then
             Mark("nmselmiss", tonumber(nowMs) or 0)
-            Notify(ToGame("Buff Nga My: chiêu #" .. tostring(id) .. " đã chọn không dùng được (chưa học / hết MP / đang hồi chiêu)"))
+            Notify(ToGame("Buff Nga My: chiêu #" .. tostring(id) .. " đã chọn không tìm thấy, chuyển sang Tự động"))
         end
     end
-    local ok1, via1 = FindAndCastSkill(NM_HEAL_KEYS, nil, true, nowMs)
-    if ok1 then return true, "Thanh Tâm [" .. tostring(via1 or "?") .. "]" end
-    local ok2, via2 = FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs)
-    if ok2 then return true, "Xung Hư Dưỡng Khí [" .. tostring(via2 or "?") .. "]" end
-    return false, ""
+    -- Luôn ưu tiên Thanh Tâm Phổ Thiện Chú (424) nếu đã học
+    local ok1, via1 = FindAndCastSkill(NM_HEAL_KEYS, 424, true, nowMs, true, 21)
+    if ok1 then return true, "Thanh Tâm Phổ Thiện Chú [" .. tostring(via1 or "?") .. "]", 1300 end
+    -- Nếu đã có Thanh Tâm (424) nhưng đang hồi chiêu 1.3s hoặc hết MP -> KHÔNG rơi sang Xung Hư 4s!
+    if via1 == "DANG_HOI" or via1 == "HET_MP" then
+        return false, via1, 0
+    end
+    -- Chưa học Thanh Tâm (424) -> mới dùng Xung Hư Dưỡng Khí (407)
+    local ok2, via2 = FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs, true, 24)
+    if ok2 then return true, "Xung Hư Dưỡng Khí [" .. tostring(via2 or "?") .. "]", 4200 end
+    return false, via2 or "", 0
 end
 
 local function LogNmHeal(nowMs, skillName, targetUtf8, targetGame, hpPct)
@@ -1666,12 +1732,15 @@ local function LogNmHeal(nowMs, skillName, targetUtf8, targetGame, hpPct)
     Notify(msg .. " (HP " .. tostring(hp) .. "%)")
 end
 
-local function LogNmMiss(nowMs, hpPct)
+local function LogNmMiss(nowMs, hpPct, reason)
+    if reason == "DANG_HOI" then return end
     if Ready("nmmiss", nowMs, 60000) then
         Mark("nmmiss", nowMs)
         local hp = math.floor((tonumber(hpPct) or 0) + 0.5)
-        Notify(ToGame("Buff Nga My: cần hồi máu (HP " .. tostring(hp) .. "%) nhưng không tìm thấy/không dùng được chiêu hồi (Thanh Tâm / Xung Hư Dưỡng Khí)"))
+        local extra = (reason == "HET_MP") and " (hết Khí/MP)" or ""
+        Notify(ToGame("Buff Nga My: cần hồi máu (HP " .. tostring(hp) .. "%) nhưng không dùng được Thanh Tâm (424) / Xung Hư (407)" .. extra))
     end
+    if reason == "HET_MP" then return end
     -- N1: log danh sách toàn bộ chiêu nhân vật đang có (<= 1 lần/10 phút) để chẩn đoán ID/tên thật
     if Ready("nmskills", nowMs, 600000) and type(EnumAction) == "function" then
         Mark("nmskills", nowMs)
@@ -1702,18 +1771,93 @@ local function LogNmMiss(nowMs, hpPct)
     end
 end
 
-local function TeamMemberName(idx)
-    local name = ""
-    if DataPool and type(DataPool.GetTeamMemberInfo) == "function" then
+local function ReadTeamMembersForNm(px, py, maxRange)
+    local out = {}
+    if not DataPool or type(DataPool.GetTeamMemberCount) ~= "function" then return out end
+    local okN, tcnt = pcall(function() return tonumber(DataPool:GetTeamMemberCount()) or 0 end)
+    if not okN or tcnt <= 0 then return out end
+    local myName = ""
+    if Player and type(Player.GetName) == "function" then
+        pcall(function() myName = tostring(Player:GetName() or "") end)
+    end
+    local myNameLow = GL(myName)
+    local curSceneName = KL3DUI.SceneName()
+    local scanR = math.max(tonumber(maxRange) or 25, 35)
+    for idx = 0, tcnt - 1 do
+        local mName, hpVal, hpMax, deadLink, isDead, sceneName = "", nil, nil, 0, 0, ""
         pcall(function()
-            local n = DataPool:GetTeamMemberInfo(idx)
-            if type(n) == "string" then name = n end
+            if type(DataPool.GetTeamMemberInfo) == "function" then
+                local n, _, h1, h2, _, _, _, _, _, dl, dd, _, sc = DataPool:GetTeamMemberInfo(idx)
+                if type(n) == "string" then mName = n end
+                hpVal = tonumber(h1)
+                hpMax = tonumber(h2)
+                deadLink = tonumber(dl) or 0
+                isDead = tonumber(dd) or 0
+                if type(sc) == "string" then sceneName = sc end
+            end
         end)
+        if mName == "" and type(GetMemberName) == "function" then
+            pcall(function() mName = tostring(GetMemberName(idx) or "") end)
+        end
+        local low = GL(mName)
+        -- Bỏ qua bản thân (xử lý riêng bằng KL3DUI.HpPct() chính xác) và người mất kết nối
+        if mName ~= "" and low ~= myNameLow and deadLink == 0 then
+            local inScene = true
+            if type(DataPool.IsTeamMemberInScene) == "function" then
+                local okS, s = pcall(function() return DataPool:IsTeamMemberInScene(idx) end)
+                if okS and (s == false or s == 0) then inScene = false end
+            elseif sceneName ~= "" and curSceneName ~= "" and sceneName ~= curSceneName then
+                inScene = false
+            end
+            if inScene then
+                local pct = 100
+                if isDead == 1 then
+                    pct = 0
+                elseif hpMax and hpMax > 0 and hpVal ~= nil then
+                    pct = (hpVal / hpMax) * 100
+                elseif hpVal ~= nil then
+                    pct = (hpVal <= 1.0) and (hpVal * 100) or hpVal
+                end
+                local dist, tx, ty = 0, nil, nil
+                local hasPos = false
+                if KL3DUI.PlayerFind and px and py then
+                    local pObj = KL3DUI.PlayerFind(mName, px, py, scanR)
+                    if pObj and pObj.x and pObj.y then
+                        tx, ty = pObj.x, pObj.y
+                        dist = Dist(px, py, tx, ty)
+                        hasPos = true
+                    else
+                        -- Không thấy trong bán kính scanR => quá xa / chưa tải trong tầm nhìn
+                        dist = 999
+                    end
+                end
+                table.insert(out, {
+                    idx = idx,
+                    name = mName,
+                    low = low,
+                    hpPct = pct,
+                    dead = (isDead == 1 or pct <= 0),
+                    dist = dist,
+                    x = tx,
+                    y = ty,
+                    hasPos = hasPos,
+                })
+            end
+        end
     end
-    if name == "" and type(GetMemberName) == "function" then
-        pcall(function() name = tostring(GetMemberName(idx) or "") end)
+    return out
+end
+
+local function NmStepCloser(x, y, nowMs, tag)
+    KL3DUI.SetAutoTrain(false)
+    if Ready("nmmove", nowMs, 700) then
+        Mark("nmmove", nowMs)
+        if type(AutoRunToTarget) == "function" then
+            pcall(AutoRunToTarget, math.floor(x + 0.5), math.floor(y + 0.5), KL3DUI.GetScene())
+        end
     end
-    return name
+    -- Giữ tạm dừng đánh 0.9s để bước lại gần mục tiêu mà không bị auto đánh kéo ngược lại
+    KL3DUI._nmCastUntil = nowMs + 900
 end
 
 function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, petOn, petPct, pqOn, pqSec, nowMs,
@@ -1721,118 +1865,189 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
     if KL3DAuto and KL3DAuto.Ghost and KL3DAuto.Ghost.on then return end
     if not Player or KL3DUI.IsDead() then return end
     nowMs = tonumber(nowMs) or 0
-    if not Ready("nmheal", nowMs, 1100) then return end
+    -- Đang trong thời gian niệm chiêu Nga My trước đó -> chờ niệm xong, không spam cắt ngang
+    if KL3DUI._nmCastUntil and nowMs < KL3DUI._nmCastUntil and (KL3DUI._nmCastUntil - nowMs) <= 12000 then
+        KL3DUI.SetAutoTrain(false)
+        return
+    end
+    -- Đang niệm phép trong game (act == 5) -> không cắt ngang
+    if type(KL3D_ActionState) == "function" then
+        local okA, act = pcall(KL3D_ActionState)
+        if okA and tonumber(act) == 5 then return end
+    end
+    if not Ready("nmheal", nowMs, 900) then return end
 
-    if pqOn then
+    local maxR = tonumber(range) or 25
+    if maxR < 5 then maxR = 25 end
+    local sPct = tonumber(selfPct) or 80
+    local pPct = tonumber(partyPct) or 80
+    local myHpPct = KL3DUI.HpPct()
+    local px, py = KL3DUI.GetPos()
+
+    local listTok = listOn and CsvTokens(listCsv) or {}
+    local customTok = customOn and CsvTokens(customCsv) or {}
+    local restrict = listOn and table.getn(listTok) > 0
+    local members = ReadTeamMembersForNm(px, py, math.max(maxR, 15))
+
+    -- Đếm xem có ít nhất 1 người trong tổ đội (hoặc bản thân) tụt máu dưới ngưỡng Party không (cho P.Quang)
+    local anyHurtForPq = (myHpPct > 0 and myHpPct < sPct)
+    if not anyHurtForPq then
+        for _, m in ipairs(members) do
+            if not m.dead and m.dist <= maxR and m.hpPct < pPct then
+                anyHurtForPq = true
+                break
+            end
+        end
+    end
+
+    -- 1. Phật Quang Phổ Chiếu (406): chỉ niệm khi có >= 1 người tụt máu dưới ngưỡng và không đang cưỡi ngựa
+    if pqOn and anyHurtForPq and not KL3DUI.IsMounted() then
         local pqMs = math.max(2, tonumber(pqSec) or 80) * 1000
         if Ready("nmpq", nowMs, pqMs) then
-            local okPq, viaPq = FindAndCastSkill(NM_PQ_KEYS, nil, true, nowMs)
+            KL3DUI.SetAutoTrain(false)
+            local okPq, viaPq = FindAndCastSkill(NM_PQ_KEYS, 406, true, nowMs, true, 24)
             if okPq then
                 Mark("nmpq", nowMs)
                 Mark("nmheal", nowMs)
+                KL3DUI._nmCastUntil = nowMs + 3200
                 Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu [" .. tostring(viaPq or "?") .. "]"))
                 return
-            elseif Ready("nmpqmiss", nowMs, 60000) then
+            elseif viaPq ~= "DANG_HOI" and Ready("nmpqmiss", nowMs, 60000) then
                 Mark("nmpqmiss", nowMs)
-                Notify(ToGame("Buff Nga My: đã tích P.Quang nhưng không tìm thấy/không dùng được Phật Quang Phổ Chiếu"))
+                Notify(ToGame("Buff Nga My: đã tích P.Quang nhưng không dùng được Phật Quang Phổ Chiếu (406)"))
             end
         end
     end
 
-    if selfOn then
-        local hpPct = KL3DUI.HpPct()
-        if hpPct > 0 and hpPct < (selfPct or 80) then
-            -- GHOST-01: nghi có liên quan lỗi hiện thành quái (19/12 22:30:21 trùng giây) - thử tắt ô buff bản thân để kiểm tra
-            if type(SelectMyselfAsTarget) == "function" then pcall(SelectMyselfAsTarget) end
-            local okHeal, skName = CastNmHeal(skillId, nowMs)
+    -- 2. Bản thân ưu tiên (khi tích "Ư.tiên b.thân")
+    if selfOn and myHpPct > 0 and myHpPct < sPct then
+        KL3DUI.SetAutoTrain(false)
+        NmSelectSelf()
+        local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
+        if okHeal then
+            Mark("nmheal", nowMs)
+            KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
+            LogNmHeal(nowMs, skName, "bản thân", nil, myHpPct)
+            return
+        end
+        LogNmMiss(nowMs, myHpPct, skName)
+        return
+    end
+
+    -- 3. Tổ đội: Pass 1 = Acc cùng máy / DS ưu tiên; Pass 2 = Tổ đội còn lại (+ bản thân nếu bỏ tích "Ư.tiên b.thân")
+    local chosen = nil
+    for pass = 1, 2 do
+        local best = nil
+        for _, m in ipairs(members) do
+            local inCustom = table.getn(customTok) > 0 and MatchAny(m.low, customTok)
+            local allowed = (not restrict) or MatchAny(m.low, listTok) or inCustom
+            if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
+                if not m.dead and m.dist <= maxR and m.hpPct < pPct then
+                    if uuTienBoc then
+                        if not best or m.hpPct < best.hpPct then best = m end
+                    else
+                        best = m
+                        break
+                    end
+                end
+            end
+        end
+        -- Nếu bỏ tích "Ư.tiên b.thân": vẫn tự buff bản thân ở Pass 2 (cạnh tranh theo %HP thấp nhất nếu tích Ư.tiên bọc, hoặc sau tổ đội)
+        if pass == 2 and (not selfOn) and myHpPct > 0 and myHpPct < sPct then
+            if (not best) or (uuTienBoc and myHpPct < best.hpPct) then
+                best = { isSelf = true, hpPct = myHpPct, dist = 0 }
+            end
+        end
+        if best then
+            chosen = best
+            break
+        end
+    end
+
+    if chosen then
+        if chosen.isSelf then
+            KL3DUI.SetAutoTrain(false)
+            NmSelectSelf()
+            local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
             if okHeal then
                 Mark("nmheal", nowMs)
-                LogNmHeal(nowMs, skName, "bản thân", nil, hpPct)
+                KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
+                LogNmHeal(nowMs, skName, "bản thân", nil, chosen.hpPct)
                 return
             end
-            LogNmMiss(nowMs, hpPct)
+            LogNmMiss(nowMs, chosen.hpPct, skName)
+            return
         end
+        -- Đồng đội trong Phạm vi (25m) nhưng ngoài tầm Thanh Tâm (15m) -> tự bước lại gần <= 14m
+        if chosen.hasPos and chosen.dist > 14 then
+            NmStepCloser(chosen.x, chosen.y, nowMs, "heal")
+            return
+        end
+        KL3DUI.SetAutoTrain(false)
+        if selectTarget then NmSelectTeamMember(chosen.idx) end
+        local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
+        if okHeal then
+            Mark("nmheal", nowMs)
+            KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
+            LogNmHeal(nowMs, skName, "tổ đội: ", chosen.name, chosen.hpPct)
+            return
+        end
+        LogNmMiss(nowMs, chosen.hpPct, skName)
+        return
     end
 
+    -- 4. Pet (sau tổ đội theo thứ tự ưu tiên chuẩn)
     if petOn then
         local i = ActivePetIndex()
         if i >= 0 then
             local phpPct = PetHpPct(i)
-            if phpPct > 0 and phpPct < (petPct or 65) then
-                if selectTarget and type(SetFightPetAsMainTarget) == "function" then pcall(SetFightPetAsMainTarget) end
-                local okHeal, skName = CastNmHeal(skillId, nowMs)
+            if phpPct > 0 and phpPct < (tonumber(petPct) or 65) then
+                KL3DUI.SetAutoTrain(false)
+                if selectTarget then NmSelectPet() end
+                local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
                 if okHeal then
                     Mark("nmheal", nowMs)
+                    KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
                     LogNmHeal(nowMs, skName, "pet", nil, phpPct)
                     return
                 end
-                LogNmMiss(nowMs, phpPct)
+                LogNmMiss(nowMs, phpPct, skName)
+                return
             end
         end
     end
 
-    -- "D.sách" = chỉ buff người có tên trong danh sách; ô phụ = danh sách được buff trước
-    -- "Ư.tiên bọc" (uuTienBoc) = quét cả tổ đội trong lượt đó, chọn người %HP thấp nhất để buff trước
-    local listTok = listOn and CsvTokens(listCsv) or {}
-    local customTok = customOn and CsvTokens(customCsv) or {}
-    local restrict = listOn and table.getn(listTok) > 0
-
-    if DataPool and type(DataPool.GetTeamMemberCount) == "function" then
-        local okN, tcnt = pcall(function() return tonumber(DataPool:GetTeamMemberCount()) or 0 end)
-        if okN and tcnt > 0 then
-            for pass = 1, 2 do
-                local bestIdx, bestHp = -1, 999
-                local deadIdx = -1
-                for idx = 0, tcnt - 1 do
-                    local nm = GL(TeamMemberName(idx))
-                    local inCustom = table.getn(customTok) > 0 and MatchAny(nm, customTok)
-                    local allowed = (not restrict) or MatchAny(nm, listTok) or inCustom
-                    if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
-                        local hpRatio = 1.0
-                        pcall(function()
-                            if type(DataPool.GetTeamMemberInfo) == "function" then
-                                local _, _, _, hp = DataPool:GetTeamMemberInfo(idx)
-                                if tonumber(hp) then hpRatio = tonumber(hp) end
-                            end
-                        end)
-                        if hpRatio > 1.0 then hpRatio = hpRatio / 100 end
-                        local pct = hpRatio * 100
-                        if reviveOn and hpRatio <= 0 and deadIdx < 0 then
-                            deadIdx = idx
-                        elseif hpRatio > 0 and pct < (partyPct or 80) then
-                            if uuTienBoc then
-                                if pct < bestHp then bestHp = pct bestIdx = idx end
-                            else
-                                bestHp = pct
-                                bestIdx = idx
-                                break
-                            end
-                        end
+    -- 5. Tự hồi sinh đồng đội chết (408: tầm tìm = max(Phạm vi, 10m), tự chạy sát xác <= 2m vì server khoá MaxRange=2m, niệm 10s)
+    if reviveOn and Ready("nmrevive", nowMs, 11000) then
+        local revR = math.max(maxR, 10)
+        local deadTarget = nil
+        for pass = 1, 2 do
+            for _, m in ipairs(members) do
+                local inCustom = table.getn(customTok) > 0 and MatchAny(m.low, customTok)
+                local allowed = (not restrict) or MatchAny(m.low, listTok) or inCustom
+                if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
+                    if m.dead and m.dist <= revR then
+                        deadTarget = m
+                        break
                     end
                 end
-                if bestIdx >= 0 then
-                    if selectTarget and type(SetMainTargetFromList) == "function" then
-                        pcall(SetMainTargetFromList, bestIdx)
-                    end
-                    local okHeal, skName = CastNmHeal(skillId, nowMs)
-                    if okHeal then
-                        Mark("nmheal", nowMs)
-                        local mName = SafeStr(TeamMemberName(bestIdx))
-                        if mName == "" then mName = "#" .. tostring(bestIdx) end
-                        LogNmHeal(nowMs, skName, "tổ đội: ", mName, bestHp)
-                        return
-                    end
-                    LogNmMiss(nowMs, bestHp)
-                elseif reviveOn and deadIdx >= 0 and Ready("nmrevive", nowMs, 6000) then
-                    if selectTarget and type(SetMainTargetFromList) == "function" then
-                        pcall(SetMainTargetFromList, deadIdx)
-                    end
-                    if FindAndCastSkill(NM_REVIVE_KEYS) then
-                        Mark("nmrevive", nowMs)
-                        Mark("nmheal", nowMs)
-                        return
-                    end
-                end
+            end
+            if deadTarget then break end
+        end
+        if deadTarget then
+            if deadTarget.hasPos and deadTarget.dist > 2 then
+                NmStepCloser(deadTarget.x, deadTarget.y, nowMs, "revive")
+                return
+            end
+            KL3DUI.SetAutoTrain(false)
+            if selectTarget then NmSelectTeamMember(deadTarget.idx) end
+            local okRev, viaRev = FindAndCastSkill(NM_REVIVE_KEYS, 408, true, nowMs, true, 250)
+            if okRev then
+                Mark("nmrevive", nowMs)
+                Mark("nmheal", nowMs)
+                KL3DUI._nmCastUntil = nowMs + 10200
+                Notify(ToGame("Buff Nga My: Khởi Tử Hồi Sinh (408) cho ") .. SafeStr(deadTarget.name))
+                return
             end
         end
     end
@@ -2128,6 +2343,12 @@ end
 function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv, gomCount, keyLeaderName)
     nowMs = tonumber(nowMs) or 0
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return end
+    -- Tạm dừng đánh/chạy khi Nga My đang niệm buff máu / Phật Quang / Hồi Sinh để không cắt ngang chiêu
+    if KL3DUI._nmCastUntil and nowMs > 0 and nowMs < KL3DUI._nmCastUntil and (KL3DUI._nmCastUntil - nowMs) <= 12000 then
+        KL3DUI.SetAutoTrain(false)
+        __KL3D_OUT = "NM_DANG_NIEM"
+        return
+    end
     radius = tonumber(radius) or 0
     trainMap = tonumber(trainMap) or -1
     gomCount = tonumber(gomCount) or 0

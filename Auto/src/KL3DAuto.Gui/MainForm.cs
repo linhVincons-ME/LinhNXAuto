@@ -151,6 +151,8 @@ namespace KL3DAuto.Gui
         private CheckBox _cboxAcTac, _cboxAcBa, _cboxLinhThu;
         private ComboBox _cboAcBaPhai;
         private CheckBox _cboxTrungAc, _cboxTanThu, _cboxBTD, _cboxMoBTD, _cboxBTDMoBanDo;
+        private Button _btnBTDSapXep;
+        private readonly HashSet<int> _btdSortPids = new HashSet<int>();
         private NumericUpDown _numBTDSoVong;
         private CheckBox _cboxLuyenKim, _cboxXayDung, _cboxTuBaoBon;
         private CheckBox _cboxBachHoaDuyen, _cboxTuDuongCon;
@@ -799,7 +801,7 @@ namespace KL3DAuto.Gui
             _toolTip.SetToolTip(_numNMPhamVi, "Phạm vi tối đa (mét) để tìm đồng đội cần buff.");
 
             _cboxNMBanThan = new CheckBox { Text = "Ư.tiên b.thân", Location = new Point(8, 37), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMBanThan, "Ưu tiên buff máu bản thân trước khi buff đồng đội.");
+            _toolTip.SetToolTip(_cboxNMBanThan, "Tích = ưu tiên buff bản thân trước tổ đội.\nBỏ tích = vẫn tự buff bản thân nhưng xếp sau tổ đội (hoặc theo %HP thấp nhất nếu tích Ư.tiên bọc).");
             _numNMBanThan = new NumericUpDown { Location = new Point(100, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
             var lblPty = new Label { Text = "Party", Location = new Point(152, 38), AutoSize = true };
             _numNMParty = new NumericUpDown { Location = new Point(188, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
@@ -819,14 +821,14 @@ namespace KL3DAuto.Gui
             btnNmDs.Click += (s, e) => EditItemListDialog("Danh sách nhân vật Buff Nga My (cách nhau dấu phẩy)", ref _nmBuffList, "list.nmBuff");
             _toolTip.SetToolTip(btnNmDs, "Mở danh sách nhân vật cần Buff Nga My.");
             _cboxNMPQuang = new CheckBox { Text = "P.Quang", Location = new Point(116, 63), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMPQuang, "Tự động thi triển Phật Quang Phổ Chiếu theo chu kỳ giây.");
+            _toolTip.SetToolTip(_cboxNMPQuang, "Tự động thi triển Phật Quang Phổ Chiếu (406) theo chu kỳ giây khi có ít nhất 1 người trong đội tụt máu dưới ngưỡng Party.");
             _numNMPQuangSec = new NumericUpDown { Location = new Point(182, 60), Width = 44, Maximum = 300, Value = 80, BackColor = blueBg };
             var lblSec = new Label { Text = "s", Location = new Point(228, 64), AutoSize = true };
             _cboxNMUuTienBoc = new CheckBox { Text = "Ư.tiên bọc (HP thấp nhất)", Location = new Point(250, 63), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMUuTienBoc, "Quét cả tổ đội và ưu tiên buff người đang có %HP thấp nhất trước.");
 
             _cboxNMRevive = new CheckBox { Text = "Tự hồi sinh đồng đội", Location = new Point(8, 88), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMRevive, "Phát hiện thành viên tổ đội tử vong (HP = 0) thì tự chọn mục tiêu và dùng Khởi Tử Hồi Sinh.");
+            _toolTip.SetToolTip(_cboxNMRevive, "Tìm đồng đội tử vong trong phạm vi (tối thiểu 10m), tự chạy tới sát xác (<= 2m theo tầm chiêu 408 của game) rồi niệm Khởi Tử Hồi Sinh (10s).");
             _cboxNMCungMay = new CheckBox { Text = "Ưu tiên acc cùng máy", Location = new Point(168, 88), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMCungMay, "Tự động ưu tiên buff máu & hồi sinh cho các nhân vật khác đang chạy trên cùng Auto này.");
             _cboNMSkill = new ComboBox { Location = new Point(312, 86), Width = 96, DropDownWidth = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
@@ -1227,8 +1229,11 @@ namespace KL3DAuto.Gui
             var lblBTDVong = new Label { Text = "BTĐ:", Location = new Point(24, 28), AutoSize = true };
             _numBTDSoVong = new NumericUpDown { Location = new Point(56, 25), Width = 42, Minimum = 1, Maximum = 50, Value = 10 };
             var lblBTDVongUnit = new Label { Text = "vòng", Location = new Point(100, 28), AutoSize = true };
-            _cboxBTDMoBanDo = new CheckBox { Text = "Mở BTĐ nhặt được", Checked = true, Location = new Point(140, 27), AutoSize = true };
-            p5.Controls.AddRange(new Control[] { _cboxBTD, _cboxMoBTD, lblBTDVong, _numBTDSoVong, lblBTDVongUnit, _cboxBTDMoBanDo });
+            // Giữ _cboxBTDMoBanDo ẩn để không lệch chỉ số ô lưu trong KL3DAuto.ini cũ; thay bằng nút "Sắp xếp BTĐ"
+            _cboxBTDMoBanDo = new CheckBox { Text = "Mở BTĐ nhặt được", Checked = false, Visible = false, Location = new Point(140, 27), AutoSize = true };
+            _btnBTDSapXep = new Button { Text = "Sắp xếp BTĐ", Location = new Point(140, 24), Size = new Size(96, 22), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(230, 244, 255) };
+            _btnBTDSapXep.Click += (s, e) => TriggerSortBtd();
+            p5.Controls.AddRange(new Control[] { _cboxBTD, _cboxMoBTD, lblBTDVong, _numBTDSoVong, lblBTDVongUnit, _cboxBTDMoBanDo, _btnBTDSapXep });
 
             // Hàng 6: Q1-Q3
             var p6 = AddRowPanel(tab, ref y, true);
@@ -1311,8 +1316,9 @@ namespace KL3DAuto.Gui
                 Off(kv.Key, _toolTip, kv.Value);
             }
             _toolTip.SetToolTip(_cboxLinhThu, "(demo) Linh Thú (GAutoFree: vòng Dã Trư): Dã Trư ở Nha Môn (scene 112, 127,254) của Kiếm Long.\nNgoài Nha Môn: tới Thân Tình \"Người chỉ đạo Trân Thú\" (Đại Lý 256,127) bấm dòng nha môn / trân thú. Trong Nha Môn: auto đánh quanh Dã Trư, nhặt bọc.\nKhông vào được thì dừng và ghi các dòng hội thoại ra log.");
-            _toolTip.SetToolTip(_cboxBTD, "Tàng Bảo Đồ (BTD-5): nhận Q Trừng hung đả đồ (229020) ở Ngô Giới (Tô Châu), mỗi vòng 1000 tiền,\nđi tới điểm dùng Trừng ác lệnh, giết quái, nhặt Bảo tàng đồ, về trả Q.\nĐủ số vòng (ô vòng) thì tự mở Bảo tàng đồ nhặt được (nếu bật ô \"Mở BTĐ nhặt được\") rồi dừng.");
-            _toolTip.SetToolTip(_cboxMoBTD, "Mở Bảo Tàng Đồ (BTD-5): tự đọc toạ độ (RAM + hội thoại _INFOAIM) tất cả Bảo tàng đồ (30000000) trong túi,\ngom theo từng map để đào 1 lượt, tự xuống ngựa, đánh quái canh bảo, nhặt đồ, bỏ qua cổng kho báu (229021).");
+            _toolTip.SetToolTip(_cboxBTD, "Tàng Bảo Đồ (BTD-6): nhận Q Trừng hung đả đồ (229020) ở Ngô Giới (Tô Châu), mỗi vòng 1000 tiền,\nđi tới điểm dùng Trừng ác lệnh, giết quái, nhặt Bảo tàng đồ, về trả Q. Đủ số vòng thì dừng.");
+            _toolTip.SetToolTip(_cboxMoBTD, "Mở Bảo Tàng Đồ (BTD-6): mở cố định từ trái qua phải, từ trên xuống dưới tay nải (ô 0 → cuối),\ntự đọc toạ độ (RAM + hội thoại _INFOAIM), xuống ngựa, đánh quái canh bảo, nhặt đồ, bỏ qua cổng kho báu (229021).");
+            _toolTip.SetToolTip(_btnBTDSapXep, "Sắp xếp tất cả Bảo Tàng Đồ (30000000) trong tay nải theo thứ tự cụm 3 thành:\nLạc Dương → các map từ Lạc Dương → Tô Châu → các map từ Tô Châu → Đại Lý → các map từ Đại Lý.\nChỉ đổi chỗ giữa các ô đang chứa BTĐ (giữ nguyên vị trí các vật phẩm khác).");
             _toolTip.SetToolTip(_numBTDSoVong, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
             _toolTip.SetToolTip(lblBTDVong, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
             _toolTip.SetToolTip(lblBTDVongUnit, "Số vòng Q Trừng hung đả đồ tại Ngô Giới (1–50, mặc định 10).");
@@ -5744,9 +5750,21 @@ namespace KL3DAuto.Gui
             }
 
             // 9. AutoLua modules
-            bool needAutoLua = cfg.AnyModuleOn || goHomeBagFull || (cfg.DanhQuai && cfg.BanKinh) || acc.GhostSince != DateTime.MinValue || summoning;
+            bool btdSorting = _btdSortPids.Contains(acc.Pid);
+            bool needAutoLua = cfg.AnyModuleOn || btdSorting || goHomeBagFull || (cfg.DanhQuai && cfg.BanKinh) || acc.GhostSince != DateTime.MinValue || summoning;
             if (needAutoLua) EnsureAutoLuaLoaded(acc);
             if (acc.LuaBootstrapped) PushModuleConfig(acc, cfg, false);
+
+            if (btdSorting && acc.LuaBootstrapped && (_tickCount % 2 == 0))
+            {
+                string sr = acc.Mem.QueryLua(string.Format("if ModTangBaoDo and ModTangBaoDo.StepSort then __KL3D_OUT = ModTangBaoDo.StepSort({0}) end", now));
+                string glSort = acc.Mem.QueryLua("if GAutoAdapter and GAutoAdapter.PopLog then GAutoAdapter.PopLog() end");
+                if (!string.IsNullOrEmpty(glSort))
+                    foreach (string line in glSort.Split('\n'))
+                        if (!string.IsNullOrWhiteSpace(line)) AppendLog("[" + acc.CharName + "] " + line.Trim());
+                if (sr == "SORT_XONG" || sr == "SORT_LOI" || sr == "SORT_IDLE")
+                    _btdSortPids.Remove(acc.Pid);
+            }
 
             if (goHomeBagFull && acc.GhostSince == DateTime.MinValue)
             {
@@ -6081,7 +6099,7 @@ namespace KL3DAuto.Gui
                 "; if ModTucCau then local c = ModTucCau.Config; c.Enabled = " + B(cfg.TucCau) + "; c.BanKinh = " + bk + " end" +
                 "; if ModLinhThu then local c = ModLinhThu.Config; c.Enabled = " + B(cfg.LinhThu) + "; c.BanKinh = " + bk + " end" +
                 "; if ModChinhTuyen then local c = ModChinhTuyen.Config; c.Enabled = false; c.BanKinh = " + bk + " end" +
-                "; if ModTangBaoDo then local c = ModTangBaoDo.Config; c.Enabled = " + B(cfg.BTD || cfg.MoBTD) + "; c.CheDo = \"" + ((!cfg.BTD && cfg.MoBTD) ? "MO_BAN_DO" : "Q_NGO_GIOI") + "\"; c.BanKinh = " + bk + "; c.SoVong = " + cfg.BTDSoVong + "; c.MoBanDo = " + B(cfg.BTDMoBanDo || cfg.MoBTD) + " end" +
+                "; if ModTangBaoDo then local c = ModTangBaoDo.Config; c.Enabled = " + B(cfg.BTD || cfg.MoBTD) + "; c.CheDo = \"" + ((!cfg.BTD && cfg.MoBTD) ? "MO_BAN_DO" : "Q_NGO_GIOI") + "\"; c.BanKinh = " + bk + "; c.SoVong = " + cfg.BTDSoVong + "; c.MoBanDo = false end" +
                 "; if ModCauPhuc then ModCauPhuc.Config.Enabled = " + B(cfg.CauPhuc) + " end" +
                 "; if ModQ12 then local c = ModQ12.Config; c.Q1 = " + B(cfg.Q1) + "; c.Q2 = " + B(cfg.Q2) + "; c.Q3 = " + B(cfg.Q3) + "; c.Nhan = " + B(cfg.Q12Nhan) + "; c.Tra = " + B(cfg.Q12Tra) + "; c.SoVong = " + cfg.Q12SoVong + "; c.Dem1 = " + cfg.Q12Dem1 + "; c.Dem2 = " + cfg.Q12Dem2 + "; c.Dem3 = " + cfg.Q12Dem3 + "; c.DemTra = true; c.CheDo = \"NHAN_TRA\" end" +
                 "; if KL3DAuto then KL3DAuto.RunFast = " + B(cfg.ChayNhanh) + " end";
@@ -7131,6 +7149,25 @@ namespace KL3DAuto.Gui
                 AppendLog(string.Format("[BÁO ĐỘNG][{0}] Thoát game thất bại ({1}) -> chuyển sang Dừng module.", charKey, ex.Message));
                 StopActiveModulesForIdle(acc, cfg, "SAFE_DUNG_IM");
             }
+        }
+
+        private void TriggerSortBtd()
+        {
+            var acc = ActiveAccount;
+            if (acc == null || acc.Mem == null)
+            {
+                AppendLog("[Sắp xếp BTĐ] Chưa chọn nhân vật hoặc chưa kết nối game.");
+                return;
+            }
+            EnsureAutoLuaLoaded(acc);
+            if (!acc.LuaBootstrapped)
+            {
+                AppendLog("[" + acc.CharName + "] Chưa nạp được Lua để sắp xếp BTĐ.");
+                return;
+            }
+            acc.Mem.ExecuteLua("if ModTangBaoDo and ModTangBaoDo.StartSort then ModTangBaoDo.StartSort() end");
+            _btdSortPids.Add(acc.Pid);
+            AppendLog("[" + acc.CharName + "] Đang sắp xếp BTĐ theo cụm Lạc Dương -> Tô Châu -> Đại Lý...");
         }
 
         private void StopActiveModulesForIdle(AccountContext acc, AccountRuntimeConfig cfg, string why)

@@ -981,6 +981,95 @@ static int    g_buyInit = 0;
 static void** g_vtBuy = NULL;
 static char   g_buyStatus[160] = "CHUA_DO";
 
+// ---------------------------------------------------------------------------
+// Hoán đổi 2 ô tay nải bằng gói CGPackage_SwapItem@Packets@@ (26/12, BTD-6).
+// Xác minh từ KL3DClient.exe: PacketID = 0x125, WireSize = 2 byte (+0x08 = ô A, +0x09 = ô B).
+// ---------------------------------------------------------------------------
+static const BYTE SWAP_WR_08[] = { 0x6A, 0x01, 0x8D, 0x47, 0x08, 0x50, 0xE8 };
+static const BYTE SWAP_WR_09[] = { 0x8D, 0x47, 0x09, 0x6A, 0x01, 0x50, 0xE8 };
+static int    g_swapInit = 0;
+static void** g_vtSwap = NULL;
+static char   g_swapStatus[160] = "CHUA_DO";
+
+static int HasBytes(const BYTE* buf, int len, const BYTE* pat, int plen);
+
+static void SwapBagInitSafe()
+{
+    SellInit();
+    if (g_sellInit != 1)
+    {
+        g_swapInit = -1;
+        sprintf_s(g_swapStatus, "TAT: SellInit chua san sang (%s)", g_sellStatus);
+        return;
+    }
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    g_vtSwap = FindVtableByRtti(base, size, ".?AVCGPackage_SwapItem@Packets@@");
+    if (!g_vtSwap) { g_swapInit = -1; strcpy_s(g_swapStatus, "TAT: khong thay vtable CGPackage_SwapItem"); return; }
+    if (!CodeReturnsConst(g_vtSwap[5], 0x125)) { g_swapInit = -1; strcpy_s(g_swapStatus, "TAT: CGPackage_SwapItem PacketID khac 0x125"); return; }
+    if (!CodeReturnsConst(g_vtSwap[6], 0x02)) { g_swapInit = -1; strcpy_s(g_swapStatus, "TAT: CGPackage_SwapItem khong con 2 byte"); return; }
+    const BYTE* wr = (const BYTE*)g_vtSwap[3];
+    if (!HasBytes(wr, 48, SWAP_WR_08, sizeof(SWAP_WR_08)) ||
+        !HasBytes(wr, 48, SWAP_WR_09, sizeof(SWAP_WR_09)))
+    {
+        g_swapInit = -1;
+        strcpy_s(g_swapStatus, "TAT: CGPackage_SwapItem::Write khac bo cuc da do");
+        return;
+    }
+    g_swapInit = 1;
+    sprintf_s(g_swapStatus, "OK vt=%p", g_vtSwap);
+}
+
+static void SwapBagInit()
+{
+    if (g_swapInit != 0) return;
+    __try { SwapBagInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_swapInit = -1; strcpy_s(g_swapStatus, "TAT: loi khi do CGPackage_SwapItem"); }
+}
+
+static const char* SwapBagSafe(int slotA, int slotB, char* out, size_t cap)
+{
+    void* net = *(void**)g_sellNetPtr;
+    if (!net) return "NO_NET";
+    DWORD pkt[8];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)g_vtSwap;
+    ((BYTE*)pkt)[0x08] = (BYTE)slotA;
+    ((BYTE*)pkt)[0x09] = (BYTE)slotB;
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)g_vtSwap;
+    g_sellDtor(pkt);
+    sprintf_s(out, cap, "OK|%d|%d", slotA, slotB);
+    return out;
+}
+
+// KL3D_SwapBagItem(ô_A 0..254, ô_B 0..254) -> "OK|A|B" | "BADARG" | "OFF" | "ERR", trạng thái dò.
+static int __cdecl Lua_KL3D_SwapBagItem(void* L)
+{
+    SwapBagInit();
+    static char out[48];
+    const char* res = "OFF";
+    const char* a1 = ArgStr(L, 1);
+    const char* a2 = ArgStr(L, 2);
+    if (g_swapInit == 1)
+    {
+        int sA = a1 ? atoi(a1) : -1;
+        int sB = a2 ? atoi(a2) : -1;
+        if (!a1 || !a2 || sA < 0 || sA > 254 || sB < 0 || sB > 254 || sA == sB) res = "BADARG";
+        else
+        {
+            __try { res = SwapBagSafe(sA, sB, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, g_swapStatus);
+    return 2;
+}
+
 static int HasBytes(const BYTE* buf, int len, const BYTE* pat, int plen)
 {
     for (int i = 0; i + plen <= len; i++)
@@ -1969,6 +2058,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_ShopSell", Lua_KL3D_ShopSell);
     RegisterOne(L, "KL3D_BagItemParam", Lua_KL3D_BagItemParam);
     RegisterOne(L, "KL3D_BagItemRaw", Lua_KL3D_BagItemRaw);
+    RegisterOne(L, "KL3D_SwapBagItem", Lua_KL3D_SwapBagItem);
     RegisterOne(L, "KL3D_ShopBuy", Lua_KL3D_ShopBuy);
     RegisterOne(L, "KL3D_EventRequest", Lua_KL3D_EventRequest);
     RegisterOne(L, "KL3D_MissionAbandon", Lua_KL3D_MissionAbandon);

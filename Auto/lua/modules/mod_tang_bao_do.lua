@@ -22,7 +22,7 @@ if C.SoVong == nil then C.SoVong = 10 end
 if C.MoBanDo == nil then C.MoBanDo = true end
 C.BanKinh = C.BanKinh or 15
 
-ModTangBaoDo.VER = "BTD-5 Q Ngo Gioi + Mo Bao Tang Do thong minh (21/12)"
+ModTangBaoDo.VER = "BTD-6 Sap xep BTD theo cum 3 thanh + mo trai->phai tren->duoi (26/12)"
 ModTangBaoDo.ITEM_KEYS = { "tàng bảo đồ", "bảo tàng đồ", "bảo đồ" }
 -- Dữ liệu chuẩn trích từ server gốc (osuzhou_wujie.lua / event_chengxiongdatu.lua / cangbaotu.lua)
 ModTangBaoDo.SCRIPT_TRUNG_HUNG = 229020
@@ -596,69 +596,255 @@ local function ScanMapsInBag(ui, badSlots)
     return list
 end
 
-local function SceneHopCost(fromScene, toScene)
-    if fromScene == toScene then return 0 end
-    if GAutoAdapter and type(GAutoAdapter.FindPathBetweenMaps) == "function" then
-        local ok, path = pcall(GAutoAdapter.FindPathBetweenMaps, fromScene, toScene)
-        if ok and type(path) == "table" and table.getn(path) > 0 then
-            return table.getn(path)
-        end
-    end
-    return 999
+-- Thứ tự ưu tiên sắp xếp BTĐ theo 3 cụm thành: Lạc Dương -> Tô Châu -> Đại Lý
+ModTangBaoDo.MAP_SORT_ORDER = {
+    -- Cụm 1: Lạc Dương & các map đi từ Lạc Dương
+    [0] = 10, [3] = 11, [18] = 12, [19] = 13, [20] = 14, [21] = 15,
+    [22] = 16, [23] = 17, [8] = 18, [5] = 19, [186] = 20, [179] = 21, [188] = 22,
+    -- Cụm 2: Tô Châu & các map đi từ Tô Châu
+    [1] = 100, [4] = 101, [30] = 102, [31] = 103, [32] = 104, [33] = 105, [34] = 106, [35] = 107,
+    -- Cụm 3: Đại Lý & các map đi từ Đại Lý
+    [2] = 200, [6] = 201, [7] = 202, [24] = 203, [25] = 204, [26] = 205, [27] = 206, [28] = 207, [29] = 208,
+}
+
+local function MapOrderRank(scene)
+    local sc = tonumber(scene) or 999
+    return ModTangBaoDo.MAP_SORT_ORDER[sc] or (1000 + sc)
 end
 
-local function PickBestMap(maps, mapCache, curScene, px, py, ui)
-    -- Đếm số tấm theo từng map & tính số chặng thật (hops) từ map hiện tại bằng sơ đồ map.
-    -- Ưu tiên tuyệt đối: 1) Map gần nhất (ít chặng nhất: 0 = cùng map, 1 = sát bên...)
-    --                    2) Cùng map thì điểm gần người nhất; khác map cùng số chặng thì ưu tiên map có nhiều tấm hơn.
-    local sceneCount = {}
-    local sceneHops = {}
-    for _, item in ipairs(maps) do
-        local info = mapCache[item.slot]
-        if info then
-            sceneCount[info.scene] = (sceneCount[info.scene] or 0) + 1
-            if sceneHops[info.scene] == nil then
-                sceneHops[info.scene] = SceneHopCost(curScene, info.scene)
+-- Sắp xếp các tấm trong cùng 1 map theo chuỗi gần nhau nhất để đào 1 mạch gọn
+local function OrderSameMapGroup(group)
+    local n = table.getn(group)
+    if n <= 1 then return group end
+    table.sort(group, function(a, b)
+        local sa = (a.x or 0) + (a.y or 0)
+        local sb = (b.x or 0) + (b.y or 0)
+        if sa ~= sb then return sa < sb end
+        return (a.slot or 0) < (b.slot or 0)
+    end)
+    local out = { group[1] }
+    local used = { [1] = true }
+    for step = 2, n do
+        local prev = out[table.getn(out)]
+        local bestIdx, bestD = nil, 1e12
+        for j = 1, n do
+            if not used[j] then
+                local dx = (group[j].x or 0) - (prev.x or 0)
+                local dy = (group[j].y or 0) - (prev.y or 0)
+                local d2 = dx * dx + dy * dy
+                if d2 < bestD then
+                    bestD = d2
+                    bestIdx = j
+                end
             end
         end
-    end
-    local best = nil
-    for _, item in ipairs(maps) do
-        local info = mapCache[item.slot]
-        if info then
-            local hops = sceneHops[info.scene] or 999
-            local cnt = sceneCount[info.scene] or 0
-            local dist = (hops == 0) and ui.Dist(px, py, info.x, info.y) or (info.x + info.y)
-            local cand = {
-                slot = item.slot,
-                actId = item.actId,
-                name = item.name,
-                scene = info.scene,
-                x = info.x,
-                y = info.y,
-                src = info.src,
-                hops = hops,
-                cnt = cnt,
-                dist = dist,
-                retries = 0,
-                stuck = 0,
-            }
-            if not best then
-                best = cand
-            elseif cand.hops ~= best.hops then
-                if cand.hops < best.hops then best = cand end
-            elseif cand.hops == 0 then
-                if cand.dist < best.dist then best = cand end
-            elseif cand.cnt ~= best.cnt then
-                if cand.cnt > best.cnt then best = cand end
-            elseif cand.scene ~= best.scene then
-                if cand.scene < best.scene then best = cand end
-            elseif cand.dist < best.dist then
-                best = cand
-            end
+        if bestIdx then
+            used[bestIdx] = true
+            table.insert(out, group[bestIdx])
         end
     end
-    return best
+    return out
+end
+
+local function BuildDesiredBtdOrder(items)
+    -- Gom theo scene rồi xếp theo thứ tự cụm Lạc Dương -> Tô Châu -> Đại Lý
+    local byScene = {}
+    local sceneList = {}
+    for _, it in ipairs(items) do
+        local sc = it.scene or 999
+        if not byScene[sc] then
+            byScene[sc] = {}
+            table.insert(sceneList, sc)
+        end
+        table.insert(byScene[sc], it)
+    end
+    table.sort(sceneList, function(a, b)
+        local ra, rb = MapOrderRank(a), MapOrderRank(b)
+        if ra ~= rb then return ra < rb end
+        return a < b
+    end)
+    local sorted = {}
+    for _, sc in ipairs(sceneList) do
+        local grp = OrderSameMapGroup(byScene[sc])
+        for _, it in ipairs(grp) do
+            table.insert(sorted, it)
+        end
+    end
+    return sorted
+end
+
+-- ---------------------------------------------------------------------------
+-- Sắp xếp BTĐ trong tay nải (Cách A: chỉ đổi chỗ giữa các ô đang chứa BTĐ)
+-- ---------------------------------------------------------------------------
+ModTangBaoDo._sort = ModTangBaoDo._sort or nil
+
+function ModTangBaoDo.StartSort()
+    ModTangBaoDo._sort = {
+        phase = "SCAN",
+        cache = {},
+        bad = {},
+        probe = nil,
+        probeWaitUntil = nil,
+        plan = nil,
+        planIdx = 1,
+        swapsDone = 0,
+        lastSwapAt = 0,
+        totalMaps = 0,
+    }
+    Log("bắt đầu sắp xếp BTĐ theo cụm Lạc Dương -> Tô Châu -> Đại Lý...")
+    return "SORT_START"
+end
+
+function ModTangBaoDo.StepSort(nowMs)
+    local S = ModTangBaoDo._sort
+    if not S then return "SORT_IDLE" end
+    local ui = U()
+    nowMs = tonumber(nowMs) or 0
+
+    if type(KL3D_SwapBagItem) ~= "function" then
+        Log("Sắp xếp BTĐ: thiếu hàm KL3D_SwapBagItem trong Core DLL -> cần build & nạp lại game/auto.")
+        ModTangBaoDo._sort = nil
+        return "SORT_LOI"
+    end
+
+    -- Pha chờ đọc toạ độ cho tấm chưa kích hoạt (chuột phải -> _INFOAIM)
+    if S.probe then
+        local pr = S.probe
+        if nowMs < pr.sentAt then pr.sentAt = nowMs end
+        if ui.NpcDialogOpen() then
+            local aim = ReadDialogAim(ui)
+            ui.NpcClose()
+            if aim then
+                S.cache[pr.slot] = { scene = aim.scene, x = aim.x, y = aim.y, actId = pr.actId }
+                S.probe = nil
+                S.probeWaitUntil = nowMs + 250
+                return "SORT_DOC_TOA_DO"
+            end
+        end
+        if (nowMs - pr.sentAt) >= 1600 then
+            if ui.NpcDialogOpen() then ui.NpcClose() end
+            S.bad[pr.slot] = true
+            S.probe = nil
+            S.probeWaitUntil = nowMs + 250
+            return "SORT_DOC_LOI"
+        end
+        return "SORT_CHO_TOA_DO"
+    end
+
+    if S.probeWaitUntil and nowMs < S.probeWaitUntil and (S.probeWaitUntil - nowMs) <= 2000 then
+        return "SORT_DOC_TOA_DO"
+    end
+    S.probeWaitUntil = nil
+
+    -- Pha 1: Quét & đọc toạ độ tất cả BTĐ trong tay nải
+    if S.phase == "SCAN" then
+        local maps = ScanMapsInBag(ui, S.bad)
+        local n = table.getn(maps)
+        if n <= 1 then
+            Log("Sắp xếp BTĐ: có " .. tostring(n) .. " tấm trong tay nải, không cần xếp.")
+            ModTangBaoDo._sort = nil
+            return "SORT_XONG"
+        end
+        for _, item in ipairs(maps) do
+            local c = S.cache[item.slot]
+            if not c or c.actId ~= item.actId then
+                local parsed = nil
+                if type(KL3D_BagItemRaw) == "function" then
+                    local okRaw, raw = pcall(KL3D_BagItemRaw, tostring(item.slot))
+                    if okRaw and type(raw) == "string" then
+                        parsed = ParseBagItemRaw(raw)
+                    end
+                end
+                if parsed then
+                    S.cache[item.slot] = { scene = parsed.scene, x = parsed.x, y = parsed.y, actId = item.actId }
+                else
+                    if ui.NpcDialogOpen() then ui.NpcClose() end
+                    ui.ActivateBagItem(item.act, item.slot)
+                    S.probe = { slot = item.slot, actId = item.actId, sentAt = nowMs }
+                    return "SORT_DOC_TOA_DO"
+                end
+            end
+        end
+
+        -- Đã đủ toạ độ mọi tấm -> lập danh sách hoán đổi (Cách A: chỉ đổi trong tập ô slots hiện tại)
+        local slots = {}
+        local items = {}
+        for _, item in ipairs(maps) do
+            local c = S.cache[item.slot]
+            if c then
+                table.insert(slots, item.slot)
+                table.insert(items, {
+                    id = item.slot,
+                    slot = item.slot,
+                    scene = c.scene,
+                    x = c.x,
+                    y = c.y,
+                })
+            end
+        end
+        local desired = BuildDesiredBtdOrder(items)
+        -- Mô phỏng hoán đổi bằng selection-sort để sinh danh sách cặp (slotA, slotB) tối thiểu (<= n-1 lần)
+        local curIdAtPos = {}
+        for i = 1, table.getn(slots) do curIdAtPos[i] = slots[i] end
+        local plan = {}
+        for i = 1, table.getn(slots) do
+            local wantId = desired[i].id
+            if curIdAtPos[i] ~= wantId then
+                local foundPos = nil
+                for j = i + 1, table.getn(slots) do
+                    if curIdAtPos[j] == wantId then foundPos = j break end
+                end
+                if foundPos then
+                    table.insert(plan, { a = slots[i], b = slots[foundPos] })
+                    local tmp = curIdAtPos[i]
+                    curIdAtPos[i] = curIdAtPos[foundPos]
+                    curIdAtPos[foundPos] = tmp
+                end
+            end
+        end
+        S.totalMaps = table.getn(slots)
+        if table.getn(plan) == 0 then
+            Log("Sắp xếp BTĐ xong: " .. tostring(S.totalMaps) .. " tấm đã đúng thứ tự Lạc Dương -> Tô Châu -> Đại Lý.")
+            ModTangBaoDo._sort = nil
+            return "SORT_XONG"
+        end
+        S.plan = plan
+        S.planIdx = 1
+        S.phase = "SWAP"
+        Log("Sắp xếp BTĐ: tìm thấy " .. tostring(S.totalMaps) .. " tấm, thực hiện " .. tostring(table.getn(plan)) .. " bước đổi ô...")
+        return "SORT_DOI_O"
+    end
+
+    -- Pha 2: Thực hiện từng bước hoán đổi cách nhau 250ms để server xử lý mượt
+    if S.phase == "SWAP" then
+        if S.lastSwapAt and nowMs >= S.lastSwapAt and (nowMs - S.lastSwapAt) < 250 then
+            return "SORT_DOI_O"
+        end
+        local step = S.plan and S.plan[S.planIdx] or nil
+        if not step then
+            -- Xoá cache cũ của mở BTĐ vì vị trí ô vừa thay đổi
+            if ModTangBaoDo.State then
+                ModTangBaoDo.State.mapCache = {}
+                ModTangBaoDo.State.target = nil
+            end
+            Log("Sắp xếp BTĐ xong: đã xếp " .. tostring(S.totalMaps) .. " tấm (" .. tostring(S.swapsDone) .. " lần đổi ô) theo cụm Lạc Dương -> Tô Châu -> Đại Lý.")
+            ModTangBaoDo._sort = nil
+            return "SORT_XONG"
+        end
+        local okCall, res, stMsg = pcall(KL3D_SwapBagItem, tostring(step.a), tostring(step.b))
+        S.lastSwapAt = nowMs
+        if not okCall or type(res) ~= "string" or string.sub(res, 1, 3) ~= "OK|" then
+            Log("Sắp xếp BTĐ lỗi đổi ô " .. tostring(step.a) .. "<->" .. tostring(step.b) .. ": " .. tostring(res) .. " (" .. tostring(stMsg or "") .. ")")
+            ModTangBaoDo._sort = nil
+            return "SORT_LOI"
+        end
+        S.swapsDone = S.swapsDone + 1
+        S.planIdx = S.planIdx + 1
+        return "SORT_DOI_O"
+    end
+
+    ModTangBaoDo._sort = nil
+    return "SORT_XONG"
 end
 
 local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
@@ -904,72 +1090,76 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
         return Stop(emptyCode)
     end
 
-    -- Đảm bảo mọi tấm trong túi đều có toạ độ trong cache (ưu tiên RAM -> dự phòng chuột phải đọc _INFOAIM)
-    for _, item in ipairs(maps) do
-        local cached = st.mapCache[item.slot]
-        if not cached or cached.actId ~= item.actId then
-            local parsed = nil
-            if not st.ramRawUnreliable and type(KL3D_BagItemRaw) == "function" then
-                local okRaw, raw = pcall(KL3D_BagItemRaw, tostring(item.slot))
-                if okRaw and type(raw) == "string" and string.sub(raw, 1, 3) == "OK|" then
-                    if not st.btdRawLogged then
-                        st.btdRawLogged = true
-                        Log("BagItemRaw ô " .. tostring(item.slot) .. ": ", raw)
-                    end
-                    parsed = ParseBagItemRaw(raw)
+    -- Mở cố định từ trái qua phải, từ trên xuống dưới tay nải (ô nhỏ nhất có BTĐ: maps[1])
+    local firstItem = maps[1]
+    local cached = st.mapCache[firstItem.slot]
+    if not cached or cached.actId ~= firstItem.actId then
+        local parsed = nil
+        if not st.ramRawUnreliable and type(KL3D_BagItemRaw) == "function" then
+            local okRaw, raw = pcall(KL3D_BagItemRaw, tostring(firstItem.slot))
+            if okRaw and type(raw) == "string" and string.sub(raw, 1, 3) == "OK|" then
+                if not st.btdRawLogged then
+                    st.btdRawLogged = true
+                    Log("BagItemRaw ô " .. tostring(firstItem.slot) .. ": ", raw)
                 end
+                parsed = ParseBagItemRaw(raw)
             end
-            if parsed then
-                st.mapCache[item.slot] = {
-                    scene = parsed.scene,
-                    x = parsed.x,
-                    y = parsed.y,
-                    actId = item.actId,
-                    src = "raw",
-                }
-            else
-                -- Dò toạ độ bằng chuột phải -> đọc hội thoại _INFOAIM (an toàn, không mất bản đồ)
-                if ui.NpcDialogOpen() then ui.NpcClose() end
-                local mobsBefore = ListMobsCore()
-                local cntBefore = CountMaps()
-                local okClick = ui.ActivateBagItem(item.act, item.slot)
-                st.probe = {
-                    slot = item.slot,
-                    actId = item.actId,
-                    name = item.name,
-                    countBefore = cntBefore,
-                    mobsBefore = mobsBefore and SnapshotMobSids(mobsBefore) or nil,
-                    sentAt = nowMs,
-                    tries = 1,
-                }
-                if not okClick then
-                    Log("chưa chuột phải được ô " .. tostring(item.slot) .. " để đọc toạ độ.")
-                end
-                return "BTD_DOC_TOA_DO"
+        end
+        if parsed then
+            st.mapCache[firstItem.slot] = {
+                scene = parsed.scene,
+                x = parsed.x,
+                y = parsed.y,
+                actId = firstItem.actId,
+                src = "raw",
+            }
+            cached = st.mapCache[firstItem.slot]
+        else
+            -- Tấm chưa kích hoạt: chuột phải đọc hội thoại _INFOAIM (an toàn, không mất bản đồ)
+            if ui.NpcDialogOpen() then ui.NpcClose() end
+            local mobsBefore = ListMobsCore()
+            local cntBefore = CountMaps()
+            local okClick = ui.ActivateBagItem(firstItem.act, firstItem.slot)
+            st.probe = {
+                slot = firstItem.slot,
+                actId = firstItem.actId,
+                name = firstItem.name,
+                countBefore = cntBefore,
+                mobsBefore = mobsBefore and SnapshotMobSids(mobsBefore) or nil,
+                sentAt = nowMs,
+                tries = 1,
+            }
+            if not okClick then
+                Log("chưa chuột phải được ô " .. tostring(firstItem.slot) .. " để đọc toạ độ.")
             end
+            return "BTD_DOC_TOA_DO"
         end
     end
 
     -- -----------------------------------------------------------------------
-    -- Pha D: Chọn tấm tối ưu nhất (cùng map gần nhất -> map nhiều tấm nhất)
+    -- Pha D: Chọn đúng tấm đầu tiên từ trái qua phải, trên xuống dưới tay nải
     -- -----------------------------------------------------------------------
     local curScene = ui.GetScene()
     local px, py = ui.GetPos()
     local targetValid = false
-    if st.target then
-        local act = ui.BagAction(st.target.slot)
-        if act and IsMapItem(ui, act, st.target.slot) and ui.ActionId(act) == st.target.actId and not st.badSlots[st.target.slot] then
-            targetValid = true
-        end
+    if st.target and st.target.slot == firstItem.slot and st.target.actId == firstItem.actId and not st.badSlots[firstItem.slot] then
+        targetValid = true
     end
     if not targetValid then
-        st.target = PickBestMap(maps, st.mapCache, curScene, px, py, ui)
-        if not st.target then
-            return Stop(emptyCode)
-        end
-        Log("chọn bản đồ ô " .. tostring(st.target.slot) .. ": " ..
+        st.target = {
+            slot = firstItem.slot,
+            actId = firstItem.actId,
+            name = firstItem.name,
+            scene = cached.scene,
+            x = cached.x,
+            y = cached.y,
+            src = cached.src,
+            retries = 0,
+            stuck = 0,
+        }
+        Log("mở theo tay nải ô " .. tostring(st.target.slot) .. ": " ..
             Q.SceneName(st.target.scene) .. " [" .. tostring(st.target.x) .. "," .. tostring(st.target.y) .. "] " ..
-            "(cách=" .. tostring(st.target.hops or 0) .. " chặng, nguồn=" .. tostring(st.target.src or "?") .. ", còn " .. tostring(table.getn(maps)) .. " tấm)")
+            "(nguồn=" .. tostring(st.target.src or "?") .. ", còn " .. tostring(table.getn(maps)) .. " tấm)")
     end
 
     -- -----------------------------------------------------------------------
@@ -1323,11 +1513,6 @@ local function StepQNgoGioi(nowMs)
             Log("Q 229020 đã rời sổ sau khi huỷ, về Ngô Giới chờ nhận lại (tối đa 960 s).")
         end
         if (st.rounds or 0) >= soVong then
-            if C.MoBanDo ~= false and FindMapInBag() ~= nil then
-                st.openingMaps = true
-                Log("đủ " .. tostring(st.rounds) .. "/" .. tostring(soVong) .. " vòng Q, chuyển sang mở Bảo tàng đồ nhặt được.")
-                return StepMoBanDo(nowMs, "DU_VONG")
-            end
             return Stop("DU_VONG")
         end
 
@@ -1831,5 +2016,5 @@ ModTangBaoDo._T = {
     IsNgoGioiDialog = IsNgoGioiDialog,
     ParseBagItemRaw = ParseBagItemRaw,
     ReadDialogAim = ReadDialogAim,
-    PickBestMap = PickBestMap,
+    BuildDesiredBtdOrder = BuildDesiredBtdOrder,
 }
