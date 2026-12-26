@@ -3312,3 +3312,28 @@ Spec: `SUA_LOI/2026-12-25_SPEC_FIX23_Q123_BO_TICH_KHI_DU_VONG.md`. agy viết co
 - `MainForm.cs`: đếm theo `Q12_Qx_DA_TRA`, bỏ tích riêng ô khi có `Q12_XONG_Qx`, đổi tooltip.
 - Không thêm hàm Core: đây là logic đếm và ô tích của Auto, thao tác với game giữ nguyên.
 - Đã kiểm: biên dịch Lua 5.0.1, build GUI, giả lập 5 tình huống. Chưa thử trong game.
+
+## LOG-01 (26/12): Đợt A — log đủ thông tin (phiên, file lỗi riêng, nguyên nhân game tắt, SEH chi tiết, che tên đăng nhập)
+Spec: `SUA_LOI/2026-12-26_SPEC_LOG01_GOM_LOG_LOI.md`. Brief: `.ai/briefs/LOG01a_log_du_thong_tin.md`.
+- **`src/KL3DAuto.Gui/ErrorLog.cs` (mới):**
+  - `LogMask`: che tên đăng nhập (`MaskUser`, `MaskNames` ưu tiên tên dài và kiểm ranh giới từ) và đường dẫn Windows (`MaskWindowsPath`).
+  - `ErrorLog`: tạo/đọc nhãn máy ngẫu nhiên `MAY-xxxx` tại `%LOCALAPPDATA%\LinhNXAuto\nhan.txt`, băm SHA256 8 ký tự cho exe / Core.dll / thư mục `lua/`, ghi dòng `PHIEN:` đầu phiên và khi qua ngày mới vào `Auto_yyyy-MM-dd.log`, ghi file lỗi riêng `Loi_yyyy-MM-dd.log` kèm gộp lỗi lặp 5 phút (`=== LAP ...`), `ReportException` gọi được từ mọi luồng, dọn log giữ 7 ngày và tối đa 200 MB (không xoá file hôm nay).
+- **`src/KL3DAuto.Core/dllmain.cpp` (A5):**
+  - `SehLoc(EXCEPTION_POINTERS*)` ghi chi tiết SEH (mã lỗi, `module+offset`, `doc`/`ghi` với `0xC0000005`, tên kiểu C++ từ ThrowInfo với `0xE06D7363`, tối đa 8 khung gọi đi theo chuỗi EBP trong `[StackLimit, StackBase)`) vào bộ đệm tĩnh bằng `_snprintf_s(..., _TRUNCATE, ...)`, không cấp phát bộ nhớ, mọi đọc bộ nhớ ngoài bọc `__try/__except`.
+  - Đăng ký `KL3D_LastSeh()` (lấy và xoá lỗi SEH của lệnh `wParam=0`) và `KL3D_CoreVer()` (`__DATE__ " " __TIME__`).
+- **`lua/gauto_adapter.lua` (A6):** tăng hàng đợi `GAutoAdapter.LogQ` từ 30 lên 100 dòng, đếm `LogLost` và chèn `(mất N dòng log)`, giới hạn mỗi lần `PopLog` tối đa 30.000 byte (luôn lấy ít nhất 1 dòng).
+- **`src/KL3DAuto.Bridge/KL3DMemory.cs` (A3):** thêm `DyingProcess`, `TakeDying()`, giữ handle mapping chỉ đọc `_hMapRead` (chỉ map 4 KB đầu, không đụng `SECRET_OFFSET`, che lệnh `KL3DLogin`), lưu `LastExitCode`/`LastPendingCmd` trong `TryAutoAttach` trước khi `Dispose`, đóng mapping trước process handle.
+- **`src/KL3DAuto.Gui/AccountContext.cs` & `MainForm.cs` (A1–A4, A8):**
+  - `Main()` gắn `ThreadException`, `UnhandledException` và gọi `ErrorLog.Clean()`.
+  - `WriteLogFile` chuyển sang `ErrorLog.WriteAuto`; `SetPhien` lúc mở và khi `CheckLuaFilesChanged` phát hiện Lua đổi; `AppendLog` nạp 40 dòng gần nhất vào `acc.RecentLog`.
+  - Tách phát hiện lỗi khỏi báo động (`MAT_KET_NOI`, `TU_VONG`, `DUNG_IM` dùng bộ đếm riêng `CheckIdleReport`, `HIEN_THANH_QUAI`, `CORE_BAN`, `LUA_ERR`, `SEH_ERR`, `MODULE_DUNG`, `AUTO_LOI`); hỏi `KL3D_CoreVer()` 1 lần mỗi lần gắn game và `KL3D_LastSeh()` sau `PopLog`.
+  - Theo dõi game tắt qua `_choMaThoat` (mã thoát, lệnh cuối chưa xong, tra Event Log `Application` ở ThreadPool sau 5 s, phân loại `GAME_CRASH`/`GAME_TAT`, phân biệt Auto tự đóng qua `AutoClosedAt`/`ManualExitAt`), xả nốt khi `OnFormClosed` và `ErrorLog.Flush(false)` mỗi 5 s.
+- **`src/KL3DAuto.Gui/GLogin.cs` (A7):** che tên đăng nhập trong `Say()` và 3 chỗ log thêm/sửa/xoá profile (kể cả User cũ và User vừa xoá).
+- **`Build_Auto.bat`, `Build_Standalone.bat`, `src/KL3DAuto.Gui/KL3DAuto.Gui.csproj`:** thêm `ErrorLog.cs`, `LogPack.cs` và tham chiếu `System.IO.Compression.dll`.
+- **Đợt B — đóng gói và gom log** (Brief: `.ai/briefs/LOG01b_dong_goi_va_gom.md`):
+  - **`src/KL3DAuto.Gui/LogPack.cs` (mới, B1):** tách 2 lớp `LogPacker` (lõi biên dịch độc lập với `ErrorLog.cs`) và `LogPackForm`. Chỉ đóng gói `Auto_yyyy-MM-dd.log`, `Loi_yyyy-MM-dd.log` trong `soNgay` ngày gần nhất và `THONG_TIN.txt` sinh trong bộ nhớ; đọc với `FileShare.ReadWrite`; che 2 lượt (quét thêm tên đăng nhập cũ theo 2 mẫu log, `LogMask.MaskNames`, `LogMask.MaskWindowsPath`, và tên tài khoản Windows dài ≥ 3 ký tự); ghi bằng `ZipArchive` qua file `.tmp` rồi đổi tên, trùng tên thêm `_2`, `_3`; nhớ tên người gửi tại `%LOCALAPPDATA%\LinhNXAuto\nguoi_gui.txt`; tạo zip ở Desktop và mở `explorer.exe /select,"..."`.
+  - **`src/KL3DAuto.Gui/MainForm.cs` (B1):** thay mục Help `Xuất file lỗi LoiDuLieu.txt` bằng `Đóng gói log gửi lỗi...`, bỏ `ExportLogFile`, gọi `ErrorLog.Flush(true)` trước khi đóng gói và truyền `User` của mọi `LoginProfile` từ `_glogin.Profiles`.
+  - **`tools/Gom_Log.ps1` (mới, B2):** script PowerShell 5.1 gom file từ `LOG_LOI\NHAN\` vào `DA_GOM\<nhãn>\<yyyy-MM-dd>\` (không ghi đè, trùng SHA256 chuyển sang `NHAN\TRUNG\`), kiểm tra an toàn zip bằng `ZipArchive` (chặn `..`, đường dẫn tuyệt đối, `:`, > 200 entry, > 200 MB cả khai báo lẫn byte thật, chỉ giải `.log`/`.txt` khớp `^[A-Za-z0-9._-]+$`), hỗ trợ `.log` lẻ, dựng lại `LOG_LOI\TONG_HOP.md` (chống trùng bản ghi giữa các zip, gộp theo loại + chi tiết bỏ chữ số, sắp theo số lần giảm dần, escape ký tự phá bảng Markdown).
+  - **`../.gitignore`, `LOG_LOI/README.md` (B3):** chặn `Auto/bin/logs/`, `Release/logs/`, `Release.7z`; cập nhật hướng dẫn đóng gói và gom log.
+- Sửa sau review (brief `.ai/briefs/LOG01c_sua_review1.md`): thừa BOM ở 2 file mới, `Gom_Log.ps1` gộp sai lỗi có dấu `|` và dừng khi số lần quá lớn, tên zip luôn theo nhãn máy.
+- Đã kiểm ngoài repo: build Core, Bridge, GUI, bản 1 file; biên dịch Lua 5.0.1; T5 đến T10 đạt. Chưa thử trong game (T1 đến T4, T11 đến T14). `bin` và `Release` chưa build lại.

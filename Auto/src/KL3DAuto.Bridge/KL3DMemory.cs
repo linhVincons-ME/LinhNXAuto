@@ -41,10 +41,14 @@ namespace KL3DAuto.Bridge
         public const int OFF_SSO_NAME       = 0x08;       // std::string Name trong DataInner
 
         private IntPtr _processHandle = IntPtr.Zero;
+        private IntPtr _hMapRead = IntPtr.Zero;
+        private readonly object _mapReadLock = new object();
         public int ProcessId { get; private set; }
         public IntPtr WindowHandle { get; private set; }
         public IntPtr BaseAddress { get; private set; }
         public string LastErrorMessage { get; private set; }
+        public uint? LastExitCode { get; private set; }
+        public string LastPendingCmd { get; private set; }
 
         [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
@@ -132,6 +136,7 @@ namespace KL3DAuto.Bridge
         private const uint PROCESS_CREATE_THREAD = 0x0002;
         private const uint PROCESS_QUERY_INFORMATION = 0x0400;
         private const uint PROCESS_INJECT_ACCESS = PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ;
+        private const uint FILE_MAP_READ = 0x0004;
         private const uint FILE_MAP_ALL_ACCESS = 0xF001F;
 
         private uint _wmDoString = 0;
@@ -141,14 +146,109 @@ namespace KL3DAuto.Bridge
         /// </summary>
         public bool IsCoreInjected()
         {
-            if (ProcessId == 0) return false;
-            IntPtr hMap = OpenFileMapping(FILE_MAP_ALL_ACCESS, false, "KL3DAuto_Lua_" + ProcessId);
+            int pid = ProcessId;
+            if (pid == 0) return false;
+            IntPtr hMap = OpenFileMapping(FILE_MAP_ALL_ACCESS, false, "KL3DAuto_Lua_" + pid);
             if (hMap != IntPtr.Zero)
             {
                 CloseHandle(hMap);
+                if (_hMapRead == IntPtr.Zero)
+                {
+                    lock (_mapReadLock)
+                    {
+                        if (_hMapRead == IntPtr.Zero && ProcessId == pid && _processHandle != IntPtr.Zero)
+                            _hMapRead = OpenFileMapping(FILE_MAP_READ, false, "KL3DAuto_Lua_" + pid);
+                    }
+                }
                 return true;
             }
             return false;
+        }
+
+        internal static bool TryReadExitCode(IntPtr hProcess, out uint code)
+        {
+            code = 0;
+            if (hProcess == IntPtr.Zero) return false;
+            uint c;
+            if (GetExitCodeProcess(hProcess, out c) && c != STILL_ACTIVE)
+            {
+                code = c;
+                return true;
+            }
+            return false;
+        }
+
+        internal static void SafeCloseHandle(ref IntPtr handle)
+        {
+            if (handle != IntPtr.Zero)
+            {
+                CloseHandle(handle);
+                handle = IntPtr.Zero;
+            }
+        }
+
+        private static readonly byte[] LoginMarkerBytes = Encoding.ASCII.GetBytes("KL3DLogin");
+
+        internal static string ReadLastCommandFromMapping(IntPtr hMapRead, Encoding enc)
+        {
+            if (hMapRead == IntPtr.Zero) return string.Empty;
+            IntPtr pBuf = MapViewOfFile(hMapRead, FILE_MAP_READ, 0, 0, 4096);
+            if (pBuf == IntPtr.Zero) return string.Empty;
+            try
+            {
+                if (Marshal.ReadByte(pBuf, 0) == 0) return string.Empty;
+                byte[] raw = new byte[4096];
+                Marshal.Copy(pBuf, raw, 0, 4096);
+                int len = 0;
+                while (len < 4096 && raw[len] != 0) len++;
+                if (len == 0) return string.Empty;
+
+                // Kiểm tra "KL3DLogin" trong 4096 byte (tới byte 0) để không lộ dữ liệu đăng nhập
+                int mLen = LoginMarkerBytes.Length;
+                for (int i = 0; i <= len - mLen; i++)
+                {
+                    if (raw[i] != LoginMarkerBytes[0]) continue;
+                    int j = 1;
+                    while (j < mLen && raw[i + j] == LoginMarkerBytes[j]) j++;
+                    if (j == mLen) return "đang đăng nhập";
+                }
+
+                int take = Math.Min(len, 300);
+                Encoding useEnc = enc ?? Encoding.Default;
+                string decoded = useEnc.GetString(raw, 0, take);
+                var sb = new StringBuilder(decoded.Length);
+                for (int i = 0; i < decoded.Length; i++)
+                {
+                    char ch = decoded[i];
+                    sb.Append(char.IsControl(ch) ? ' ' : ch);
+                }
+                return sb.ToString();
+            }
+            catch
+            {
+                return string.Empty;
+            }
+            finally
+            {
+                UnmapViewOfFile(pBuf);
+            }
+        }
+
+        /// <summary>
+        /// Chuyển quyền sở hữu handle tiến trình và mapping chỉ đọc sang DyingProcess để theo dõi mã thoát.
+        /// Dispose của KL3DMemory sẽ không đóng lại 2 handle đã chuyển.
+        /// </summary>
+        public DyingProcess TakeDying()
+        {
+            IntPtr hMap;
+            lock (_mapReadLock)
+            {
+                hMap = _hMapRead;
+                _hMapRead = IntPtr.Zero;
+            }
+            IntPtr hProc = _processHandle;
+            _processHandle = IntPtr.Zero;
+            return new DyingProcess(ProcessId, hProc, hMap, LastExitCode, LastPendingCmd, LuaEncoding);
         }
 
         /// <summary>
@@ -433,12 +533,20 @@ namespace KL3DAuto.Bridge
             if (_processHandle != IntPtr.Zero)
             {
                 uint code;
-                bool alive = GetExitCodeProcess(_processHandle, out code) && code == STILL_ACTIVE;
+                bool okCode = GetExitCodeProcess(_processHandle, out code);
+                bool alive = okCode && code == STILL_ACTIVE;
                 if (alive && (preferPid <= 0 || preferPid == ProcessId))
                 {
                     if (WindowHandle == IntPtr.Zero || !IsWindow(WindowHandle))
                         WindowHandle = FindMainWindowOfProcess(ProcessId);
                     return true;
+                }
+                if (!alive)
+                {
+                    LastExitCode = (okCode && code != STILL_ACTIVE) ? (uint?)code : null;
+                    IntPtr hMapSnap;
+                    lock (_mapReadLock) hMapSnap = _hMapRead;
+                    LastPendingCmd = ReadLastCommandFromMapping(hMapSnap, LuaEncoding);
                 }
                 Dispose();
             }
@@ -486,6 +594,8 @@ namespace KL3DAuto.Bridge
             WindowHandle = FindMainWindowOfProcess(pid);
             BaseAddress = baseAddr;
             _injectTried = false;
+            LastExitCode = null;
+            LastPendingCmd = null;
             return true;
         }
 
@@ -699,14 +809,68 @@ namespace KL3DAuto.Bridge
         public void Dispose()
         {
             _objMgrVar = 0; _vtObjMgr = 0; _vtPlayerMySelf = 0; _objMgrNextTry = 0; _image = null;
-            if (_processHandle != IntPtr.Zero)
+            lock (_mapReadLock)
             {
-                CloseHandle(_processHandle);
-                _processHandle = IntPtr.Zero;
+                SafeCloseHandle(ref _hMapRead);
             }
+            SafeCloseHandle(ref _processHandle);
             ProcessId = 0;
             WindowHandle = IntPtr.Zero;
             BaseAddress = IntPtr.Zero;
+        }
+    }
+
+    /// <summary>
+    /// Giữ handle tiến trình và mapping chỉ đọc của game vừa tắt để đọc mã thoát và lệnh cuối chưa xong.
+    /// Luôn đóng mapping handle TRƯỚC process handle để tránh Windows tái dùng PID khi mapping còn mở.
+    /// </summary>
+    public sealed class DyingProcess : IDisposable
+    {
+        private IntPtr _processHandle;
+        private IntPtr _hMapRead;
+        private readonly Encoding _luaEncoding;
+
+        public int Pid { get; private set; }
+        public uint? ExitCode { get; private set; }
+        public string LastCommand { get; private set; }
+
+        internal DyingProcess(int pid, IntPtr processHandle, IntPtr hMapRead, uint? exitCode, string lastCommand, Encoding luaEncoding)
+        {
+            Pid = pid;
+            _processHandle = processHandle;
+            _hMapRead = hMapRead;
+            ExitCode = exitCode;
+            LastCommand = lastCommand;
+            _luaEncoding = luaEncoding;
+        }
+
+        public bool TryGetExitCode(out uint code)
+        {
+            if (ExitCode.HasValue)
+            {
+                code = ExitCode.Value;
+                return true;
+            }
+            if (KL3DMemory.TryReadExitCode(_processHandle, out code))
+            {
+                ExitCode = code;
+                return true;
+            }
+            code = 0;
+            return false;
+        }
+
+        public string ReadLastCommand()
+        {
+            if (LastCommand != null) return LastCommand;
+            LastCommand = KL3DMemory.ReadLastCommandFromMapping(_hMapRead, _luaEncoding);
+            return LastCommand;
+        }
+
+        public void Dispose()
+        {
+            KL3DMemory.SafeCloseHandle(ref _hMapRead);
+            KL3DMemory.SafeCloseHandle(ref _processHandle);
         }
     }
 

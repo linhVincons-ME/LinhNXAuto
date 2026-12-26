@@ -17,3 +17,8 @@ update_config.ini
 *.token
 version.txt
 LinhNXAuto.prev.exe
+
+# Log chay Auto va goi phat hanh
+Auto/bin/logs/
+Release/logs/
+Release.7z

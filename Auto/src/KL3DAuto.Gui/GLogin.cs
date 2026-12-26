@@ -494,7 +494,30 @@ namespace KL3DAuto.Gui
             if (h != null) h();
         }
 
-        private void Say(string s) { if (Log != null) Log("L-Login " + s); }
+        private void Say(string s)
+        {
+            if (Log == null) return;
+            Log(LogMask.MaskNames("L-Login " + s, AllKnownUsers()));
+        }
+
+        internal List<string> AllKnownUsers()
+        {
+            var users = new List<string>();
+            if (Profiles != null)
+            {
+                for (int i = 0; i < Profiles.Count; i++)
+                {
+                    if (Profiles[i] != null && !string.IsNullOrEmpty(Profiles[i].User))
+                        users.Add(Profiles[i].User);
+                }
+            }
+            foreach (var r in _runs.Values)
+            {
+                if (r != null && r.Profile != null && !string.IsNullOrEmpty(r.Profile.User))
+                    users.Add(r.Profile.User);
+            }
+            return users;
+        }
 
         // Sai mật khẩu / khoá / xác minh / client cũ: dừng hẳn, không thử lại (tránh bị khoá tài khoản).
         private static bool IsFatalMessage(string m)
@@ -711,6 +734,18 @@ namespace KL3DAuto.Gui
             if (n == 0) MessageBox.Show(this, "Chưa tích dòng nào.", "L-Login");
         }
 
+        private void LogMasked(string s, params string[] them)
+        {
+            if (_log == null) return;
+            var names = _mgr != null ? _mgr.AllKnownUsers() : new List<string>();
+            if (them != null)
+            {
+                for (int i = 0; i < them.Length; i++)
+                    if (!string.IsNullOrEmpty(them[i])) names.Add(them[i]);
+            }
+            _log(LogMask.MaskNames(s, names));
+        }
+
         private void AddProfile()
         {
             using (var dlg = new LoginProfileEditForm(null, _getGameDir()))
@@ -719,7 +754,7 @@ namespace KL3DAuto.Gui
                 _mgr.Profiles.Add(dlg.Result);
                 SaveAll();
                 RefreshList(dlg.Result);
-                if (_log != null) _log("L-Login: thêm profile \"" + dlg.Result.Name + "\" (" + dlg.Result.User + ").");
+                LogMasked("L-Login: thêm profile \"" + dlg.Result.Name + "\" (" + dlg.Result.User + ").", dlg.Result.User);
             }
         }
 
@@ -736,7 +771,7 @@ namespace KL3DAuto.Gui
                 _mgr.Profiles[i] = dlg.Result;
                 SaveAll();
                 RefreshList(dlg.Result);
-                if (_log != null) _log("L-Login: sửa profile \"" + dlg.Result.Name + "\".");
+                LogMasked("L-Login: sửa profile \"" + dlg.Result.Name + "\".", p.User, dlg.Result.User);
             }
         }
 
@@ -751,7 +786,7 @@ namespace KL3DAuto.Gui
             _mgr.Profiles.Remove(p);
             SaveAll();
             RefreshList();
-            if (_log != null) _log("L-Login: xoá profile \"" + p.Name + "\".");
+            LogMasked("L-Login: xoá profile \"" + p.Name + "\".", p.User);
         }
 
         private void MoveSelected(int dir)

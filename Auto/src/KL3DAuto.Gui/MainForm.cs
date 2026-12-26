@@ -307,6 +307,7 @@ namespace KL3DAuto.Gui
             HookSettingEvents();
             CaptureDefaults();
             RelayoutForm();
+            UpdateErrorLogPhien();
             LoadSettings();
 
             AppendLog("Khởi động " + AppTitle + " thành công.");
@@ -452,7 +453,7 @@ namespace KL3DAuto.Gui
             mHelp.DropDownItems.Add(_mShowLog);
             mHelp.DropDownItems.Add("Xóa bảng hash", null, (s, e) => { foreach (var a in _accounts) a.LastPetSignature = ""; AppendLog("Đã xóa bảng cache trạng thái."); });
             mHelp.DropDownItems.Add("Xóa danh sách process", null, (s, e) => { ClearAllAccounts(); AppendLog("Đã làm mới kết nối tiến trình game."); });
-            mHelp.DropDownItems.Add("Xuất file lỗi LoiDuLieu.txt", null, (s, e) => ExportLogFile());
+            mHelp.DropDownItems.Add("Đóng gói log gửi lỗi...", null, (s, e) => ShowLogPackDialog());
 
             var mGo = new ToolStripMenuItem("Go");
             mGo.DropDownItems.Add("...");
@@ -2283,50 +2284,98 @@ namespace KL3DAuto.Gui
 
         private void AppendLog(string message)
         {
-            if (_txtLog == null || string.IsNullOrEmpty(message)) return;
+            if (string.IsNullOrEmpty(message)) return;
             string line = string.Format("{0:yyyy-MM-dd HH:mm:ss}: {1}", DateTime.Now, message);
-            if (_txtLog.TextLength > 12000)
-                _txtLog.Clear();
-            _txtLog.AppendText((_txtLog.TextLength > 0 ? "\r\n" : "") + line);
+            if (_txtLog != null && !_txtLog.IsDisposed)
+            {
+                if (_txtLog.TextLength > 12000)
+                    _txtLog.Clear();
+                _txtLog.AppendText((_txtLog.TextLength > 0 ? "\r\n" : "") + line);
+            }
+            for (int i = 0; i < _accounts.Count; i++)
+            {
+                var acc = _accounts[i];
+                if (LineBelongsToAccount(line, acc))
+                {
+                    acc.RecentLog.Enqueue(line);
+                    while (acc.RecentLog.Count > 40) acc.RecentLog.Dequeue();
+                }
+            }
             WriteLogFile(line);
         }
 
-        // 08/12: game crash thì log trên GUI (chỉ giữ 12000 ký tự, không lưu) mất hết => ghi thêm mỗi dòng ra
-        // bin\logs\Auto_yyyy-MM-dd.log (UTF-8), xoá file cũ hơn 7 ngày. Lỗi ghi file thì bỏ qua.
-        private string _logDir;
-        private bool _logCleaned;
-        private void WriteLogFile(string line)
+        private static bool LineBelongsToAccount(string line, AccountContext acc)
         {
-            try
-            {
-                if (_logDir == null)
-                {
-                    _logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
-                    Directory.CreateDirectory(_logDir);
-                }
-                if (!_logCleaned)
-                {
-                    _logCleaned = true;
-                    foreach (var f in Directory.GetFiles(_logDir, "Auto_*.log"))
-                        if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-7)) File.Delete(f);
-                }
-                File.AppendAllText(Path.Combine(_logDir, "Auto_" + DateTime.Now.ToString("yyyy-MM-dd") + ".log"), line + "\r\n", Encoding.UTF8);
-            }
-            catch { }
+            if (acc == null || string.IsNullOrEmpty(line)) return false;
+            if (!string.IsNullOrEmpty(acc.CharName) && !acc.CharName.StartsWith("(") && line.IndexOf("[" + acc.CharName + "]", StringComparison.Ordinal) >= 0)
+                return true;
+            if (!string.IsNullOrEmpty(acc.ProfileCharName) && !acc.ProfileCharName.StartsWith("(") && line.IndexOf("[" + acc.ProfileCharName + "]", StringComparison.Ordinal) >= 0)
+                return true;
+            string pidStr = acc.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (line.IndexOf("PID " + pidStr + "]", StringComparison.Ordinal) >= 0) return true;
+            if (line.IndexOf("PID " + pidStr + ")", StringComparison.Ordinal) >= 0) return true;
+            if (line.IndexOf("PID=" + pidStr + ")", StringComparison.Ordinal) >= 0) return true;
+            return false;
         }
 
-        private void ExportLogFile()
+        private void UpdateErrorLogPhien()
         {
-            try
+            ErrorLog.SetPhien(
+                Application.ExecutablePath,
+                ResolveCoreDllPath(),
+                FindLuaDir(),
+                IsPackagedRuntime() ? "1file" : "dev");
+        }
+
+        private void WriteLogFile(string line)
+        {
+            ErrorLog.WriteAuto(line);
+        }
+
+        private void ShowLogPackDialog()
+        {
+            ErrorLog.Flush(true);
+            var users = new List<string>();
+            if (_glogin != null && _glogin.Profiles != null)
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LoiDuLieu.txt");
-                File.WriteAllText(path, _txtLog != null ? _txtLog.Text : "", Encoding.UTF8);
-                AppendLog("Đã xuất file log ra: " + path);
-                MessageBox.Show("Đã xuất file log tại:\n" + path, "Xuất file log");
+                for (int i = 0; i < _glogin.Profiles.Count; i++)
+                {
+                    var p = _glogin.Profiles[i];
+                    if (p != null && !string.IsNullOrEmpty(p.User))
+                        users.Add(p.User);
+                }
             }
-            catch (Exception ex)
+            var charLines = new List<string>();
+            for (int i = 0; i < _accounts.Count; i++)
             {
-                MessageBox.Show("Lỗi xuất log: " + ex.Message, "Lỗi");
+                var acc = _accounts[i];
+                if (acc == null) continue;
+                var cfg = ReadConfigForAccount(acc);
+                string mapStr = string.Empty;
+                if (!string.IsNullOrEmpty(acc.LastSceneName)) mapStr = acc.LastSceneName;
+                else if (acc.LastSceneId >= 0) mapStr = "map " + acc.LastSceneId;
+                if (acc.LastPosX != 0 || acc.LastPosY != 0)
+                {
+                    string coord = string.Format("({0},{1})", acc.LastPosX, acc.LastPosY);
+                    mapStr = string.IsNullOrEmpty(mapStr) ? coord : (mapStr + " " + coord);
+                }
+                charLines.Add(string.Format(
+                    "- {0} | map={1} | trangthai={2} | module={3}",
+                    AlarmCharName(acc),
+                    mapStr,
+                    acc.ModuleStatus ?? string.Empty,
+                    ActiveModules(cfg)));
+            }
+            using (var dlg = new LogPackForm(
+                ErrorLog.LogDir,
+                ErrorLog.PhienLine,
+                ErrorLog.NhanMay(),
+                charLines,
+                users,
+                delegate { ErrorLog.Flush(true); },
+                Icon))
+            {
+                dlg.ShowDialog(this);
             }
         }
 
@@ -2463,7 +2512,25 @@ namespace KL3DAuto.Gui
             AppendLog(acc.UiHelperBootstrapped
                 ? string.Format("[PID {0}] Đã nạp KL3DUI bản {1}{2} vào game.", acc.Pid, ver, rtTag)
                 : string.Format("[PID {0}] Lỗi nạp kl3d_ui_helpers.lua: {1}", acc.Pid, string.IsNullOrEmpty(chk) ? acc.Mem.LastLuaError : chk));
-            if (acc.UiHelperBootstrapped) acc.HelperRetryAt = 0;
+            if (acc.UiHelperBootstrapped)
+            {
+                acc.HelperRetryAt = 0;
+                if (!acc.CoreVerAsked)
+                {
+                    acc.CoreVerAsked = true;
+                    string cver = acc.Mem.QueryLua("if KL3D_CoreVer then __KL3D_OUT = KL3D_CoreVer() end");
+                    if (!string.IsNullOrEmpty(cver))
+                    {
+                        acc.CoreCoLastSeh = true;
+                        AppendLog(string.Format("[PID {0}] Core trong game: {1}", acc.Pid, cver));
+                    }
+                    else
+                    {
+                        acc.CoreCoLastSeh = false;
+                        AppendLog(string.Format("[PID {0}] Core trong game: bản cũ", acc.Pid));
+                    }
+                }
+            }
             return acc.UiHelperBootstrapped;
         }
 
@@ -3273,6 +3340,11 @@ namespace KL3DAuto.Gui
             acc.IdleSince = DateTime.MinValue;
             acc.IdleSig = string.Empty;
             acc.IdleAlarmed = false;
+            acc.IdleLogSince = DateTime.MinValue;
+            acc.IdleLogSig = string.Empty;
+            acc.IdleLogged = false;
+            acc.CoreBanSince = DateTime.MinValue;
+            acc.CoreBanLogged = false;
             acc.DeathAlarmed = false;
             acc.TeamAcceptAt = DateTime.MinValue;
             acc.TeamStrangerLogged = string.Empty;
@@ -4131,6 +4203,8 @@ namespace KL3DAuto.Gui
             return newest;
         }
 
+        private DateTime _lastPhienLuaStamp = DateTime.MinValue;
+
         private void CheckLuaFilesChanged(AccountContext acc)
         {
             int now = NowMs();
@@ -4140,6 +4214,11 @@ namespace KL3DAuto.Gui
             if (acc.LuaStamp != DateTime.MinValue && st != acc.LuaStamp && (acc.UiHelperBootstrapped || acc.LuaBootstrapped))
             {
                 acc.ResetLuaState();
+                if (st != _lastPhienLuaStamp)
+                {
+                    _lastPhienLuaStamp = st;
+                    UpdateErrorLogPhien();
+                }
                 AppendLog(string.Format("[PID {0}] Phát hiện file Lua thay đổi => nạp lại vào game.", acc.Pid));
             }
             acc.LuaStamp = st;
@@ -4936,6 +5015,275 @@ namespace KL3DAuto.Gui
             catch (Exception ex)
             {
                 AppendLog("Lỗi chu kỳ: " + ex.Message);
+                ErrorLog.ReportException("Lỗi chu kỳ", ex);
+            }
+        }
+
+        private sealed class PendingGameExit
+        {
+            public DyingProcess Dying;
+            public int Pid;
+            public ErrorInfo Snapshot;
+            public bool AutoClosed;
+            public DateTime DetectedAt;
+            public bool HasExitCode;
+            public uint ExitCode;
+            public string LastCmd;
+            public DateTime EventLookupAt;
+            public bool EventLookupStarted;
+            public DateTime EventLookupStartedAt;
+            public volatile bool EventLookupDone;
+            public volatile string EventLookupResult;
+        }
+
+        private readonly List<PendingGameExit> _choMaThoat = new List<PendingGameExit>();
+        private int _lastFlushTick = 0;
+
+        private static void MarkAutoClosed(AccountContext acc)
+        {
+            if (acc == null) return;
+            int tick = Environment.TickCount;
+            acc.AutoClosedAt = (tick == 0) ? 1 : tick;
+        }
+
+        private static bool IsAutoClosed(AccountContext acc)
+        {
+            if (acc == null) return false;
+            int now = Environment.TickCount;
+            if (acc.AutoClosedAt != 0 && (uint)unchecked(now - acc.AutoClosedAt) < 180000u) return true;
+            if (acc.ManualExitAt != 0 && (uint)unchecked(now - acc.ManualExitAt) < 180000u) return true;
+            return false;
+        }
+
+        private static string ActiveModules(AccountRuntimeConfig cfg)
+        {
+            if (cfg == null) return string.Empty;
+            var list = new List<string>();
+            if (cfg.QBang) list.Add("QBang");
+            if (cfg.TNFullAuto) list.Add("TNFullAuto");
+            if (cfg.TrongTrot) list.Add("TrongTrot");
+            if (cfg.KhoangDuoc) list.Add("KhoangDuoc");
+            if (cfg.KhaiKhoang) list.Add("KhaiKhoang");
+            if (cfg.HaiDuoc) list.Add("HaiDuoc");
+            if (cfg.CheDuoc) list.Add("CheDuoc");
+            if (cfg.AcTac) list.Add("AcTac");
+            if (cfg.AcBa) list.Add("AcBa");
+            if (cfg.QSM) list.Add("QSM");
+            if (cfg.KyCuoc) list.Add("KyCuoc");
+            if (cfg.TucCau) list.Add("TucCau");
+            if (cfg.LinhThu) list.Add("LinhThu");
+            if (cfg.BTD) list.Add("BTD");
+            if (cfg.MoBTD) list.Add("MoBTD");
+            if (cfg.CauPhuc) list.Add("CauPhuc");
+            if (cfg.Q1) list.Add("Q1");
+            if (cfg.Q2) list.Add("Q2");
+            if (cfg.Q3) list.Add("Q3");
+            return string.Join(",", list.ToArray());
+        }
+
+        private static ErrorInfo BuildErrorInfo(string loai, AccountContext acc, AccountRuntimeConfig cfg, string chiTiet, bool khongGop)
+        {
+            string map = string.Empty;
+            string toaDo = string.Empty;
+            if (acc != null)
+            {
+                if (!string.IsNullOrEmpty(acc.LastSceneName)) map = acc.LastSceneName;
+                else if (acc.LastSceneId >= 0) map = "map " + acc.LastSceneId;
+                toaDo = acc.LastPosX + "," + acc.LastPosY;
+            }
+            return new ErrorInfo
+            {
+                Loai = loai,
+                NhanVat = acc != null ? AlarmCharName(acc) : string.Empty,
+                Map = map,
+                ToaDo = toaDo,
+                TrangThai = acc != null ? (acc.ModuleStatus ?? string.Empty) : string.Empty,
+                Module = ActiveModules(cfg),
+                ChiTiet = chiTiet ?? string.Empty,
+                LogGanNhat = acc != null ? new List<string>(acc.RecentLog) : null,
+                KhongGop = khongGop
+            };
+        }
+
+        private void ReportError(string loai, AccountContext acc, AccountRuntimeConfig cfg, string chiTiet)
+        {
+            ErrorLog.Report(BuildErrorInfo(loai, acc, cfg, chiTiet, false));
+        }
+
+        private static bool ShouldReportModuleStop(string why)
+        {
+            if (string.IsNullOrEmpty(why)) return false;
+            if (why.IndexOf("_XONG", StringComparison.Ordinal) >= 0) return false;
+            if (why.IndexOf("_DU_VONG", StringComparison.Ordinal) >= 0) return false;
+            if (why.IndexOf("_HET_LUOT", StringComparison.Ordinal) >= 0) return false;
+            if (string.Equals(why, "đủ số vòng", StringComparison.Ordinal)) return false;
+            return true;
+        }
+
+        private void ProcessPendingGameExits(HashSet<int> pidSet)
+        {
+            if (_choMaThoat.Count == 0) return;
+            DateTime now = DateTime.Now;
+            for (int i = _choMaThoat.Count - 1; i >= 0; i--)
+            {
+                var p = _choMaThoat[i];
+                if (!p.HasExitCode)
+                {
+                    uint code;
+                    if (p.Dying != null && p.Dying.TryGetExitCode(out code))
+                    {
+                        p.HasExitCode = true;
+                        p.ExitCode = code;
+                        p.LastCmd = p.Dying.ReadLastCommand();
+                        p.Dying.Dispose();
+                        p.EventLookupAt = now.AddSeconds(5.0);
+                    }
+                    else if (pidSet != null && pidSet.Contains(p.Pid))
+                    {
+                        if (p.Dying != null) p.Dying.Dispose();
+                        _choMaThoat.RemoveAt(i);
+                        AppendLog(string.Format("[PID {0}] Tiến trình quay lại, bỏ theo dõi mã thoát.", p.Pid));
+                    }
+                    else if ((now - p.DetectedAt).TotalSeconds >= 30.0)
+                    {
+                        if (p.Dying != null)
+                        {
+                            p.LastCmd = p.Dying.ReadLastCommand();
+                            p.Dying.Dispose();
+                        }
+                        FinalizeGameExit(p, null);
+                        _choMaThoat.RemoveAt(i);
+                    }
+                }
+                else if (!p.EventLookupStarted)
+                {
+                    if (now >= p.EventLookupAt)
+                    {
+                        p.EventLookupStarted = true;
+                        p.EventLookupStartedAt = now;
+                        PendingGameExit item = p;
+                        int targetPid = p.Pid;
+                        DateTime detectedAt = p.DetectedAt;
+                        System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            string res = QueryWindowsEventLog(targetPid, detectedAt);
+                            item.EventLookupResult = res;
+                            item.EventLookupDone = true;
+                        });
+                    }
+                }
+                else if (p.EventLookupDone || (now - p.EventLookupStartedAt).TotalSeconds >= 20.0)
+                {
+                    string winInfo = p.EventLookupDone
+                        ? (string.IsNullOrEmpty(p.EventLookupResult) ? "Windows không ghi nhận" : p.EventLookupResult)
+                        : "không đọc được";
+                    FinalizeGameExit(p, winInfo);
+                    _choMaThoat.RemoveAt(i);
+                }
+            }
+        }
+
+        private void FinalizeGameExit(PendingGameExit p, string winInfo)
+        {
+            bool isCrash = p.HasExitCode && (
+                ((p.ExitCode & 0xF0000000u) == 0xC0000000u)
+                || p.ExitCode == 0xE06D7363u
+                || p.ExitCode == 0x80000003u);
+            string loai = isCrash ? "GAME_CRASH" : "GAME_TAT";
+
+            string detail;
+            if (p.HasExitCode)
+                detail = string.Format("mã thoát 0x{0:X8}; Windows: {1}", p.ExitCode, string.IsNullOrEmpty(winInfo) ? "không đọc được" : winInfo);
+            else
+                detail = "tiến trình chưa thoát";
+
+            if (!string.IsNullOrEmpty(p.LastCmd))
+                detail += "; lệnh cuối chưa xong: " + p.LastCmd;
+            if (isCrash && p.AutoClosed)
+                detail += " (Auto đang tự đóng)";
+
+            string nv = p.Snapshot != null ? p.Snapshot.NhanVat : string.Empty;
+            AppendLog(string.Format("[PID {0}] {1} ({2}): {3}", p.Pid, loai, nv, detail));
+
+            if (!isCrash && p.AutoClosed) return;
+            if (p.Snapshot != null)
+            {
+                p.Snapshot.Loai = loai;
+                p.Snapshot.ChiTiet = detail;
+                p.Snapshot.KhongGop = true;
+                ErrorLog.Report(p.Snapshot);
+            }
+        }
+
+        private static string QueryWindowsEventLog(int pid, DateTime detectedAt)
+        {
+            try
+            {
+                DateTime minTime = detectedAt.AddMinutes(-2.0);
+                using (var el = new EventLog("Application"))
+                {
+                    EventLogEntryCollection entries = el.Entries;
+                    int count = entries.Count;
+                    int scanned = 0;
+                    for (int i = count - 1; i >= 0 && scanned < 2000; i--, scanned++)
+                    {
+                        EventLogEntry entry;
+                        try { entry = entries[i]; }
+                        catch { continue; }
+                        if (entry == null) continue;
+                        if (entry.TimeGenerated < minTime) break;
+
+                        string src = entry.Source ?? string.Empty;
+                        bool isAppErr = string.Equals(src, "Application Error", StringComparison.OrdinalIgnoreCase);
+                        bool isAppHang = string.Equals(src, "Application Hang", StringComparison.OrdinalIgnoreCase);
+                        bool isWer = string.Equals(src, "Windows Error Reporting", StringComparison.OrdinalIgnoreCase);
+                        if (!isAppErr && !isAppHang && !isWer) continue;
+
+                        string[] rs = entry.ReplacementStrings;
+                        string msg = string.Empty;
+                        try { msg = entry.Message ?? string.Empty; }
+                        catch { }
+
+                        bool mentionsClient = msg.IndexOf("KL3DClient.exe", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!mentionsClient && rs != null)
+                        {
+                            for (int k = 0; k < rs.Length; k++)
+                            {
+                                if (rs[k] != null && rs[k].IndexOf("KL3DClient.exe", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    mentionsClient = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!mentionsClient) continue;
+
+                        if (isAppErr && rs != null && rs.Length > 8)
+                        {
+                            string pidHex = (rs[8] ?? string.Empty).Trim();
+                            if (pidHex.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                                pidHex = pidHex.Substring(2);
+                            uint evPid;
+                            if (!string.IsNullOrEmpty(pidHex) && uint.TryParse(pidHex, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out evPid))
+                            {
+                                if ((int)evPid != pid) continue;
+                            }
+                            string mod = rs[3] ?? string.Empty;
+                            string exCode = rs[6] ?? string.Empty;
+                            string offset = rs[7] ?? string.Empty;
+                            return string.Format("Application Error: module={0}, ma={1}, offset={2}", mod, exCode, offset);
+                        }
+
+                        string flat = msg.Replace("\r\n", " / ").Replace("\n", " / ").Replace("\r", " / ").Trim();
+                        if (flat.Length > 300) flat = flat.Substring(0, 300);
+                        return src + ": " + flat;
+                    }
+                }
+                return "Windows không ghi nhận";
+            }
+            catch
+            {
+                return "không đọc được";
             }
         }
 
@@ -4954,11 +5302,21 @@ namespace KL3DAuto.Gui
                     ClearGoState(goneAcc, "GO: dừng đi tới " + goneAcc.GoName + " (mất kết nối).");
                     int gonePid = goneAcc.Pid;
                     string goneName = goneAcc.CharName;
+                    var goneCfg = ReadConfigForAccount(goneAcc);
                     if (goneAcc.WasInGame && !goneAcc.DisconnectAlarmed)
                     {
-                        var goneCfg = ReadConfigForAccount(goneAcc);
-                        NotifyDisconnected(goneAcc, goneCfg);
+                        NotifyDisconnected(goneAcc, goneCfg, false);
                     }
+                    var dying = goneAcc.Mem.TakeDying();
+                    var exitSnap = BuildErrorInfo("GAME_TAT", goneAcc, goneCfg, string.Empty, true);
+                    _choMaThoat.Add(new PendingGameExit
+                    {
+                        Dying = dying,
+                        Pid = gonePid,
+                        Snapshot = exitSnap,
+                        AutoClosed = IsAutoClosed(goneAcc),
+                        DetectedAt = DateTime.Now
+                    });
                     RememberProfile(goneAcc);
                     _settingsDirty = true;
                     goneAcc.Dispose();
@@ -5003,7 +5361,19 @@ namespace KL3DAuto.Gui
             if (_glogin != null)
             {
                 try { _glogin.Tick(); }
-                catch (Exception ex) { AppendLog("L-Login lỗi: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    AppendLog("L-Login lỗi: " + ex.Message);
+                    ErrorLog.ReportException("L-Login", ex);
+                }
+            }
+
+            ProcessPendingGameExits(pidSet);
+            int flushTick = Environment.TickCount;
+            if (_lastFlushTick == 0 || (uint)unchecked(flushTick - _lastFlushTick) >= 5000u)
+            {
+                _lastFlushTick = flushTick;
+                ErrorLog.Flush(false);
             }
 
             if (_shutdownAt.HasValue && DateTime.Now >= _shutdownAt.Value)
@@ -5124,7 +5494,9 @@ namespace KL3DAuto.Gui
                         {
                             acc.GhostAlarmed = true;
                             var ghostCfg = ReadConfigForAccount(acc);
-                            RaiseAlarm(acc, ghostCfg, "Nhân vật hiện thành quái (" + acc.GhostName + ") quá 3 phút, đã đứng im");
+                            string ghostMsg = "Nhân vật hiện thành quái (" + acc.GhostName + ") quá 3 phút, đã đứng im";
+                            ReportError("HIEN_THANH_QUAI", acc, ghostCfg, ghostMsg);
+                            RaiseAlarm(acc, ghostCfg, ghostMsg);
                             if (acc.Mem.IsCoreInjected())
                             {
                                 try { acc.Mem.ExecuteLua("if KL3DAuto and KL3DAuto.GhostStop then pcall(KL3DAuto.GhostStop) end"); }
@@ -5246,7 +5618,7 @@ namespace KL3DAuto.Gui
                     acc.InGameSince = DateTime.MinValue;
                     if (acc.NotInGameSince == DateTime.MinValue) acc.NotInGameSince = nowDt;
                     if ((nowDt - acc.NotInGameSince).TotalSeconds >= 20.0)
-                        NotifyDisconnected(acc, cfg);
+                        NotifyDisconnected(acc, cfg, true);
                 }
                 TickAccount(acc, snap, cfg, now);
             }
@@ -5383,7 +5755,7 @@ namespace KL3DAuto.Gui
                 if (item.SubItems[6].Text != hideStr) item.SubItems[6].Text = hideStr;
             }
 
-            if (snap.PlayerMySelfPtr == IntPtr.Zero) { acc.IdleExitRequestedAt = DateTime.MinValue; ResetIdleTrack(acc); ClearGoState(acc, "GO: dừng đi tới " + acc.GoName + " (ra màn đăng nhập)."); return; }
+            if (snap.PlayerMySelfPtr == IntPtr.Zero) { acc.IdleExitRequestedAt = DateTime.MinValue; ResetIdleTrack(acc); ResetIdleLogTrack(acc); ClearGoState(acc, "GO: dừng đi tới " + acc.GoName + " (ra màn đăng nhập)."); return; }
 
             string coreDll = ResolveCoreDllPath();
             if (!acc.Mem.EnsureCoreInjected(coreDll)) return;
@@ -5486,6 +5858,7 @@ namespace KL3DAuto.Gui
             if (!acc.IsAutoEnabled)
             {
                 ResetIdleTrack(acc);
+                ResetIdleLogTrack(acc);
                 StopFightIfNeeded(acc);
                 return;
             }
@@ -5523,7 +5896,7 @@ namespace KL3DAuto.Gui
                 CheckDeathAlarm(acc, cfg);
                 if (acc.IsDead && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
             }
-            if (acc.IsDead) { ResetIdleTrack(acc); acc.FightWasOn = false; return; }
+            if (acc.IsDead) { ResetIdleTrack(acc); ResetIdleLogTrack(acc); acc.FightWasOn = false; return; }
 
             // 0b. 46o: Kinh Mạch Nghịch Hành (Tinh Túc, ưu tiên trước tự ăn bình khí)
             if (_mKMNH.Checked && (_tickCount % 3 == 0))
@@ -5684,6 +6057,7 @@ namespace KL3DAuto.Gui
                     {
                         if (!proc.HasExited)
                         {
+                            MarkAutoClosed(acc);
                             proc.Kill();
                             AppendLog("[" + acc.CharName + "] Tự thoát game: sau 10 s tiến trình chưa thoát -> đã Kill (PID=" + acc.Pid + ").");
                         }
@@ -5782,32 +6156,116 @@ namespace KL3DAuto.Gui
                 if (acc.LuaBootstrapped && (_tickCount % 3 == 0 || qbPbFast))
                 {
                     string st = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.Step then local ok, err = pcall(KL3DAuto.Step, {0}); if not ok then __KL3D_OUT = 'LUA_ERR:' .. tostring(err) end end", now));
-                    if (st != null && st.StartsWith("LUA_ERR:")) AppendLog("[" + acc.CharName + "] Lỗi Lua Step: " + st.Substring(8));
-                    else if (st != null && st.StartsWith("SEH_ERR:")) AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH trong Lua Step: " + st.Substring(8));
+                    string stepLuaErr = acc.Mem.LastLuaError;
+                    if (!string.IsNullOrEmpty(stepLuaErr))
+                    {
+                        DateTime nowBan = DateTime.Now;
+                        if (acc.CoreBanSince == DateTime.MinValue)
+                        {
+                            acc.CoreBanSince = nowBan;
+                            acc.CoreBanLogged = false;
+                        }
+                        else if (!acc.CoreBanLogged && (nowBan - acc.CoreBanSince).TotalSeconds >= 10.0)
+                        {
+                            acc.CoreBanLogged = true;
+                            ReportError("CORE_BAN", acc, cfg, stepLuaErr);
+                        }
+                    }
+                    else
+                    {
+                        acc.CoreBanSince = DateTime.MinValue;
+                        acc.CoreBanLogged = false;
+                    }
+                    if (st != null && st.StartsWith("LUA_ERR:"))
+                    {
+                        string errBody = st.Substring(8);
+                        AppendLog("[" + acc.CharName + "] Lỗi Lua Step: " + errBody);
+                        ReportError("LUA_ERR", acc, cfg, errBody);
+                    }
+                    else if (st != null && st.StartsWith("SEH_ERR:"))
+                    {
+                        string errBody = st.Substring(8);
+                        AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH trong Lua Step: " + errBody);
+                        ReportError("SEH_ERR", acc, cfg, errBody);
+                    }
                     // GHOST-01 (46w): không ghi đè ModuleStatus khi đang xử lý ghost / đọc lại map
-                    if (!string.IsNullOrEmpty(st) && !st.StartsWith("GHOST_")) acc.ModuleStatus = st;
-                    if (st != null && st.StartsWith("QB_DUNG")) StopQBang(acc, st);
-                    if (st != null && (st.StartsWith("TN_XONG") || st.StartsWith("TN_DUNG"))) StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", st);
+                    if (!string.IsNullOrEmpty(st) && !st.StartsWith("GHOST_"))
+                    {
+                        if (st.StartsWith("SEH_ERR:"))
+                        {
+                            int spIdx = st.IndexOf(' ');
+                            acc.ModuleStatus = spIdx > 0 ? st.Substring(0, spIdx) : st;
+                        }
+                        else
+                        {
+                            acc.ModuleStatus = st;
+                        }
+                    }
+                    if (st != null && st.StartsWith("QB_DUNG"))
+                    {
+                        if (StopQBang(acc, st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Q bang hội: " + st);
+                    }
+                    if (st != null && (st.StartsWith("TN_XONG") || st.StartsWith("TN_DUNG")))
+                    {
+                        if (StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Thương nhân: " + st);
+                    }
                     if (_tickCount % 15 == 0 && acc == ActiveAccount) RefreshThuongNhanGuiInfo(acc);
-                    if (st != null && st.StartsWith("TA_DUNG")) StopQuestBox(acc, _cboxTrungAc, "ModTrungAc", "Trừng Ác", st);
+                    if (st != null && st.StartsWith("TA_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxTrungAc, "ModTrungAc", "Trừng Ác", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Trừng Ác: " + st);
+                    }
                     if (st != null && st.StartsWith("SM_DUNG_"))
                     {
                         bool smDoneDay = (st == "SM_DUNG_HET_LUOT_NGAY" || st == "SM_DUNG_DU_VONG");
-                        StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", st, null, smDoneDay);
+                        if (StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", st, null, smDoneDay) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Quest Sư Môn: " + st);
                     }
-                    if (st != null && st.StartsWith("KC_DUNG")) StopQuestBox(acc, _cboxKyCuoc, "ModKyCuoc", "Kỳ Cuộc", st);
-                    if (st != null && st.StartsWith("TC_DUNG")) StopQuestBox(acc, _cboxTucCau, "ModTucCau", "Túc Cầu", st);
-                    if (st != null && st.StartsWith("LT_DUNG")) StopQuestBox(acc, _cboxLinhThu, "ModLinhThu", "Linh Thú", st);
-                    if (st != null && st.StartsWith("CP_DUNG")) StopQuestBox(acc, _cboxCauPhuc, "ModCauPhuc", "Cầu Phúc", st);
+                    if (st != null && st.StartsWith("KC_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxKyCuoc, "ModKyCuoc", "Kỳ Cuộc", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Kỳ Cuộc: " + st);
+                    }
+                    if (st != null && st.StartsWith("TC_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxTucCau, "ModTucCau", "Túc Cầu", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Túc Cầu: " + st);
+                    }
+                    if (st != null && st.StartsWith("LT_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxLinhThu, "ModLinhThu", "Linh Thú", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Linh Thú: " + st);
+                    }
+                    if (st != null && st.StartsWith("CP_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxCauPhuc, "ModCauPhuc", "Cầu Phúc", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Cầu Phúc: " + st);
+                    }
                     if (st != null && st.StartsWith("BTD_DUNG"))
                     {
-                        if (cfg.BTD) StopQuestBox(acc, _cboxBTD, "ModTangBaoDo", "Tàng Bảo Đồ", st);
-                        if (cfg.MoBTD) StopQuestBox(acc, _cboxMoBTD, "ModTangBaoDo", "Mở Bảo Tàng Đồ", st);
+                        if (cfg.BTD && StopQuestBox(acc, _cboxBTD, "ModTangBaoDo", "Tàng Bảo Đồ", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Tàng Bảo Đồ: " + st);
+                        if (cfg.MoBTD && StopQuestBox(acc, _cboxMoBTD, "ModTangBaoDo", "Mở Bảo Tàng Đồ", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Mở Bảo Tàng Đồ: " + st);
                     }
-                    if (st != null && st.StartsWith("CT_DUNG")) StopQuestBox(acc, _cboxTanThu, "ModChinhTuyen", "Lv28-40", st);
-                    if (st != null && (st == "CD_XONG" || st.StartsWith("CD_DUNG_"))) StopQuestBox(acc, _cboxCheDuoc, "ModCheDuoc", "Chế Dược", st);
+                    if (st != null && st.StartsWith("CT_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxTanThu, "ModChinhTuyen", "Lv28-40", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Lv28-40: " + st);
+                    }
+                    if (st != null && (st == "CD_XONG" || st.StartsWith("CD_DUNG_")))
+                    {
+                        if (StopQuestBox(acc, _cboxCheDuoc, "ModCheDuoc", "Chế Dược", st) && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Chế Dược: " + st);
+                    }
                     // FIX-22.3: Trồng trọt dừng -> chỉ bỏ tích Trồng trọt, giữ Khai khoáng / Hái dược chạy kèm
-                    if (st != null && st.StartsWith("TT_DUNG")) StopQuestBox(acc, _cboxTrongTrot, "ModKyNangSong", "Trồng trọt", st, "ModKyNangSong.Config.TrongTrot = false");
+                    if (st != null && st.StartsWith("TT_DUNG"))
+                    {
+                        if (StopQuestBox(acc, _cboxTrongTrot, "ModKyNangSong", "Trồng trọt", st, "ModKyNangSong.Config.TrongTrot = false") && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Trồng trọt: " + st);
+                    }
                     if (st == "Q12_Q1_DA_TRA") IncrementQ12Dem(acc, "Q1");
                     else if (st == "Q12_Q2_DA_TRA") IncrementQ12Dem(acc, "Q2");
                     else if (st == "Q12_Q3_DA_TRA") IncrementQ12Dem(acc, "Q3");
@@ -5817,9 +6275,11 @@ namespace KL3DAuto.Gui
                     if (st != null && (st.StartsWith("Q12_DUNG") || st.StartsWith("Q12_DU_VONG")))
                     {
                         const string q12Off = "ModQ12.Config.Q1 = false; ModQ12.Config.Q2 = false; ModQ12.Config.Q3 = false";
-                        StopQuestBox(acc, _cboxQ1, "ModQ12", "Q1 Tô Châu", st, q12Off);
-                        StopQuestBox(acc, _cboxQ2, "ModQ12", "Q2 Tô Châu", st, q12Off);
-                        StopQuestBox(acc, _cboxQ3, "ModQ12", "Q3 Tô Châu", st, q12Off);
+                        bool q12Stopped = StopQuestBox(acc, _cboxQ1, "ModQ12", "Q1 Tô Châu", st, q12Off);
+                        q12Stopped |= StopQuestBox(acc, _cboxQ2, "ModQ12", "Q2 Tô Châu", st, q12Off);
+                        q12Stopped |= StopQuestBox(acc, _cboxQ3, "ModQ12", "Q3 Tô Châu", st, q12Off);
+                        if (q12Stopped && ShouldReportModuleStop(st))
+                            ReportError("MODULE_DUNG", acc, cfg, "Q12 Tô Châu: " + st);
                     }
                     // Q bang đang đánh quái (QB_<chữ>_DANH_TRAIN...): bật xoay kỹ năng F theo cấu hình đánh quái của nhân vật
                     acc.AutoTrainOn = st != null && (st.StartsWith("QB_") || st.StartsWith("TA_") || st.StartsWith("SM_") || st.StartsWith("KC_") || st.StartsWith("TC_") || st.StartsWith("ATAB_") || st.StartsWith("LT_") || st.StartsWith("CT_") || st.StartsWith("Q12_") || st.StartsWith("BTD_")) && st.Contains("_DANH_TRAIN");
@@ -5829,6 +6289,15 @@ namespace KL3DAuto.Gui
                     if (!string.IsNullOrEmpty(gl))
                         foreach (string line in gl.Split('\n'))
                             if (line.Length > 0) AppendLog("[" + acc.CharName + "] " + line);
+                    if (acc.CoreCoLastSeh)
+                    {
+                        string lastSeh = acc.Mem.QueryLua("if KL3D_LastSeh then __KL3D_OUT = KL3D_LastSeh() end");
+                        if (!string.IsNullOrEmpty(lastSeh))
+                        {
+                            AppendLog("[" + acc.CharName + "] CANH BAO C++ SEH (wParam=0): " + lastSeh);
+                            ReportError("SEH_ERR", acc, cfg, lastSeh);
+                        }
+                    }
                 }
                 int qbTicksPerCast = Math.Max(1, cfg.SkillDelay / Math.Max(1, _timer.Interval));
                 if (cfg.SkillOnOff && acc.AutoTrainOn && (_tickCount % qbTicksPerCast == 0))
@@ -6026,7 +6495,10 @@ namespace KL3DAuto.Gui
                 try
                 {
                     using (var p = Process.GetProcessById(acc.Pid))
+                    {
+                        MarkAutoClosed(acc);
                         p.Kill();
+                    }
                     AppendLog(string.Format("[BÁO ĐỘNG][{0}] ExitToServer báo OK nhưng sau 30 s vẫn trong game -> Process.Kill (PID={1}).", AlarmCharName(acc), acc.Pid));
                 }
                 catch (Exception ex)
@@ -6039,6 +6511,7 @@ namespace KL3DAuto.Gui
             }
 
             // 14. SAFE-01 (46c): Giám sát đứng im khi đang bật module
+            CheckIdleReport(acc, cfg);
             CheckIdleAlarm(acc, cfg);
         }
 
@@ -6177,12 +6650,12 @@ namespace KL3DAuto.Gui
         }
 
         /// <summary>Module Q bang báo QB_DUNG_* (chết, hết lượt, cần làm tay...) => bỏ tích Q bang của đúng nhân vật đó.</summary>
-        private void StopQBang(AccountContext acc, string why)
+        private bool StopQBang(AccountContext acc, string why)
         {
             string k;
-            if (acc == null || !_controlKeys.TryGetValue(_cboxQBang, out k)) return;
+            if (acc == null || !_controlKeys.TryGetValue(_cboxQBang, out k)) return false;
             string cur;
-            if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return;
+            if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return false;
             acc.Settings[k] = "0";
             _settingsDirty = true;
             acc.LastModuleCfg = string.Empty;
@@ -6194,16 +6667,17 @@ namespace KL3DAuto.Gui
                 try { _cboxQBang.Checked = false; } finally { _suppressUiSync = old; }
             }
             AppendLog("[" + acc.CharName + "] Q bang hội: DỪNG (" + why + ").");
+            return true;
         }
 
         /// <summary>Module nhiệm vụ báo *_DUNG_* (Trừng Ác TA_, Sư Môn SM_, Kỳ Cuộc KC_: nhận hụt, Q thất bại, không có dòng Q...)
         /// => bỏ tích ô nhiệm vụ đó của đúng nhân vật, tắt Config.Enabled của module Lua.</summary>
-        private void StopQuestBox(AccountContext acc, CheckBox box, string luaModule, string label, string why, string luaOff = null, bool isDoneDay = false)
+        private bool StopQuestBox(AccountContext acc, CheckBox box, string luaModule, string label, string why, string luaOff = null, bool isDoneDay = false)
         {
             string k;
-            if (acc == null || !_controlKeys.TryGetValue(box, out k)) return;
+            if (acc == null || !_controlKeys.TryGetValue(box, out k)) return false;
             string cur;
-            if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return;
+            if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return false;
             acc.Settings[k] = "0";
             _settingsDirty = true;
             acc.LastModuleCfg = string.Empty;
@@ -6242,7 +6716,11 @@ namespace KL3DAuto.Gui
                         try
                         {
                             using (var proc = Process.GetProcessById(acc.Pid))
-                                if (!proc.HasExited) proc.CloseMainWindow();
+                                if (!proc.HasExited)
+                                {
+                                    MarkAutoClosed(acc);
+                                    proc.CloseMainWindow();
+                                }
                         }
                         catch (Exception ex)
                         {
@@ -6251,6 +6729,7 @@ namespace KL3DAuto.Gui
                     }
                 }
             }
+            return true;
         }
 
 
@@ -7001,12 +7480,13 @@ namespace KL3DAuto.Gui
             }
         }
 
-        private void NotifyDisconnected(AccountContext acc, AccountRuntimeConfig cfg)
+        private void NotifyDisconnected(AccountContext acc, AccountRuntimeConfig cfg, bool gameConChay)
         {
             if (acc == null) return;
             acc.WasInGame = false;
             acc.IdleExitRequestedAt = DateTime.MinValue;
             ResetIdleTrack(acc);
+            ResetIdleLogTrack(acc);
             if (acc.DisconnectAlarmed) return;
             acc.DisconnectAlarmed = true;
             if (acc.ManualExitAt != 0 && (uint)unchecked(Environment.TickCount - acc.ManualExitAt) < 180000u)
@@ -7014,6 +7494,8 @@ namespace KL3DAuto.Gui
                 AppendLog(string.Format("[Menu][{0}] đang thoát theo lệnh, bỏ qua báo mất kết nối", AlarmCharName(acc)));
                 return;
             }
+            if (gameConChay)
+                ReportError("MAT_KET_NOI", acc, cfg, "Mất kết nối máy chủ (game còn chạy)");
             if (cfg != null && cfg.AlarmOn && cfg.AlarmDisconnect)
                 RaiseAlarm(acc, cfg, "MẤT KẾT NỐI");
         }
@@ -7024,7 +7506,7 @@ namespace KL3DAuto.Gui
             var acc = GetAccountByPid(pid);
             if (acc == null || acc.DisconnectAlarmed) return;
             var cfg = ReadConfigForAccount(acc);
-            NotifyDisconnected(acc, cfg);
+            NotifyDisconnected(acc, cfg, true);
         }
 
         private void CheckDeathAlarm(AccountContext acc, AccountRuntimeConfig cfg)
@@ -7037,9 +7519,10 @@ namespace KL3DAuto.Gui
             }
             if (acc.DeathAlarmed) return;
             acc.DeathAlarmed = true;
+            string mapName = !string.IsNullOrEmpty(acc.LastSceneName) ? acc.LastSceneName : ("map " + acc.LastSceneId);
+            ReportError("TU_VONG", acc, cfg, string.Format("Tử vong tại {0} ({1},{2})", mapName, acc.LastPosX, acc.LastPosY));
             if (cfg != null && cfg.AlarmOn && cfg.AlarmDead)
             {
-                string mapName = !string.IsNullOrEmpty(acc.LastSceneName) ? acc.LastSceneName : ("map " + acc.LastSceneId);
                 RaiseAlarm(acc, cfg, string.Format("TỬ VONG tại {0} ({1},{2})", mapName, acc.LastPosX, acc.LastPosY));
             }
         }
@@ -7050,6 +7533,46 @@ namespace KL3DAuto.Gui
             acc.IdleSince = DateTime.MinValue;
             acc.IdleSig = string.Empty;
             acc.IdleAlarmed = false;
+        }
+
+        private static void ResetIdleLogTrack(AccountContext acc)
+        {
+            if (acc == null) return;
+            acc.IdleLogSince = DateTime.MinValue;
+            acc.IdleLogSig = string.Empty;
+            acc.IdleLogged = false;
+        }
+
+        private void CheckIdleReport(AccountContext acc, AccountRuntimeConfig cfg)
+        {
+            if (acc == null || cfg == null || !acc.IsAutoEnabled || !cfg.AnyModuleOn || acc.IsDead || acc.GhostSince != DateTime.MinValue)
+            {
+                ResetIdleLogTrack(acc);
+                return;
+            }
+            if (IsIdleWhitelisted(acc.ModuleStatus))
+            {
+                ResetIdleLogTrack(acc);
+                return;
+            }
+            string sig = string.Format("{0}|{1}|{2}|{3}", acc.LastSceneId, acc.LastPosX, acc.LastPosY, acc.ModuleStatus ?? string.Empty);
+            DateTime now = DateTime.Now;
+            if (sig != acc.IdleLogSig || acc.IdleLogSince == DateTime.MinValue)
+            {
+                acc.IdleLogSig = sig;
+                acc.IdleLogSince = now;
+                acc.IdleLogged = false;
+                return;
+            }
+            if (acc.IdleLogged) return;
+            int idleMin = Math.Max(3, Math.Min(60, cfg.AlarmIdleMin));
+            if ((now - acc.IdleLogSince).TotalMinutes < idleMin) return;
+
+            acc.IdleLogged = true;
+            string mapName = !string.IsNullOrEmpty(acc.LastSceneName) ? acc.LastSceneName : ("map " + acc.LastSceneId);
+            string st = string.IsNullOrEmpty(acc.ModuleStatus) ? "(trống)" : acc.ModuleStatus;
+            string reason = string.Format("ĐỨNG IM {0} phút tại {1} ({2},{3}), trạng thái {4}", idleMin, mapName, acc.LastPosX, acc.LastPosY, st);
+            ReportError("DUNG_IM", acc, cfg, reason);
         }
 
         private void CheckIdleAlarm(AccountContext acc, AccountRuntimeConfig cfg)
@@ -7109,7 +7632,9 @@ namespace KL3DAuto.Gui
                 todayCount = exitRec.Value;
             if (todayCount >= 2)
             {
-                RaiseAlarm(acc, cfg, "KẸT LẶP: đã thoát do đứng im 2 lần hôm nay, dừng module");
+                const string ketLapMsg = "KẸT LẶP: đã thoát do đứng im 2 lần hôm nay, dừng module";
+                ReportError("DUNG_IM", acc, cfg, ketLapMsg);
+                RaiseAlarm(acc, cfg, ketLapMsg);
                 StopActiveModulesForIdle(acc, cfg, "SAFE_KET_LAP");
                 return;
             }
@@ -7134,13 +7659,17 @@ namespace KL3DAuto.Gui
             AppendLog(string.Format("[BÁO ĐỘNG][{0}] Thoát game do đứng im: {1}", charKey, exitRes));
             if (exitedLua)
             {
+                MarkAutoClosed(acc);
                 acc.IdleExitRequestedAt = DateTime.Now;
                 return;
             }
             try
             {
                 using (var p = Process.GetProcessById(acc.Pid))
+                {
+                    MarkAutoClosed(acc);
                     p.Kill();
+                }
                 AppendLog(string.Format("[BÁO ĐỘNG][{0}] Thoát game do đứng im: ExitToServer lỗi ({1}), đã đóng tiến trình bằng Process.Kill (PID={2}).", charKey, exitRes, acc.Pid));
             }
             catch (Exception ex)
@@ -8177,6 +8706,29 @@ namespace KL3DAuto.Gui
                 acc.Dispose();
             }
             _accounts.Clear();
+            for (int i = 0; i < _choMaThoat.Count; i++)
+            {
+                var p = _choMaThoat[i];
+                try
+                {
+                    if (!p.HasExitCode && p.Dying != null)
+                    {
+                        uint code;
+                        if (p.Dying.TryGetExitCode(out code))
+                        {
+                            p.HasExitCode = true;
+                            p.ExitCode = code;
+                        }
+                        p.LastCmd = p.Dying.ReadLastCommand();
+                    }
+                    if (p.Dying != null) p.Dying.Dispose();
+                    string winInfo = p.EventLookupDone ? p.EventLookupResult : "Auto đóng trước khi tra";
+                    FinalizeGameExit(p, winInfo);
+                }
+                catch { }
+            }
+            _choMaThoat.Clear();
+            ErrorLog.Flush(true);
             base.OnFormClosed(e);
         }
 
@@ -8184,6 +8736,17 @@ namespace KL3DAuto.Gui
         private static void Main()
         {
             EmbeddedRuntime.EnsureExtracted();
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e)
+            {
+                ErrorLog.ReportException("ThreadException", e != null ? e.Exception : null);
+            };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                ErrorLog.ReportException("UnhandledException", e != null ? (e.ExceptionObject as Exception) : null);
+                ErrorLog.Flush(true);
+            };
+            ErrorLog.Clean();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());

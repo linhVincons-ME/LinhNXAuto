@@ -10,8 +10,10 @@
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdarg.h>
 #include <string.h>
 #include <math.h>
+#include <intrin.h>
 
 typedef int(__cdecl* fn_lua_dostring)(void* L, const char* str);
 typedef int(__cdecl* fn_lua_gettop)(void* L);
@@ -2043,6 +2045,148 @@ static int __cdecl Lua_KL3D_SelfIds(void* L)
     return 1;
 }
 
+// ============================================================================
+// LOG-01 (A5): Chi tiet SEH (ma loi, module+offset, chuoi goi EBP, kieu C++ 0xE06D7363)
+// + KL3D_LastSeh() cho lenh wParam=0 + KL3D_CoreVer() bao ban Core dang trong game.
+// Khong cap phat bo nho dong; moi lan doc bo nho ngoai boc __try/__except rieng.
+// ============================================================================
+static char g_sehText[1024] = "";
+static char g_sehLast[1024] = "";
+
+static int SafeReadByte(DWORD a, BYTE* out)
+{
+    __try { *out = *(const BYTE*)a; return 1; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
+static void SehAppend(char* buf, size_t cap, size_t* pos, const char* fmt, ...)
+{
+    if (!buf || !pos || *pos + 1 >= cap) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = _vsnprintf_s(buf + *pos, cap - *pos, _TRUNCATE, fmt, ap);
+    va_end(ap);
+    if (n < 0) *pos = cap - 1;
+    else *pos += (size_t)n;
+    buf[cap - 1] = '\0';
+}
+
+static void FormatAddrModOff(DWORD addr, char* out, size_t cap)
+{
+    MEMORY_BASIC_INFORMATION mbi;
+    if (addr != 0 && VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) == sizeof(mbi)
+        && mbi.Type == MEM_IMAGE && mbi.AllocationBase != NULL)
+    {
+        char modPath[MAX_PATH];
+        DWORD len = GetModuleFileNameA((HMODULE)mbi.AllocationBase, modPath, MAX_PATH);
+        if (len > 0 && len < MAX_PATH)
+        {
+            const char* base = modPath;
+            for (const char* p = modPath; *p; p++)
+            {
+                if (*p == '\\' || *p == '/') base = p + 1;
+            }
+            DWORD off = addr - (DWORD)mbi.AllocationBase;
+            _snprintf_s(out, cap, _TRUNCATE, "%s+0x%lX", base, (unsigned long)off);
+            return;
+        }
+    }
+    _snprintf_s(out, cap, _TRUNCATE, "0x%08lX", (unsigned long)addr);
+}
+
+static void ReadMsvcExceptionType(DWORD throwInfo, char* out, size_t cap)
+{
+    out[0] = '\0';
+    if (!throwInfo) return;
+    DWORD cta = SafeReadDword(throwInfo + 0x0C);
+    if (!cta) return;
+    DWORD count = SafeReadDword(cta);
+    if (count == 0 || count > 64) return;
+    DWORD ct = SafeReadDword(cta + 0x04);
+    if (!ct) return;
+    DWORD td = SafeReadDword(ct + 0x04);
+    if (!td) return;
+    DWORD nameAddr = td + 0x08;
+    size_t maxCopy = cap > 1 ? cap - 1 : 0;
+    if (maxCopy > 80) maxCopy = 80;
+    size_t i = 0;
+    for (; i < maxCopy; i++)
+    {
+        BYTE b = 0;
+        if (!SafeReadByte(nameAddr + (DWORD)i, &b)) break;
+        if (b == 0 || b < 0x20 || b >= 0x7F) break;
+        out[i] = (char)b;
+    }
+    out[i] = '\0';
+}
+
+static LONG SehLoc(EXCEPTION_POINTERS* ep)
+{
+    g_sehText[0] = '\0';
+    if (!ep || !ep->ExceptionRecord)
+    {
+        _snprintf_s(g_sehText, sizeof(g_sehText), _TRUNCATE, "0x00000000");
+        return EXCEPTION_EXECUTE_HANDLER;
+    }
+
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    DWORD code = er->ExceptionCode;
+    DWORD faultAddr = (DWORD)er->ExceptionAddress;
+
+    size_t pos = 0;
+    char addrBuf[128];
+    FormatAddrModOff(faultAddr, addrBuf, sizeof(addrBuf));
+    SehAppend(g_sehText, sizeof(g_sehText), &pos, "0x%08lX@%s", (unsigned long)code, addrBuf);
+
+    if (code == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+    {
+        const char* op = (er->ExceptionInformation[0] == 1) ? "ghi" : "doc";
+        SehAppend(g_sehText, sizeof(g_sehText), &pos, " %s 0x%08lX", op, (unsigned long)er->ExceptionInformation[1]);
+    }
+
+    if (code == 0xE06D7363u && er->NumberParameters >= 3)
+    {
+        char typeName[96];
+        ReadMsvcExceptionType((DWORD)er->ExceptionInformation[2], typeName, sizeof(typeName));
+        if (typeName[0] != '\0')
+            SehAppend(g_sehText, sizeof(g_sehText), &pos, " kieu=%s", typeName);
+    }
+
+    if (code != EXCEPTION_STACK_OVERFLOW && ep->ContextRecord)
+    {
+        DWORD stackBase = __readfsdword(4);
+        DWORD stackLimit = __readfsdword(8);
+        DWORD ebp = ep->ContextRecord->Ebp;
+        int frames = 0;
+        while (frames < 8 && ebp >= stackLimit && ebp + 8 <= stackBase && (ebp & 3) == 0)
+        {
+            DWORD nextEbp = SafeReadDword(ebp);
+            DWORD retAddr = SafeReadDword(ebp + 4);
+            if (!retAddr) break;
+            FormatAddrModOff(retAddr, addrBuf, sizeof(addrBuf));
+            SehAppend(g_sehText, sizeof(g_sehText), &pos, frames == 0 ? " goi=%s" : "<%s", addrBuf);
+            frames++;
+            if (nextEbp <= ebp) break;
+            ebp = nextEbp;
+        }
+    }
+
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static int __cdecl Lua_KL3D_LastSeh(void* L)
+{
+    g_luaPushString(L, g_sehLast);
+    g_sehLast[0] = '\0';
+    return 1;
+}
+
+static int __cdecl Lua_KL3D_CoreVer(void* L)
+{
+    g_luaPushString(L, __DATE__ " " __TIME__);
+    return 1;
+}
+
 static void RegisterTripperFunctions(void* L)
 {
     if (!g_luaPushCClosure || !g_luaSetTable || !g_luaType || !g_luaPushString || !g_luaGetTable || !g_luaSetTop ||
@@ -2075,6 +2219,8 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);
     RegisterOne(L, "KL3D_PreviewOutfitSelf", Lua_KL3D_PreviewOutfitSelf);
     RegisterOne(L, "KL3D_SelfIds", Lua_KL3D_SelfIds);
+    RegisterOne(L, "KL3D_LastSeh", Lua_KL3D_LastSeh);
+    RegisterOne(L, "KL3D_CoreVer", Lua_KL3D_CoreVer);
 }
 
 static void ExecuteSharedLuaSafe(WPARAM wParam)
@@ -2137,17 +2283,18 @@ static void ExecuteSharedLuaSafe(WPARAM wParam)
 
 static void ExecuteSharedLua(WPARAM wParam)
 {
-    DWORD sehCode = 0;
     __try
     {
         ExecuteSharedLuaSafe(wParam);
     }
-    __except (sehCode = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (SehLoc(GetExceptionInformation()))
     {
-        // Nuốt ngoại lệ SEH để không làm crash tiến trình game, đồng thời báo mã lỗi về GUI ngay
+        // Nuốt ngoại lệ SEH để không làm crash tiến trình game, đồng thời báo chi tiết lỗi về GUI ngay
         // (tránh rò bộ đếm nCcalls của Lua 5.0.1 trong im lặng rồi dẫn tới C stack overflow).
         if (wParam == 1 && g_pSharedBuf)
-            sprintf_s(g_pSharedBuf + RESULT_OFFSET, SECRET_OFFSET - RESULT_OFFSET, "SEH_ERR:0x%08lX", (unsigned long)sehCode);
+            _snprintf_s(g_pSharedBuf + RESULT_OFFSET, SECRET_OFFSET - RESULT_OFFSET, _TRUNCATE, "SEH_ERR:%s", g_sehText);
+        else if (wParam == 0)
+            _snprintf_s(g_sehLast, sizeof(g_sehLast), _TRUNCATE, "%s", g_sehText);
     }
     if (g_pSharedBuf)
     {

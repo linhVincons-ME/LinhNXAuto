@@ -60,10 +60,12 @@ echo [2/2] Dang build 1 file .exe duy nhat: "%OUT_EXE%" ...
     /win32icon:"%~dp0src\LinhNXAuto.ico" ^
     /resource:"%~dp0src\LinhNXAuto.ico",LinhNXAuto.ico ^
     /resource:"%PAYLOAD%",LinhNXAuto.payload.gz ^
-    /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Security.dll ^
+    /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Security.dll /r:System.IO.Compression.dll ^
     /out:"%OUT_EXE%" ^
     "%~dp0src\KL3DAuto.Gui\MainForm.cs" ^
     "%~dp0src\KL3DAuto.Gui\AccountContext.cs" ^
+    "%~dp0src\KL3DAuto.Gui\ErrorLog.cs" ^
+    "%~dp0src\KL3DAuto.Gui\LogPack.cs" ^
     "%~dp0src\KL3DAuto.Gui\LoginProfiles.cs" ^
     "%~dp0src\KL3DAuto.Gui\GLogin.cs" ^
     "%~dp0src\KL3DAuto.Gui\EmbeddedRuntime.cs" ^

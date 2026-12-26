@@ -130,6 +130,17 @@ namespace KL3DAuto.Gui
         // FIX-21b: Danh sách ID công thức Chế Dược đã đọc từ game của nhân vật này
         public readonly HashSet<int> LearnedCraftIds = new HashSet<int>();
 
+        // LOG-01 (Đợt A): bộ đệm 40 dòng log gần nhất, theo dõi đứng im/Core bận/CoreVer/tự đóng
+        public readonly Queue<string> RecentLog = new Queue<string>();
+        public DateTime IdleLogSince = DateTime.MinValue;
+        public string IdleLogSig = string.Empty;
+        public bool IdleLogged = false;
+        public DateTime CoreBanSince = DateTime.MinValue;
+        public bool CoreBanLogged = false;
+        public bool CoreVerAsked = false;
+        public bool CoreCoLastSeh = false;
+        public int AutoClosedAt = 0;
+
         public AccountContext(int pid)
         {
             Pid = pid;
