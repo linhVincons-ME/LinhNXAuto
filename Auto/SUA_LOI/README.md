@@ -100,4 +100,5 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-25_SPEC_FIX22_8_LOI_LOG_22_24_12.md](2026-12-25_SPEC_FIX22_8_LOI_LOG_22_24_12.md) | SPEC | FIX-22 | 8 lỗi tái diễn log 22–24/12: ra Thành Bang, 15 phút Kỹ Thuật, TT_DUNG/TN_DUNG, BTĐ 229020, xuống ngựa, dịch trạm, hộ tống KT |
 | [2026-12-25_REVIEW_FIX22.md](2026-12-25_REVIEW_FIX22.md) | REVIEW | FIX-22 | Review + kết quả giả lập 8 lỗi log 22–24/12; chưa thử trong game |
 | [2026-12-25_SPEC_FIX23_Q123_BO_TICH_KHI_DU_VONG.md](2026-12-25_SPEC_FIX23_Q123_BO_TICH_KHI_DU_VONG.md) | SPEC | FIX-23 | Q1/Q2/Q3 Tô Châu: bỏ tích từng ô khi trả đủ số vòng, đếm lúc trả, không nhận nhầm Q |
+| [2026-12-25_SPEC_SM13_DOT_DUOC_MINH_GIAO.md](2026-12-25_SPEC_SM13_DOT_DUOC_MINH_GIAO.md) | SPEC | SM-13 | Q đốt đuốc Minh Giáo: kẹt ở Nhuệ kim kỳ (50,148) do bản trước SM-11 đòi cách ≤ 3 ô; đề xuất đứng yên trong vùng thì dùng món luôn. Đã sửa, chưa thử trong game |
 | [2026-12-26_SPEC_LOG01_GOM_LOG_LOI.md](2026-12-26_SPEC_LOG01_GOM_LOG_LOI.md) | SPEC | LOG-01 | Gom log lỗi nhiều máy: thư mục LOG_LOI, file lỗi riêng, lý do game văng, nút đóng gói zip, script gom; Sandy đã chốt, đã check chéo (bản 2) |
