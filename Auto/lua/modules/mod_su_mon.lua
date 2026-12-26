@@ -29,7 +29,7 @@ C.SKIP_AIM_NPC = C.SKIP_AIM_NPC or {
     "U Thảo", "Tôn Tam Bá", "Đào Ân", "Cửu Nhất Thông", "Nhắc nhở",
 }
 
-ModSuMon.VER = "SM-12 (21/12)"
+ModSuMon.VER = "SM-13 (25/12)"
 ModSuMon.GIVER = {
     [9]  = { npc = "Tuệ Phương",        x = 96,  y = 82 },
     [10] = { npc = "Hồng Thông",        x = 92,  y = 77 },
@@ -1583,6 +1583,7 @@ local function WorkType3(sect, m, nowMs)
 
     -- Chọn vùng theo điểm (aim.x, aim.y) nếu có; không có vùng chứa thì lấy vùng có tâm gần điểm nhất
     local rect = nil
+    local rectDoan = false
     local areaIdx = tonumber(m.v2) or -1
     if tInfo and tInfo.area and table.getn(tInfo.area) > 0 then
         local nA = table.getn(tInfo.area)
@@ -1608,6 +1609,7 @@ local function WorkType3(sect, m, nowMs)
                         areaIdx = i
                     end
                 end
+                rectDoan = true
             end
         else
             if areaIdx < 1 or areaIdx > nA then
@@ -1701,51 +1703,122 @@ local function WorkType3(sect, m, nowMs)
         end
     end
 
-    local px, py = ui.GetPos()
-    local cx, cz, inArea, tol
-    if aim then
-        cx = aim.x
-        cz = aim.y
-        inArea = (ui.GetScene() == targetSc) and (
-            (rect and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4])
-            or (ui.Dist(px, py, cx, cz) <= 5)
-        )
-        tol = inArea and 5 or 3
-    elseif rect then
-        cx = math.floor((rect[1] + rect[3]) / 2 + 0.5)
-        cz = math.floor((rect[2] + rect[4]) / 2 + 0.5)
-        inArea = (ui.GetScene() == targetSc) and px >= rect[1] and px <= rect[3] and py >= rect[2] and py <= rect[4]
-        tol = 5
-    else
-        return AbandonOrStop(m, "LOAI_3_KHONG_CO_VUNG", "không tìm thấy vùng dùng vật phẩm.", nowMs)
-    end
-    if ui.GetScene() ~= targetSc or ui.Dist(px, py, cx, cz) > tol then
-        KL3DUI.SetAutoTrain(false)
-        local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, tol)
-        if mv == "KET_CUNG" or mv == "KET_HAN" then
-            if not inArea then
-                if mv == "KET_CUNG" then return Stop("KET_CUNG") end
-                return "SM_VP_DI_" .. tostring(mv)
-            end
-        elseif mv ~= "ARRIVED" then
-            return "SM_VP_DI_" .. tostring(mv)
-        end
-    end
-
     if qs.usedAt and nowMs >= qs.usedAt and (nowMs - qs.usedAt) < 4000 then
         return "SM_VP_CHO"
     end
+
+    local px, py = ui.GetPos()
+    local curSc = ui.GetScene()
+    local cx, cz
+    if aim then
+        cx = aim.x
+        cz = aim.y
+    elseif rect then
+        cx = math.floor((rect[1] + rect[3]) / 2 + 0.5)
+        cz = math.floor((rect[2] + rect[4]) / 2 + 0.5)
+    else
+        return AbandonOrStop(m, "LOAI_3_KHONG_CO_VUNG", "không tìm thấy vùng dùng vật phẩm.", nowMs)
+    end
+
+    local vung = rect
+    if rectDoan then
+        vung = nil
+    end
+
+    local dist = ui.Dist(px, py, cx, cz)
+    local inRect = (vung ~= nil) and (curSc == targetSc)
+        and (px >= vung[1] and px < vung[3] and py >= vung[2] and py < vung[4])
+    local inArea
+    if vung then
+        inArea = inRect
+    else
+        inArea = (curSc == targetSc) and (dist <= 5)
+    end
+
+    if inRect then
+        qs.vpNgoaiAt = nil
+        if qs.vpAt == nil or qs.vpX == nil or qs.vpY == nil
+            or nowMs < qs.vpAt or ui.Dist(px, py, qs.vpX, qs.vpY) >= 0.8 then
+            qs.vpX = px
+            qs.vpY = py
+            qs.vpAt = nowMs
+        end
+    else
+        qs.vpX = nil
+        qs.vpY = nil
+        qs.vpAt = nil
+        if (not vung) or (curSc ~= targetSc) then
+            qs.vpNgoaiAt = nil
+        end
+    end
+
+    if qs.vpStandUsed and (qs.useTries or 0) >= 2 then
+        qs.vpGan = true
+    end
+    local standOk = inRect and (not qs.vpGan) and (qs.vpAt ~= nil) and ((nowMs - qs.vpAt) >= 2500)
+
+    if not standOk then
+        local tol
+        if inArea then
+            tol = 5
+        elseif vung then
+            tol = (curSc == targetSc and dist <= 3) and 1 or 3
+        else
+            tol = 3
+        end
+        local needMove = (curSc ~= targetSc) or (dist > tol) or (vung ~= nil and not inRect)
+        if needMove then
+            KL3DUI.SetAutoTrain(false)
+            local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, tol)
+            if mv == "KET_CUNG" or mv == "KET_HAN" then
+                if not inArea then
+                    if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+                    return "SM_VP_DI_" .. tostring(mv)
+                end
+            elseif mv ~= "ARRIVED" then
+                return "SM_VP_DI_" .. tostring(mv)
+            elseif vung and not inRect then
+                if qs.vpNgoaiAt == nil or nowMs < qs.vpNgoaiAt then
+                    qs.vpNgoaiAt = nowMs
+                end
+                if (nowMs - qs.vpNgoaiAt) >= 20000 then
+                    return AbandonOrStop(m, "KHONG_VAO_DUOC_VUNG",
+                        string.format("không vào được vùng dùng vật phẩm (map %d, vùng %d, đứng %.1f,%.1f, đích %.0f,%.0f).",
+                            targetSc, areaIdx, px, py, cx, cz), nowMs)
+                end
+                return "SM_VP_CHUA_VAO_VUNG"
+            end
+        end
+    end
+
     if (qs.useTries or 0) >= 4 then
         return AbandonOrStop(m, "DUNG_VP_HUT", "dùng vật phẩm tại vùng 4 lần chưa xong.", nowMs)
+    end
+    if standOk and dist > 5 and not qs.vpStandLogged then
+        qs.vpStandLogged = true
+        Log(string.format("loại 3: đứng yên trong vùng dùng tại chỗ (map %d, vùng %d [%d,%d-%d,%d], đứng %.1f,%.1f, điểm %.0f,%.0f, cách %.1f)",
+            targetSc, areaIdx, vung[1], vung[2], vung[3], vung[4], px, py, cx, cz, dist))
     end
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "SM_VP_XUONG_NGUA" end
     end
+    local actState = -1
+    if type(KL3D_ActionState) == "function" then
+        local okA, av = pcall(KL3D_ActionState)
+        if okA and tonumber(av) ~= nil then
+            actState = tonumber(av)
+        end
+    end
+    local cuoi = (ui.IsMounted and ui.IsMounted()) and 1 or 0
     KL3DUI.SetAutoTrain(false)
     local okUse = ui.ActivateBagItem(act, slot)
     qs.usedAt = nowMs
     qs.useTries = (qs.useTries or 0) + 1
-    Log("dùng vật phẩm loại 3 (id=" .. tostring(itemId) .. ", map " .. tostring(targetSc) .. ", vùng " .. tostring(areaIdx) .. ", lần " .. tostring(qs.useTries) .. ") => " .. tostring(okUse))
+    if standOk then
+        qs.vpStandUsed = true
+    end
+    Log("dùng vật phẩm loại 3 (id=" .. tostring(itemId) .. ", map " .. tostring(targetSc) .. ", vùng " .. tostring(areaIdx) .. ", lần " .. tostring(qs.useTries) .. ") => " .. tostring(okUse)
+        .. string.format(" pos=(%.1f,%.1f) d=%.1f act=%d cuoi=%d", px, py, dist, actState, cuoi))
     return "SM_SU_DUNG_VP"
 end
 

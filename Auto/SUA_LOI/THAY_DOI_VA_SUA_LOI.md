@@ -3313,6 +3313,18 @@ Spec: `SUA_LOI/2026-12-25_SPEC_FIX23_Q123_BO_TICH_KHI_DU_VONG.md`. agy viết co
 - Không thêm hàm Core: đây là logic đếm và ô tích của Auto, thao tác với game giữ nguyên.
 - Đã kiểm: biên dịch Lua 5.0.1, build GUI, giả lập 5 tình huống. Chưa thử trong game.
 
+## SM-13 (25/12): Q Sư Môn loại 3 (đốt đuốc Minh Giáo)
+Spec: `SUA_LOI/2026-12-25_SPEC_SM13_DOT_DUOC_MINH_GIAO.md`. Brief: `.ai/briefs/SM13_dot_duoc_minh_giao.md`.
+- `lua/modules/mod_su_mon.lua` (`WorkType3`, `ModSuMon.VER = "SM-13 (25/12)"`):
+  - **R5 (chuẩn vùng):** `inRect` kiểm đúng map và `rect[1] <= px < rect[3]`, `rect[2] <= py < rect[4]` (số thực); có `rect` thì `inArea = inRect`, chưa vào vùng vẫn gọi `MoveTo` (dung sai 3, khoảng cách <= 3 thì dung sai 1) kể cả khi cách điểm <= 5 ô, trả `SM_VP_CHUA_VAO_VUNG` nếu `ARRIVED` mà vẫn ngoài vùng (quá 20 s liên tục thì `AbandonOrStop` với `KHONG_VAO_DUOC_VUNG`). Phái mới không có `rect` giữ cách cũ.
+  - **R2:** đưa đoạn chờ `qs.usedAt` 4000 ms (`SM_VP_CHO`) lên trước phần di chuyển.
+  - **R1:** khi `inRect`, theo dõi đứng yên qua `qs.vpX/vpY/vpAt` (dịch < 0,8 ô đủ 2,5 s, có xử lý đồng hồ lùi) -> `standOk` bỏ qua `MoveTo` để xuống ngựa và dùng món luôn.
+  - **R3:** nếu đã dùng `standOk` để bấm món mà `qs.useTries >= 2` (Q chưa xong) thì đặt `qs.vpGan = true`, bỏ R1 cho Q đó để đi gần điểm hơn; giữ giới hạn 4 lần `DUNG_VP_HUT`.
+  - **R4 & R6:** log 1 lần mỗi Q khi kích hoạt `standOk` ở khoảng cách > 5 ô (map, vùng, vị trí đứng, điểm Q, khoảng cách); dòng log "dùng vật phẩm loại 3" bổ sung cuối dòng `pos`, `d`, `act` (`KL3D_ActionState`), `cuoi` (0/1 đọc ngay trước khi bấm).
+  - **SM-13b (điểm Q ngoài vùng):** nếu `aim` không nằm trong vùng nào mà phải chọn vùng gần nhất (`rectDoan = true`), giữ `rect`/`areaIdx` để chọn món nhưng đặt `vung = nil` cho mọi kiểm vùng (`inRect`, `inArea`, `tol`, `needMove`, `vpNgoaiAt`, log R4) để chạy theo khoảng cách <= 5 ô như phái không có vùng.
+- Không thêm hàm Core: đây là logic quyết định trong Lua, dùng món vẫn qua `ActivateBagItem`.
+- Đã kiểm: biên dịch Lua 5.0.1, giả lập 7 tình huống. Chưa thử trong game.
+
 ## LOG-01 (26/12): Đợt A — log đủ thông tin (phiên, file lỗi riêng, nguyên nhân game tắt, SEH chi tiết, che tên đăng nhập)
 Spec: `SUA_LOI/2026-12-26_SPEC_LOG01_GOM_LOG_LOI.md`. Brief: `.ai/briefs/LOG01a_log_du_thong_tin.md`.
 - **`src/KL3DAuto.Gui/ErrorLog.cs` (mới):**
