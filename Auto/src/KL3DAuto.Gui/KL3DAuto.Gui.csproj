@@ -12,6 +12,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\KL3DAuto.Bridge\KL3DMemory.cs">
@@ -19,6 +20,8 @@
     </Compile>
     <Compile Include="MainForm.cs" />
     <Compile Include="AccountContext.cs" />
+    <Compile Include="ErrorLog.cs" />
+    <Compile Include="LogPack.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -1,0 +1,8 @@
+# Log có tên đăng nhập và tên nhân vật: không đưa lên GitHub.
+*
+!.gitignore
+!README.md
+!NHAN/
+!NHAN/.gitkeep
+!DA_GOM/
+!DA_GOM/.gitkeep

@@ -2456,16 +2456,45 @@ end
 -- Ghi log: KHÔNG gọi ShowSystemInfo (trong Kiếm Long hàm này mở hộp thông báo có nút "Đóng" che hội thoại NPC).
 -- Dòng log được xếp hàng, GUI đọc bằng GAutoAdapter.PopLog() và in ra khung log của Auto.
 GAutoAdapter.LogQ = GAutoAdapter.LogQ or {}
+GAutoAdapter.LogLost = GAutoAdapter.LogLost or 0
 function GAutoAdapter.Log(msg)
     local q = GAutoAdapter.LogQ
     table.insert(q, tostring(msg))
-    while table.getn(q) > 30 do table.remove(q, 1) end
+    while table.getn(q) > 100 do
+        table.remove(q, 1)
+        GAutoAdapter.LogLost = (GAutoAdapter.LogLost or 0) + 1
+    end
 end
 function GAutoAdapter.PopLog()
     local q = GAutoAdapter.LogQ
-    if table.getn(q) == 0 then return nil end
-    __KL3D_OUT = table.concat(q, "\n")
-    GAutoAdapter.LogQ = {}
+    local lost = GAutoAdapter.LogLost or 0
+    if table.getn(q) == 0 and lost <= 0 then return nil end
+    if lost > 0 then
+        table.insert(q, 1, "(mất " .. tostring(lost) .. " dòng log)")
+        GAutoAdapter.LogLost = 0
+    end
+    local n = table.getn(q)
+    local out = {}
+    local total = 0
+    local take = 0
+    for i = 1, n do
+        local s = tostring(q[i])
+        local add = string.len(s) + (take > 0 and 1 or 0)
+        if take > 0 and (total + add) > 30000 then break end
+        table.insert(out, s)
+        total = total + add
+        take = take + 1
+    end
+    if take >= n then
+        GAutoAdapter.LogQ = {}
+    else
+        local rem = {}
+        for i = take + 1, n do
+            table.insert(rem, q[i])
+        end
+        GAutoAdapter.LogQ = rem
+    end
+    __KL3D_OUT = table.concat(out, "\n")
     return __KL3D_OUT
 end
 
