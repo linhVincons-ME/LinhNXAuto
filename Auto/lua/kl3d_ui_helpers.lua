@@ -2107,6 +2107,10 @@ function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
         __KL3D_OUT = ""
         return
     end
+    if KL3DUI._keyNoLootUntil and nowMs and nowMs < KL3DUI._keyNoLootUntil then
+        __KL3D_OUT = ""
+        return
+    end
     local pp = _G["PlayerPackage"]
     local canPick = (pp and pp.PickAllItem) or type(_G["PickAllItem"]) == "function"
     if KL3DUI.IsDead() or not canPick then __KL3D_OUT = "" return end
@@ -2135,6 +2139,7 @@ function KL3DUI.LootBoxStep(range, nowMs)
     local nMs = tonumber(nowMs)
     if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then return "" end
     if KL3DUI._qbNoLootUntil and nMs and nMs < KL3DUI._qbNoLootUntil then return "" end
+    if KL3DUI._keyNoLootUntil and nMs and nMs < KL3DUI._keyNoLootUntil then return "" end
     if type(KL3D_ListTrippers) ~= "function" or type(KL3D_TripperActive) ~= "function" then return "" end
     local ok, raw = pcall(KL3D_ListTrippers)
     if not ok or not raw or raw == "" then return "" end
@@ -2392,7 +2397,306 @@ local function MyPetNamesSafe()
     return {}
 end
 
-function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv, gomCount, keyLeaderName)
+local function SplitPipeExact(s)
+    local out = {}
+    if type(s) ~= "string" then return out end
+    local pos, n = 1, string.len(s)
+    while true do
+        local sep = string.find(s, "|", pos, true)
+        if sep then
+            table.insert(out, string.sub(s, pos, sep - 1))
+            pos = sep + 1
+        else
+            table.insert(out, string.sub(s, pos, n))
+            break
+        end
+    end
+    return out
+end
+
+local function KeyResetState()
+    KL3DUI._key = nil
+    KL3DUI._keyName = ""
+    KL3DUI._keyInMode = false
+    KL3DUI._keyNoLootUntil = nil
+end
+
+local function KeyCallAutoHitOff(nowMs)
+    if type(AutoHit) == "function" then
+        if (not KL3DUI._keyInMode) or Ready("key_autohit0", nowMs, 3000) then
+            KL3DUI._keyInMode = true
+            Mark("key_autohit0", nowMs)
+            pcall(AutoHit, 0)
+        end
+    else
+        KL3DUI._keyInMode = true
+    end
+end
+
+--- KEY-01: Đánh theo đội trưởng (hoặc Key nhóm khi không có đội).
+--- Trả nil khi H1 (mình là Key / không có Key) hoặc H8 (Core cũ / TAT) để FightStep chạy tiếp 1:1.
+--- Ngược lại trả: "TRAIN" | "KEY_CHO" | "THEO_KEY" | "KEY_DI_TOI" | "KEY_XA" | "NHAT".
+function KL3DUI.KeyStep(nowMs, tamDanh, onlyPet, tenDuPhong, cungMay, mapK, xK, yK)
+    nowMs = tonumber(nowMs) or 0
+    if type(KL3D_KeyTarget) ~= "function" then
+        if not KL3DUI._keyTatLogged then
+            KL3DUI._keyTatLogged = true
+            FightLog(nil, ToGame("Đánh theo Key: Core cũ chưa có KL3D_KeyTarget, đánh như 1:1"), nowMs)
+        end
+        KeyResetState()
+        return nil
+    end
+
+    local backup = Trim(tostring(tenDuPhong or ""))
+    local ok, raw, probeSt = pcall(KL3D_KeyTarget, backup)
+    if not ok or type(raw) ~= "string" or raw == "" then
+        if not KL3DUI._keyTatLogged then
+            KL3DUI._keyTatLogged = true
+            FightLog(nil, ToGame("Đánh theo Key: lỗi gọi KL3D_KeyTarget (") .. SafeStr(probeSt or raw) .. ToGame("), đánh như 1:1"), nowMs)
+        end
+        KeyResetState()
+        return nil
+    end
+
+    local f = SplitPipeExact(raw)
+    local tt = f[1] or ""
+    if tt == "TAT" then
+        if not KL3DUI._keyTatLogged then
+            KL3DUI._keyTatLogged = true
+            FightLog(nil, ToGame("Đánh theo Key: Core TAT (") .. SafeStr(probeSt or "") .. ToGame("), đánh như 1:1"), nowMs)
+        end
+        KeyResetState()
+        return nil
+    end
+
+    if tt == "TAM" then
+        KeyCallAutoHitOff(nowMs)
+        FightLog("key_tam", ToGame("Đánh theo Key: Core tạm lỗi (") .. SafeStr(probeSt or "") .. ToGame("), chờ"), nowMs)
+        return "KEY_CHO"
+    end
+
+    if tt == "KHONG_KEY" then
+        if not KL3DUI._keyNoKeyLogged then
+            KL3DUI._keyNoKeyLogged = true
+            FightLog(nil, ToGame("Đánh theo Key: chưa có tổ đội và nhóm chưa đặt Key, đánh như 1:1"), nowMs)
+        end
+        KeyResetState()
+        return nil
+    end
+
+    if tt == "LA_KEY" then
+        KL3DUI._keyNoKeyLogged = false
+        KeyResetState()
+        return nil
+    end
+
+    KL3DUI._keyNoKeyLogged = false
+    -- H2..H7: đang ở chế độ theo Key, tắt AutoHit của game
+    KeyCallAutoHitOff(nowMs)
+
+    local sidKey = tonumber(f[2]) or -1
+    local tenKey = f[3] or ""
+    local mapKey = tonumber(f[4]) or -1
+    local kx = tonumber(f[5]) or -1
+    local ky = tonumber(f[6]) or -1
+    local act = tonumber(f[7]) or -1
+    local seq = tonumber(f[8]) or -1
+    local sidMT = tonumber(f[9]) or -1
+    local dich = tonumber(f[10]) or 0
+    local chet = tonumber(f[11]) or 1
+    local sidMinhChon = tonumber(f[14]) or -1
+    local myAct = tonumber(f[15])
+
+    KL3DUI._keyName = tenKey
+
+    if tt == "KHONG_THAY" then
+        KL3DUI._key = nil
+        local mDest = tonumber(mapK) or -1
+        local xDest = tonumber(xK) or 0
+        local yDest = tonumber(yK) or 0
+        local dispName = (tenKey ~= "" and tenKey) or (backup ~= "" and backup) or "?"
+        if cungMay and mDest >= 0 and (xDest > 0 or yDest > 0) then
+            FightLog("key_ditoi", ToGame("Key '") .. SafeStr(dispName) .. ToGame("' khuất tầm nhìn -> chạy tới map ") .. tostring(mDest), nowMs)
+            if Ready("key_moveto", nowMs, 1000) then
+                Mark("key_moveto", nowMs)
+                if GAutoAdapter and GAutoAdapter.MoveTo then
+                    pcall(GAutoAdapter.MoveTo, xDest, yDest, mDest, nowMs)
+                elseif type(AutoRunToTarget) == "function" then
+                    pcall(AutoRunToTarget, xDest, yDest, mDest)
+                end
+            end
+            return "KEY_DI_TOI"
+        else
+            FightLog("key_xa", ToGame("Key '") .. SafeStr(dispName) .. ToGame("' ở xa -> đứng chờ"), nowMs)
+            return "KEY_XA"
+        end
+    end
+
+    if tt ~= "OK" then
+        return "KEY_CHO"
+    end
+
+    local scene = KL3DUI.GetScene()
+    local px, py = KL3DUI.GetPos()
+    local keyId = (tenKey ~= "" and tenKey) or tostring(sidKey)
+    local st = KL3DUI._key
+    local resetSt = false
+    if not st or st.key ~= keyId or st.map ~= scene then
+        resetSt = true
+    elseif st.at and nowMs < st.at then
+        resetSt = true
+    end
+    if resetSt then
+        if KL3DUI._keyNoLootUntil and nowMs < KL3DUI._keyNoLootUntil - 5000 then
+            KL3DUI._keyNoLootUntil = nil
+        end
+        st = { key = keyId, sid = nil, at = nil, seq = seq, map = scene, miss = 0 }
+        KL3DUI._key = st
+    end
+
+    local seqChanged = (not resetSt) and (st.seq ~= nil) and (seq ~= st.seq)
+    st.seq = seq
+    local newHit = (act == 7) or seqChanged
+    if newHit then
+        if sidMT > 0 and dich == 1 and chet == 0 then
+            if st.sid ~= sidMT then
+                st.miss = 0
+                FightLog(nil, ToGame("Theo Key (") .. SafeStr(keyId) .. ToGame("): đổi mục tiêu #") .. tostring(sidMT), nowMs)
+            end
+            st.sid = sidMT
+            st.at = nowMs
+        else
+            if st.sid ~= nil then
+                st.sid = nil
+                st.at = nil
+                st.miss = 0
+            end
+        end
+    end
+
+    -- Kiểm tra hết hạn 5 giây và tính hợp lệ của mục tiêu đã nhớ
+    if st.sid then
+        if (not st.at) or (nowMs - st.at > 5000) then
+            st.sid = nil
+            st.at = nil
+        elseif sidMT ~= st.sid then
+            st.sid = nil
+            st.at = nil
+        elseif chet == 1 or dich ~= 1 then
+            st.sid = nil
+            st.at = nil
+        end
+    end
+
+    local maxDist = math.max(8, tonumber(tamDanh) or 15)
+    local dk = (kx >= 0 and ky >= 0) and Dist(px, py, kx, ky) or 0
+
+    -- H4 / H7: Key chưa đánh hoặc mục tiêu đã chết / không phải địch
+    if not st.sid then
+        local qbNoLoot = KL3DUI._qbNoLootUntil and nowMs > 0 and nowMs < KL3DUI._qbNoLootUntil
+        if (not qbNoLoot) and KL3DUI._lootBusyUntil and nowMs < KL3DUI._lootBusyUntil then
+            return "NHAT"
+        end
+        if dk > maxDist then
+            if Ready("follow_key", nowMs, 1000) then
+                Mark("follow_key", nowMs)
+                if type(AutoRunToTarget) == "function" then
+                    pcall(AutoRunToTarget, math.floor(kx), math.floor(ky))
+                end
+            end
+            return "THEO_KEY"
+        end
+        FightLog("key_cho", ToGame("Chờ Key (") .. SafeStr(keyId) .. ToGame(") đánh"), nowMs)
+        return "KEY_CHO"
+    end
+
+    -- st.sid còn hiệu lực: chặn nhặt 2 giây
+    KL3DUI._keyNoLootUntil = nowMs + 2000
+
+    -- H5: Key trong tầm nhìn nhưng cách hơn max(8, Tâm đánh) -> chạy lại gần, không ra chiêu
+    if dk > maxDist then
+        if Ready("follow_key", nowMs, 1000) then
+            Mark("follow_key", nowMs)
+            if type(AutoRunToTarget) == "function" then
+                pcall(AutoRunToTarget, math.floor(kx), math.floor(ky))
+            end
+        end
+        return "THEO_KEY"
+    end
+
+    -- H2 / H3: Đã chọn đúng mục tiêu
+    if sidMinhChon == st.sid then
+        st.miss = 0
+        if (not onlyPet) and myAct ~= nil and myAct ~= 7 and type(SetMainTargetFromList) == "function" and Ready("key_atk", nowMs, 1500) then
+            Mark("key_atk", nowMs)
+            pcall(SetMainTargetFromList, st.sid, true, true)
+        end
+        return "TRAIN"
+    end
+
+    -- Cần chọn mục tiêu mới (tối thiểu 400 ms giữa các lần chọn)
+    if not Ready("key_sel", nowMs, 400) then
+        return "KEY_CHO"
+    end
+    Mark("key_sel", nowMs)
+
+    local selRes = nil
+    local useFallback = false
+    if type(KL3D_SelectTarget) == "function" then
+        local okS, rS = pcall(KL3D_SelectTarget, tostring(st.sid))
+        if okS and type(rS) == "string" then
+            selRes = rS
+            if selRes == "OK" then
+                st.miss = 0
+                if (not onlyPet) and type(SetMainTargetFromList) == "function" then
+                    Mark("key_atk", nowMs)
+                    pcall(SetMainTargetFromList, st.sid, true, true)
+                end
+                return "TRAIN"
+            elseif string.sub(selRes, 1, 3) == "OFF" then
+                useFallback = true
+            elseif selRes == "CHET" or selRes == "KHONG_DICH" then
+                st.sid = nil
+                st.at = nil
+                st.miss = 0
+                return "KEY_CHO"
+            end
+        else
+            useFallback = true
+        end
+    else
+        useFallback = true
+    end
+
+    if useFallback and type(SetMainTargetFromList) == "function" then
+        local atkCalled = false
+        if not onlyPet then
+            atkCalled = true
+            pcall(SetMainTargetFromList, st.sid, true, true)
+        else
+            pcall(SetMainTargetFromList, st.sid, false, false)
+        end
+        -- Đọc lại để xác nhận đã chọn đúng con trước khi trả TRAIN
+        local okR, rawR = pcall(KL3D_KeyTarget, backup)
+        if okR and type(rawR) == "string" and rawR ~= "" then
+            local fR = SplitPipeExact(rawR)
+            local curSel = tonumber(fR[14]) or -1
+            if curSel == st.sid then
+                st.miss = 0
+                if atkCalled then Mark("key_atk", nowMs) end
+                return "TRAIN"
+            end
+        end
+    end
+
+    st.miss = (st.miss or 0) + 1
+    if st.miss >= 3 then
+        FightLog("key_hut", ToGame("Theo Key: chọn mục tiêu #") .. tostring(st.sid) .. ToGame(" hụt 3 lần (") .. SafeStr(selRes or "HUT") .. ")", nowMs)
+    end
+    return "KEY_CHO"
+end
+
+function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv, gomCount, keyLeaderName, keyOn, cungMay, mapK, xK, yK)
     nowMs = tonumber(nowMs) or 0
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return end
     if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
@@ -2409,31 +2713,17 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
     radius = tonumber(radius) or 0
     trainMap = tonumber(trainMap) or -1
     gomCount = tonumber(gomCount) or 0
-    local keyName = Trim(tostring(keyLeaderName or ""))
     local scene = KL3DUI.GetScene()
     local x, y = KL3DUI.GetPos()
-    -- GĐ 2 / FIX-21c (A3): Chế độ Đánh theo Key (->Key): tìm người chơi Key qua Core KL3DUI.PlayerFind
-    if keyName ~= "" and KL3DUI.PlayerFind then
-        local keyObj = KL3DUI.PlayerFind(keyName, x, y, 80)
-        if keyObj and keyObj.x and keyObj.y and (keyObj.x > 0 or keyObj.y > 0) then
-            local dk = Dist(x, y, keyObj.x, keyObj.y)
-            if dk > math.max(8, tonumber(tamDanh) or 15) then
-                KL3DUI.SetAutoTrain(false)
-                if Ready("follow_key", nowMs, 1000) then
-                    Mark("follow_key", nowMs)
-                    if type(AutoRunToTarget) == "function" then
-                        pcall(AutoRunToTarget, math.floor(keyObj.x), math.floor(keyObj.y))
-                    end
-                end
-                __KL3D_OUT = "THEO_KEY"
-                return
-            end
-        else
-            if Ready("key_miss", nowMs, 60000) then
-                Mark("key_miss", nowMs)
-                FightLog(nil, ToGame("Key '" .. keyName .. "' không ở gần"), nowMs)
-            end
+    -- KEY-01: Chế độ Đánh theo Key (chỉ gọi khi radio Key đang chọn)
+    if keyOn then
+        local kr = KL3DUI.KeyStep(nowMs, tamDanh, onlyPet, keyLeaderName, cungMay, mapK, xK, yK)
+        if kr ~= nil then
+            __KL3D_OUT = kr
+            return
         end
+    else
+        KeyResetState()
     end
     local outside = false
     if useRadius and radius > 0 and trainX and trainY then

@@ -720,7 +720,7 @@ namespace KL3DAuto.Gui
             _numGom = new NumericUpDown { Location = new Point(86, 2), Width = 34, Minimum = 1, Maximum = 10, Value = 3, BackColor = blueBg };
             _toolTip.SetToolTip(_numGom, "Số quái gom luân phiên (1-10).");
             _rdioKey = new RadioButton { Text = "Key", Location = new Point(122, 3), AutoSize = true };
-            _toolTip.SetToolTip(_rdioKey, "Tự đánh theo nhân vật Key cùng nhóm (cùng bản đồ).");
+            _toolTip.SetToolTip(_rdioKey, "Đánh đúng mục tiêu của đội trưởng tổ đội. Đội trưởng chưa đánh thì đứng chờ, không đánh người chơi.");
             _rdioTen = new RadioButton { Text = "Tên", Location = new Point(164, 3), AutoSize = true };
             _toolTip.SetToolTip(_rdioTen, "Chỉ nhắm đánh quái có tên khớp ô bên cạnh trong phạm vi Tâm đánh.");
             _txtTargetName = new TextBox { Location = new Point(206, 2), Width = 46, BackColor = blueBg };
@@ -5968,7 +5968,21 @@ namespace KL3DAuto.Gui
             else if (!acc.IsAutoEnabled) stateText = (acc.GoMap >= 0 && !string.IsNullOrEmpty(acc.GoName)) ? ("Go: " + acc.GoName) : "Tạm dừng";
             else if (acc.IsDead) stateText = "Đã chết";
             else if (!string.IsNullOrEmpty(acc.ModuleStatus) && cfg.AnyModuleOn) stateText = acc.ModuleStatus;
-            else if (cfg.DanhQuai) stateText = acc.AutoTrainOn ? "Đánh quái" : "Lên bãi";
+            else if (cfg.DanhQuai)
+            {
+                if (cfg.DanhTheoKey && !string.IsNullOrEmpty(acc.KeyStatus))
+                {
+                    if (acc.KeyStatus == "TRAIN" && !string.IsNullOrEmpty(acc.KeyTargetName)) stateText = "Theo Key: " + acc.KeyTargetName;
+                    else if (acc.KeyStatus == "KEY_CHO") stateText = "Chờ Key đánh";
+                    else if (acc.KeyStatus == "THEO_KEY" || acc.KeyStatus == "KEY_DI_TOI") stateText = "Chạy tới Key";
+                    else if (acc.KeyStatus == "KEY_XA") stateText = "Key ở xa";
+                    else stateText = acc.AutoTrainOn ? "Đánh quái" : "Lên bãi";
+                }
+                else
+                {
+                    stateText = acc.AutoTrainOn ? "Đánh quái" : "Lên bãi";
+                }
+            }
             else stateText = "Đứng yên";
 
             if (acc == ActiveAccount)
@@ -6578,42 +6592,80 @@ namespace KL3DAuto.Gui
             }
             else if (cfg.DanhQuai && !fightPaused && !summoning)
             {
-                if (_tickCount % 5 == 2)
+                bool runFightTick = cfg.DanhTheoKey ? (_tickCount % 2 == 0) : (_tickCount % 5 == 2);
+                if (runFightTick)
                 {
                     string wantMob = cfg.DanhTheoTen ? cfg.TargetName : "";
                     string prio = GetL(acc.Settings, "list.mobPriority");
                     string ignore = GetL(acc.Settings, "list.mobIgnore");
                     int gomCnt = cfg.DanhGom ? Math.Max(2, cfg.GomCount) : 0;
-                    string keyLeader = "";
+                    string keyLeader = cfg.DanhTheoKey ? FindGroupLeaderName(acc, cfg.GroupNo) : "";
+                    acc.NoGroupKeyLogged = false;
+                    bool keySameMachine = false;
+                    int keyMap = -1, keyX = 0, keyY = 0;
                     if (cfg.DanhTheoKey)
                     {
-                        keyLeader = FindGroupLeaderName(acc, cfg.GroupNo);
-                        string gk;
-                        bool selfIsKey = _groupKeys.TryGetValue(cfg.GroupNo, out gk) && string.Equals(acc.CharName, gk, StringComparison.OrdinalIgnoreCase);
-                        if (string.IsNullOrEmpty(keyLeader) && !selfIsKey)
+                        string lookupName = !string.IsNullOrEmpty(acc.KeyTargetName) ? acc.KeyTargetName : keyLeader;
+                        if (!string.IsNullOrEmpty(lookupName))
                         {
-                            if (!acc.NoGroupKeyLogged)
+                            foreach (var other in _accounts)
                             {
-                                acc.NoGroupKeyLogged = true;
-                                AppendLog(string.Format("[{0}] Đánh theo Key: nhóm #{1} chưa đặt Key (chuột phải nhân vật > Đặt làm Key nhóm), đánh như 1:1.", acc.CharName, cfg.GroupNo));
+                                if (other == null || other.Pid == acc.Pid) continue;
+                                if (!other.WasInGame || other.NotInGameSince != DateTime.MinValue) continue;
+                                if (string.IsNullOrEmpty(other.CharName) || other.CharName.StartsWith("(")) continue;
+                                if (string.Equals(other.CharName, lookupName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    if (other.LastSceneId >= 0 && (other.LastPosX > 0 || other.LastPosY > 0))
+                                    {
+                                        keySameMachine = true;
+                                        keyMap = other.LastSceneId;
+                                        keyX = other.LastPosX;
+                                        keyY = other.LastPosY;
+                                    }
+                                    break;
+                                }
                             }
                         }
-                        else
+                    }
+                    string fs;
+                    if (cfg.DanhTheoKey)
+                    {
+                        string rawFs = acc.Mem.QueryLua(string.Format(
+                            "if KL3DUI and KL3DUI.FightStep then pcall(KL3DUI.FightStep, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}); __KL3D_OUT = tostring(__KL3D_OUT or '') .. '|' .. tostring(KL3DUI._keyName or '') end",
+                            B(cfg.BanKinh), cfg.BanKinhVal, cfg.TrainMap, cfg.TrainX, cfg.TrainY, now,
+                            LuaStr(wantMob), cfg.TamDanhVal, B(cfg.OnlyPet), LuaStr(prio), LuaStr(ignore), gomCnt, LuaStr(keyLeader),
+                            B(true), B(keySameMachine), keyMap, keyX, keyY));
+                        string kn = string.Empty;
+                        if (!string.IsNullOrEmpty(rawFs))
                         {
-                            acc.NoGroupKeyLogged = false;
+                            int sep = rawFs.IndexOf('|');
+                            if (sep >= 0)
+                            {
+                                fs = rawFs.Substring(0, sep);
+                                kn = rawFs.Substring(sep + 1);
+                            }
+                            else fs = rawFs;
                         }
+                        else fs = string.Empty;
+                        acc.KeyTargetName = kn;
+                        if (fs == "KEY_CHO" || fs == "THEO_KEY" || fs == "KEY_DI_TOI" || fs == "KEY_XA" || (fs == "TRAIN" && !string.IsNullOrEmpty(kn)))
+                            acc.KeyStatus = fs;
+                        else
+                            acc.KeyStatus = string.Empty;
                     }
                     else
                     {
-                        acc.NoGroupKeyLogged = false;
+                        acc.KeyStatus = string.Empty;
+                        acc.KeyTargetName = string.Empty;
+                        fs = acc.Mem.QueryLua(string.Format(
+                            "if KL3DUI and KL3DUI.FightStep then pcall(KL3DUI.FightStep, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}) end",
+                            B(cfg.BanKinh), cfg.BanKinhVal, cfg.TrainMap, cfg.TrainX, cfg.TrainY, now,
+                            LuaStr(wantMob), cfg.TamDanhVal, B(cfg.OnlyPet), LuaStr(prio), LuaStr(ignore), gomCnt, LuaStr(keyLeader),
+                            B(false), B(false), -1, 0, 0));
                     }
-                    string fs = acc.Mem.QueryLua(string.Format(
-                        "if KL3DUI and KL3DUI.FightStep then pcall(KL3DUI.FightStep, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}) end",
-                        B(cfg.BanKinh), cfg.BanKinhVal, cfg.TrainMap, cfg.TrainX, cfg.TrainY, now,
-                        LuaStr(wantMob), cfg.TamDanhVal, B(cfg.OnlyPet), LuaStr(prio), LuaStr(ignore), gomCnt, LuaStr(keyLeader)));
                     acc.AutoTrainOn = fs == "TRAIN";
                     acc.FightWasOn = true;
-                    if (!string.IsNullOrEmpty(prio) || !string.IsNullOrEmpty(ignore) || !string.IsNullOrEmpty(keyLeader))
+                    if (!string.IsNullOrEmpty(prio) || !string.IsNullOrEmpty(ignore) || !string.IsNullOrEmpty(keyLeader) || cfg.DanhTheoKey)
                     {
                         string fl = acc.Mem.QueryLua("if KL3DUI and KL3DUI._fightLog and KL3DUI._fightLog ~= '' then __KL3D_OUT = KL3DUI._fightLog; KL3DUI._fightLog = '' end");
                         if (!string.IsNullOrEmpty(fl))
@@ -6793,6 +6845,8 @@ namespace KL3DAuto.Gui
 
         private void StopFightIfNeeded(AccountContext acc)
         {
+            acc.KeyStatus = string.Empty;
+            acc.KeyTargetName = string.Empty;
             if (!acc.FightWasOn) return;
             acc.FightWasOn = false;
             acc.AutoTrainOn = false;
@@ -7608,6 +7662,8 @@ namespace KL3DAuto.Gui
             "SM_TT_",             // mod_su_mon.lua: nhặt điểm thu thập (đứng thao tác/chờ bảng nhặt)
             "ATAB_AT_CHO_GIO",    // mod_ac_tac_ac_ba.lua: Ác Tặc chờ tới giờ (47e)
             "ATAB_AB_CHO_GIO",    // mod_ac_tac_ac_ba.lua: Ác Bá chờ tới giờ (47e)
+            "KEY_CHO",            // KEY-01: đứng chờ đội trưởng đánh
+            "KEY_XA",             // KEY-01: đội trưởng ở xa (máy khác), đứng chờ
         };
 
         private static bool IsIdleWhitelisted(string status)
@@ -7837,7 +7893,7 @@ namespace KL3DAuto.Gui
                 ResetIdleLogTrack(acc);
                 return;
             }
-            if (IsIdleWhitelisted(acc.ModuleStatus))
+            if (IsIdleWhitelisted(acc.ModuleStatus) || (cfg.DanhTheoKey && (acc.KeyStatus == "KEY_CHO" || acc.KeyStatus == "KEY_XA")))
             {
                 ResetIdleLogTrack(acc);
                 return;
@@ -7869,7 +7925,7 @@ namespace KL3DAuto.Gui
                 ResetIdleTrack(acc);
                 return;
             }
-            if (IsIdleWhitelisted(acc.ModuleStatus))
+            if (IsIdleWhitelisted(acc.ModuleStatus) || (cfg.DanhTheoKey && (acc.KeyStatus == "KEY_CHO" || acc.KeyStatus == "KEY_XA")))
             {
                 ResetIdleTrack(acc);
                 return;

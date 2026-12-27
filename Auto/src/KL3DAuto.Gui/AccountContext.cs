@@ -128,6 +128,9 @@ namespace KL3DAuto.Gui
         public int SummonY = 0;
         public DateTime SummonUntil = DateTime.MinValue;
         public bool NoGroupKeyLogged = false;
+        // KEY-01: trạng thái Đánh theo Key (đội trưởng)
+        public string KeyStatus = string.Empty;
+        public string KeyTargetName = string.Empty;
 
         // FIX-21b: Danh sách ID công thức Chế Dược đã đọc từ game của nhân vật này
         public readonly HashSet<int> LearnedCraftIds = new HashSet<int>();
@@ -166,6 +169,8 @@ namespace KL3DAuto.Gui
             LastPetSignature = string.Empty;
             FightWasOn = false;
             LootFilterPending = false;
+            KeyStatus = string.Empty;
+            KeyTargetName = string.Empty;
         }
 
         public void Dispose()

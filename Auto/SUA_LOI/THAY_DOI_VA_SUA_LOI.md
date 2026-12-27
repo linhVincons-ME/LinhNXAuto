@@ -3396,3 +3396,14 @@ Spec: `SUA_LOI/2026-12-27_SPEC_QB19_KHOA_HE_SO_TOA_DO.md`.
 - **A + B (`lua/gauto_adapter.lua`):** thêm `GAutoAdapter.SoViTriCore`. Khi kẹt từ 2 lần hoặc KET_HAN, đối chiếu vị trí đang đọc với `KL3D_SelfPos`: lệch không quá 1,5 ô thì giữ hệ số, coi đích là không tới được; lệch thật thì lấy hệ số từ Core; số đo không rõ thì giữ nguyên. Core không đọc được thì giữ cách cũ. Áp cho cả 3 chỗ học / bỏ hệ số trong `MoveTo`.
 - **C (`lua/modules/mod_q_bang.lua`, chỉ Khuếch Trương):** điểm tuần tra bị `AwayFromDoor` đẩy ra khỏi cửa thì kẹt 2 lần là bỏ, sang điểm kế; bỏ liên tiếp đủ 2 vòng mà không tới được điểm nào thì ngừng tuần tra, đánh quanh chỗ vào.
 - Kiểm: 21 file Lua đúng cú pháp trên LuaPlus của game; giả lập ngoài game và chạy lại giả lập Q3-01 đạt. CHƯA thử trong game. Chưa xác định được (53,50) có đi tới được không vì không đọc được lưới đường đi của map này.
+
+## KEY-01 (27/12/2026): Đánh theo Key = đánh đúng mục tiêu của đội trưởng
+
+Trạng thái: code trên bản sao `.ai/key01/` (nền là bản Auto đang chạy ở `wt_fix27`), đã build và chạy giả lập Lua đạt; **chưa thử trong game, chưa đưa vào Auto đang chạy, chưa commit**.
+
+- Core: `KL3D_KeyTarget` (đọc tổ đội, đội trưởng, mục tiêu, trạng thái ra chiêu) và `KL3D_SelectTarget` (chọn mục tiêu bằng hàm của game). Dò bằng 4 mẫu byte và RTTI, không khớp thì `TAT` và đánh như 1:1.
+- Lua: `KL3DUI.KeyStep` thay khối Key cũ trong `FightStep`. Tắt AutoHit khi theo Key, vì AutoHit tự đổi sang quái gần nhất. Đội trưởng nghỉ quá 5 giây thì chờ; không đánh người chơi; không nhặt khi đang đánh theo.
+- Khuất đội trưởng: acc cùng máy chạy tới, khác máy đứng chờ. Không có đội thì dùng "Đặt làm Key nhóm".
+- GUI: trạng thái "Theo Key", "Chờ Key đánh", "Chạy tới Key", "Key ở xa"; đứng chờ Key không báo động đứng im.
+- Ra đòn dùng `SetMainTargetFromList` (hàm C++ của game đăng ký trong Lua), vì Core gọi lại chỉ lặp cùng một đường.
+- Đặc tả: `2026-12-27_SPEC_KEY01_DANH_THEO_DOI_TRUONG.md`.
