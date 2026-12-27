@@ -114,6 +114,28 @@ function ModTangBaoDo.Reset()
     ModTangBaoDo.State = NewState()
 end
 
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: huyAt, huyLastTryAt (chờ 960 s sau khi huỷ Q là hạn thật của server).
+-- Lưu ý: quái do Trừng ác lệnh / đào bản đồ gọi ra có thể bị server tự xoá khi hết giờ;
+-- Auto chỉ bù giới hạn của chính mình, không biết quái còn hay không.
+function ModTangBaoDo.BuGio(dt, nowMs)
+    local st = ModTangBaoDo.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    Q.ShiftTimers(st, {
+        "cmdUsedAt", "cmdLastUseAt", "summonedAt", "doatBaoHpAt",
+        "lastDoatBaoAt", "abandonSince", "poorSince", "huyTalkSince",
+    }, dt, nowMs)
+    if type(st.pendingAccept) == "table" then
+        Q.ShiftTimers(st.pendingAccept, { "at" }, dt, nowMs)
+    end
+    if type(st.pendingReturn) == "table" then
+        Q.ShiftTimers(st.pendingReturn, { "at" }, dt, nowMs)
+    end
+    if type(st.dig) == "table" then
+        Q.ShiftTimers(st.dig, { "usedAt", "noMobSince" }, dt, nowMs)
+    end
+end
+
 -- ---------------------------------------------------------------------------
 -- Tiện ích chung: tiền, túi, câu hỏi chống treo máy, hội thoại, quái Core
 -- ---------------------------------------------------------------------------

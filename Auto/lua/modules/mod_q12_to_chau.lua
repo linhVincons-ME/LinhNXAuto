@@ -135,6 +135,20 @@ function ModQ12.Reset()
     ModQ12.State = NewState()
 end
 
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: wait30pUntil (NPC báo chờ 30 phút là hạn thật của server),
+-- mọi mốc os.time (bossDeadAt, giờ tin hệ thống).
+function ModQ12.BuGio(dt, nowMs)
+    local st = ModQ12.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    if type(st.pending) == "table" then
+        Q.ShiftTimers(st.pending, { "at" }, dt, nowMs)
+    end
+    if type(st.q3pb) == "table" then
+        Q.ShiftTimers(st.q3pb, { "at", "raAt", "arriveAt" }, dt, nowMs)
+    end
+end
+
 -- ---------------------------------------------------------------------------
 -- Bỏ dấu tiếng Việt (VISCII -> ASCII chữ thường) dùng bảng U().ToGame + U().GL
 -- ---------------------------------------------------------------------------

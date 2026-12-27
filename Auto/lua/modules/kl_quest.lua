@@ -290,6 +290,344 @@ function KLQuest.InScene(id)
 end
 
 -- ---------------------------------------------------------------------------
+-- PB-01a (26/12): Nhận phó bản không dựa vào số map cố định + log chẩn đoán
+-- ---------------------------------------------------------------------------
+KLQuest.SECT_KEYS = {
+    { map = 9,   name = "Thiếu Lâm",    keys = { "thiếu lâm" } },
+    { map = 10,  name = "Cái Bang",     keys = { "cái bang" } },
+    { map = 11,  name = "Minh Giáo",    keys = { "minh giáo" } },
+    { map = 12,  name = "Võ Đang",      keys = { "võ đang", "võ đương" } },
+    { map = 13,  name = "Thiên Long",   keys = { "thiên long" } },
+    { map = 14,  name = "Tiêu Dao",     keys = { "tiêu dao", "tiêu diêu" } },
+    { map = 15,  name = "Nga My",       keys = { "nga my", "nga mi" } },
+    { map = 16,  name = "Tinh Túc",     keys = { "tinh túc" } },
+    { map = 17,  name = "Thiên Sơn",    keys = { "thiên sơn" } },
+    { map = 435, name = "Mộ Dung",      keys = { "mộ dung" } },
+    { map = 521, name = "Đường Môn",    keys = { "đường môn", "đường gia bảo" } },
+    { map = -1,  name = "Mạn Đà",       keys = { "mạn đà" } }, -- chưa rõ scene, chờ Sandy xác minh
+    { map = 720, name = "Đào Hoa Đảo",  keys = { "đào hoa đảo" } },
+    { map = 318, name = "Vạn Kiếm Cốc", keys = { "vạn kiếm", "tuyệt tình" } },
+    { map = 437, name = "Ác Nhân Cốc",  keys = { "ác nhân" } },
+    { map = 197, name = "Quỷ Cốc",      keys = { "quỷ cốc" } },
+    { map = 438, name = "Côn Luân",     keys = { "côn luân" } },
+}
+
+local function BaseSceneName(s)
+    return (string.gsub(U().GL(s or ""), "[%s%d]+$", ""))
+end
+
+--- Scene ĐANG ĐỨNG `sc` có phải map thật ngoài thế giới không.
+--- Tên map hiện tại rỗng (đang nạp) thì trả nil.
+function KLQuest.IsRealMap(sc)
+    if sc == nil or sc < 0 then return nil end
+    local nm = KLQuest.CurSceneName()
+    if nm == "" then return nil end
+    if (sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704) then return true end
+    local gName = KLMapGraph and KLMapGraph.Scenes and KLMapGraph.Scenes[sc]
+    if gName == nil then return false end
+    local bCur = BaseSceneName(nm)
+    local byId = KLQuest.SceneName(sc)
+    if byId ~= "" and bCur == BaseSceneName(byId) then return true end
+    if gName ~= "" and bCur == BaseSceneName(U().ToGame(gName)) then return true end
+    return false
+end
+
+--- Ghi dấu map ngoài ngay trước mỗi lần bấm dòng NPC để vào phó bản.
+function KLQuest.InstMark(st, nowMs, kind)
+    if not st then return end
+    local ui = U()
+    st.outScene = ui.GetScene()
+    st.outName = KLQuest.CurSceneName()
+    st.instClickAt = tonumber(nowMs) or 0
+    st.instMarkKind = kind
+    st.markSysMsg = ui._lastSysMsg or false
+end
+
+local function MatchInstByName(kind, nm)
+    if not nm or nm == "" then return false, nil end
+    local ui = U()
+    if kind == "KC" then
+        if KLQuest.HasKey(nm, { "trân long kỳ cuộc" }) then return true, nil end
+        return false, nil
+    elseif kind == "AT" then
+        local s48 = KLQuest.SceneName(48)
+        if s48 ~= "" and ui.GL(nm) == ui.GL(s48) then return true, nil end
+        return false, nil
+    elseif kind == "AB" then
+        for _, s in ipairs(KLQuest.SECT_KEYS) do
+            if s.map and s.map >= 0 and KLQuest.HasKey(nm, s.keys) then
+                return true, s.map
+            end
+        end
+        return false, nil
+    elseif kind == "TC" then
+        if KLQuest.HasKey(nm, { "mẫu đơn" }) then return true, nil end
+        local s516 = KLQuest.SceneName(516)
+        if s516 ~= "" and ui.GL(nm) == ui.GL(s516) then return true, nil end
+        return false, nil
+    end
+    return false, nil
+end
+
+local function InstCheckCore(st, kind, nowMs, peek)
+    local ui = U()
+    local sc = ui.GetScene()
+    if sc < 0 then
+        return st ~= nil and st.instScene ~= nil and (st.instKind == nil or st.instKind == kind)
+    end
+    local nm = KLQuest.CurSceneName()
+    if st and st.instScene ~= nil then
+        if sc == st.instScene and (nm == "" or nm == st.instName) then
+            if st.instKind == nil or st.instKind == kind then
+                return true
+            end
+            return false
+        end
+        if not peek then
+            st.instScene = nil
+            st.instName = nil
+            st.instSect = nil
+            st.instKind = nil
+            st.instClickAt = nil
+            st.instMarkKind = nil
+            st.outScene = nil
+            st.outName = nil
+            st.instLogged = nil
+            st.instMobsLogged = nil
+            if ui.ClearInstScene then ui.ClearInstScene() end
+        end
+        return false
+    end
+
+    if KLQuest.IsRealMap(sc) ~= false then return false end
+
+    local matched = false
+    local sect = nil
+
+    if st and st.instClickAt ~= nil and nowMs ~= nil and (st.instMarkKind == nil or st.instMarkKind == kind) then
+        local dt = nowMs - st.instClickAt
+        if dt < 0 then
+            if not peek then st.instClickAt = nil end
+        elseif dt <= 15000 then
+            local known = KLMapGraph and KLMapGraph.Known and KLMapGraph.Known[sc]
+            if sc ~= st.outScene and (nm ~= st.outName or not known) then
+                matched = true
+                if kind == "AB" then
+                    if st.outScene ~= nil and st.outScene >= 0 then
+                        sect = st.outScene
+                    else
+                        local _, ns = MatchInstByName("AB", nm)
+                        sect = ns
+                    end
+                end
+            end
+        end
+    end
+
+    if not matched then
+        local okN, ns = MatchInstByName(kind, nm)
+        if okN then
+            matched = true
+            sect = ns
+        end
+    end
+
+    if not matched then return false end
+
+    if not peek and st then
+        st.instScene = sc
+        st.instName = nm
+        st.instKind = kind
+        if kind == "AB" then st.instSect = sect else st.instSect = nil end
+        if ui.SetInstScene then ui.SetInstScene(sc, nm) end
+    end
+    return true
+end
+
+function KLQuest.InstCheck(st, kind, nowMs)
+    return InstCheckCore(st, kind, nowMs, false)
+end
+
+function KLQuest.InstPeek(st, kind, nowMs)
+    return InstCheckCore(st, kind, nowMs, true)
+end
+
+--- PB-01d: Cộng bù `dt` (ms) cho các mốc thời gian liệt kê trong `keys` của bảng `tbl`, chặn trần `nowMs`.
+function KLQuest.ShiftTimers(tbl, keys, dt, nowMs)
+    if type(tbl) ~= "table" or type(keys) ~= "table" then return end
+    dt = tonumber(dt) or 0
+    if dt <= 0 then return end
+    nowMs = tonumber(nowMs)
+    for _, k in ipairs(keys) do
+        if k ~= nil then
+            local v = tbl[k]
+            if type(v) == "number" then
+                v = v + dt
+                if nowMs ~= nil and v > nowMs then v = nowMs end
+                tbl[k] = v
+            end
+        end
+    end
+end
+
+--- Log chẩn đoán 1 lần mỗi lượt vào phó bản + 1 lần dòng quái kèm [danh hiệu].
+function KLQuest.InstLog(st, kind, nowMs)
+    if not st then return end
+    local ui = U()
+    local tag = tostring(kind or "PB")
+    if not st.instLogged then
+        st.instLogged = true
+        local sc = st.instScene or ui.GetScene()
+        local nm = st.instName or KLQuest.CurSceneName()
+        local sw, sh = -1, -1
+        if type(GetSceneSize) == "function" then
+            local oks, w, h = pcall(GetSceneSize)
+            if oks then sw = tonumber(w) or -1 sh = tonumber(h) or -1 end
+        end
+        local coreRaw = ""
+        if type(KL3D_SelfPos) == "function" then
+            local okc, r = pcall(KL3D_SelfPos)
+            if okc and type(r) == "string" then coreRaw = r end
+        end
+        local ox, oy = -1, -1
+        if Player and type(Player.GetPos) == "function" then
+            pcall(function()
+                local a, b = Player:GetPos()
+                ox = (tonumber(a) or 0) / (ui.COORD_SCALE or 1.6)
+                oy = (tonumber(b) or 0) / (ui.COORD_SCALE or 1.6)
+            end)
+        end
+        KLQuest.Log(string.format("[%s] Vào phó bản map %d, size=(%d,%d), Core=%s, cũ=(%.1f,%.1f), tên=",
+            tag, tonumber(sc) or -1, sw, sh, (coreRaw ~= "" and coreRaw or "rỗng"), ox, oy), nm)
+    end
+    if not st.instMobsLogged then
+        local mobs = KLQuest.ListMobs(true)
+        if mobs and table.getn(mobs) > 0 then
+            st.instMobsLogged = true
+            local seen, names = {}, {}
+            for _, mb in ipairs(mobs) do
+                if mb.name and mb.name ~= "" then
+                    local lbl = mb.name
+                    if mb.title and mb.title ~= "" then
+                        lbl = lbl .. "[" .. mb.title .. "]"
+                    end
+                    if not seen[lbl] then
+                        seen[lbl] = true
+                        table.insert(names, lbl)
+                        if table.getn(names) >= 20 then break end
+                    end
+                end
+            end
+            local txt = table.concat(names, ", ")
+            if string.len(txt) > 400 then txt = string.sub(txt, 1, 400) end
+            KLQuest.Log("[" .. tag .. "] Quái trong phó bản: ", txt)
+        end
+    end
+end
+
+--- Ghi nguyên văn OptionsText() và câu hệ thống mới nhất nếu khác lần ghi trước.
+function KLQuest.LogNpcReply(st, name)
+    if not st then return end
+    local ui = U()
+    local opts = (ui.NpcDialogOpen and ui.NpcDialogOpen()) and KLQuest.OptionsText() or ""
+    local sysTxt, sysAt = "", 0
+    local sm = ui._lastSysMsg
+    if type(sm) == "table" then
+        sysTxt = tostring(sm.text or "")
+        sysAt = tonumber(sm.at) or 0
+    elseif type(sm) == "string" then
+        sysTxt = sm
+    end
+    if opts ~= "" and opts ~= st._lastReplyOpts then
+        st._lastReplyOpts = opts
+        KLQuest.Log(tostring(name or "PB") .. ": NPC trả lời: ", opts)
+    end
+    if sysTxt ~= "" and (sysTxt ~= st._lastReplySys or (sysAt ~= 0 and sysAt ~= st._lastReplySysAt)) then
+        st._lastReplySys = sysTxt
+        st._lastReplySysAt = sysAt
+        KLQuest.Log(tostring(name or "PB") .. ": tin hệ thống: ", sysTxt)
+    end
+end
+
+local function StripColorTags(s)
+    if type(s) ~= "string" or s == "" then return "" end
+    local r = string.gsub(s, "#[cC]%x%x%x%x%x%x", "")
+    r = string.gsub(r, "#[%a]", "")
+    return Trim(r)
+end
+
+local function DictTranslate(code)
+    if type(code) ~= "string" or code == "" then return nil end
+    if type(GetDictionaryString) ~= "function" then return nil end
+    local ok, raw = pcall(GetDictionaryString, code)
+    if not ok or type(raw) ~= "string" then return nil end
+    local clean = StripColorTags(raw)
+    if clean == "" or string.len(clean) < 8 then return nil end
+    if string.lower(clean) == string.lower(code) then return nil end
+    return clean
+end
+
+local function TextHasRefuseCode(rawText, code, ui)
+    if type(rawText) ~= "string" or rawText == "" or type(code) ~= "string" or code == "" then
+        return false
+    end
+    if string.find(rawText, code, 1, true) ~= nil then
+        return true
+    end
+    local tr = DictTranslate(code)
+    if tr ~= nil then
+        local cleanText = ui.GL(StripColorTags(rawText))
+        local cleanTr = ui.GL(tr)
+        if cleanTr ~= "" and string.find(cleanText, cleanTr, 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+--- PB-01c (C1): Kiểm tra NPC từ chối theo mã trong văn bản hội thoại đang mở và câu hệ thống MỚI kể từ InstMark.
+--- codes: chuỗi mã hoặc mảng chuỗi mã. Trả về (true, nguyên_văn) nếu khớp, (false, nil) nếu không.
+function KLQuest.InstRefused(st, codes)
+    local ui = U()
+    local list = nil
+    if type(codes) == "string" then
+        list = { codes }
+    elseif type(codes) == "table" then
+        list = codes
+    else
+        return false, nil
+    end
+    if table.getn(list) == 0 then return false, nil end
+
+    if ui.NpcDialogOpen and ui.NpcDialogOpen() then
+        local opts = KLQuest.OptionsText()
+        if opts ~= "" then
+            for _, code in ipairs(list) do
+                if TextHasRefuseCode(opts, code, ui) then
+                    return true, opts
+                end
+            end
+        end
+    end
+
+    if st and st.markSysMsg ~= nil then
+        local curSys = ui._lastSysMsg
+        if type(curSys) == "table" and curSys ~= st.markSysMsg then
+            local stxt = tostring(curSys.text or "")
+            if stxt ~= "" then
+                for _, code in ipairs(list) do
+                    if TextHasRefuseCode(stxt, code, ui) then
+                        return true, stxt
+                    end
+                end
+            end
+        end
+    end
+
+    return false, nil
+end
+
+-- ---------------------------------------------------------------------------
 -- 06/12 (đợt 2): vào bản đồ / phó bản qua NPC, dùng vật phẩm trong túi, theo điểm trong sổ Q
 -- ---------------------------------------------------------------------------
 --- Tới NPC n = {scene, x, y, npc}, bấm dòng theo keys1 rồi keys2 (cấp 2, nếu có), Nhận (nếu có bảng Q),
@@ -406,21 +744,41 @@ end
 
 -- ---------------------------------------------------------------------------
 -- Đọc danh sách quái từ Core KL3D_ListMobs ("sid,x,y,hp,flag,tên;...")
+-- withTitle == true: đọc thêm danh hiệu từ KL3D_MobTitles (nếu Core có) ghép theo sid.
 -- ---------------------------------------------------------------------------
-function KLQuest.ListMobs()
+function KLQuest.ListMobs(withTitle)
     if type(KL3D_ListMobs) ~= "function" then return nil end
     local ok, s = pcall(KL3D_ListMobs)
     if not ok or type(s) ~= "string" then return nil end
+    local titles = nil
+    if withTitle == true then
+        if type(KL3D_MobTitles) == "function" then
+            local okt, ts, tst = pcall(KL3D_MobTitles)
+            KLQuest._mobTitleStatus = okt and tostring(tst or "") or "ERR"
+            if okt and type(ts) == "string" and ts ~= "" then
+                titles = {}
+                for sid, ttl in string.gfind(ts, "(%-?%d+),([^;]*)") do
+                    if ttl ~= "" then
+                        titles[tonumber(sid)] = ttl
+                    end
+                end
+            end
+        else
+            KLQuest._mobTitleStatus = "CORE_CU"
+        end
+    end
     local out = {}
     for sid, x2, y2, hp, flag, nm in string.gfind(s, "(%-?%d+),([%d%.%-]+),([%d%.%-]+),(%-?%d+),(%-?%d+),([^;]*)") do
         if nm ~= "" then
+            local id = tonumber(sid)
             table.insert(out, {
-                sid = tonumber(sid),
+                sid = id,
                 x = tonumber(x2) or 0,
                 y = tonumber(y2) or 0,
                 hp = tonumber(hp) or -1,
                 flag = tonumber(flag) or 0,
                 name = nm,
+                title = titles and titles[id] or nil,
             })
         end
     end

@@ -426,6 +426,33 @@ function ModSuMon.Reset()
     ModSuMon.State = { tries = 0, rounds = 0 }
 end
 
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: wait15Until, wait15TryAt (khung chờ 15 phút là hạn thật của server).
+-- Lưu ý: phó bản phái Sư Môn có thể tự đóng/hết giờ phía server; Auto chỉ bù giới hạn của chính mình.
+function ModSuMon.BuGio(dt, nowMs)
+    local st = ModSuMon.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    Q.ShiftTimers(st, { "fbOutWaitAt", "returnAt", "acceptAt" }, dt, nowMs)
+    local qs = st.qState
+    if type(qs) == "table" then
+        if qs.fbWaitDone ~= nil and Q.IsRealMap then
+            local ui = U()
+            local scNow = (ui and ui.GetScene) and ui.GetScene() or -1
+            if Q.IsRealMap(scNow) == true then
+                qs.fbWaitDone = nil
+                qs.fbFromSc = nil
+            end
+        end
+        Q.ShiftTimers(qs, { "gatherLastIncAt", "fbInAt", "fbAbandonWait", "fbWaitDone", "vpNgoaiAt", "khoAt", "foundItemAt" }, dt, nowMs)
+        if type(qs.gTarget) == "table" then
+            Q.ShiftTimers(qs.gTarget, { "progAt", "moveAt", "startAt", "lostAt", "lastAt" }, dt, nowMs)
+        end
+        if type(qs.gPatrol) == "table" then
+            Q.ShiftTimers(qs.gPatrol, { "at" }, dt, nowMs)
+        end
+    end
+end
+
 -- ---------------------------------------------------------------------------
 -- Tiện ích chung: sổ Q, hộp thoại, Core EventRequest, túi đồ, tiền, pet
 -- ---------------------------------------------------------------------------

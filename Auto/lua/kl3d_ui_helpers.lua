@@ -462,11 +462,43 @@ function KL3DUI.IsSceneScaleLocked(sc)
     end
     return true
 end
+KL3DUI._instScene = KL3DUI._instScene or nil
+KL3DUI._instName = KL3DUI._instName or nil
+function KL3DUI.SetInstScene(sc, name)
+    KL3DUI._instScene = tonumber(sc)
+    KL3DUI._instName = tostring(name or "")
+end
+function KL3DUI.ClearInstScene()
+    KL3DUI._instScene = nil
+    KL3DUI._instName = nil
+end
+function KL3DUI.IsInstScene(sc)
+    local reg = KL3DUI._instScene
+    if reg == nil then return false end
+    local cur = KL3DUI.GetScene()
+    if sc ~= nil and sc ~= cur then return false end
+    if cur ~= reg then return false end
+    return Trim(KL3DUI.SceneName()) == Trim(KL3DUI._instName or "")
+end
+local function InstSceneScale()
+    if type(GetSceneSize) == "function" then
+        local ok, w = pcall(GetSceneSize)
+        w = tonumber(w)
+        if ok and w and w > 0 then
+            return 320 / w
+        end
+    end
+    return 1
+end
+
 KL3DUI.SceneScaleHook = KL3DUI.SceneScaleHook  -- function(scene) -> số hoặc nil (mod Q bang: thành bang)
---- Trả về (hệ số, nguồn: "khoa" | "hoc" | "mac_dinh" | "hook").
+--- Trả về (hệ số, nguồn: "pho_ban" | "khoa" | "hoc" | "mac_dinh" | "hook").
 function KL3DUI.SceneScaleInfo(sc)
     local cur = KL3DUI.GetScene()
     sc = sc or cur
+    if KL3DUI.IsInstScene(sc) then
+        return InstSceneScale(), "pho_ban"
+    end
     local fLearned = KL3DUI.SCENE_SCALE_LEARNED[sc]
     local nmSet = KL3DUI.SCENE_SCALE_NAME[sc]
     if fLearned and nmSet and sc == cur and nmSet ~= KL3DUI.SceneName() then
@@ -547,8 +579,10 @@ local function IsFixedSceneForCorePos(sc)
 end
 
 function KL3DUI.UsingCorePos(sc)
+    local target = sc or KL3DUI.GetScene()
+    if KL3DUI.IsInstScene(target) then return true end
     if type(KL3D_SelfPos) ~= "function" then return false end
-    return IsFixedSceneForCorePos(sc or KL3DUI.GetScene())
+    return IsFixedSceneForCorePos(target)
 end
 
 local function ReadOldPos()
@@ -579,6 +613,10 @@ end
 function KL3DUI.GetPos()
     local sc = KL3DUI.GetScene()
     local cx, cy, coreRaw = ReadCoreSelfPos()
+    if KL3DUI.IsInstScene(sc) then
+        if cx and cy then return cx, cy end
+        return ReadOldPos()
+    end
     local fixed = nil
     if cx and cy then
         fixed = IsFixedSceneForCorePos(sc)
@@ -4039,6 +4077,8 @@ end
 -- SPEC_TN_MO_LAI_SHOP_KHI_DOI_NOI_DUNG (T3): Bọc nhẹ hàm thông báo hệ thống để bắt câu "thay đổi".
 -- ---------------------------------------------------------------------------
 KL3DUI._lastSysMsg = KL3DUI._lastSysMsg or { text = "", at = 0 }
+KL3DUI._sysMsgs = KL3DUI._sysMsgs or {}
+KL3DUI._sysMsgSeq = KL3DUI._sysMsgSeq or 0
 KL3DUI._sysMsgHooked = KL3DUI._sysMsgHooked or {}
 function KL3DUI.HookSysMsg()
     local names = { "PushDebugMessage", "ShowSystemInfo", "ShowSystemTipInfo" }
@@ -4050,7 +4090,14 @@ function KL3DUI.HookSysMsg()
                 if type(a1) == "string" and a1 ~= "" then
                     local tNow = 0
                     if os and type(os.time) == "function" then pcall(function() tNow = os.time() end) end
-                    KL3DUI._lastSysMsg = { text = a1, at = tNow }
+                    KL3DUI._sysMsgSeq = (KL3DUI._sysMsgSeq or 0) + 1
+                    local rec = { seq = KL3DUI._sysMsgSeq, text = a1, at = tNow }
+                    KL3DUI._lastSysMsg = rec
+                    KL3DUI._sysMsgs = KL3DUI._sysMsgs or {}
+                    table.insert(KL3DUI._sysMsgs, rec)
+                    while table.getn(KL3DUI._sysMsgs) > 30 do
+                        table.remove(KL3DUI._sysMsgs, 1)
+                    end
                 end
                 return orig(a1, a2, a3, a4)
             end

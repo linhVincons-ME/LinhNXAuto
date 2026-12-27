@@ -37,6 +37,18 @@ end
 
 function ModCauPhuc.Reset() ModCauPhuc.State = { rounds = 0, miss = 0 } end
 
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- Lưu ý: quả cầu Cầu Phúc có thể bị server tự xoá khi hết giờ và nhân vật đã rời chỗ quả cầu;
+-- Auto chỉ bù phaseAt của chính mình và đánh dấu vòng bị chen để không tăng miss khi hết vòng.
+function ModCauPhuc.BuGio(dt, nowMs)
+    local st = ModCauPhuc.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    Q.ShiftTimers(st, { "phaseAt" }, dt, nowMs)
+    if st.phase == "CAU" then
+        st.interrupted = true
+    end
+end
+
 local function FindOrb()
     local ui = U()
     local px, py = ui.GetPos()
@@ -84,9 +96,13 @@ function ModCauPhuc.Step(nowMs)
             return "CP_TIM_QUA_CAU"
         end
         st.rounds = st.rounds + 1
-        if st.sawOrb or st.hadItem then st.miss = 0 else st.miss = st.miss + 1 end
-        Log("xong vòng " .. st.rounds .. (st.sawOrb and "" or " (không thấy quả cầu)"))
-        st.phase = nil st.used = nil st.sawOrb = nil st.hadItem = nil
+        if st.sawOrb or st.hadItem then
+            st.miss = 0
+        elseif not st.interrupted then
+            st.miss = st.miss + 1
+        end
+        Log("xong vòng " .. st.rounds .. (st.sawOrb and "" or (st.interrupted and " (bị phó bản chen, không tính hụt)" or " (không thấy quả cầu)")))
+        st.phase = nil st.used = nil st.sawOrb = nil st.hadItem = nil st.interrupted = nil
         if st.miss >= 3 then return Stop("KHONG_THAY_QUA_CAU") end
         return "CP_XONG_VONG"
     end
@@ -96,7 +112,7 @@ function ModCauPhuc.Step(nowMs)
     if r == "FAIL" then return Stop("KHONG_THAY_DONG_CAU_PHUC") end
     if r == "INSIDE" then
         Log("đã bấm cầu phúc. Dòng: ", tostring(st.lastOpts) .. " || cấp 2: " .. tostring(st.lastOpts2 or ""))
-        st.phase = "CAU" st.phaseAt = nowMs
+        st.phase = "CAU" st.phaseAt = nowMs st.interrupted = nil
         return "CP_DA_BAM"
     end
     return "CP_" .. r

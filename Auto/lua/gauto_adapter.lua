@@ -766,7 +766,7 @@ local function IssueRun(x, y, scene, nowMs, force)
         -- Ở map phụ bản / thành bang (không nằm trong bản đồ thế giới KLMapGraph.Known hoặc SceneScale > 1),
         -- AutoRunToTarget 3 tham số thường bị game bỏ qua => dùng 2 tham số ngay khi chạy cùng map.
         local isSame = KL3DUI and KL3DUI.GetScene and KL3DUI.GetScene() == scene
-        local isInst = isSame and ((KL3DUI.SceneScale and KL3DUI.SceneScale(scene) > 1) or (KLMapGraph and KLMapGraph.Known and not KLMapGraph.Known[scene]))
+        local isInst = isSame and ((KL3DUI.IsInstScene and KL3DUI.IsInstScene(scene)) or (KL3DUI.SceneScale and KL3DUI.SceneScale(scene) > 1) or (KLMapGraph and KLMapGraph.Known and not KLMapGraph.Known[scene]))
         if isInst then
             return pcall(AutoRunToTarget, x, y)
         end

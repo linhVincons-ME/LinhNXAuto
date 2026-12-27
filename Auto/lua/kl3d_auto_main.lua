@@ -1,5 +1,5 @@
 -- ============================================================================
--- Vòng điều phối theo thứ tự ưu tiên: Q bang hội > Thương nhân > Kỹ năng sống > Kỳ Cuộc > Trừng Ác > Sư Môn > Lv28-40 > Q1/Q2 Tô Châu > Cầu Phúc > Linh Thú > Tàng Bảo Đồ > Ác Tặc/Ác Bá
+-- Vòng điều phối theo thứ tự ưu tiên: Phó bản (Ác Tặc/Ác Bá > Kỳ Cuộc > Túc Cầu; trừ khi đang ở phó bản việc khác hoặc Thương nhân cầm phiếu) > Q bang hội > Thương nhân > Kỹ năng sống > Chế Dược > Trừng Ác > Sư Môn > Lv28-40 > Q1/Q2/Q3 Tô Châu > Cầu Phúc > Linh Thú > Tàng Bảo Đồ
 -- Chỉ chạy MỘT module mỗi chu kỳ (bản cũ chạy cả 3 cùng lúc => tranh nhau lệnh di chuyển).
 -- KL3DAuto.Step(nowMs) trả trạng thái qua __KL3D_OUT để hiện ở cột "T.Thái".
 -- ============================================================================
@@ -235,6 +235,107 @@ function KL3DAuto.GhostStep(nowMs)
     return "GHOST_DUNG"
 end
 
+local function PbLog(msg)
+    if KLQuest and KLQuest.Log then
+        KLQuest.Log(msg)
+    elseif GAutoAdapter and GAutoAdapter.Log then
+        local s = tostring(msg or "")
+        if KL3DUI and KL3DUI.ToGame then s = KL3DUI.ToGame(s) end
+        GAutoAdapter.Log(s)
+    end
+end
+
+local function PbEnabled(kind)
+    if kind == "ATAB" then
+        return (ModAcTacAcBa and ModAcTacAcBa.Config and (ModAcTacAcBa.Config.EnabledAcTac == true or ModAcTacAcBa.Config.EnabledAcBa == true)) and true or false
+    elseif kind == "KC" then
+        return (ModKyCuoc and ModKyCuoc.Config and ModKyCuoc.Config.Enabled == true) and true or false
+    elseif kind == "TC" then
+        return (ModTucCau and ModTucCau.Config and ModTucCau.Config.Enabled == true) and true or false
+    end
+    return false
+end
+
+local function HasOtherQuestEnabled()
+    if ModQBang and ModQBang.Config and ModQBang.Config.Enabled then return true end
+    if ModSuMon and ModSuMon.Config and ModSuMon.Config.Enabled then return true end
+    if ModQ12 and ModQ12.Config and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then return true end
+    if ModTangBaoDo and ModTangBaoDo.Config and ModTangBaoDo.Config.Enabled then return true end
+    if ModLinhThu and ModLinhThu.Config and ModLinhThu.Config.Enabled then return true end
+    if ModCauPhuc and ModCauPhuc.Config and ModCauPhuc.Config.Enabled then return true end
+    if ModChinhTuyen and ModChinhTuyen.Config and ModChinhTuyen.Config.Enabled then return true end
+    return false
+end
+
+local function PickDungeonCore(nowMs)
+    local enAT = ModAcTacAcBa and ModAcTacAcBa.Config and ModAcTacAcBa.Config.EnabledAcTac == true
+    local enAB = ModAcTacAcBa and ModAcTacAcBa.Config and ModAcTacAcBa.Config.EnabledAcBa == true
+    local enKC = ModKyCuoc and ModKyCuoc.Config and ModKyCuoc.Config.Enabled == true
+    local enTC = ModTucCau and ModTucCau.Config and ModTucCau.Config.Enabled == true
+    if not (enAT or enAB or enKC or enTC) then
+        return nil, nil
+    end
+
+    local Q = KLQuest
+    local peek = Q and Q.InstPeek
+    if peek then
+        if enAT and peek(ModAcTacAcBa.State, "AT", nowMs) then return "ATAB", "in_AT" end
+        if enAB and peek(ModAcTacAcBa.State, "AB", nowMs) then return "ATAB", "in_AB" end
+        if enKC and peek(ModKyCuoc.State, "KC", nowMs) then return "KC", "in_KC" end
+        if enTC and peek(ModTucCau.State, "TC", nowMs) then return "TC", "in_TC" end
+    end
+
+    if HasOtherQuestEnabled() and Q and Q.IsRealMap and KL3DUI and KL3DUI.GetScene then
+        local sc = KL3DUI.GetScene()
+        local real = Q.IsRealMap(sc)
+        if real == nil then
+            if KL3DAuto._pbPrevSet then
+                local prev = KL3DAuto._pbPrevPick
+                if prev == nil then
+                    return nil, KL3DAuto._pbPrevReason
+                elseif PbEnabled(prev) then
+                    return prev, "loading"
+                end
+            end
+            return nil, "nap_map"
+        elseif real == false then
+            return nil, "pb_khac"
+        end
+    end
+
+    if ModThuongNhan and ModThuongNhan.Config and ModThuongNhan.Config.Enabled then
+        if ModThuongNhan.DangCamPhieu and ModThuongNhan.DangCamPhieu(nowMs) then
+            return nil, "tn_phieu"
+        end
+    end
+
+    if enAT or enAB then return "ATAB", "go" end
+    if enKC then return "KC", "go" end
+    if enTC then return "TC", "go" end
+    return nil, nil
+end
+
+local function CallBuGio(mod, name, dt, nowMs)
+    if not (mod and type(mod.BuGio) == "function") then return end
+    local ok, err = pcall(mod.BuGio, dt, nowMs)
+    if not ok then
+        KL3DAuto._buGioErr = KL3DAuto._buGioErr or {}
+        if not KL3DAuto._buGioErr[name] then
+            KL3DAuto._buGioErr[name] = true
+            PbLog("Phó bản: lỗi bù giờ " .. tostring(name) .. ": " .. tostring(err))
+        end
+    end
+end
+
+function KL3DAuto.PickDungeon(nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local pick, reason = PickDungeonCore(nowMs)
+    KL3DAuto._pbPrevSet = true
+    KL3DAuto._pbPrevPick = pick
+    KL3DAuto._pbPrevReason = reason
+    return pick, reason
+end
+
 function KL3DAuto.Step(nowMs)
     nowMs = tonumber(nowMs) or 0
     local status = "IDLE"
@@ -263,7 +364,79 @@ function KL3DAuto.Step(nowMs)
     GAutoAdapter.Config.UsePhu = false
     GAutoAdapter.Config.UseXaPhu = false
     GAutoAdapter.Config.GameRouteFallback = false
-    if ModQBang and ModQBang.Config.Enabled then
+
+    local dg, dgReason = nil, nil
+    local anyDg = (ModAcTacAcBa and ModAcTacAcBa.Config and (ModAcTacAcBa.Config.EnabledAcTac == true or ModAcTacAcBa.Config.EnabledAcBa == true))
+        or (ModKyCuoc and ModKyCuoc.Config and ModKyCuoc.Config.Enabled == true)
+        or (ModTucCau and ModTucCau.Config and ModTucCau.Config.Enabled == true)
+    if anyDg then
+        dg, dgReason = KL3DAuto.PickDungeon(nowMs)
+        if dg then
+            local logKey = "RUN:" .. dg
+            if KL3DAuto._pbLogState ~= logKey then
+                KL3DAuto._pbLogState = logKey
+                if dg == "ATAB" then PbLog("Phó bản: Ác Tặc/Ác Bá nhận lượt chạy.")
+                elseif dg == "KC" then PbLog("Phó bản: Kỳ Cuộc nhận lượt chạy.")
+                elseif dg == "TC" then PbLog("Phó bản: Túc Cầu nhận lượt chạy.")
+                end
+            end
+        elseif dgReason == "pb_khac" or dgReason == "tn_phieu" then
+            local logKey = "WAIT:" .. dgReason
+            if KL3DAuto._pbLogState ~= logKey then
+                KL3DAuto._pbLogState = logKey
+                if dgReason == "pb_khac" then
+                    PbLog("Phó bản: tạm nhường lượt (đang ở phó bản của việc khác).")
+                elseif dgReason == "tn_phieu" then
+                    PbLog("Phó bản: tạm nhường lượt (Thương nhân đang cầm ngân phiếu).")
+                end
+            end
+        end
+    else
+        KL3DAuto._pbLogState = nil
+        KL3DAuto._pbPrevSet = nil
+        KL3DAuto._pbPrevPick = nil
+        KL3DAuto._pbPrevReason = nil
+    end
+
+    if dg then
+        if KL3DAuto._pbStartAt == nil or nowMs < KL3DAuto._pbStartAt then
+            KL3DAuto._pbStartAt = nowMs
+        end
+    elseif KL3DAuto._pbStartAt ~= nil then
+        local dt = nowMs - KL3DAuto._pbStartAt
+        KL3DAuto._pbStartAt = nil
+        if dt > 0 then
+            if ModQBang and ModQBang.Config and ModQBang.Config.Enabled and ModQBang.State and ModQBang.State.memoAt ~= nil then
+                ModQBang.State.memoAt = ModQBang.State.memoAt + dt
+            end
+            if ModSuMon and ModSuMon.Config and ModSuMon.Config.Enabled then
+                CallBuGio(ModSuMon, "SuMon", dt, nowMs)
+            end
+            if ModTangBaoDo and ModTangBaoDo.Config and ModTangBaoDo.Config.Enabled then
+                CallBuGio(ModTangBaoDo, "TangBaoDo", dt, nowMs)
+            end
+            if ModQ12 and ModQ12.Config and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then
+                CallBuGio(ModQ12, "Q12", dt, nowMs)
+            end
+            if ModCauPhuc and ModCauPhuc.Config and ModCauPhuc.Config.Enabled then
+                CallBuGio(ModCauPhuc, "CauPhuc", dt, nowMs)
+            end
+        end
+    end
+
+    if dg then
+        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
+        GAutoAdapter.Config.RideDist = rideDist
+        GAutoAdapter.Config.UseKLGraph = true
+        GAutoAdapter.Config.UseDichTram = true
+        if dg == "ATAB" then
+            status = ModAcTacAcBa.Step(nowMs)
+        elseif dg == "KC" then
+            status = ModKyCuoc.Step(nowMs)
+        elseif dg == "TC" then
+            status = ModTucCau.Step(nowMs)
+        end
+    elseif ModQBang and ModQBang.Config.Enabled then
         GAutoAdapter.Config.UseKLGraph = true
         -- Sandy 06/12 22:49 "chạy trả nhiệm vụ thì cứ lên ngựa": Q bang gọi ngựa cho mọi quãng chạy > 8 ô (không chờ
         -- ngưỡng "Ngựa khi xa" của Khai khoáng); chỉ xuống ngựa khi đánh quái
@@ -290,20 +463,6 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModCheDuoc.Step(nowMs)
-    elseif ModKyCuoc and ModKyCuoc.Config.Enabled then
-        -- Kỳ Cuộc: sự kiện theo giờ nên xếp trước các Q lặp
-        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
-        GAutoAdapter.Config.RideDist = rideDist
-        GAutoAdapter.Config.UseKLGraph = true
-        GAutoAdapter.Config.UseDichTram = true
-        status = ModKyCuoc.Step(nowMs)
-    elseif ModTucCau and ModTucCau.Config.Enabled then
-        -- Túc Cầu (TC-1, theo iAuto)
-        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
-        GAutoAdapter.Config.RideDist = rideDist
-        GAutoAdapter.Config.UseKLGraph = true
-        GAutoAdapter.Config.UseDichTram = true
-        status = ModTucCau.Step(nowMs)
     elseif ModTrungAc and ModTrungAc.Config.Enabled then
         -- Trừng Ác (06/12, demo): đi liên map theo sơ đồ Tiên nhân chỉ lộ
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
@@ -311,13 +470,6 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModTrungAc.Step(nowMs)
-    elseif ModAcTacAcBa and ModAcTacAcBa.ShouldRunNow and ModAcTacAcBa.ShouldRunNow() then
-        -- 47e: Ác Tặc / Ác Bá đúng giờ (hoặc đang trong phó bản) chen trước Sư Môn và các Q lặp
-        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
-        GAutoAdapter.Config.RideDist = rideDist
-        GAutoAdapter.Config.UseKLGraph = true
-        GAutoAdapter.Config.UseDichTram = true
-        status = ModAcTacAcBa.Step(nowMs)
     elseif ModSuMon and ModSuMon.Config.Enabled then
         -- Quest Sư Môn (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
@@ -362,13 +514,6 @@ function KL3DAuto.Step(nowMs)
         -- PHU-01 45m: dùng chung ô "Dùng phù" ở khung Q bang (spec 4.4)
         GAutoAdapter.Config.UsePhu = (not ModQBang) or (not ModQBang.Config) or (ModQBang.Config.DungPhu ~= false)
         status = ModTangBaoDo.Step(nowMs)
-    elseif ModAcTacAcBa and (ModAcTacAcBa.Config.EnabledAcTac or ModAcTacAcBa.Config.EnabledAcBa) then
-        -- 06/12: Ác Tặc / Ác Bá cũng đi liên map theo sơ đồ Tiên nhân chỉ lộ (trước đây dữ liệu GAuto)
-        GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
-        GAutoAdapter.Config.RideDist = rideDist
-        GAutoAdapter.Config.UseKLGraph = true
-        GAutoAdapter.Config.UseDichTram = true
-        status = ModAcTacAcBa.Step(nowMs)
     end
     __KL3D_OUT = tostring(status)
     return __KL3D_OUT

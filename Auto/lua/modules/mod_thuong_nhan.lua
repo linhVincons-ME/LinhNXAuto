@@ -377,6 +377,22 @@ local function FindNote()
     return nil
 end
 
+--- PB-01b: kiểm tra đang cầm ngân phiếu (nhớ kết quả 1 s, xử lý đồng hồ lùi).
+function ModThuongNhan.DangCamPhieu(nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local st = ModThuongNhan.State
+    if st and st._phieuCacheAt ~= nil and nowMs >= st._phieuCacheAt and (nowMs - st._phieuCacheAt) < 1000 then
+        return st._phieuCacheVal == true
+    end
+    local ok, slot = pcall(FindNote)
+    local has = (ok and slot ~= nil)
+    if st then
+        st._phieuCacheAt = nowMs
+        st._phieuCacheVal = has
+    end
+    return has
+end
+
 local function NoteNeedByLevel()
     local lv = 0
     pcall(function() if Player and Player.GetData then lv = tonumber(Player:GetData("LEVEL")) or 0 end end)

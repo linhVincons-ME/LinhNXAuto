@@ -2027,6 +2027,184 @@ static int __cdecl Lua_KL3D_ClientMapId(void* L)
     return 2;
 }
 
+// ---------------------------------------------------------------------------
+// PB-01a (26/12): KL3D_MobTitles() -> "sid,danh hiệu;...", trạng thái.
+// Đọc danh hiệu của mọi CObject_PlayerNPC (chỉ trả con có danh hiệu khác rỗng).
+// Dò offset động 1 lần từ GetCurTitle giống MobHpInitSafe, không ghi cứng địa chỉ:
+//   1. FindCString("GetCurTitle"); tìm "68 <VA>" có 13 byte trước là "C7 00 <fn> 6A 01 68 <thunk>".
+//   2. Trong 0x40 byte đầu của fn tìm mẫu:
+//      8B 40 <offMyself:1> 8B 80 <offCd:4> 8B 40 <offInner:1> 80 78 <offKind:1> 1D 75 07 68 <4B> EB 0C 83 C0 <offTitle:1> 83 78 14 0F
+//   3. Kiểm offMyself == OFF_OM_MYSELF, offCd == OFF_OBJ_CHARDATA, offInner == OFF_CHARDATA_INNER, offTitle > OFF_INNER_NAME.
+//      Sai => tắt, trạng thái "TITLE_TAT: <lý do>", trả chuỗi rỗng.
+// ---------------------------------------------------------------------------
+static int  g_mobTitleInit     = 0;
+static int  g_mobTitleOk       = 0;
+static int  g_offTitleCharData = 0;
+static int  g_offTitleInner    = 0;
+static int  g_offTitleKind     = 0;
+static int  g_offTitleStr      = 0;
+static char g_mobTitleOut[32768];
+static char g_mobTitleStatus[128] = "CHUA_DO";
+
+static void MobTitleInitSafe()
+{
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+
+    DWORD strVa = FindCString(base, size, "GetCurTitle");
+    if (!strVa)
+    {
+        strcpy_s(g_mobTitleStatus, "TITLE_TAT: khong thay chuoi GetCurTitle");
+        return;
+    }
+
+    DWORD foundFn = 0;
+    int patFound = 0;
+    int offMyself = -1, offIn = -1, offKind = -1, offTitle = -1;
+    DWORD offCd = 0;
+
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections && !patFound; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        const BYTE* p = (const BYTE*)(base + va);
+        for (DWORD i = 13; i + 5 <= n && !patFound; i++)
+        {
+            if (p[i] != 0x68 || *(const DWORD*)(p + i + 1) != strVa) continue;
+            if (p[i - 13] != 0xC7 || p[i - 12] != 0x00) continue;
+            if (p[i - 7] != 0x6A || p[i - 6] != 0x01 || p[i - 5] != 0x68) continue;
+            DWORD fn = *(const DWORD*)(p + i - 11);
+            if (fn < base || fn + 0x40 > base + size) continue;
+            foundFn = fn;
+
+            const BYTE* f = (const BYTE*)fn;
+            for (int k = 0; k + 32 <= 0x40; k++)
+            {
+                if (f[k] != 0x8B || f[k + 1] != 0x40) continue;
+                if (f[k + 3] != 0x8B || f[k + 4] != 0x80) continue;
+                if (f[k + 9] != 0x8B || f[k + 10] != 0x40) continue;
+                if (f[k + 12] != 0x80 || f[k + 13] != 0x78 || f[k + 15] != 0x1D) continue;
+                if (f[k + 16] != 0x75 || f[k + 17] != 0x07 || f[k + 18] != 0x68) continue;
+                if (f[k + 23] != 0xEB || f[k + 24] != 0x0C) continue;
+                if (f[k + 25] != 0x83 || f[k + 26] != 0xC0) continue;
+                if (f[k + 28] != 0x83 || f[k + 29] != 0x78 || f[k + 30] != 0x14 || f[k + 31] != 0x0F) continue;
+
+                offMyself = (int)(signed char)f[k + 2];
+                offCd     = *(const DWORD*)(f + k + 5);
+                offIn     = (int)(signed char)f[k + 11];
+                offKind   = (int)(signed char)f[k + 14];
+                offTitle  = (int)(signed char)f[k + 27];
+                patFound = 1;
+                break;
+            }
+        }
+    }
+
+    if (!foundFn)
+    {
+        strcpy_s(g_mobTitleStatus, "TITLE_TAT: khong thay dang ky GetCurTitle");
+        return;
+    }
+    if (!patFound)
+    {
+        strcpy_s(g_mobTitleStatus, "TITLE_TAT: khong thay mau doc title trong GetCurTitle");
+        return;
+    }
+    if (offMyself != OFF_OM_MYSELF || (int)offCd != OFF_OBJ_CHARDATA ||
+        offIn != OFF_CHARDATA_INNER || offKind < 0 || offTitle <= OFF_INNER_NAME)
+    {
+        sprintf_s(g_mobTitleStatus, "TITLE_TAT: lech offset me=0x%X cd=0x%X in=0x%X k=0x%X t=0x%X",
+            (unsigned)offMyself, (unsigned)offCd, (unsigned)offIn, (unsigned)offKind, (unsigned)offTitle);
+        return;
+    }
+
+    g_offTitleCharData = (int)offCd;
+    g_offTitleInner    = offIn;
+    g_offTitleKind     = offKind;
+    g_offTitleStr      = offTitle;
+    g_mobTitleOk = 1;
+    sprintf_s(g_mobTitleStatus, "OK title=+0x%X/+0x%02X/+0x%02X(k=+0x%02X)",
+        g_offTitleCharData, g_offTitleInner, g_offTitleStr, g_offTitleKind);
+}
+
+static void MobTitleInit()
+{
+    NpcInit();
+    if (g_mobTitleInit != 0) return;
+    g_mobTitleInit = 1;
+    g_mobTitleOk = 0;
+    __try { MobTitleInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_mobTitleOk = 0; strcpy_s(g_mobTitleStatus, "TITLE_TAT: loi khi do GetCurTitle"); }
+}
+
+static int ReadMobTitleSafe(DWORD obj, char* out, int cap)
+{
+    out[0] = '\0';
+    if (!g_mobTitleOk || !obj || cap <= 1) return -1;
+    __try
+    {
+        DWORD wrap = *(DWORD*)(obj + g_offTitleCharData);
+        if (!wrap) return -1;
+        DWORD inner = *(DWORD*)(wrap + g_offTitleInner);
+        if (!inner) return -1;
+        if (*(const BYTE*)(inner + g_offTitleKind) == 0x1D) return 0;
+        DWORD str = inner + g_offTitleStr;
+        DWORD len = *(DWORD*)(str + 0x10);
+        DWORD scap = *(DWORD*)(str + 0x14);
+        if (len == 0) return 0;
+        if (len >= 128 || len >= (DWORD)cap) return -1;
+        const char* p = scap >= 16 ? *(const char**)str : (const char*)str;
+        if (!p || (scap >= 16 && (DWORD)p < 0x10000)) return -1;
+        memcpy(out, p, len);
+        out[len] = '\0';
+        return (int)len;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        out[0] = '\0';
+        return -1;
+    }
+}
+
+struct MobTitleCtx { size_t len; };
+static int VisitMobTitleObj(int key, DWORD obj, void* p)
+{
+    MobTitleCtx* c = (MobTitleCtx*)p;
+    if (!obj || !g_vtNpc || *(void***)obj != g_vtNpc) return 1;
+    char ttl[128];
+    int tlen = ReadMobTitleSafe(obj, ttl, sizeof(ttl));
+    if (tlen <= 0 || ttl[0] == '\0') return 1;
+    for (char* q = ttl; *q; q++) if (*q == ';' || *q == ',') *q = ' ';
+    char line[160];
+    int n = sprintf_s(line, "%d,%s;", key, ttl);
+    if (n <= 0 || c->len + (size_t)n + 1 >= sizeof(g_mobTitleOut)) return 0;
+    memcpy(g_mobTitleOut + c->len, line, n);
+    c->len += (size_t)n;
+    g_mobTitleOut[c->len] = '\0';
+    return 1;
+}
+
+static int __cdecl Lua_KL3D_MobTitles(void* L)
+{
+    MobTitleInit();
+    g_mobTitleOut[0] = '\0';
+    if (g_npcInit == 1 && g_vtNpc != NULL && g_mobTitleOk == 1)
+    {
+        MobTitleCtx c = { 0 };
+        __try { WalkServerMap(VisitMobTitleObj, &c); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { g_mobTitleOut[0] = '\0'; }
+    }
+    g_luaPushString(L, g_mobTitleOut);
+    g_luaPushString(L, g_npcInit == 1 ? g_mobTitleStatus : g_npcStatus);
+    return 2;
+}
+
 // KL3D_SelfPos() -> "x|z" (vị trí thật của PlayerMySelf từ fvPosition, cùng hệ toạ độ với NPC/KL3D_FindNpc)
 static void SelfPosSafe(char* out, size_t cap)
 {
@@ -2907,6 +3085,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_ListMobs", Lua_KL3D_ListMobs);
     RegisterOne(L, "KL3D_MobHpRaw", Lua_KL3D_MobHpRaw);
     RegisterOne(L, "KL3D_ClientMapId", Lua_KL3D_ClientMapId);
+    RegisterOne(L, "KL3D_MobTitles", Lua_KL3D_MobTitles);
     RegisterOne(L, "KL3D_SelfPos", Lua_KL3D_SelfPos);
     RegisterOne(L, "KL3D_ListTransports", Lua_KL3D_ListTransports);
     RegisterOne(L, "KL3D_ListPlatforms", Lua_KL3D_ListPlatforms);

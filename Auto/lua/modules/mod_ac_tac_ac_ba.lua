@@ -1,13 +1,16 @@
 -- ============================================================================
--- Ác Tặc & Ác Bá (ATAB-3b, 20/12, theo iAuto + SPEC 47a mục 7).
---   * Ác Tặc: giờ {13,15,17,19,21,2}; chọn ngẫu nhiên 1 map trong 3 Tung Sơn, 4 Thái Hồ, 6 Vô Lượng Sơn,
---             7 Kiếm Các, 8 Đôn Hoàng; đi tới (100,100); tìm NPC "Ác Tặc Tạo Phản" (không có thì đi ngẫu nhiên
---             PTS[map]); bấm 50013/-1 (không có thì lần lượt mọi dòng cách 300 ms), chờ 5 s.
---             Trong phó bản 48: đánh quái trong 18 ô, hết quái thì tuần tra lần lượt PTS[48] (bất kể giờ).
---   * Ác Bá: giờ {0,4,10,12,16,20,22} phút <= 30 hoặc từ phút 55 của giờ trước; nghe KL3DUI._lastSysMsg
---            tìm phái báo "tà đạo"/"giang hồ" (hết hạn 40 phút, chưa có thì về phái mình MySect()) ở (100,100);
---            tìm NPC "Giang hồ tà đạo" (bỏ sid quá 10 s chưa vào; không có thì đi ngẫu nhiên PTS[sect]); bấm như Ác Tặc.
---            Trong phó bản 139..147: đánh quái trong 18 ô, hết quái lần đầu lệch ±8 ô, sau đó tuần tra PTS[scene] (bất kể giờ).
+-- Ác Tặc & Ác Bá (PB-01c, 26/12, theo iAuto + SPEC PB-01 Phần A-C).
+--   * Không xét giờ: tích là chạy. Dừng riêng từng việc (AT/AB) không đụng trạng thái việc kia.
+--   * Ác Tặc: C.AtMap > 0 đi đúng map đó; 0 chọn ngẫu nhiên 3/4/6/7/8; tới (100,100); tìm "Ác Tặc Tạo Phản"
+--             (bỏ sid đã bấm không vào; không thấy thì đi ngẫu nhiên PTS_PB/PTS[map]); bấm 50013/-1 (hoặc mọi dòng).
+--             Gặp từ chối FZXX_170414_2 => ATAB_DUNG_AT_HET_LUOT; 5 NPC liền không vào => ATAB_DUNG_AT_CHUA_VAO_DUOC.
+--             Trong phó bản: xuống ngựa trước khi đánh trong 18 ô; boss chết = quái có danh hiệu + hp==0, chờ 12 s
+--             (vẫn nhặt đồ/đánh quái gần) rồi lên ngựa đứng yên ATAB_AT_CHO_RA; 40 s không quái sống thì đi điểm tiếp.
+--   * Ác Bá: chọn phái GUI (C.AbPhai > 0) thắng; không thì đọc hàng KL3DUI._sysMsgs (hạn 40 phút, mới nhất trước,
+--            xong lượt bỏ tin đó; nguồn khung chat chưa làm), hết tin về phái mình MySect(). Tìm "Giang hồ tà đạo".
+--            Gặp từ chối FBJR_091019_12 => ATAB_DUNG_AB_HET_LUOT; 5 NPC liền không vào => ATAB_DUNG_AB_CHUA_VAO_DUOC.
+--            Trong phó bản: xuống ngựa trước khi đánh trong 18 ô; boss chết = tên chứa "Ác Bá" + hp==0, chờ 15 s rồi
+--            lên ngựa đứng yên ATAB_AB_CHO_RA; 40 s không quái sống thì đi điểm tiếp.
 -- Lua 5.0.1: không dùng toán tử độ dài / %, gmatch/match, ..., s:method(), biến L theo sau [, dấu backslash.
 -- ============================================================================
 ModAcTacAcBa = ModAcTacAcBa or {}
@@ -16,19 +19,16 @@ local C = ModAcTacAcBa.Config
 if C.EnabledAcTac == nil then C.EnabledAcTac = false end
 if C.EnabledAcBa == nil then C.EnabledAcBa = false end
 if C.AbPhai == nil then C.AbPhai = 0 end
+if C.AtMap == nil then C.AtMap = 0 end
 
-ModAcTacAcBa.VER = "ATAB-3b (20/12, theo iAuto + 47a-2)"
+ModAcTacAcBa.VER = "PB-01c (26/12)"
 ModAcTacAcBa.State = {}
 
 ModAcTacAcBa.AC_TAC_MAPS = { 3, 4, 6, 7, 8 }
-ModAcTacAcBa.AC_TAC_HOURS = { [13] = true, [15] = true, [17] = true, [19] = true, [21] = true, [2] = true }
-ModAcTacAcBa.AC_BA_HOURS  = { [0] = true, [4] = true, [10] = true, [12] = true, [16] = true, [20] = true, [22] = true }
 ModAcTacAcBa.AB_SECT_TTL_MS = 40 * 60 * 1000
-ModAcTacAcBa.AC_TAC_INST = 48
-ModAcTacAcBa.AB_INST = {
-    [139] = 9, [140] = 10, [141] = 11, [142] = 12, [143] = 13,
-    [144] = 14, [145] = 15, [146] = 16, [147] = 17,
-}
+ModAcTacAcBa.AC_TAC_INST = 48 -- khoá hằng số tra điểm tuần tra Ác Tặc trong PTS[48], KHÔNG so với số map thật
+ModAcTacAcBa.REFUSE_AT = { "FZXX_170414_2" }
+ModAcTacAcBa.REFUSE_AB = { "FBJR_091019_12" }
 -- Player:GetData("MEMPAI") -> map phái
 -- TLBB gốc: 0 TL(9), 1 MG(11), 2 CB(10), 3 VĐ(12), 4 NM(15), 5 TT(16), 6 TLong(13), 7 TS(17), 8 TD(14)
 -- Phái mới KL3D: 10 Mộ Dung(435), 11 Đường Môn(521), 12 Mạn Đà(-1: chưa rõ scene, chờ Sandy xác minh), 13 Đào Hoa Đảo(720), 14 Vạn Kiếm Cốc(318), 15 Ác Nhân Cốc(437), 16 Quỷ Cốc(197), 17 Côn Luân(438)
@@ -53,16 +53,37 @@ ModAcTacAcBa.PTS = {
     [15] = { {96,83}, {57,142}, {36,108}, {45,41}, {94,37}, {142,106}, {146,153}, {146,46} }, -- iAuto [MAP] 15
     [16] = { {83,132}, {50,134}, {69,107}, {48,86}, {65,99}, {94,95}, {109,117}, {145,93} }, -- iAuto [MAP] 16
     [17] = { {94,118}, {68,93}, {47,138}, {47,74}, {130,52}, {118,98}, {133,76}, {143,136} }, -- iAuto [MAP] 17
-    [48] = { {90,80}, {96,84}, {110,44}, {103,16}, {59,23}, {32,25}, {20,31}, {19,21}, {45,76}, {23,95} }, -- iAuto [MAP] 170
-    [139] = { {92,113}, {107,95}, {91,110}, {71,84}, {109,84}, {95,76}, {96,79}, {95,130} }, -- iAuto [MAP] 173
-    [140] = { {83,98}, {69,107}, {69,90}, {43,110}, {45,76}, {56,58}, {84,65}, {67,68} }, -- iAuto [MAP] 174
-    [141] = { {98,145}, {97,104}, {96,79}, {97,69}, {106,68}, {97,54} }, -- iAuto [MAP] 175
-    [142] = { {102,167}, {80,135}, {81,104}, {59,101}, {77,86}, {46,58}, {87,57}, {94,58}, {87,55}, {74,139} }, -- iAuto [MAP] 176
-    [143] = { {95,115}, {75,108}, {114,106}, {96,90}, {70,54}, {42,48}, {86,36}, {109,36}, {153,46}, {146,57}, {122,65}, {96,38} }, -- iAuto [MAP] 177
-    [144] = { {46,149}, {67,145}, {123,136}, {142,126}, {146,57}, {64,61}, {52,67}, {120,90}, {127,75}, {110,92} }, -- iAuto [MAP] 178
-    [145] = { {89,144}, {86,88}, {66,112}, {52,90}, {46,47}, {113,110}, {112,101}, {95,61}, {95,41}, {51,61}, {44,51}, {57,56}, {38,109}, {53,89}, {95,41} }, -- iAuto [MAP] 179
-    [146] = { {96,134}, {95,101}, {96,74}, {74,53}, {95,50} }, -- iAuto [MAP] 180
-    [147] = { {78,115}, {110,118}, {80,97}, {73,98}, {113,96}, {94,63}, {61,49}, {61,62}, {119,50}, {94,47}, {105,38}, {38,34} }, -- iAuto [MAP] 181
+    [48] = { {90,80}, {96,84}, {110,44}, {103,16}, {59,23}, {32,25}, {20,31}, {19,21}, {45,76}, {23,95} }, -- iAuto [MAP] 170 (khoá hằng AC_TAC_INST)
+}
+
+-- Bảng điểm ngoài phó bản bổ sung cho PB-01 (Kính Hồ + 6 phái mới), tách riêng khỏi PTS để không đổi hành vi mod_su_mon.lua
+ModAcTacAcBa.PTS_PB = {
+    [5] = { {241,47}, {198,51}, {85,39}, {68,105}, {157,93}, {79,128}, {124,180}, {120,207}, {51,205}, {63,273}, {119,272}, {210,239}, {257,255}, {274,221}, {231,203}, {226,144}, {189,168}, {283,152}, {264,95}, {228,71}, {281,73} }, -- Kính Hồ
+    [435] = { {70,157}, {68,117}, {92,107}, {54,58}, {115,44}, {157,90}, {142,146} }, -- Mộ Dung, iAuto 284
+    [521] = { {169,138}, {126,68}, {91,84}, {75,41}, {102,27}, {34,76}, {51,141}, {89,162} }, -- Đường Môn, iAuto 615
+    [197] = { {100,65}, {96,61}, {110,78}, {37,69}, {42,38} }, -- Quỷ Cốc, iAuto 678
+    [720] = { {137,65}, {192,72}, {188,55}, {231,140}, {274,164}, {236,234}, {195,197}, {170,199}, {155,169}, {125,174}, {125,258}, {111,246}, {85,177}, {43,110}, {110,128}, {143,139}, {118,105}, {103,77}, {147,68} }, -- Đào Hoa Đảo, iAuto 731
+    [318] = { {181,337}, {192,312}, {218,319}, {250,310}, {256,263}, {255,239}, {256,189}, {256,166}, {284,354} }, -- Tuyệt Tình / Vạn Kiếm Cốc, iAuto 824
+    [437] = { {133,113}, {144,72}, {178,123}, {59,83}, {40,157} }, -- Ác Nhân Cốc, iAuto 987
+}
+
+-- Điểm đi trong phó bản Ác Bá, tra theo số map phái bên ngoài (st.instSect)
+ModAcTacAcBa.PTS_INST_AB = {
+    [9] = { {92,113}, {107,95}, {91,110}, {71,84}, {109,84}, {95,76}, {96,79}, {95,130} }, -- Thiếu Lâm, iAuto [MAP] 173
+    [10] = { {83,98}, {69,107}, {69,90}, {43,110}, {45,76}, {56,58}, {84,65}, {67,68} }, -- Cái Bang, iAuto [MAP] 174
+    [11] = { {98,145}, {97,104}, {96,79}, {97,69}, {106,68}, {97,54} }, -- Minh Giáo, iAuto [MAP] 175
+    [12] = { {102,167}, {80,135}, {81,104}, {59,101}, {77,86}, {46,58}, {87,57}, {94,58}, {87,55}, {74,139} }, -- Võ Đang, iAuto [MAP] 176
+    [13] = { {95,115}, {75,108}, {114,106}, {96,90}, {70,54}, {42,48}, {86,36}, {109,36}, {153,46}, {146,57}, {122,65}, {96,38} }, -- Thiên Long, iAuto [MAP] 177
+    [14] = { {46,149}, {67,145}, {123,136}, {142,126}, {146,57}, {64,61}, {52,67}, {120,90}, {127,75}, {110,92} }, -- Tiêu Dao, iAuto [MAP] 178
+    [15] = { {89,144}, {86,88}, {66,112}, {52,90}, {46,47}, {113,110}, {112,101}, {95,61}, {95,41}, {51,61}, {44,51}, {57,56}, {38,109}, {53,89}, {95,41} }, -- Nga My, iAuto [MAP] 179
+    [16] = { {96,134}, {95,101}, {96,74}, {74,53}, {95,50} }, -- Tinh Túc, iAuto [MAP] 180
+    [17] = { {78,115}, {110,118}, {80,97}, {73,98}, {113,96}, {94,63}, {61,49}, {61,62}, {119,50}, {94,47}, {105,38}, {38,34} }, -- Thiên Sơn, iAuto [MAP] 181
+    [435] = { {142,136}, {152,69}, {165,50}, {131,37}, {115,45}, {58,28}, {53,61}, {75,111}, {79,135}, {64,138}, {34,163} }, -- Mộ Dung, iAuto 288
+    [521] = { {167,117}, {127,64}, {96,67}, {99,68}, {31,74}, {73,35}, {73,32}, {74,40}, {75,49}, {71,41} }, -- Đường Môn, iAuto 618
+    [197] = { {136,147}, {79,142}, {86,100}, {108,120}, {38,135}, {39,89}, {42,74}, {108,68}, {113,80}, {153,81}, {147,115}, {144,143}, {96,61} }, -- Quỷ Cốc, iAuto 681
+    [720] = { {215,180}, {204,179}, {175,165}, {162,164}, {160,149}, {127,112}, {123,112}, {118,96}, {162,75}, {160,56} }, -- Đào Hoa Đảo, iAuto 742
+    [318] = { {181,340}, {192,312}, {218,319}, {239,317}, {253,313}, {255,269}, {265,258}, {256,239}, {255,180}, {256,166} }, -- Tuyệt Tình / Vạn Kiếm Cốc, iAuto 829
+    [437] = { {44,199}, {30,192}, {42,152}, {47,109}, {47,64}, {77,92}, {113,111}, {128,113}, {109,55}, {84,48}, {84,38} }, -- Ác Nhân Cốc, iAuto 1001
 }
 
 local Q = KLQuest
@@ -77,105 +98,188 @@ local function Log(msg, raw)
     end
 end
 
-local SECT_KEYS = {
-    { map = 9,  name = "Thiếu Lâm",  keys = { "thiếu lâm" } },
-    { map = 10, name = "Cái Bang",   keys = { "cái bang" } },
-    { map = 11, name = "Minh Giáo",  keys = { "minh giáo" } },
-    { map = 12, name = "Võ Đang",    keys = { "võ đang", "võ đương" } },
-    { map = 13, name = "Thiên Long", keys = { "thiên long" } },
-    { map = 14, name = "Tiêu Dao",   keys = { "tiêu dao", "tiêu diêu" } },
-    { map = 15, name = "Nga My",     keys = { "nga my", "nga mi" } },
-    { map = 16, name = "Tinh Túc",   keys = { "tinh túc" } },
-    { map = 17, name = "Thiên Sơn",  keys = { "thiên sơn" } },
-    { map = 435, name = "Mộ Dung",       keys = { "mộ dung" } },
-    { map = 521, name = "Đường Môn",     keys = { "đường môn", "đường gia bảo" } },
-    { map = -1,  name = "Mạn Đà",        keys = { "mạn đà" } }, -- chưa rõ scene, chờ Sandy xác minh
-    { map = 720, name = "Đào Hoa Đảo",   keys = { "đào hoa đảo" } },
-    { map = 318, name = "Vạn Kiếm Cốc",  keys = { "vạn kiếm", "tuyệt tình" } },
-    { map = 437, name = "Ác Nhân Cốc",   keys = { "ác nhân" } },
-    { map = 197, name = "Quỷ Cốc",       keys = { "quỷ cốc" } },
-    { map = 438, name = "Côn Luân",      keys = { "côn luân" } },
-}
-
-local function GetNowHM()
-    if not (os and type(os.date) == "function") then return nil, nil end
-    local ok, d = pcall(os.date, "*t")
-    if ok and type(d) == "table" then
-        local h = tonumber(d.hour)
-        local m = tonumber(d.min)
-        if h ~= nil and m ~= nil then return h, m end
-    end
-    return nil, nil
-end
-
-local function IsAcTacTime(h)
-    if h == nil then return true end
-    return ModAcTacAcBa.AC_TAC_HOURS[h] == true
-end
-
-local function IsAcBaTime(h, m)
-    if h == nil or m == nil then return true end
-    if ModAcTacAcBa.AC_BA_HOURS[h] and m <= 30 then return true end
-    local nextH = h + 1
-    if nextH >= 24 then nextH = 0 end
-    if ModAcTacAcBa.AC_BA_HOURS[nextH] and m >= 55 then return true end
-    return false
-end
-
--- 47e (review tổng lỗi 2a): cho kl3d_auto_main chen Ác Tặc / Ác Bá trước Sư Môn khi đúng giờ
--- hoặc đang trong phó bản Ác Tặc / Ác Bá; ngoài giờ nhường lại.
+-- PB-01b: không xét giờ; có tích Ác Tặc hoặc Ác Bá là chạy.
 function ModAcTacAcBa.ShouldRunNow()
+    Q = KLQuest
     local cfg = ModAcTacAcBa.Config
-    if not cfg or not (cfg.EnabledAcTac or cfg.EnabledAcBa) then return false end
-    local sc = -1
-    pcall(function() sc = U().GetScene() end)
-    if cfg.EnabledAcTac and sc == ModAcTacAcBa.AC_TAC_INST then return true end
-    if cfg.EnabledAcBa and ModAcTacAcBa.AB_INST[sc] then return true end
-    local h, m = GetNowHM()
-    if h == nil then return false end
-    if cfg.EnabledAcTac and IsAcTacTime(h) then return true end
-    if cfg.EnabledAcBa and IsAcBaTime(h, m) then return true end
-    return false
+    if not cfg then return false end
+    return (cfg.EnabledAcTac == true) or (cfg.EnabledAcBa == true)
 end
 
-local function LogWaitOnce(st, key, h, m, label)
-    local hk = (h ~= nil) and h or -1
-    if st[key] == hk then return end
-    st[key] = hk
-    if h ~= nil and m ~= nil then
-        Log(label .. ": ngoài giờ (" .. string.format("%02d:%02d", h, m) .. "), đứng chờ.")
-    else
-        Log(label .. ": ngoài giờ, đứng chờ.")
+local function PruneAbNews(st, nowMs)
+    local list = st.abNews
+    if type(list) ~= "table" then return end
+    local i = 1
+    while i <= table.getn(list) do
+        local e = list[i]
+        if not e or not e.map or e.map < 0 then
+            table.remove(list, i)
+        elseif e.at and nowMs < e.at then
+            e.at = nowMs
+            i = i + 1
+        elseif e.at and (nowMs - e.at) > ModAcTacAcBa.AB_SECT_TTL_MS then
+            table.remove(list, i)
+        else
+            i = i + 1
+        end
     end
 end
 
-local function CheckSysMsg(st, ui, nowMs)
-    if not (Q and Q.HasKey) then return end
-    local msg = ui and ui._lastSysMsg
-    if type(msg) ~= "table" then return end
-    local txt = msg.text
+local function AddAbNews(st, map, name, nowMs)
+    st.abNews = st.abNews or {}
+    local list = st.abNews
+    local i = 1
+    while i <= table.getn(list) do
+        if list[i] and list[i].map == map then
+            table.remove(list, i)
+        else
+            i = i + 1
+        end
+    end
+    table.insert(list, 1, { map = map, name = name, at = nowMs })
+end
+
+local function RemoveAbNews(st, map)
+    local list = st.abNews
+    if type(list) ~= "table" or not map then return false end
+    local removed = false
+    local i = 1
+    while i <= table.getn(list) do
+        if list[i] and list[i].map == map then
+            table.remove(list, i)
+            removed = true
+        else
+            i = i + 1
+        end
+    end
+    return removed
+end
+
+local function ProcessAbSysText(st, txt, nowMs)
     if type(txt) ~= "string" or txt == "" then return end
-    local at = tonumber(msg.at) or 0
-    if txt == st.lastSysText and (at == 0 or at == st.lastSysAt) then return end
-    st.lastSysText = txt
-    st.lastSysAt = at
     if not Q.HasKey(txt, { "tà đạo", "giang hồ" }) then return end
-    for _, s in ipairs(SECT_KEYS) do
+    for _, s in ipairs(Q.SECT_KEYS or {}) do
         if Q.HasKey(txt, s.keys) then
             if not s.map or s.map < 0 then
                 Log("Ác Bá: hệ thống báo Giang hồ tà đạo ở " .. s.name .. " nhưng chưa rõ scene (chờ Sandy xác minh), bỏ qua.")
                 return
             end
-            local prev = st.abSect
-            st.abSect = s.map
-            st.abSectAt = nowMs
-            if prev ~= s.map and (tonumber(C.AbPhai) or 0) <= 0 then
-                st.rndX, st.rndY, st.rndAt = nil, nil, nil
-                st.abSid, st.abFirstAt, st.abBad = nil, nil, nil
-            end
+            AddAbNews(st, s.map, s.name, nowMs)
             Log("Ác Bá: hệ thống báo Giang hồ tà đạo ở " .. s.name .. " (map " .. tostring(s.map) .. ")")
             return
         end
+    end
+end
+
+local function CheckSysMsg(st, ui, nowMs)
+    if not (Q and Q.HasKey) then return end
+    local msgs = ui and ui._sysMsgs
+    if type(msgs) == "table" and table.getn(msgs) > 0 then
+        local lastSeq = st.lastSysSeq or 0
+        for _, m in ipairs(msgs) do
+            if type(m) == "table" then
+                local seq = tonumber(m.seq) or 0
+                if seq > lastSeq then
+                    lastSeq = seq
+                    ProcessAbSysText(st, m.text, nowMs)
+                end
+            end
+        end
+        st.lastSysSeq = lastSeq
+    else
+        local msg = ui and ui._lastSysMsg
+        if type(msg) == "table" then
+            local txt = msg.text
+            local at = tonumber(msg.at) or 0
+            if type(txt) == "string" and txt ~= "" and (txt ~= st.lastSysText or (at ~= 0 and at ~= st.lastSysAt)) then
+                st.lastSysText = txt
+                st.lastSysAt = at
+                ProcessAbSysText(st, txt, nowMs)
+            end
+        end
+    end
+    PruneAbNews(st, nowMs)
+end
+
+local function ClearInstFields(st, ui)
+    st.instScene = nil
+    st.instName = nil
+    st.instSect = nil
+    st.instKind = nil
+    st.instClickAt = nil
+    st.instMarkKind = nil
+    st.outScene = nil
+    st.outName = nil
+    st.instLogged = nil
+    st.instMobsLogged = nil
+    st.bossDeadAt = nil
+    st.deadBossSids = nil
+    st.noMobSince = nil
+    st.titleWarned = nil
+    if ui and ui.ClearInstScene then ui.ClearInstScene() end
+end
+
+local function StopAt(why)
+    local st = ModAcTacAcBa.State
+    local ui = U()
+    if ui and ui.SetAutoTrain then ui.SetAutoTrain(false) end
+    if ui and ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+    if st.instKind == "AT" then ClearInstFields(st, ui) end
+    st.atMap = nil
+    st.atMapCfg = nil
+    st.atSid = nil
+    st.atFirstAt = nil
+    st.atBad = nil
+    st.atFails = nil
+    st.atLastReply = nil
+    st.clickQ = nil
+    st.clickQi = nil
+    st.clickQAt = nil
+    st.npcWaitUntil = nil
+    st.npcWaitLog = nil
+    st.rndX = nil
+    st.rndY = nil
+    st.rndAt = nil
+    ModAcTacAcBa.Config.EnabledAcTac = false
+    Log("Ác Tặc: DỪNG - ", why)
+    return "ATAB_DUNG_AT_" .. why
+end
+
+local function StopAb(why)
+    local st = ModAcTacAcBa.State
+    local ui = U()
+    if ui and ui.SetAutoTrain then ui.SetAutoTrain(false) end
+    if ui and ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+    if st.instKind == "AB" then ClearInstFields(st, ui) end
+    st.abNews = nil
+    st.abCurSect = nil
+    st.abPickLog = nil
+    st.abSid = nil
+    st.abFirstAt = nil
+    st.abBad = nil
+    st.abFails = nil
+    st.abLastReply = nil
+    st.abInInst = nil
+    st.abDoneSect = nil
+    st.clickQ = nil
+    st.clickQi = nil
+    st.clickQAt = nil
+    st.npcWaitUntil = nil
+    st.npcWaitLog = nil
+    st.rndX = nil
+    st.rndY = nil
+    st.rndAt = nil
+    ModAcTacAcBa.Config.EnabledAcBa = false
+    Log("Ác Bá: DỪNG - ", why)
+    return "ATAB_DUNG_AB_" .. why
+end
+
+local function CaptureReply(st, ui, field)
+    local dlg = (ui.NpcDialogOpen and ui.NpcDialogOpen()) and Q.OptionsText() or ""
+    if dlg ~= "" then st[field] = dlg end
+    local sm = ui._lastSysMsg
+    if st.markSysMsg ~= nil and type(sm) == "table" and sm ~= st.markSysMsg and sm.text and sm.text ~= "" then
+        st[field] = tostring(sm.text)
     end
 end
 
@@ -186,8 +290,8 @@ local function SceneName(id)
     return (string.gsub(s, "%s+$", ""))
 end
 
-function ModAcTacAcBa.InstSect(scene)
-    return ModAcTacAcBa.AB_INST[scene]
+function ModAcTacAcBa.InstSect()
+    return ModAcTacAcBa.State and ModAcTacAcBa.State.instSect
 end
 
 function ModAcTacAcBa.MySect()
@@ -200,22 +304,46 @@ function ModAcTacAcBa.Reset()
     ModAcTacAcBa.State = {}
 end
 
-local function HasAliveMobNear(px, py, radius, ui)
-    local mobs = Q.ListMobs()
-    if not mobs then return false end
+local function ScanInstMobs(mobs, px, py, radius, ui, st, nowMs, isAcBa)
+    if not mobs then return false, false end
     local petSkip = {}
     if ui.MyPetNames then
         local okp, res = pcall(ui.MyPetNames)
         if okp and type(res) == "table" then petSkip = res end
     end
+    local hasNear = false
+    local anyAlive = false
     for _, mb in ipairs(mobs) do
-        if mb.flag == 0 and mb.hp ~= 0 and not petSkip[mb.name] then
-            if ui.Dist(px, py, mb.x, mb.y) <= radius then
-                return true
+        local isPet = petSkip[mb.name]
+        if not isPet then
+            if mb.flag == 0 and mb.hp ~= 0 then
+                anyAlive = true
+                if ui.Dist(px, py, mb.x, mb.y) <= radius then
+                    hasNear = true
+                end
+            elseif st.bossDeadAt == nil and mb.hp == 0 and mb.sid ~= nil then
+                st.deadBossSids = st.deadBossSids or {}
+                if not st.deadBossSids[mb.sid] then
+                    if isAcBa then
+                        if mb.name and mb.name ~= "" and Q.HasKey(mb.name, { "ác bá" }) then
+                            st.bossDeadAt = nowMs
+                            st.deadBossSids[mb.sid] = true
+                            st.noMobSince = nil
+                            Log("Ác Bá: boss chết (chờ 15 s rồi lên ngựa chờ ra): ", mb.name)
+                        end
+                    else
+                        if mb.title and mb.title ~= "" then
+                            st.bossDeadAt = nowMs
+                            st.deadBossSids[mb.sid] = true
+                            st.noMobSince = nil
+                            Log("Ác Tặc: boss chết (chờ 12 s rồi lên ngựa chờ ra): ", tostring(mb.name or "") .. " [" .. tostring(mb.title) .. "]")
+                        end
+                    end
+                end
             end
         end
     end
-    return false
+    return hasNear, anyAlive
 end
 
 -- Hàm đi tuần trong phó bản (method_424): chọn điểm gần nhất lần đầu, cách <= 5 ô sang điểm sau, hết quay lại 1
@@ -245,21 +373,77 @@ local function PatrolInst(st, pts, scene, nowMs)
     return st.idx, m
 end
 
+local function FightNearInInst(st, ui, px, py, nowMs, tag)
+    st.off8x, st.off8y, st.off8At = nil, nil, nil
+    if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
+        ui.SetAutoTrain(false)
+        if GAutoAdapter.Ride(false, nowMs) == "CASTING" then
+            return "ATAB_" .. tag .. "_XUONG_NGUA"
+        end
+    end
+    pcall(ui.FightStep, false, 18, -1, px, py, nowMs)
+    if not st.pickAt or nowMs - st.pickAt >= 3000 then
+        st.pickAt = nowMs
+        if ui.PickAll then pcall(ui.PickAll) end
+    end
+    return "ATAB_" .. tag .. "_DANH_TRAIN"
+end
+
 local function StepInInst(st, scene, nowMs, tag, isAcBa)
     local ui = U()
     local px, py = ui.GetPos()
     if ui.NpcDialogOpen() then ui.NpcClose() end
-    if HasAliveMobNear(px, py, 18, ui) then
+
+    local mobs = isAcBa and Q.ListMobs() or Q.ListMobs(true)
+    if (not isAcBa) and (not st.titleWarned) then
+        local ts = Q._mobTitleStatus
+        if type(KL3D_MobTitles) ~= "function" or (type(ts) == "string" and string.sub(ts, 1, 9) == "TITLE_TAT") then
+            st.titleWarned = true
+            Log("Ác Tặc: không đọc được danh hiệu quái (" .. tostring(ts or "CORE_CU") .. "), đi tuần như cũ.")
+        end
+    end
+
+    local hasNear, anyAlive = ScanInstMobs(mobs, px, py, 18, ui, st, nowMs, isAcBa)
+    if hasNear then
         st.mobAt = nowMs
     end
-    if st.mobAt and (nowMs - st.mobAt) <= 2000 then
-        st.off8x, st.off8y, st.off8At = nil, nil, nil
-        pcall(ui.FightStep, false, 18, -1, px, py, nowMs)
-        if not st.pickAt or nowMs - st.pickAt >= 3000 then
-            st.pickAt = nowMs
-            if ui.PickAll then pcall(ui.PickAll) end
+
+    if anyAlive then
+        st.noMobSince = nil
+    elseif mobs ~= nil then
+        if st.noMobSince == nil or nowMs < st.noMobSince then
+            st.noMobSince = nowMs
         end
-        return "ATAB_" .. tag .. "_DANH_TRAIN"
+        if st.bossDeadAt ~= nil and (nowMs - st.noMobSince) >= 40000 then
+            Log((isAcBa and "Ác Bá" or "Ác Tặc") .. ": 40 s không thấy quái sống mà vẫn ở trong phó bản -> xoá cờ boss, đi điểm tiếp.")
+            st.bossDeadAt = nil
+            st.noMobSince = nil
+        end
+    end
+
+    if st.bossDeadAt ~= nil then
+        if nowMs < st.bossDeadAt then st.bossDeadAt = nowMs end
+        local waitMs = isAcBa and 15000 or 12000
+        if (nowMs - st.bossDeadAt) < waitMs then
+            if st.mobAt and (nowMs - st.mobAt) <= 2000 then
+                return FightNearInInst(st, ui, px, py, nowMs, tag)
+            end
+            ui.SetAutoTrain(false)
+            if not st.pickAt or nowMs - st.pickAt >= 2000 then
+                st.pickAt = nowMs
+                if ui.PickAll then pcall(ui.PickAll) end
+            end
+            return "ATAB_" .. tag .. "_CHO_NHAT"
+        end
+        ui.SetAutoTrain(false)
+        if GAutoAdapter and GAutoAdapter.Ride and (not ui.IsMounted or not ui.IsMounted()) then
+            GAutoAdapter.Ride(true, nowMs)
+        end
+        return "ATAB_" .. tag .. "_CHO_RA"
+    end
+
+    if st.mobAt and (nowMs - st.mobAt) <= 2000 then
+        return FightNearInInst(st, ui, px, py, nowMs, tag)
     end
 
     ui.SetAutoTrain(false)
@@ -280,12 +464,18 @@ local function StepInInst(st, scene, nowMs, tag, isAcBa)
         end
     end
 
-    local idx = PatrolInst(st, ModAcTacAcBa.PTS[scene], scene, nowMs)
+    local pts
+    if isAcBa then
+        pts = st.instSect and ModAcTacAcBa.PTS_INST_AB[st.instSect] or nil
+    else
+        pts = ModAcTacAcBa.PTS[ModAcTacAcBa.AC_TAC_INST]
+    end
+    local idx = PatrolInst(st, pts, scene, nowMs)
     if not idx then return "ATAB_" .. tag .. "_KHONG_CO_DIEM" end
     return "ATAB_" .. tag .. "_DI_DIEM_" .. tostring(idx)
 end
 
-local function RunClickQueue(st, ui, nowMs)
+local function RunClickQueue(st, ui, nowMs, kind, label)
     if not st.clickQ then return false end
     if nowMs < (st.clickQAt or 0) then return true end
     local item = st.clickQ[st.clickQi]
@@ -294,14 +484,16 @@ local function RunClickQueue(st, ui, nowMs)
         return false
     end
     if ui.NpcDialogOpen() then
+        Q.InstMark(st, nowMs, kind)
         ui.NpcClick(item.i, item.script, item.opt)
+        Q.LogNpcReply(st, label)
     end
     st.clickQi = st.clickQi + 1
     st.clickQAt = nowMs + 300
     return true
 end
 
-local function StartNpcClick(st, ui, nowMs, label)
+local function StartNpcClick(st, ui, nowMs, label, kind)
     local opts = ui.NpcOptions()
     Log(label .. ": dòng NPC: ", Q.OptionsText())
     local found50013 = nil
@@ -311,8 +503,11 @@ local function StartNpcClick(st, ui, nowMs, label)
             break
         end
     end
+    st.npcWaitLog = true
     if found50013 then
+        Q.InstMark(st, nowMs, kind)
         ui.NpcClick(found50013.i, found50013.script, found50013.opt)
+        Q.LogNpcReply(st, label)
         st.npcWaitUntil = nowMs + 5000
     elseif table.getn(opts) > 0 then
         st.clickQ = opts
@@ -360,9 +555,9 @@ local function FindNpcSkipBad(nameUtf8, px, py, radius, badMap, ui)
     return best
 end
 
--- Đi tới 1 điểm ngẫu nhiên trong PTS[map] (method_422)
+-- Đi tới 1 điểm ngẫu nhiên trong PTS_PB[map] hoặc PTS[map] (method_422)
 local function StepRandomPoint(st, map, nowMs, tag, label)
-    local pts = ModAcTacAcBa.PTS[map]
+    local pts = (ModAcTacAcBa.PTS_PB and ModAcTacAcBa.PTS_PB[map]) or ModAcTacAcBa.PTS[map]
     if not pts or table.getn(pts) == 0 then
         return "ATAB_" .. tag .. "_KHONG_CO_DIEM"
     end
@@ -387,10 +582,71 @@ end
 local function StepAcTacOutside(st, scene, nowMs)
     local ui = U()
     ui.SetAutoTrain(false)
-    if RunClickQueue(st, ui, nowMs) then return "ATAB_AT_BAM_DONG" end
-    if st.npcWaitUntil and nowMs < st.npcWaitUntil then return "ATAB_AT_CHO_VAO" end
+    local pickMap = tonumber(C.AtMap) or 0
+    if st.atMapCfg ~= pickMap then
+        st.atMapCfg = pickMap
+        st.atMap = nil
+        st.rndX, st.rndY, st.rndAt = nil, nil, nil
+        st.atSid, st.atFirstAt, st.atBad = nil, nil, nil
+        st.clickQ = nil
+        st.npcWaitUntil = nil
+        st.npcWaitLog = nil
+    end
 
-    if not st.atMap then
+    if st.clickQ or st.npcWaitUntil or st.npcWaitLog then
+        CaptureReply(st, ui, "atLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AT)
+        if ref then
+            Log("Ác Tặc: NPC từ chối (hết lượt): ", raw)
+            return StopAt("HET_LUOT")
+        end
+    end
+    if RunClickQueue(st, ui, nowMs, "AT", "Ác Tặc") then
+        CaptureReply(st, ui, "atLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AT)
+        if ref then
+            Log("Ác Tặc: NPC từ chối (hết lượt): ", raw)
+            return StopAt("HET_LUOT")
+        end
+        return "ATAB_AT_BAM_DONG"
+    end
+    if st.npcWaitUntil and nowMs < st.npcWaitUntil then
+        Q.LogNpcReply(st, "Ác Tặc")
+        return "ATAB_AT_CHO_VAO"
+    end
+    if st.npcWaitLog or (st.atSid and st.atFirstAt and (nowMs - st.atFirstAt) >= 10000) then
+        st.npcWaitLog = nil
+        st.npcWaitUntil = nil
+        Q.LogNpcReply(st, "Ác Tặc")
+        CaptureReply(st, ui, "atLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AT)
+        if ref then
+            Log("Ác Tặc: NPC từ chối (hết lượt): ", raw)
+            return StopAt("HET_LUOT")
+        end
+        if ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+        if st.atSid then
+            st.atBad = st.atBad or {}
+            if not st.atBad[st.atSid] then
+                st.atBad[st.atSid] = true
+                st.atFails = (st.atFails or 0) + 1
+                Log("Ác Tặc: bỏ NPC sid=" .. tostring(st.atSid) .. " (không vào được, lần " .. tostring(st.atFails) .. "/5)")
+            end
+            st.atSid = nil
+            st.atFirstAt = nil
+            if (st.atFails or 0) >= 5 then
+                Log("Ác Tặc: 5 NPC liền không vào được. Trả lời lần cuối: ", tostring(st.atLastReply or ""))
+                return StopAt("CHUA_VAO_DUOC")
+            end
+        end
+    end
+
+    if pickMap > 0 then
+        if st.atMap ~= pickMap then
+            st.atMap = pickMap
+            Log("Ác Tặc: đi map chọn trên GUI " .. tostring(st.atMap) .. " (", SceneName(st.atMap) .. ")")
+        end
+    elseif not st.atMap then
         local idx = math.random(1, table.getn(ModAcTacAcBa.AC_TAC_MAPS))
         st.atMap = ModAcTacAcBa.AC_TAC_MAPS[idx]
         Log("Ác Tặc: chọn map " .. tostring(st.atMap) .. " (", SceneName(st.atMap) .. ")")
@@ -403,12 +659,23 @@ local function StepAcTacOutside(st, scene, nowMs)
     end
 
     local px, py = ui.GetPos()
-    local npc = ui.NpcFind(ui.ToGame("Ác Tặc Tạo Phản"), px, py, 100)
+    st.atBad = st.atBad or {}
+    local npc = FindNpcSkipBad("Ác Tặc Tạo Phản", px, py, 100, st.atBad, ui)
     if npc then
         st.rndX, st.rndY, st.rndAt = nil, nil, nil
         local r = Q.TalkAt(npc.x, npc.y, map, "Ác Tặc Tạo Phản", nowMs, "actac", 3)
         if r == "OPEN" then
-            StartNpcClick(st, ui, nowMs, "Ác Tặc")
+            CaptureReply(st, ui, "atLastReply")
+            local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AT)
+            if ref then
+                Log("Ác Tặc: NPC từ chối (hết lượt): ", raw)
+                return StopAt("HET_LUOT")
+            end
+            if st.atSid ~= npc.sid then
+                st.atSid = npc.sid
+                st.atFirstAt = nowMs
+            end
+            StartNpcClick(st, ui, nowMs, "Ác Tặc", "AT")
             return "ATAB_AT_BAM_DONG"
         end
         return "ATAB_AT_NPC_" .. tostring(r)
@@ -420,10 +687,7 @@ end
 local function StepAcBaOutside(st, scene, nowMs)
     local ui = U()
     ui.SetAutoTrain(false)
-    if st.abSect and st.abSectAt and (nowMs - st.abSectAt) > ModAcTacAcBa.AB_SECT_TTL_MS then
-        st.abSect = nil
-        st.abSectAt = nil
-    end
+    PruneAbNews(st, nowMs)
     local pick = tonumber(C.AbPhai) or 0
     if pick > 0 then
         if st.abPickLog ~= pick then
@@ -435,19 +699,62 @@ local function StepAcBaOutside(st, scene, nowMs)
     else
         st.abPickLog = nil
     end
-    local sect = pick > 0 and pick or (st.abSect or ModAcTacAcBa.MySect())
+    local newsSect = (st.abNews and st.abNews[1] and st.abNews[1].map) or nil
+    local sect = pick > 0 and pick or (newsSect or ModAcTacAcBa.MySect())
     if not sect or sect < 0 then return "ATAB_AB_KHONG_RO_MAP" end
-
-    if RunClickQueue(st, ui, nowMs) then return "ATAB_AB_BAM_DONG" end
-    if st.abSid and st.abFirstAt and (nowMs - st.abFirstAt) >= 10000 then
-        st.abBad = st.abBad or {}
-        st.abBad[st.abSid] = true
-        Log("Ác Bá: bỏ NPC sid=" .. tostring(st.abSid) .. " (quá 10 s chưa vào)")
-        st.abSid = nil
-        st.abFirstAt = nil
-        st.npcWaitUntil = nil
+    if st.abCurSect ~= sect then
+        st.abCurSect = sect
+        st.rndX, st.rndY, st.rndAt = nil, nil, nil
+        st.abSid, st.abFirstAt, st.abBad = nil, nil, nil
     end
-    if st.npcWaitUntil and nowMs < st.npcWaitUntil then return "ATAB_AB_CHO_VAO" end
+
+    if st.clickQ or st.npcWaitUntil or st.npcWaitLog then
+        CaptureReply(st, ui, "abLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AB)
+        if ref then
+            Log("Ác Bá: NPC từ chối (hết lượt): ", raw)
+            return StopAb("HET_LUOT")
+        end
+    end
+    if RunClickQueue(st, ui, nowMs, "AB", "Ác Bá") then
+        CaptureReply(st, ui, "abLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AB)
+        if ref then
+            Log("Ác Bá: NPC từ chối (hết lượt): ", raw)
+            return StopAb("HET_LUOT")
+        end
+        return "ATAB_AB_BAM_DONG"
+    end
+    if st.npcWaitUntil and nowMs < st.npcWaitUntil then
+        Q.LogNpcReply(st, "Ác Bá")
+        return "ATAB_AB_CHO_VAO"
+    end
+    if st.npcWaitLog or (st.abSid and st.abFirstAt and (nowMs - st.abFirstAt) >= 10000) then
+        st.npcWaitLog = nil
+        st.npcWaitUntil = nil
+        Q.LogNpcReply(st, "Ác Bá")
+        CaptureReply(st, ui, "abLastReply")
+        local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AB)
+        if ref then
+            Log("Ác Bá: NPC từ chối (hết lượt): ", raw)
+            return StopAb("HET_LUOT")
+        end
+        if ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+        if st.abSid then
+            st.abBad = st.abBad or {}
+            if not st.abBad[st.abSid] then
+                st.abBad[st.abSid] = true
+                st.abFails = (st.abFails or 0) + 1
+                Log("Ác Bá: bỏ NPC sid=" .. tostring(st.abSid) .. " (không vào được, lần " .. tostring(st.abFails) .. "/5)")
+            end
+            st.abSid = nil
+            st.abFirstAt = nil
+            if (st.abFails or 0) >= 5 then
+                Log("Ác Bá: 5 NPC liền không vào được. Trả lời lần cuối: ", tostring(st.abLastReply or ""))
+                return StopAb("CHUA_VAO_DUOC")
+            end
+        end
+    end
 
     if scene ~= sect then
         st.rndX, st.rndY, st.rndAt = nil, nil, nil
@@ -462,11 +769,17 @@ local function StepAcBaOutside(st, scene, nowMs)
         st.rndX, st.rndY, st.rndAt = nil, nil, nil
         local r = Q.TalkAt(npc.x, npc.y, sect, "Giang hồ tà đạo", nowMs, "acba", 3)
         if r == "OPEN" then
+            CaptureReply(st, ui, "abLastReply")
+            local ref, raw = Q.InstRefused(st, ModAcTacAcBa.REFUSE_AB)
+            if ref then
+                Log("Ác Bá: NPC từ chối (hết lượt): ", raw)
+                return StopAb("HET_LUOT")
+            end
             if st.abSid ~= npc.sid then
                 st.abSid = npc.sid
                 st.abFirstAt = nowMs
             end
-            StartNpcClick(st, ui, nowMs, "Ác Bá")
+            StartNpcClick(st, ui, nowMs, "Ác Bá", "AB")
             return "ATAB_AB_BAM_DONG"
         end
         return "ATAB_AB_NPC_" .. tostring(r)
@@ -477,10 +790,12 @@ end
 
 function ModAcTacAcBa.Step(nowMs, force)
     -- force = "AT" / "AB": gọi từ Lv28-40 (mod_chinh_tuyen) khi Q chính tuyến là Ác Tặc / Ác Bá
+    Q = KLQuest
     local cfg = ModAcTacAcBa.Config
     local enAT = cfg.EnabledAcTac or force == "AT"
     local enAB = cfg.EnabledAcBa or force == "AB"
     if not enAT and not enAB then return "ATAB_OFF" end
+    if not Q then return "ATAB_CHUA_NAP_KLQUEST" end
 
     local st = ModAcTacAcBa.State
     local ui = U()
@@ -496,40 +811,47 @@ function ModAcTacAcBa.Step(nowMs, force)
         st.mobAt = nil
         st.clickQ = nil
         st.npcWaitUntil = nil
+        st.npcWaitLog = nil
+        st.atSid = nil
+        st.atFirstAt = nil
         st.abSid = nil
         st.abFirstAt = nil
         st.rndX = nil
         st.rndY = nil
         st.rndAt = nil
+        st.bossDeadAt = nil
+        st.deadBossSids = nil
+        st.noMobSince = nil
+        st.titleWarned = nil
     end
 
-    if enAT and scene == ModAcTacAcBa.AC_TAC_INST then
-        return StepInInst(st, scene, nowMs, "AT", false)
+    if enAT and Q.InstCheck(st, "AT", nowMs) then
+        st.atFails = 0
+        Q.InstLog(st, "AT", nowMs)
+        return StepInInst(st, st.instScene, nowMs, "AT", false)
     end
-    if enAB and ModAcTacAcBa.AB_INST[scene] then
-        return StepInInst(st, scene, nowMs, "AB", true)
+    if enAB and Q.InstCheck(st, "AB", nowMs) then
+        st.abFails = 0
+        st.abInInst = true
+        st.abDoneSect = st.instSect
+        Q.InstLog(st, "AB", nowMs)
+        return StepInInst(st, st.instScene, nowMs, "AB", true)
     end
 
-    local h, m = GetNowHM()
-    -- force (Q chính tuyến Lv28-40) không theo khung giờ
-    local atOk = enAT and (force == "AT" or IsAcTacTime(h))
-    local abOk = enAB and (force == "AB" or IsAcBaTime(h, m))
-    if atOk then
+    if st.abInInst then
+        local doneSect = st.abDoneSect
+        st.abInInst = nil
+        st.abDoneSect = nil
+        if doneSect and RemoveAbNews(st, doneSect) then
+            Log("Ác Bá: xong lượt ở phái (map " .. tostring(doneSect) .. "), bỏ tin phái này.")
+        end
+    end
+
+    if enAT then
         return StepAcTacOutside(st, scene, nowMs)
     end
-    if abOk then
-        return StepAcBaOutside(st, scene, nowMs)
-    end
-
-    ui.SetAutoTrain(false)
-    st.clickQ = nil
-    if enAT then
-        LogWaitOnce(st, "atWaitLogHour", h, m, "Ác Tặc")
-        return "ATAB_AT_CHO_GIO"
-    end
     if enAB then
-        LogWaitOnce(st, "abWaitLogHour", h, m, "Ác Bá")
-        return "ATAB_AB_CHO_GIO"
+        return StepAcBaOutside(st, scene, nowMs)
     end
     return "ATAB_OFF"
 end
