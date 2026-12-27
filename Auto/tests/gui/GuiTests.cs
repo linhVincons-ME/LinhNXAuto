@@ -1,0 +1,207 @@
+// Test đơn vị phần C# (Gui + Bridge), không mở cửa sổ, không đụng game, chỉ ghi file trong thư mục tạm.
+// Biên dịch chung với mã nguồn Gui, /main:KiemThu.GuiTests. Tham số: <thư mục tạm> <thư mục lua> [thư mục game]
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Text;
+using KL3DAuto.Bridge;
+using KL3DAuto.Gui;
+
+namespace KiemThu
+{
+    static class GuiTests
+    {
+        const BindingFlags BF = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        static int _ok, _bad, _kd;
+        static string _tmp;
+
+        static void EQ(string id, object got, object want)
+        {
+            if (Equals(got, want)) { _ok++; Console.WriteLine("DAT   " + id); }
+            else { _bad++; Console.WriteLine("HONG  " + id + ": co [" + got + "] can [" + want + "]"); }
+        }
+
+        // Lỗi đã biết: chưa sửa thì đếm riêng; sửa xong phải đổi thành EQ.
+        static void KD(string id, object got, object want)
+        {
+            if (Equals(got, want)) { _bad++; Console.WriteLine("HONG  " + id + ": loi da biet nay da het, doi KD thanh EQ"); }
+            else { _kd++; Console.WriteLine("DA_BIET " + id + ": co [" + got + "] can [" + want + "]"); }
+        }
+
+        // Gọi hàm riêng của MainForm (static, hoặc trên đối tượng chưa chạy hàm dựng).
+        static readonly MainForm Form = (MainForm)FormatterServices.GetUninitializedObject(typeof(MainForm));
+        static object Call(string name, params object[] a)
+        {
+            foreach (MethodInfo m in typeof(MainForm).GetMethods(BF))
+                if (m.Name == name && m.GetParameters().Length == a.Length)
+                    return m.Invoke(m.IsStatic ? null : Form, a);
+            throw new MissingMethodException(name);
+        }
+
+        static void TestViscii()
+        {
+            var e = new VisciiEncoding();
+            var all = new byte[256];
+            for (int i = 0; i < 256; i++) all[i] = (byte)i;
+            EQ("GUI-ENC-01 256 byte di ve khong mat", Convert.ToBase64String(e.GetBytes(e.GetString(all))), Convert.ToBase64String(all));
+            const string vn = "ạảãàáâậầấẩẫăắằặẳẵóòọõỏôộổỗồốơờớợởỡéèẻẹẽêếềệểễúùụủũưựữửừứíìịỉĩýỳỷỵỹđẠẢÃÀÁÂẬẦẤẨẪĂẮẰẶẲẴÓÒỌÕỎÔỘỔỖỒỐƠỜỚỢỞỠÉÈẺẸẼÊẾỀỆỂỄÚÙỤỦŨƯỰỮỬỪỨÍÌỊỈĨÝỲỶỴỸĐ";
+            EQ("GUI-ENC-02 du 134 chu Viet", e.GetString(e.GetBytes(vn)), vn);
+            EQ("GUI-ENC-03 mot chu mot byte", e.GetByteCount(vn), vn.Length);
+            EQ("GUI-ENC-04 ky tu la thanh ?", e.GetString(e.GetBytes("字")), "?");
+        }
+
+        static void TestText()
+        {
+            EQ("GUI-LUA-01 thoat nhay kep", Call("LuaStr", "a\"b"), "\"a\\\"b\"");
+            EQ("GUI-LUA-02 thoat gach cheo", Call("LuaStr", "a\\b"), "\"a\\\\b\"");
+            EQ("GUI-LUA-03 xuong dong thanh dau phay", Call("LuaStr", "a\r\nb"), "\"a,b\"");
+            EQ("GUI-LUA-04 null", Call("LuaStr", new object[] { null }), "\"\"");
+            string[] vals = { "", "abc", "a\nb", "cuoi\\" };
+            for (int i = 0; i < vals.Length; i++)
+                EQ("GUI-INI-0" + (i + 1) + " ghi roi doc lai", Call("Unescape", Call("Escape", vals[i])), vals[i]);
+            const string dir = "D:\\nhanvat\\Kiem";
+            KD("R12 duong dan co \\n ghi roi doc lai", Call("Unescape", Call("Escape", dir)), dir);
+            EQ("GUI-MOB-01 gop dong, bo dau |", Call("NormalizeMobList", " Sói \r\n\r\nH|ổ"), "Sói|Hổ");
+            EQ("GUI-MOB-02 dem", Call("CountPipeItems", "a||b| "), 2);
+            EQ("GUI-MAP-01 ma map", Call("ParseMapComboId", "18 - Nhạn Nam", -1), 18);
+            EQ("GUI-MAP-02 chu la", Call("ParseMapComboId", "abc", -1), -1);
+            EQ("GUI-MAP-03 rong", Call("ParseMapComboId", "", 7), 7);
+            EQ("GUI-CROP-01 bo cap", Call("CropName", "Gạo (Cấp 2)"), "Gạo");
+            EQ("GUI-CROP-02 ten cu", Call("CropName", "Lúa mì"), "Lúa mì");
+            EQ("GUI-ARG-01 tham so co nhay", Call("SplitArgs", "\"C:\\a b\\KL3DClient.exe\" -fl"), "-fl");
+            EQ("GUI-ARG-02 khong tham so", Call("SplitArgs", "C:\\KL3DClient.exe"), "");
+            EQ("GUI-NUM-01 rut gon", Call("ShortNum", 1500000.0), (1.5).ToString("0.##") + "M");
+            EQ("GUI-SKILL-01 ky nang ghi roi doc", Call("SerializeSkillEntries", Call("ParseSkillEntries", "1~F:1~0~A|0~S:12~30~B")), "1~F:1~0~A|0~S:12~30~B");
+            EQ("GUI-SKILL-02 dong hong bi bo", Call("SerializeSkillEntries", Call("ParseSkillEntries", "x|1~F:1~-5~A")), "1~F:1~0~A");
+            var ord = (List<string>)Call("QBOrderList", "khong_co,");
+            EQ("GUI-QB-01 thu tu Q bang du, khong trung", new HashSet<string>(ord).Count == ord.Count && ord.Count >= 4, true);
+            EQ("GUI-IDLE-01 cho hop le", Call("IsIdleWhitelisted", "QB_CHO_MON_5"), true);
+            EQ("GUI-IDLE-02 trong cho kem viec khac", Call("IsIdleWhitelisted", "TT_DOI_30s+KNS_DI"), false);
+            EQ("GUI-IDLE-03 dang danh", Call("IsIdleWhitelisted", "SM_DANH"), false);
+            EQ("GUI-STOP-01 xong viec khong bao loi", Call("ShouldReportModuleStop", "QB_XONG"), false);
+            EQ("GUI-STOP-02 dung vi loi thi bao", Call("ShouldReportModuleStop", "QB_DUNG_CHET"), true);
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            object[] q = { new Dictionary<string, string> { { "Q12Dem", today + "|3|-1|x" } }, 0, 0, 0 };
+            typeof(MainForm).GetMethod("ParseQ12Dem", BF).Invoke(null, q);
+            EQ("GUI-Q12-01 dem hom nay, so am ve 0", q[1] + "," + q[2] + "," + q[3], "3,0,0");
+            q = new object[] { new Dictionary<string, string> { { "Q12Dem", "2020-01-01|3|3|3" } }, 0, 0, 0 };
+            typeof(MainForm).GetMethod("ParseQ12Dem", BF).Invoke(null, q);
+            EQ("GUI-Q12-02 sang ngay moi ve 0", q[1] + "," + q[2] + "," + q[3], "0,0,0");
+        }
+
+        static void TestTables()
+        {
+            string[][] cap = { new[] { "AcBaPhaiItems", "AcBaPhaiMap" }, new[] { "AcTacMapItems", "AcTacMapIds" } };
+            foreach (string[] c in cap)
+            {
+                var a = (string[])typeof(MainForm).GetField(c[0], BF).GetValue(null);
+                var b = (int[])typeof(MainForm).GetField(c[1], BF).GetValue(null);
+                EQ("GUI-TAB-01 " + c[0] + " khop so dong", a.Length, b.Length);
+            }
+        }
+
+        static void TestErrorLog()
+        {
+            string dir = Path.Combine(_tmp, "logs");
+            DateTime t = new DateTime(2026, 12, 27, 10, 0, 0);
+            ErrorLog.LogDir = dir;
+            ErrorLog.NhanFile = Path.Combine(_tmp, "nhan.txt");
+            ErrorLog.Clock = () => t;
+            string f = Path.Combine(dir, "Loi_2026-12-27.log");
+            Func<string> read = () => File.Exists(f) ? File.ReadAllText(f) : "";
+            Func<string, string, int> dem = (s, k) => (s.Length - s.Replace(k, "").Length) / k.Length;
+            Action<string> bao = ct => ErrorLog.Report(new ErrorInfo { Loai = "THU", NhanVat = "A", ChiTiet = ct });
+            bao("loi 1 tai C:\\Users\\nguoi_thu\\x");
+            bao("loi 2 tai C:\\Users\\nguoi_thu\\x");
+            EQ("GUI-ERR-01 gop loi giong nhau (khac so)", dem(read(), "=== LOI"), 1);
+            EQ("GUI-ERR-02 che ten Windows", read().Contains("nguoi_thu"), false);
+            t = t.AddMinutes(4.99); bao("loi 3 tai C:\\Users\\nguoi_thu\\x");
+            EQ("GUI-ERR-03 truoc 5 phut van gop", dem(read(), "=== LOI"), 1);
+            t = t.AddMinutes(0.02); bao("loi 4 tai C:\\Users\\nguoi_thu\\x");
+            EQ("GUI-ERR-04 qua 5 phut ghi lai", dem(read(), "=== LOI"), 2);
+            EQ("GUI-ERR-05 ghi so lan lap", read().Contains("(lặp 2 lần)"), true);
+            string n = ErrorLog.NhanMay();
+            EQ("GUI-ERR-06 nhan may giu nguyen", n.Length == 8 && File.ReadAllText(ErrorLog.NhanFile) == n, true);
+            string cu = Path.Combine(dir, "Auto_2026-12-01.log"), la = Path.Combine(dir, "khac.txt");
+            File.WriteAllText(cu, "x"); File.SetLastWriteTime(cu, t.AddDays(-8));
+            File.WriteAllText(la, "x"); File.SetLastWriteTime(la, t.AddDays(-80));
+            ErrorLog.Clean();
+            EQ("GUI-ERR-07 xoa log cu hon 7 ngay", File.Exists(cu), false);
+            EQ("GUI-ERR-08 khong dong toi file khac", File.Exists(la) && File.Exists(f), true);
+            ErrorLog.Clock = null;
+
+            File.WriteAllText(Path.Combine(dir, "Auto_2026-12-27.log"), "Bắt đầu đăng nhập taikhoan99 (cụm 1). TAIKHOAN99 vào. xtaikhoan99x\r\nC:\\Users\\nguoi_thu\\a nguoi_thu");
+            File.WriteAllText(Path.Combine(dir, "Auto_2026-12-20.log"), "cu");
+            string zip = LogPacker.Pack(dir, Path.Combine(_tmp, "zip"), "Máy Đỏ", 1, "tt matkhau_khong_co", new[] { "nick_bi_mat" }, new DateTime(2026, 12, 27, 11, 0, 0), "nguoi_thu");
+            string noi = ""; int so = 0;
+            using (var z = new ZipArchive(File.OpenRead(zip)))
+                foreach (var en in z.Entries) { so++; using (var r = new StreamReader(en.Open(), Encoding.UTF8)) noi += r.ReadToEnd() + "\n"; }
+            EQ("GUI-PACK-01 ten file bo dau", Path.GetFileName(zip), "LOG_May_Do_20261227-110000.zip");
+            EQ("GUI-PACK-02 chi lay log trong han", so, 3);
+            EQ("GUI-PACK-03 che tai khoan (hoa/thuong)", noi.Contains("đăng nhập taikhoan99") || noi.Contains("TAIKHOAN99"), false);
+            EQ("GUI-PACK-04 che ten Windows", noi.Contains("nguoi_thu"), false);
+        }
+
+        static void TestLogin(string gameDir)
+        {
+            string enc = LoginProfileStore.Protect("mk-thu-1");
+            EQ("GUI-ACC-01 ma hoa DPAPI", enc.Contains("mk-thu-1"), false);
+            EQ("GUI-ACC-02 giai lai", LoginProfileStore.Unprotect(enc), "mk-thu-1");
+            EQ("GUI-ACC-03 du lieu hong tra null", LoginProfileStore.Unprotect("abcd"), null);
+            LoginProfileStore.Save(new List<LoginProfile> { new LoginProfile { Name = "Đội 1\r\n[x]", User = "u", PassEnc = enc, RoleIndex = 2, AutoRelog = true } });
+            var l = LoginProfileStore.Load();
+            EQ("GUI-ACC-04 luu roi doc, khong bi chen dong", l.Count == 1 && l[0].RoleIndex == 2 && l[0].AutoRelog && l[0].User == "u" && l[0].PassEnc == enc, true);
+            EQ("GUI-ACC-05 file khong co mat khau tho", File.ReadAllText(LoginProfileStore.FilePath).Contains("mk-thu-1"), false);
+            EQ("GUI-DIR-01 bo BinRelease", GameFolder.Root("D:\\Game\\BinRelease\\"), "D:\\Game");
+            var fatal = typeof(GLoginManager).GetMethod("IsFatalMessage", BF);
+            EQ("GUI-ACC-06 sai mat khau thi dung han", fatal.Invoke(null, new object[] { "Sai mật khẩu" }), true);
+            EQ("GUI-ACC-07 may chu day thi thu lai", fatal.Invoke(null, new object[] { "Máy chủ đầy" }), false);
+            string g = Path.Combine(_tmp, "game"), p = Path.Combine(g, "_Patch_");
+            Directory.CreateDirectory(p);
+            File.WriteAllBytes(Path.Combine(p, "LoginServer.txt"), new VisciiEncoding().GetBytes("[REGION1]\r\nNAME=Cụm Một\r\n[Login0]\r\nNAME=Sói\r\nBELONG=1\r\n[Login1]\r\nNAME=La\r\nBELONG=9\r\n"));
+            var a = GameFolder.ReadServers(g);
+            EQ("GUI-SRV-01 doc cum va may chu", a.Count == 1 && a[0].Name == "Cụm Một" && a[0].Servers.Count == 1 && a[0].Servers[0] == "Sói", true);
+            if (gameDir != null) EQ("GUI-SRV-02 file that cua game co may chu", GameFolder.ReadServers(gameDir).Exists(x => x.Servers.Count > 0), true);
+        }
+
+        // Cấu hình GUI -> lệnh Lua: ghi ra file để LuaHost chạy và so từng giá trị.
+        static void TestConfig(string luaDir)
+        {
+            Type tc = typeof(MainForm).GetNestedType("AccountRuntimeConfig", BF);
+            object cfg = Activator.CreateInstance(tc, true);
+            foreach (FieldInfo f in tc.GetFields(BF))
+            {
+                if (f.FieldType == typeof(bool)) f.SetValue(cfg, true);
+                else if (f.FieldType == typeof(string)) f.SetValue(cfg, "Q\"\\ấ");
+            }
+            tc.GetField("QBOrder", BF).SetValue(cfg, "");
+            tc.GetField("CDPrescr", BF).SetValue(cfg, 0);
+            var rec = typeof(MainForm).GetField("_cdRecipes", BF);
+            rec.SetValue(Form, Activator.CreateInstance(rec.FieldType));
+            string on = (string)Call("BuildModuleConfigLua", cfg);
+            foreach (FieldInfo f in tc.GetFields(BF)) if (f.FieldType == typeof(bool)) f.SetValue(cfg, false);
+            string off = (string)Call("BuildModuleConfigLua", cfg);
+            var game = new VisciiEncoding();
+            File.WriteAllBytes(Path.Combine(_tmp, "cfg_bat.lua"), game.GetBytes(on));
+            File.WriteAllBytes(Path.Combine(_tmp, "cfg_tat.lua"), game.GetBytes(off));
+            EQ("GUI-CFG-01 lenh cau hinh vua vung nho chung (32760 byte)", on.Length < 32760 && off.Length < 32760, true);
+        }
+
+        [STAThread]
+        static int Main(string[] a)
+        {
+            Console.OutputEncoding = new UTF8Encoding(false);
+            _tmp = a[0];
+            Directory.CreateDirectory(_tmp);
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]) };
+            foreach (Action t in ts)
+                try { t(); }
+                catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }
+            Console.WriteLine("TONG dat " + _ok + " hong " + _bad + " da_biet " + _kd);
+            return _bad == 0 ? 0 : 1;
+        }
+    }
+}

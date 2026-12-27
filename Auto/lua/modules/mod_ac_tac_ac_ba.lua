@@ -98,14 +98,6 @@ local function Log(msg, raw)
     end
 end
 
--- PB-01b: không xét giờ; có tích Ác Tặc hoặc Ác Bá là chạy.
-function ModAcTacAcBa.ShouldRunNow()
-    Q = KLQuest
-    local cfg = ModAcTacAcBa.Config
-    if not cfg then return false end
-    return (cfg.EnabledAcTac == true) or (cfg.EnabledAcBa == true)
-end
-
 local function PruneAbNews(st, nowMs)
     local list = st.abNews
     if type(list) ~= "table" then return end
@@ -288,10 +280,6 @@ local function SceneName(id)
     pcall(function() s = tostring(GetCurrentSceneNameById(id) or "") end)
     s = string.gsub(s, "^%s+", "")
     return (string.gsub(s, "%s+$", ""))
-end
-
-function ModAcTacAcBa.InstSect()
-    return ModAcTacAcBa.State and ModAcTacAcBa.State.instSect
 end
 
 function ModAcTacAcBa.MySect()

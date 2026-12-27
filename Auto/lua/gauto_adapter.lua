@@ -254,7 +254,7 @@ end
 function GAutoAdapter.DispelRide()
     local r = BuffGuarded(function()
         for i = 0, BuffCount() - 1 do
-            local t, ic = BuffText(i)
+            local _, ic = BuffText(i)
             local low = string.lower(ic)
             if string.find(low, "ride", 1, true) or string.find(low, "thaiicons", 1, true) then
                 local ok = pcall(function() Player:DispelBuffByIndex(i) end)
@@ -985,7 +985,6 @@ end
 --- thì nhờ auto-path liên map của game (iAuto AutoRunToTargetEx(x,y,scene)). Mỗi lần kẹt ghi log.
 function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     nowMs = tonumber(nowMs) or 0
-    GAutoAdapter._now = nowMs
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
     GAutoAdapter.TrailRecord(nowMs)

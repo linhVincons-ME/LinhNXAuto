@@ -646,13 +646,6 @@ end
 -- ---------------------------------------------------------------------------
 -- NPC: tìm linh hoạt (theo tên + bán kính rộng như iAuto), mở hội thoại và chọn dòng
 -- ---------------------------------------------------------------------------
-local function DialogCount()
-    local n = 0
-    local f = U().Fn("GetNPCEventList_Num")
-    if f then pcall(function() n = tonumber(f()) or 0 end) end
-    return n
-end
-
 local function FindTradeNpc()
     if not (U().NpcApiReady and U().NpcApiReady()) then return nil end
     local name = (C.NpcName ~= "" and U().ToGame) and U().ToGame(C.NpcName) or C.NpcName
@@ -952,11 +945,6 @@ local function SellOne(g)
         return KL3DUI.RightClickBagItem(g.act, g.slot, st.sellM or 1)
     end
     return U().ActivateBagItem(g.act, g.slot)
-end
-
-local function IsExtra(def, here)
-    local st = ModThuongNhan.State
-    return (st and st.extra and st.extra[def] ~= nil) or false
 end
 
 local function TrySellItem(st, g, logMsg)
@@ -1365,7 +1353,7 @@ end
 local function GoNpc(mapId, nowMs)
     local cur = Scene()
     if cur ~= mapId then
-        local ok, st = GAutoAdapter.GoToMap(mapId, nowMs)
+        local _, st = GAutoAdapter.GoToMap(mapId, nowMs)
         if st == "NO_PATH" and Every("warnNoPath", nowMs, 10000) then
             Log(string.format("Thương nhân: không có đường đi từ map %d -> map %d.", cur, mapId))
         end
@@ -1379,7 +1367,7 @@ local function GoNpc(mapId, nowMs)
     end
     local x, y = Pos()
     if U().Dist(x, y, tx, ty) <= 3 then return true, "ARRIVED" end
-    local ok, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs, nil, (npc and npc.name and npc.name ~= "") and npc.name or nil)
+    local _, st = GAutoAdapter.MoveTo(tx, ty, mapId, nowMs, nil, (npc and npc.name and npc.name ~= "") and npc.name or nil)
     if st == "KET_CUNG" then
         return false, "KET_CUNG"
     end

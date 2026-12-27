@@ -66,7 +66,6 @@ namespace KL3DAuto.Gui
         public Action<int, string, bool> OnDisconnected;   // SAFE-01: báo 1 lần khi đang chơi bị rớt / thoát game (pid, tên, gameCònMở)
         public Action<int, string, string> OnAlarm;        // FIX-27 F2.4: báo động khi chờ Launcher quá hạn
         public string CoreDll;
-        public bool DryRun;                        // thử: dừng khi tới màn nhập tài khoản, không gửi gì
 
         public event Action Changed;               // form cập nhật cột Trạng thái
 
@@ -351,7 +350,6 @@ namespace KL3DAuto.Gui
                     return;
 
                 case "LOGON":
-                    if (DryRun) { Stop(r, "DRYRUN: đã tới màn nhập tài khoản"); return; }
                     if (r.LastSubmit != 0 && unchecked(now - r.LastSubmit) < 12000) { SetStatus(r, "Chờ kiểm tra tài khoản"); return; }
                     if (r.Submits >= 2) { Stop(r, "Đăng nhập 2 lần không vào được (sai mật khẩu hoặc tài khoản bị khoá?)"); return; }
                     if (r.LastAction != 0 && unchecked(now - r.LastAction) < 2000) return;   // màn vừa hiện, chờ ô nhập sẵn sàng

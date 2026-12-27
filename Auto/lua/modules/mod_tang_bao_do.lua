@@ -26,11 +26,9 @@ ModTangBaoDo.VER = "BTD-6 Sap xep BTD theo cum 3 thanh + mo trai->phai tren->duo
 ModTangBaoDo.ITEM_KEYS = { "tàng bảo đồ", "bảo tàng đồ", "bảo đồ" }
 -- Dữ liệu chuẩn trích từ server gốc (osuzhou_wujie.lua / event_chengxiongdatu.lua / cangbaotu.lua)
 ModTangBaoDo.SCRIPT_TRUNG_HUNG = 229020
-ModTangBaoDo.MISSION_TRUNG_HUNG = 1200
 ModTangBaoDo.SCRIPT_KHO_BAU = 229021
 ModTangBaoDo.NPC_NGO_GIOI = { scene = 1, name = "Ngô Giới", script = 1058, introOpt = 10 }
 ModTangBaoDo.ITEM_TRUNG_AC_LENH = 40004000
-ModTangBaoDo.ITEM_BAO_TANG_DO = 30000000
 ModTangBaoDo.MAP_ITEM_IDS = { [30000000] = true }
 -- FIX-22.5: giới hạn 6 phút không tiến triển (TIM_QUAI_MS) và trần cứng 20 phút từ lúc dùng lệnh (TIM_QUAI_MAX_MS)
 ModTangBaoDo.TIM_QUAI_MS = 360000
@@ -253,21 +251,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Túi đồ: bản đồ 30000000 & Trừng ác lệnh 40004000
 -- ---------------------------------------------------------------------------
-local function ItemDesc(act, slot)
-    local d = ""
-    local tries = {
-        function() return act:GetItemDesc() end,
-        function() return act:GetDesc() end,
-        function() return PlayerPackage:GetItemDesc(slot) end,
-        function() return GetItemDesc(slot) end,
-    }
-    for _, f in ipairs(tries) do
-        local ok, r = pcall(f)
-        if ok and r and tostring(r) ~= "" then d = tostring(r) break end
-    end
-    return d
-end
-
 --- Tìm toạ độ trong mô tả: "#{_INFOAIMx,y,scene}" hoặc "<tên bản đồ> ... x,y" / "[x,y]"
 local function ParseDesc(desc)
     local aim = Q.ParseAim(desc)
@@ -302,19 +285,6 @@ local function IsMapItem(ui, act, i)
         end
     end
     return Q.HasKey(ui.BagItemName(act, i), ModTangBaoDo.ITEM_KEYS)
-end
-
-local function FindMapInBag()
-    local ui = U()
-    local mx = 60
-    if ui.BagMax then mx = ui.BagMax() end
-    for i = 0, mx - 1 do
-        local act = ui.BagAction(i)
-        if IsMapItem(ui, act, i) then
-            return i, act, ui.BagItemName(act, i)
-        end
-    end
-    return nil, nil, ""
 end
 
 local function CountMaps()
@@ -938,7 +908,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
         -- 2. Nếu bản đồ CHƯA bị tiêu thụ mà hiện khung thoại nhắc toạ độ => cập nhật toạ độ chính xác từ _INFOAIM
         local leftNow = CountMaps()
         if leftNow >= (d.countBefore or 0) and ui.NpcDialogOpen() then
-            local aim, rawTxt = ReadDialogAim(ui)
+            local aim = ReadDialogAim(ui)
             if aim then
                 ui.NpcClose()
                 KL3DUI.SetAutoTrain(false)
@@ -1986,7 +1956,7 @@ local function StepQNgoGioi(nowMs)
     end
 
     -- 5. Dùng Trừng ác lệnh (40004000)
-    local slot, act, nm = FindBagItemByDefId(ModTangBaoDo.ITEM_TRUNG_AC_LENH)
+    local slot, act = FindBagItemByDefId(ModTangBaoDo.ITEM_TRUNG_AC_LENH)
     if not slot then
         st.cmdMiss = (st.cmdMiss or 0) + 1
         if st.cmdMiss <= 3 then

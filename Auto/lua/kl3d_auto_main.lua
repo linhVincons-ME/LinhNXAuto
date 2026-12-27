@@ -560,6 +560,6 @@ end
 -- Đã xuất xong (05/12 17:39 -> lua/kl_map_graph.lua). Muốn xuất lại: đặt KL3DAuto.DumpMapGraphNow = true rồi nạp lại.
 if KL3DAuto.DumpMapGraphNow then
     KL3DAuto.DumpMapGraphNow = nil
-    local okp, rp = pcall(KL3DAuto.MapGraphDump)
+    local _, rp = pcall(KL3DAuto.MapGraphDump)
     if GAutoAdapter and GAutoAdapter.Log then GAutoAdapter.Log("Do so do map: " .. tostring(rp)) end
 end

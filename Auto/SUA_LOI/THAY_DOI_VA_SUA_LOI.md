@@ -3447,3 +3447,9 @@ Spec: `SUA_LOI/2026-12-26_SPEC_PB01_PHO_BAN_THEO_IAUTO.md` (Phần A, B, C). Bri
   - `src/KL3DAuto.Gui/MainForm.cs`: cập nhật tooltip `_cboxTucCau` phản ánh hành vi đi nhiều lượt và điều kiện dừng mới.
 - Chưa làm: đọc khung chat (C6), tổ đội (phần D).
 - Chưa build lại Core/GUI và chưa thử trong game.
+
+## KT-01 + CLEAN-02 (27/12/2026): Bộ test tự chạy và dọn mã thừa
+- Thêm thư mục `tests/` và `Run_Test.bat`: test Core trên file game thật, Gui/Bridge, 21 file Lua chạy bằng `LuaPlus.dll` của game, so dữ liệu với `TLBB.db` của GAuto, hợp đồng Gui với Lua, kiểm thử đột biến. Không mở game, không đụng game đang chạy.
+- Bỏ hàm, biến, trường không ai dùng trong Lua, Gui, Core theo [SPEC CLEAN-02](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md). Không đổi hành vi: vết hành vi trước và sau giống hệt nhau.
+- Lỗi tìm thấy khi review **chưa sửa**, xem [REVIEW KT-01](2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md).
+- Chưa thử trong game.

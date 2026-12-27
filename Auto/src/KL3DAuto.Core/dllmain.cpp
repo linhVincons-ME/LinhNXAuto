@@ -372,7 +372,6 @@ static const int   OFF_OM_CLIENT_MAP      = 0x60;       // std::map<int, CObject
 static const int   OFF_OBJ_CHARDATA       = 0x11C;
 static const int   OFF_CHARDATA_INNER     = 0x08;
 static const int   OFF_INNER_NAME         = 0x08;       // std::string tên
-static const float NPC_TALK_DIST          = 3.5f;       // phải đứng sát NPC (game kiểm tra lại phía server)
 // -1 = bỏ qua (địa chỉ thay đổi theo bản build), -2 = 4 byte vtable CGCharDefaultEvent
 static const short SEND_EVT_PAT[55] = {
     0x55,0x8B,0xEC,0x6A,0xFF,0x68,-1,-1,-1,-1,0x64,0xA1,0x00,0x00,0x00,0x00,0x50,0x83,0xEC,0x0C,
@@ -681,42 +680,6 @@ static int VisitFindKeyByObj(int key, DWORD obj, void* p)
 {
     SvrIdCtx* c = (SvrIdCtx*)p;
     if (obj == c->obj) { c->key = key; c->found = 1; return 0; }
-    return 1;
-}
-
-// KL3D_TalkNpc(cid) -> "OK" | "FAR" | "NOTFOUND" | "NO_SVRID" | "OFF" | "ERR"
-// Lưu ý (mục 15): bảng +0x58 chứa Client ID (khóa mà KL3D_FindNpc trả về), còn bảng +0x60 chứa Server ID
-// mà gói CGCharDefaultEvent yêu cầu. Do đó tìm đối tượng theo +0x58 rồi tra Server ID thật ở +0x60 trước khi gửi.
-static const char* TalkNpcSafe(int cid)
-{
-    NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, cid, 0 };
-    WalkServerMap(VisitNpc, &c);
-    if (!c.bestObj) return "NOTFOUND";
-    DWORD om = ObjMgr();
-    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
-    if (!me) return "NOTFOUND";
-    float dx = *(float*)(c.bestObj + OFF_OBJ_POS_X) - *(float*)(me + OFF_OBJ_POS_X);
-    float dy = *(float*)(c.bestObj + OFF_OBJ_POS_Z) - *(float*)(me + OFF_OBJ_POS_Z);
-    if (dx * dx + dy * dy > NPC_TALK_DIST * NPC_TALK_DIST) return "FAR";
-    SvrIdCtx sv = { c.bestObj, 0, 0 };
-    WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
-    if (!sv.found) return "NO_SVRID";
-    g_sendDefEvt(sv.key);
-    return "OK";
-}
-
-static int __cdecl Lua_KL3D_TalkNpc(void* L)
-{
-    NpcInit();
-    const char* res = "OFF";
-    const char* arg = ArgStr(L, 1);
-    if (g_npcInit == 1 && g_sendDefEvt && arg)
-    {
-        int sid = atoi(arg);
-        __try { res = TalkNpcSafe(sid); }
-        __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
-    }
-    g_luaPushString(L, res);
     return 1;
 }
 
@@ -3067,7 +3030,6 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_FindNpc", Lua_KL3D_FindNpc);
     RegisterOne(L, "KL3D_FindPlayer", Lua_KL3D_FindPlayer);
     RegisterOne(L, "KL3D_NpcByClientId", Lua_KL3D_NpcByClientId);
-    RegisterOne(L, "KL3D_TalkNpc", Lua_KL3D_TalkNpc);
     RegisterOne(L, "KL3D_MainTargetNpc", Lua_KL3D_MainTargetNpc);
     RegisterOne(L, "KL3D_KeyTarget", Lua_KL3D_KeyTarget);
     RegisterOne(L, "KL3D_SelectTarget", Lua_KL3D_SelectTarget);

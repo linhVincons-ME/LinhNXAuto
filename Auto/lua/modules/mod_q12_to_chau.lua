@@ -70,7 +70,6 @@ ModQ12.KEYS2 = { { "đồng ý", "xác nhận", "tiến vào", "vào" }, { "phó
 ModQ12.FORBID_KEYS = { "tiến vào", "vào phó bản", "tien vao", "vao pho ban" }
 ModQ12.HET_LUOT_KEYS = { "vượt quá", "vuot qua", "ngày mai", "ngay mai" }
 ModQ12.CHO_30P_KEYS = { "30 phút", "30 phut" }
-ModQ12.Q3_BOSS_KEYS = { "thủ lĩnh", "thu linh", "đầu lĩnh", "dau linh", "trại chủ", "trai chu" }
 ModQ12.Q3_BOSS_NAME = "son trai dai vuong"
 ModQ12.Q3_MAP_NAME = "da ngoai trai phi"
 ModQ12.Q3_CLIENT_MAP_ID = 80
@@ -709,10 +708,6 @@ end
 
 ModQ12.IsQ3Map = IsInQ3Map
 
-local function InQ3PhoBan(ui, m)
-    return IsInQ3Map(ui)
-end
-
 local function Q3PersistPath()
     if not (io and io.open) then return nil end
     local dir = (KL3DUI and KL3DUI.DumpDir) or nil
@@ -1000,7 +995,6 @@ local function UpdateBossState(g, sc, m)
         g.mobDiag = true
         local seen = {}
         local names = {}
-        local i
         for i = 1, table.getn(mobs) do
             local nm = mobs[i].name
             if nm and nm ~= "" and not seen[nm] then
@@ -1017,7 +1011,6 @@ local function UpdateBossState(g, sc, m)
     end
     local found = nil
     if mobs then
-        local i
         if g.bossSid ~= nil then
             for i = 1, table.getn(mobs) do
                 if mobs[i].sid == g.bossSid and IsQ3BossName(mobs[i].name) then
@@ -1120,7 +1113,6 @@ local function ReadBoxText(envName, env)
     if type(env) ~= "table" then return "" end
     local base = EnvBaseName(envName)
     local cands = { base .. "_Text", base .. "_Info", base .. "_Content", "MessageBox_Self_Text" }
-    local i
     for i = 1, table.getn(cands) do
         local w = env[cands[i]]
         if w ~= nil then
@@ -1162,7 +1154,6 @@ end
 
 local function FindExitBox()
     local firstVis = nil
-    local i
     for i = 1, table.getn(EXIT_BOX_ENVS) do
         local envName = EXIT_BOX_ENVS[i]
         local env = _G[envName]
@@ -1218,7 +1209,6 @@ local function ClickBoxCancel(envName, env)
         base .. "_OnClose",
     }
     local chosenName, chosenFn = nil, nil
-    local i
     for i = 1, table.getn(cands) do
         local nm = cands[i]
         if type(env[nm]) == "function" then
@@ -1272,7 +1262,6 @@ local function ClickBoxOk(envName, env)
         base .. "_Confirm_Clicked",
     }
     local chosenName, chosenFn = nil, nil
-    local i
     for i = 1, table.getn(cands) do
         local nm = cands[i]
         if type(env[nm]) == "function" then

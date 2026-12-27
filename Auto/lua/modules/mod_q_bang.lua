@@ -2379,14 +2379,6 @@ function ModQBang._CheckPreBuyMoney(chu, m, want, have, needQty, nowMs)
     })
 end
 
-function ModQBang._CheckMoneyAndBagForBuy(want, have)
-    if ModQBang._IsBagFullForBuy(have) then return "TUI_DAY" end
-    local total = ModQBang._TienCo()
-    if total ~= nil and total <= 0 then return "HET_TIEN" end
-    if ModQBang._HasNoMoneySysMsg() then return "HET_TIEN" end
-    return nil
-end
-
 function ModQBang._HstSeller()
     local h = ModQBang.HA_SINH_TAI
     return { name = U().ToGame(h.name), x = h.x, y = h.y, scene = h.scene }
@@ -5398,7 +5390,7 @@ local function LeaveInstance(nowMs, m, noStop)
     if P.talkSid ~= best.sid then P.talkSid = best.sid P.talkAt = nowMs end
     P.cur = best.sid
     P.curName = best.name
-    local ok, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
+    local _, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
     return "PB_NOI_" .. tostring(why)
 end
 

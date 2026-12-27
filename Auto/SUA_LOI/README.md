@@ -111,3 +111,7 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-27_SPEC_QB19_KHOA_HE_SO_TOA_DO.md](2026-12-27_SPEC_QB19_KHOA_HE_SO_TOA_DO.md) | SPEC | 47k | Phó bản Q bang: kẹt đường không còn làm đổi sai hệ số toạ độ (đối chiếu Core), bỏ sớm điểm tuần tra bị đẩy khỏi cửa |
 | [2026-12-27_PHANTICH_KEY_VA_RA_SOAT_TINH_NANG.md](2026-12-27_PHANTICH_KEY_VA_RA_SOAT_TINH_NANG.md) | PHANTICH | KEY-01 | Đánh theo Key so với iAuto/GAuto; rà toàn bộ tính năng: 16 điểm mới (N1-N16), nhiều hàm gọi sai đối tượng nên không chạy; chưa thử trong game |
 | [2026-12-27_SPEC_KEY01_DANH_THEO_DOI_TRUONG.md](2026-12-27_SPEC_KEY01_DANH_THEO_DOI_TRUONG.md) | SPEC | KEY-01 | Key = đội trưởng tổ đội: Core đọc mục tiêu đội trưởng, chọn cùng mục tiêu, tắt AutoHit; Sandy đã duyệt, agy viết trên bản sao .ai/key01 |
+| [2026-12-27_SPEC_KT01_KIEM_THU_TOAN_BO.md](2026-12-27_SPEC_KT01_KIEM_THU_TOAN_BO.md) | SPEC | KT-01 | Đặc tả kiểm thử toàn bộ Auto (Core, Gui, Bridge, Lua), lấy iAuto và GAuto làm chuẩn; cách chạy `Run_Test.bat` |
+| [2026-12-27_SPEC_KT01_DANH_SACH_TESTCASE.md](2026-12-27_SPEC_KT01_DANH_SACH_TESTCASE.md) | SPEC | KT-01 | Danh sách từng testcase kèm kết quả lần chạy gần nhất (tự sinh) |
+| [2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md](2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md) | REVIEW | KT-01 | Review toàn bộ mã: 14 lỗi R1-R13, kết quả test trước và sau khi dọn, độ phủ, thứ tự sửa |
+| [2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md) | SPEC | CLEAN-02 | Bỏ hàm và biến không còn dùng trong Lua, Gui, Core; không đổi hành vi |

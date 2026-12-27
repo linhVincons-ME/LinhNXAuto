@@ -50,7 +50,6 @@ C.TTNpc2Name  = C.TTNpc2Name or ""
 C.TTNpc2X     = C.TTNpc2X or 0
 C.TTNpc2Y     = C.TTNpc2Y or 0
 
-ModKyNangSong._evLogged = false
 ModKyNangSong._evLog = nil
 ModKyNangSong.Patrol = ModKyNangSong.Patrol or GAutoAdapter.Patrol.New("KNS")
 ModKyNangSong.TTState = ModKyNangSong.TTState or {
@@ -728,7 +727,7 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
                 local rs = RideIfFar(target.x, target.y, nowMs)
                 if rs then return rs, false end
             end
-            local okm, mvs = GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs, touchAt - 0.5)
+            local _, mvs = GAutoAdapter.MoveTo(target.x, target.y, scene, nowMs, touchAt - 0.5)
             if CheckMoveStuck(target, mvs, dTarget) then return "BO_BOC_KET", false end
             return "DEN_BOC_" .. target.sid, false
         end
@@ -1054,7 +1053,7 @@ local function StepKhoangDuoc(nowMs, job)
     end
 
     if curScene ~= map and map >= 0 then
-        local ok, st = GAutoAdapter.GoToMap(map, nowMs)
+        local _, st = GAutoAdapter.GoToMap(map, nowMs)
         return "KNS_CHUYEN_MAP_" .. tostring(st)
     end
 
@@ -1308,7 +1307,6 @@ local function ClickDialogOption(idx, scriptId, optVal)
     return false
 end
 
-local KEY_HARVEST = { "thu hoạch", "thu hoach", "hái", "nhận nông sản" }
 local KEY_PLANT   = { "trồng", "trong", "gieo" }
 local KEY_PLANTED = { "bắt đầu trồng", "bat dau trong", "đã được trồng", "da duoc trong", "một lúc nữa", "mot luc nua" }
 
@@ -1338,7 +1336,6 @@ local function ChoosePlantOption(spec, isEarly)
         local r = { pcall(item, i) }
         if r[1] then
             local kind = tostring(r[2] or "")
-            local icon = tonumber(r[3]) or i
             local scriptId = tonumber(r[4]) or 0
             local optVal = tonumber(r[5]) or 0
             local text = ""
@@ -1718,7 +1715,7 @@ local function StepTrongTrot(nowMs)
     if not targetIdx then targetIdx, action = tt.activeIdx, "PLANT" end
 
     if not onMap and map >= 0 then
-        local ok, st = GAutoAdapter.GoToMap(map, nowMs)
+        local _, st = GAutoAdapter.GoToMap(map, nowMs)
         return "TT_VE_MAP_" .. tostring(st), false
     end
 

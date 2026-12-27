@@ -891,7 +891,6 @@ KL3DUI._useConfirmed = KL3DUI._useConfirmed or false
 KL3DUI._useFails = KL3DUI._useFails or 0
 
 local function RunUseMethod(m, act, itemId)
-    local name = USE_METHODS[m]
     if m == 1 or m == 2 then
         local btn = FindBoundPacketButton(itemId)
         if not btn then return false end
@@ -2083,7 +2082,7 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
             end
             KL3DUI.SetAutoTrain(false)
             if selectTarget then NmSelectTeamMember(deadTarget.idx) end
-            local okRev, viaRev = FindAndCastSkill(NM_REVIVE_KEYS, 408, true, nowMs, true, 250)
+            local okRev = FindAndCastSkill(NM_REVIVE_KEYS, 408, true, nowMs, true, 250)
             if okRev then
                 Mark("nmrevive", nowMs)
                 Mark("nmheal", nowMs)
@@ -2534,7 +2533,6 @@ function KL3DUI.KeyStep(nowMs, tamDanh, onlyPet, tenDuPhong, cungMay, mapK, xK, 
 
     local sidKey = tonumber(f[2]) or -1
     local tenKey = f[3] or ""
-    local mapKey = tonumber(f[4]) or -1
     local kx = tonumber(f[5]) or -1
     local ky = tonumber(f[6]) or -1
     local act = tonumber(f[7]) or -1
@@ -4005,7 +4003,6 @@ function KL3DUI.ResetTamThoi(why)
             if GAutoAdapter._phu then
                 GAutoAdapter._phu.fail = {}
             end
-            GAutoAdapter._gameRoute = nil
             GAutoAdapter._scaleLockLogged = {}
             GAutoAdapter._qb10Relearned = {}
         end

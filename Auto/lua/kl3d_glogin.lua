@@ -141,7 +141,7 @@ function KL3DLogin.Enter(idx)
     local G = GameProduceLogin
     local f = _G["SelectRole_SelectRole" .. (idx + 1)]
     if type(f) == "function" and type(SelectRole_EnterGame) == "function" then
-        local ok, e = pcall(function() f(); SelectRole_EnterGame() end)
+        local ok = pcall(function() f(); SelectRole_EnterGame() end)
         if ok then return "OK|ui" end
     end
     if G ~= nil then

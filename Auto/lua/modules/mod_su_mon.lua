@@ -201,9 +201,6 @@ ModSuMon.SECT_NAME_SCENE["con luan han xuyen"] = 438
 ModSuMon.ACCEPT_KEYS = { { "sư môn" }, { "nhiệm vụ môn phái", "nhiệm vụ phái", "nhiệm vụ sư" }, { "nhiệm vụ" } }
 ModSuMon.FIGHT_KEYS = { "cướp", "đoạt lại", "tiêu diệt", "đánh bại", "trừng trị", "giết", "dạy dỗ", "thu phục", "đánh" }
 ModSuMon.SHOP_OPEN_KEYS = { "mua", "cửa hàng", "buôn bán", "giao dịch", "tạp hóa", "thương điếm", "bán" }
-ModSuMon.VAN_HAM_NHI = { scene = 0, x = 183, y = 155, npc = "Vân Hàm Nhi" }
-ModSuMon.HVD_SCENE = 39 -- Huyền Vũ Đảo client; server 112
-ModSuMon.HVD_PATROL = { { 60, 60 }, { 120, 60 }, { 180, 60 }, { 180, 140 }, { 120, 180 }, { 60, 180 }, { 120, 120 } }
 -- Bảng nhớ mã loại điểm thu thập (d0) cho Q loại 6 (sống qua các Q)
 ModSuMon.GatherType = ModSuMon.GatherType or {}
 ModSuMon.GatherBad = ModSuMon.GatherBad or {}
@@ -741,14 +738,6 @@ local function PetCountSafe()
     return n
 end
 
-local function PetMaxSafe()
-    if Pet and type(Pet.GetPet_MaxCount) == "function" then
-        local ok, m = pcall(function() return tonumber(Pet:GetPet_MaxCount()) end)
-        if ok and m and m > 0 then return m end
-    end
-    return 10
-end
-
 local function FindPetIndexByName(rawName)
     local want = Trim(rawName or "")
     if want == "" then return -1 end
@@ -788,31 +777,6 @@ local function HasPetNamed(rawName)
         end
     end
     return FindPetIndexByName(rawName) >= 0
-end
-
-local function ListMobsRaw()
-    if type(KL3D_ListMobs) ~= "function" then return nil end
-    local ok, s = pcall(KL3D_ListMobs)
-    if not ok or type(s) ~= "string" or s == "" then return {} end
-    local out = {}
-    local pos, n = 1, string.len(s)
-    while pos <= n do
-        local sep = string.find(s, ";", pos, true)
-        local seg = sep and string.sub(s, pos, sep - 1) or string.sub(s, pos)
-        pos = sep and (sep + 1) or (n + 1)
-        local _, _, sid, sx, sy, shp, sflag, nm = string.find(seg, "^(%-?%d+),([%d%.%-]+),([%d%.%-]+),(%-?%d+),(%-?%d+),(.*)$")
-        if sid and nm ~= "" then
-            table.insert(out, {
-                sid = tonumber(sid),
-                x = tonumber(sx) or 0,
-                y = tonumber(sy) or 0,
-                hp = tonumber(shp) or -1,
-                flag = tonumber(sflag) or 0,
-                name = nm,
-            })
-        end
-    end
-    return out
 end
 
 local function SafeTalk(x, y, scene, nameUtf8OrRaw, raw, nowMs, key, near)
@@ -2312,14 +2276,6 @@ local function AutoMountEnabled()
         or (GAutoAdapter and GAutoAdapter.Config and (tonumber(GAutoAdapter.Config.RideDist) or 0) > 0)
 end
 
-local function RandInt(a, b)
-    a = tonumber(a) or 0
-    b = tonumber(b) or 0
-    if a > b then a, b = b, a end
-    if a == b then return a end
-    return math.random(a, b)
-end
-
 local function BumpGatherSidMiss(qs, sid)
     qs.gSidMiss = qs.gSidMiss or {}
     local n = (qs.gSidMiss[sid] or 0) + 1
@@ -2957,7 +2913,6 @@ GatherItems = function(sect, m, defId, need, nowMs)
     local nPts = table.getn(pts)
     local stuckNow = (GAutoAdapter and GAutoAdapter._mv and (GAutoAdapter._mv.stuckCount or 0) >= 3)
     local needNew = false
-    local arrivedNow = false
     if not qs.gPatrol or stuckNow then
         needNew = true
         if stuckNow and GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
@@ -2965,7 +2920,6 @@ GatherItems = function(sect, m, defId, need, nowMs)
         if nowMs < qs.gPatrol.at then qs.gPatrol.at = nowMs end
         if ui.Dist(px, py, qs.gPatrol.x, qs.gPatrol.y) <= 5 then
             needNew = true
-            arrivedNow = true
             qs.gPatrolSkips = 0
         elseif (nowMs - qs.gPatrol.at) >= 25000 then
             needNew = true

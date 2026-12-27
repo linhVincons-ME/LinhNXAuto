@@ -54,9 +54,9 @@ namespace KL3DAuto.Gui
         private bool _suppressUiSync = false;
 
         // Tab Tổng hợp
-        private CheckBox _cboxDanhQuai, _cboxNoKS, _cboxBanKinh, _cboxOnlyPet, _cboxTheoSau;
+        private CheckBox _cboxDanhQuai, _cboxBanKinh, _cboxOnlyPet, _cboxTheoSau;
         private RadioButton _rdio11, _rdioGom, _rdioKey, _rdioTen, _rdioTheoDoiTruong, _rdioTheoTen;
-        private NumericUpDown _numBanKinh, _numTamDanh, _numGom, _numTheoSau, _numTrainX, _numTrainY;
+        private NumericUpDown _numBanKinh, _numTamDanh, _numGom, _numTrainX, _numTrainY;
         private ComboBox _cboMap;
         private TextBox _txtTargetName, _txtFollowName;
         private Button _btnMobFilter;
@@ -65,7 +65,7 @@ namespace KL3DAuto.Gui
         private NumericUpDown _numHP, _numMP, _numPetHP;
         private CheckBox _cboxCongSinh, _cboxHuyetTe, _cboxTuAOE;
         private ComboBox _cboPetCS, _cboPetHT, _cboXuatPet;
-        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMQuanDoan, _cboxNMPQuang, _cboxNMUuTienBoc, _cboxNMRevive, _cboxNMCungMay;
+        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMPQuang, _cboxNMUuTienBoc, _cboxNMRevive, _cboxNMCungMay;
         private string _nmBuffList = "";
         private string _nmCustomBuffList = "";
         private NumericUpDown _numNMPhamVi, _numNMBanThan, _numNMParty, _numNMPet, _numNMPQuangSec, _numPetMaxLv;
@@ -1633,42 +1633,6 @@ namespace KL3DAuto.Gui
             var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
             var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
             p.Controls.Add(c1);
-            tab.Controls.Add(p);
-            y += 25;
-            return c1;
-        }
-
-        private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2)
-        {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
-            var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
-            c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
-            p.Controls.AddRange(new Control[] { c1, c2 });
-            tab.Controls.Add(p);
-            y += 25;
-            return c1;
-        }
-
-        private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2, out CheckBox c3, string t3, int x3)
-        {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
-            var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
-            c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
-            c3 = new CheckBox { Text = t3, Location = new Point(x3, 3), AutoSize = true };
-            p.Controls.AddRange(new Control[] { c1, c2, c3 });
-            tab.Controls.Add(p);
-            y += 25;
-            return c1;
-        }
-
-        private CheckBox AddQuestRow(TabPage tab, ref int y, bool grayBg, string t1, int x1, out CheckBox c2, string t2, int x2, out CheckBox c3, string t3, int x3, out CheckBox c4, string t4, int x4)
-        {
-            var p = new Panel { Location = new Point(2, y), Size = new Size(420, 24), BackColor = grayBg ? Color.FromArgb(200, 200, 200) : SystemColors.Control };
-            var c1 = new CheckBox { Text = t1, Location = new Point(x1, 3), AutoSize = true };
-            c2 = new CheckBox { Text = t2, Location = new Point(x2, 3), AutoSize = true };
-            c3 = new CheckBox { Text = t3, Location = new Point(x3, 3), AutoSize = true };
-            c4 = new CheckBox { Text = t4, Location = new Point(x4, 3), AutoSize = true };
-            p.Controls.AddRange(new Control[] { c1, c2, c3, c4 });
             tab.Controls.Add(p);
             y += 25;
             return c1;
@@ -3640,16 +3604,6 @@ namespace KL3DAuto.Gui
             return -1;
         }
 
-        private int GetSelectedPetIndex(ComboBox cbo)
-        {
-            if (cbo == null || cbo.SelectedIndex <= 0 || cbo.SelectedItem == null) return -1;
-            string s = cbo.SelectedItem.ToString();
-            int colon = s.IndexOf(':');
-            int idx;
-            if (colon > 0 && int.TryParse(s.Substring(0, colon), out idx)) return idx;
-            return cbo.SelectedIndex - 1;
-        }
-
         private static int ParseMapComboId(string txt, int fallback)
         {
             if (string.IsNullOrEmpty(txt)) return fallback;
@@ -4277,14 +4231,14 @@ namespace KL3DAuto.Gui
             public string LootInclude = "", LootExclude = "", DiscardList = "", SellList = "";
             public bool TNFullAuto, TNFixKetThanh, TNTuNhanPhieu, TNRunOnly, TNChiDinh, TNMinhGiaCao, TNFriendGiaCao;
             public int HomeCity, FriendCity, TNLuot, TNMinhItem, TNFriendItem, TNMinhGia, TNFriendGia, TNNpcX, TNNpcY;
-            public bool KhoangDuoc, KhaiKhoang, HaiDuoc, DungIm, TrongTrot, CheDuoc, AcTac, AcBa, TrungAc, QSM, KyCuoc, TucCau, KCSieuToc;
+            public bool KhoangDuoc, KhaiKhoang, HaiDuoc, DungIm, TrongTrot, CheDuoc, AcTac, AcBa, QSM, KyCuoc, TucCau, KCSieuToc;
             public int CDPrescr, CDCount, CDLoMap = -1, CDLoX, CDLoY;
             public string CDLoSig = "";
             public int QSMSoVong = 0;
             public int AcBaPhai;
             public int AcTacMap;
             public bool QSMTuMua = true, QSMBatThu = false, QSMHuy = true;
-            public bool LinhThu, TanThu, BTD, MoBTD, BTDMoBanDo = true, XayDung, CauPhuc, Q1, Q2, Q3;   // 06/12 đợt 2; Q1/Q2/Q3 cập nhật Q12-02/03; BTD-5
+            public bool LinhThu, BTD, MoBTD, CauPhuc, Q1, Q2, Q3;   // 06/12 đợt 2; Q1/Q2/Q3 cập nhật Q12-02/03; BTD-5
             public int BTDSoVong = 10;
             public bool Q12Nhan = true, Q12Tra = true;
             public int Q12SoVong = 5, Q12Dem1, Q12Dem2, Q12Dem3;
@@ -4293,7 +4247,7 @@ namespace KL3DAuto.Gui
             public int KDNguaDist = 25;
             public string TTPlantName = "Lúa mì", TTNpc1Name = "", TTNpc2Name = "";
             public bool TTEarly, TTHarvest;
-            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood, AnKhongThuNho = true;
+            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood;
             public int ChatChannel = 1, UpLevel = 89, VeThanhCity, BuyHpMin = 1, BuyMpMin = 1;
             public int ChatSec, DeathMode, ThoatXacSec;
             public string ChatMsg = "";
@@ -4304,194 +4258,6 @@ namespace KL3DAuto.Gui
             public string QBOrder = "";
             public int QBCityScene = -1;
             public bool AnyModuleOn { get { return QBang || TNFullAuto || TrongTrot || KhoangDuoc || KhaiKhoang || HaiDuoc || CheDuoc || AcTac || AcBa || QSM || KyCuoc || TucCau || LinhThu || BTD || MoBTD || CauPhuc || Q1 || Q2 || Q3; } }
-        }
-
-        private AccountRuntimeConfig ReadConfigFromUi(AccountContext acc)
-        {
-            var cfg = new AccountRuntimeConfig
-            {
-                DanhQuai = _cboxDanhQuai.Checked,
-                BanKinh = _cboxBanKinh.Checked,
-                BanKinhVal = (int)_numBanKinh.Value,
-                TamDanhVal = (int)_numTamDanh.Value,
-                DanhTheoTen = _rdioTen.Checked,
-                DanhTheoKey = _rdioKey != null && _rdioKey.Checked,
-                DanhGom = _rdioGom != null && _rdioGom.Checked,
-                GomCount = _numGom != null ? (int)_numGom.Value : 1,
-                GroupNo = _numGroup != null ? (int)_numGroup.Value : 1,
-                TargetName = _txtTargetName.Text.Trim(),
-                OnlyPet = _cboxOnlyPet.Checked,
-                TrainMap = ParseMapComboId(_cboMap.Text, acc.LastSceneId),
-                TrainX = (int)_numTrainX.Value,
-                TrainY = (int)_numTrainY.Value,
-                TheoSau = _cboxTheoSau.Checked,
-                TheoTen = _rdioTheoTen.Checked,
-                TheoDoiTruong = _rdioTheoDoiTruong.Checked,
-                FollowName = _txtFollowName.Text.Trim(),
-                HpThresh = (int)_numHP.Value,
-                MpThresh = (int)_numMP.Value,
-                PetHpThresh = (int)_numPetHP.Value,
-                CongSinh = _cboxCongSinh.Checked,
-                HuyetTe = _cboxHuyetTe.Checked,
-                TuAOE = _cboxTuAOE.Checked,
-                PetCS = GetSelectedPetIndex(_cboPetCS),
-                PetHT = GetSelectedPetIndex(_cboPetHT),
-                XuatPet = GetSelectedPetIndex(_cboXuatPet),
-                PetMaxLv = (int)_numPetMaxLv.Value,
-                NMBuff = _cboxNMBuff.Checked,
-                NMChonMucTieu = _cboxNMChonMucTieu.Checked,
-                NMPhamVi = (int)_numNMPhamVi.Value,
-                NMBanThan = _cboxNMBanThan.Checked,
-                NMBanThanPct = (int)_numNMBanThan.Value,
-                NMPartyPct = (int)_numNMParty.Value,
-                NMPet = _cboxNMPet.Checked,
-                NMPetPct = (int)_numNMPet.Value,
-                NMPQuang = _cboxNMPQuang.Checked,
-                NMPQuangSec = (int)_numNMPQuangSec.Value,
-                NMDanhSach = _cboxNMDanhSach.Checked,
-                NMCustomList = _cboxNMCustomList.Checked,
-                NMUuTienBoc = _cboxNMUuTienBoc.Checked,
-                NMRevive = _cboxNMRevive.Checked,
-                NMCungMay = _cboxNMCungMay.Checked,
-                NMBuffList = _nmBuffList,
-                NMCustomBuffList = _nmCustomBuffList,
-                NMSkillId = TNItemId(_cboNMSkill),
-                DungItem = _cboxDungItem.Checked,
-                TuSuaDo = _cboxTuSuaDo.Checked,
-                AutoStat = _cboxAutoStat.Checked,
-                AutoStatIdx = StatComboToIdx(_cboAutoStat.SelectedIndex),
-                TimedItemsList = _timedItemsList,
-                PTLvOn = _cboxPTLv.Checked,
-                PTLvMin = (int)_numPTLv.Value,
-                PTTuVao = _cboxPTTuVao.Checked,
-                PTChoVao = _cboxPTChoVao.Checked,
-                PTMoiCungMay = _cboxPTMoiCungMay.Checked,
-                PTAccAuto = _cboxPTAccAuto.Checked,
-                PTAcceptList = _ptAcceptList,
-                PTAllowList = _ptAllowList,
-                PTBanList = _ptBanList,
-                SkillOnOff = _cboxSkillOnOff.Checked,
-                BuffHoTro = _cboxBuffHoTro.Checked,
-                SkillDelay = (int)_numSkillDelay.Value,
-                AttackSkills = _attackSkillsList,
-                BuffSkills = _buffSkillsList,
-                TuNhat = _cboxTuNhatVatPham.Checked,
-                NhatRange = (int)_numNhatRange.Value,
-                NhatTheoDS = _rdioNhatTheoDS.Checked,
-                NhatHetTru = _rdioNhatHetTru.Checked,
-                HuyVatPham = _cboxHuyVatPham.Checked,
-                HuyDoDom = _cboxHuyDoDom.Checked,
-                GiuVK = _cboxGiuVK.Checked,
-                DanhSachBan = _cboxDanhSachBan.Checked,
-                DayThungVeThanh = _cboxDayThungVeThanh.Checked,
-                DayNgung = _cboxDayNgung.Checked,
-                DayNgungPhut = (int)_numDayNgungPhut.Value,
-                LootInclude = _lootIncludeList,
-                LootExclude = _lootExcludeList,
-                DiscardList = _discardList,
-                SellList = _sellList,
-                TNFullAuto = _cboxTNFullAuto.Checked,
-                TNFixKetThanh = _cboxTNFixKetThanh.Checked,
-                TNTuNhanPhieu = _cboxTNTuNhanPhieu.Checked,
-                TNRunOnly = _cboxTNRunOnly.Checked,
-                TNChiDinh = _rdioTNChiDinh.Checked,
-                TNMinhGiaCao = _cboxTNMinhGiaCao.Checked,
-                TNFriendGiaCao = _cboxTNFriendGiaCao.Checked,
-                HomeCity = (int)_numHomeCity.Value,
-                FriendCity = (int)_numFriendCity.Value,
-                TNLuot = (int)_numTNLuot.Value,
-                TNMinhItem = TNItemId(_cboTNMinhItem),
-                TNFriendItem = TNItemId(_cboTNFriendItem),
-                TNMinhGia = (int)_numTNMinhGia.Value,
-                TNFriendGia = (int)_numTNFriendGia.Value,
-                TNNpcX = (int)_numTNNpcX.Value,
-                TNNpcY = (int)_numTNNpcY.Value,
-                KhoangDuoc = _cboxKhoangDuoc.Checked,
-                KhaiKhoang = _cboxKhaiKhoang.Checked,
-                HaiDuoc = _cboxHaiDuoc.Checked,
-                DungIm = _cboxDungIm.Checked,
-                TrongTrot = _cboxTrongTrot.Checked,
-                CheDuoc = _cboxCheDuoc != null && _cboxCheDuoc.Checked,
-                CDPrescr = (_cboCDItem != null && _cboCDItem.SelectedItem is CraftRecipeItem) ? ((CraftRecipeItem)_cboCDItem.SelectedItem).Recipe.Id : 0,
-                CDCount = _numCDCount != null ? (int)_numCDCount.Value : 0,
-                CDLoMap = _cboCDLoMap != null ? ParseMapComboId(_cboCDLoMap.Text, -1) : -1,
-                CDLoX = _numCDLoX != null ? (int)_numCDLoX.Value : 0,
-                CDLoY = _numCDLoY != null ? (int)_numCDLoY.Value : 0,
-                CDLoSig = acc != null ? GetL(acc.Settings, KeyCDLoSig) : "",
-                AcTac = _cboxAcTac.Checked,
-                AcBa = _cboxAcBa.Checked,
-                AcBaPhai = AcBaPhaiMap[Math.Max(0, _cboAcBaPhai.SelectedIndex)],
-                AcTacMap = AcTacMapIds[Math.Max(0, _cboAcTacMap.SelectedIndex)],
-                TrungAc = false,
-                QSM = _cboxQSM.Checked,
-                QSMSoVong = (int)_numSMSoVong.Value,
-                QSMTuMua = _cboxSMTuMua.Checked,
-                QSMBatThu = _cboxSMBatThu.Checked,
-                QSMHuy = _cboxSMHuy.Checked,
-                KyCuoc = _cboxKyCuoc.Checked,
-                TucCau = _cboxTucCau.Checked,
-                KCSieuToc = _cboxKCSieuToc.Checked,
-                LinhThu = _cboxLinhThu.Checked, TanThu = false, BTD = _cboxBTD.Checked, MoBTD = _cboxMoBTD.Checked,
-                BTDSoVong = (int)_numBTDSoVong.Value, BTDMoBanDo = _cboxBTDMoBanDo.Checked, XayDung = false,
-                CauPhuc = _cboxCauPhuc.Checked, Q1 = _cboxQ1.Checked, Q2 = _cboxQ2.Checked, Q3 = _cboxQ3.Checked,
-                Q12Nhan = _cboxQ12Nhan.Checked, Q12Tra = _cboxQ12Tra.Checked,
-                Q12SoVong = (int)_numQ12SoVong.Value,
-                KDMapId = ParseMapComboId(_cboKhoangDuocMaps.Text, -1),
-                KDHerbType = ParseMapComboId(_cboKDLocDuoc.Text, 0),
-                KDNgua = _cboxKDNgua.Checked,
-                TNBanGoiTin = _cboxTNBanGoiTin.Checked,
-                QBang = _cboxQBang.Checked,
-                QBHuy600032 = _cboxQBHuy600032.Checked,
-                QBCityScene = (int)_numQBCityScene.Value,
-                QBChu = QBChuFrom(null),
-                QBHuyNguyenLieu = _cboxQBHuyNguyenLieu.Checked,
-                QBTuMua = _cboxQBTuMua.Checked,
-                QBTuHai = _cboxQBTuHai.Checked,
-                QBDichTram = _cboxQBDichTram.Checked,
-                QBDungPhu = _cboxQBDungPhu.Checked,
-                QBXaPhu = _cboxQBXaPhu.Checked,
-                QBLuonCuoi = _cboxQBLuonCuoi.Checked,
-                QBOrder = _txtQBOrder.Text,
-                KDNguaDist = (int)_numKDNguaDist.Value,
-                TTMapId = ParseMapComboId(_cboTTMap.Text, -1),
-                TTPlantName = CropName(_cboTTPlant.Text),
-                TTEarly = _rdioTTSom.Checked,
-                TTHarvest = _cboxTTThuHoach.Checked,
-                TTNpc1Name = _txtTTNpc1Name.Text.Trim(),
-                TTNpc1X = (int)_numTTNpc1X.Value,
-                TTNpc1Y = (int)_numTTNpc1Y.Value,
-                TTNpc2Name = _txtTTNpc2Name.Text.Trim(),
-                TTNpc2X = (int)_numTTNpc2X.Value,
-                TTNpc2Y = (int)_numTTNpc2Y.Value,
-                AutoChat = _cboxAutoChat.Checked,
-                ChatChannel = _cboKenhChat.SelectedIndex < 0 ? 1 : _cboKenhChat.SelectedIndex,
-                TuUpLevel = _cboxTuUpLevel.Checked,
-                UpLevel = (int)_numUpLevel.Value,
-                ChayNhanh = _cboxChayNhanh.Checked,
-                AnKhongThuNho = _cboxAnKhongThuNho == null || _cboxAnKhongThuNho.Checked,
-                VeThanhCity = _cboThanhQuayVe.SelectedIndex < 0 ? 0 : _cboThanhQuayVe.SelectedIndex,
-                BuyHpMp = _cboxBuyHpMp.Checked,
-                BuyHpMin = (int)_numBuyHpMin.Value,
-                BuyMpMin = (int)_numBuyMpMin.Value,
-                BuyPetFood = _cboxBuyPetFood.Checked,
-                ChatSec = (int)_numChatSec.Value,
-                ChatMsg = _txtChatMsg.Text.Trim(),
-                DeathMode = _rdioChetOut.Checked ? 1 : (_rdioChetLenBai.Checked ? 2 : 0),
-                ThoatXacSau = _cboxThoatXacSau.Checked,
-                ThoatXacSec = (int)_numThoatXacSec.Value,
-                AlarmOn = _cboxAlarmOn == null || _cboxAlarmOn.Checked,
-                AlarmDisconnect = _cboxAlarmDisconnect == null || _cboxAlarmDisconnect.Checked,
-                AlarmDead = _cboxAlarmDead == null || _cboxAlarmDead.Checked,
-                AlarmIdle = _cboxAlarmIdle == null || _cboxAlarmIdle.Checked,
-                AlarmMute = _cboxAlarmMute != null && _cboxAlarmMute.Checked,
-                AlarmIdleMin = _numAlarmIdleMin != null ? (int)_numAlarmIdleMin.Value : 10,
-                AlarmIdleAction = (_cboAlarmIdleAction != null && _cboAlarmIdleAction.SelectedIndex >= 0) ? _cboAlarmIdleAction.SelectedIndex : 0,
-            };
-            if (cfg.KDMapId < 0 && !string.IsNullOrEmpty(_cboMap.Text.Trim()))
-                cfg.KDMapId = ParseMapComboId(_cboMap.Text, -1);
-            ParseQ12Dem(acc != null ? acc.Settings : null, out cfg.Q12Dem1, out cfg.Q12Dem2, out cfg.Q12Dem3);
-            for (int i = 0; i < 10; i++) cfg.FSlots[i] = _cboxFSlots[i].Checked;
-            return cfg;
         }
 
         private bool GetB(Dictionary<string, string> map, Control c, bool defVal = false)
@@ -4925,7 +4691,6 @@ namespace KL3DAuto.Gui
                 AcBa = GetB(map, _cboxAcBa),
                 AcBaPhai = AcBaPhaiMapFromName(GetS(map, _cboAcBaPhai)),
                 AcTacMap = AcTacMapFromName(GetS(map, _cboAcTacMap)),
-                TrungAc = false,
                 QSM = GetB(map, _cboxQSM),
                 QSMSoVong = GetI(map, _numSMSoVong, 0),
                 QSMTuMua = GetB(map, _cboxSMTuMua, true),
@@ -4934,8 +4699,8 @@ namespace KL3DAuto.Gui
                 KyCuoc = GetB(map, _cboxKyCuoc),
                 TucCau = GetB(map, _cboxTucCau),
                 KCSieuToc = GetB(map, _cboxKCSieuToc),
-                LinhThu = GetB(map, _cboxLinhThu), TanThu = false, BTD = GetB(map, _cboxBTD), MoBTD = GetB(map, _cboxMoBTD),
-                BTDSoVong = GetI(map, _numBTDSoVong, 10), BTDMoBanDo = GetB(map, _cboxBTDMoBanDo, true), XayDung = false,
+                LinhThu = GetB(map, _cboxLinhThu), BTD = GetB(map, _cboxBTD), MoBTD = GetB(map, _cboxMoBTD),
+                BTDSoVong = GetI(map, _numBTDSoVong, 10),
                 CauPhuc = GetB(map, _cboxCauPhuc), Q1 = GetB(map, _cboxQ1), Q2 = GetB(map, _cboxQ2), Q3 = GetB(map, _cboxQ3),
                 Q12Nhan = GetB(map, _cboxQ12Nhan, true), Q12Tra = GetB(map, _cboxQ12Tra, true),
                 Q12SoVong = GetI(map, _numQ12SoVong, 5),
@@ -4971,7 +4736,6 @@ namespace KL3DAuto.Gui
                 TuUpLevel = GetB(map, _cboxTuUpLevel),
                 UpLevel = GetI(map, _numUpLevel, 89),
                 ChayNhanh = GetB(map, _cboxChayNhanh),
-                AnKhongThuNho = GetB(map, _cboxAnKhongThuNho, true),
                 VeThanhCity = ComboIdx(GetS(map, _cboThanhQuayVe), _cboThanhQuayVe, 0),
                 BuyHpMp = GetB(map, _cboxBuyHpMp, false),
                 BuyHpMin = GetI(map, _numBuyHpMin, 1),
@@ -7094,15 +6858,6 @@ namespace KL3DAuto.Gui
                 }
             }
             return true;
-        }
-
-
-        private static int TNItemId(ComboBox cbo)
-        {
-            string t = cbo.SelectedItem as string ?? cbo.Text ?? "";
-            int dash = t.IndexOf(' ');
-            int id;
-            return (dash > 0 && int.TryParse(t.Substring(0, dash), out id)) ? id : 0;
         }
 
         private void PushModuleConfig(bool force)
