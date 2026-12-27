@@ -3943,6 +3943,16 @@ local function AwayFromDoor(P, x, y, minD)
     return P.x + dx * (minD / d), P.y + dy * (minD / d)
 end
 
+-- QB-19: kiểm tra GAutoAdapter._mv.destKey có khớp đúng đích (cùng scene, lệch mỗi trục <= 1 ô)
+local function DestKeyMatches(dk, sc, tx, ty)
+    if type(dk) ~= "string" or dk == "" then return false end
+    local _, _, dsc, dx, dy = string.find(dk, "^(%-?%d+):(%-?%d+):(%-?%d+)$")
+    local nsc, nx, ny = tonumber(dsc), tonumber(dx), tonumber(dy)
+    if not nsc or not nx or not ny then return false end
+    if nsc ~= sc then return false end
+    return math.abs(nx - tx) <= 1 and math.abs(ny - ty) <= 1
+end
+
 -- QB-15b / B+ / QB-15d: tách tên con thú (sau #R tới #W hoặc "đến gần", hoặc giữa "hộ tống" và "đến gần") và NPC đích (sau "đến gần") cho Q Hộ tống 600009
 function ModQBang._ParseHoTongMemo(memo)
     local raw = tostring(memo or "")
@@ -4583,6 +4593,7 @@ local function InstanceFight(chu, nowMs, m)
         P.hpStallSum = nil
         P.hpStallCnt = nil
         P.sweep = nil
+        P.boLienTiep = 0
         local isStay, nPts = CalcPbStay(P.cfg)
         P.stay = isStay
         if P.cfg and P.cfg.pts then
@@ -4987,9 +4998,17 @@ local function InstanceFight(chu, nowMs, m)
             if P.pi > n then P.pi = 1 end
             local pt = cfg.pts[P.pi]
             tx, ty, rad = pt.x, pt.y, (cfg.rad or 20)
-            if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
+            local biDoi = false
+            if isKT then
+                local ax, ay = AwayFromDoor(P, tx, ty, 8)
+                if U().Dist(tx, ty, ax, ay) > 0.01 then
+                    biDoi = true
+                end
+                tx, ty = ax, ay
+            end
             if U().Dist(px, py, tx, ty) <= rad then
                 P.goSince = nil
+                if isKT then P.boLienTiep = 0 end
                 if not P.atPt or nowMs < P.atPt then P.atPt = nowMs end
                 if not P.lastPx or not P.lastPy or U().Dist(px, py, P.lastPx, P.lastPy) > 0.5 then
                     P.lastPx = px
@@ -5037,10 +5056,30 @@ local function InstanceFight(chu, nowMs, m)
                 P.stillSince = nil
                 if not P.goSince or nowMs < P.goSince then P.goSince = nowMs end
                 local stuckCnt = (GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.stuckCount) or 0
-                if (nowMs - P.goSince) >= 45000 or stuckCnt >= 6 then
+                local stuckHit = (stuckCnt >= 6)
+                if isKT and biDoi and stuckCnt >= 2 then
+                    local dk = GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.destKey
+                    if DestKeyMatches(dk, scene, tx, ty) then
+                        stuckHit = true
+                    end
+                end
+                if (nowMs - P.goSince) >= 45000 or stuckHit then
                     local oldx, oldy = tx, ty
                     P.goSince = nil
-                    if n > 1 then
+                    local stopPatrol = false
+                    if isKT then
+                        P.boLienTiep = (P.boLienTiep or 0) + 1
+                        if P.boLienTiep >= 2 * n then
+                            stopPatrol = true
+                        end
+                    end
+                    if stopPatrol then
+                        Log("Q bang: phó bản Khuếch Trương - bỏ liên tiếp " .. tostring(P.boLienTiep) .. " điểm không tới được, ngừng tuần tra, đánh quanh chỗ vào")
+                        P.cfg = nil
+                        P.cfgDisabled = true
+                        tx, ty, rad = P.x, P.y, 30
+                        tx, ty = AwayFromDoor(P, P.x, P.y, 10)
+                    elseif n > 1 then
                         P.pi = P.pi + 1
                         if P.pi > n then P.pi = 1 end
                         local nx = cfg.pts[P.pi]

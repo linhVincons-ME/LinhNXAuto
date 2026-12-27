@@ -42,6 +42,13 @@ namespace KL3DAuto.Gui
         public bool PendingResume;
         public string PendingResumeChar = "";
         public int ResumeReadySince;
+        // FIX-27 F2: chặn tự mở game khi Launcher.exe cùng thư mục đang cập nhật
+        public bool IsAutoLaunch;
+        public bool WaitingLauncher;
+        public int LauncherWaitSince;
+        public int LauncherGoneAt;
+        public int LastLauncherCheck;
+        public bool LauncherRunningCached;
     }
 
     internal sealed class GLoginManager
@@ -57,6 +64,7 @@ namespace KL3DAuto.Gui
         public Action<int> PauseRow;               // để dòng nhân vật ở trạng thái Tạm dừng
         public Action<int> ResumeRow;              // SAFE-02 (46d): tích lại dòng nhân vật sau khi đăng nhập lại do rớt
         public Action<int, string, bool> OnDisconnected;   // SAFE-01: báo 1 lần khi đang chơi bị rớt / thoát game (pid, tên, gameCònMở)
+        public Action<int, string, string> OnAlarm;        // FIX-27 F2.4: báo động khi chờ Launcher quá hạn
         public string CoreDll;
         public bool DryRun;                        // thử: dừng khi tới màn nhập tài khoản, không gửi gì
 
@@ -64,6 +72,7 @@ namespace KL3DAuto.Gui
 
         private int _lastTick, _lastLaunch;
         private const int RELOG_WAIT_MS = 30000, RELOG_MAX = 5, LAUNCH_GAP_MS = 20000, RESUME_WAIT_MS = 10000;
+        private const int LAUNCHER_CHECK_MS = 2000, LAUNCHER_COOLDOWN_MS = 8000, LAUNCHER_MAX_WAIT_MS = 600000;
         // SAFE-02 (46d): nhớ trạng thái IsAutoEnabled gần nhất theo tên nhân vật trước khi rớt
         private readonly Dictionary<string, bool> _wasAutoByChar = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
@@ -116,7 +125,7 @@ namespace KL3DAuto.Gui
             if (r.Phase == GLPhase.Playing && r.Pid != 0 && InGame(FindAcc(r.Pid))) { SetStatus(r, "Đang chơi"); return; }
             if (string.IsNullOrEmpty(p.PassEnc)) { Stop(r, "Chưa có mật khẩu"); return; }
             r.Relogs = 0;
-            BeginLogin(r, r.Pid != 0 && FindAcc(r.Pid) != null);
+            BeginLogin(r, r.Pid != 0 && FindAcc(r.Pid) != null, false);
             Say("[" + p.Name + "] Bắt đầu đăng nhập " + p.User + " (" + p.Area + " / " + p.Server + ").");
         }
 
@@ -127,6 +136,7 @@ namespace KL3DAuto.Gui
                 {
                     r.Phase = GLPhase.Idle;
                     r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
+                    ClearLauncherWait(r);
                     SetStatus(r, "Đã dừng");
                 }
             Say("L-Login: đã dừng tất cả (game đang mở giữ nguyên).");
@@ -134,9 +144,81 @@ namespace KL3DAuto.Gui
 
         public void Forget(LoginProfile p) { _runs.Remove(p); }
 
-        private void BeginLogin(GLRun r, bool keepPid)
+        private static void ClearLauncherWait(GLRun r)
+        {
+            r.WaitingLauncher = false;
+            r.LauncherWaitSince = 0;
+            r.LauncherGoneAt = 0;
+            r.LastLauncherCheck = 0;
+            r.LauncherRunningCached = false;
+        }
+
+        private bool WaitForLauncherIfNeeded(GLRun r, int now)
+        {
+            if (r.LastLauncherCheck == 0 || unchecked(now - r.LastLauncherCheck) >= LAUNCHER_CHECK_MS)
+            {
+                r.LastLauncherCheck = now;
+                string dir = GetGameDir != null ? GetGameDir() : "";
+                r.LauncherRunningCached = GameFolder.IsLauncherRunning(dir);
+            }
+
+            if (r.LauncherRunningCached)
+            {
+                r.LauncherGoneAt = 0;
+                if (!r.WaitingLauncher)
+                {
+                    r.WaitingLauncher = true;
+                    r.LauncherWaitSince = now;
+                    Say("[" + r.Profile.Name + "] Phát hiện Launcher.exe đang cập nhật game, tạm chờ trước khi mở game.");
+                }
+                r.PhaseSince = now;
+                if (unchecked(now - r.LauncherWaitSince) >= LAUNCHER_MAX_WAIT_MS)
+                {
+                    ClearLauncherWait(r);
+                    string why = "Launcher cập nhật quá 10 phút chưa tắt";
+                    Stop(r, why);
+                    if (OnAlarm != null)
+                    {
+                        try { OnAlarm(r.Pid, r.Profile.Name, "L-Login: " + why); } catch { }
+                    }
+                    return true;
+                }
+                SetStatus(r, "Chờ Launcher cập nhật xong");
+                return true;
+            }
+
+            if (r.WaitingLauncher)
+            {
+                r.PhaseSince = now;
+                if (r.LauncherGoneAt == 0) r.LauncherGoneAt = now;
+                int leftMs = LAUNCHER_COOLDOWN_MS - unchecked(now - r.LauncherGoneAt);
+                if (leftMs > 0)
+                {
+                    if (unchecked(now - r.LauncherWaitSince) >= LAUNCHER_MAX_WAIT_MS)
+                    {
+                        ClearLauncherWait(r);
+                        string why = "Launcher cập nhật quá 10 phút chưa tắt";
+                        Stop(r, why);
+                        if (OnAlarm != null)
+                        {
+                            try { OnAlarm(r.Pid, r.Profile.Name, "L-Login: " + why); } catch { }
+                        }
+                        return true;
+                    }
+                    SetStatus(r, "Launcher đã tắt, chờ thêm " + (leftMs / 1000 + 1) + "s");
+                    return true;
+                }
+                ClearLauncherWait(r);
+                Say("[" + r.Profile.Name + "] Launcher đã tắt và qua 8 giây chờ, tiếp tục mở game.");
+            }
+            return false;
+        }
+
+        private void BeginLogin(GLRun r, bool keepPid, bool isAutoLaunch)
         {
             if (!keepPid) r.Pid = 0;
+            r.IsAutoLaunch = isAutoLaunch;
+            ClearLauncherWait(r);
             r.Phase = GLPhase.WaitGame;
             r.PhaseSince = Now();
             r.Submits = 0; r.LastSubmit = 0; r.LastAction = 0; r.BackTried = false; r.AccSeenAt = 0;
@@ -180,6 +262,7 @@ namespace KL3DAuto.Gui
                 }
                 if (r.Pid == 0)
                 {
+                    if (r.IsAutoLaunch && WaitForLauncherIfNeeded(r, now)) return;
                     if (unchecked(now - _lastLaunch) < LAUNCH_GAP_MS) { SetStatus(r, "Chờ lượt mở game"); return; }
                     _lastLaunch = now;
                     int pid = LaunchGame();
@@ -194,7 +277,7 @@ namespace KL3DAuto.Gui
             var acc = FindAcc(r.Pid);
             if (acc == null)
             {
-                if (!ProcessAlive(r.Pid)) { r.Pid = 0; SetStatus(r, "Game đã tắt, mở lại"); return; }
+                if (!ProcessAlive(r.Pid)) { r.Pid = 0; r.IsAutoLaunch = true; r.PhaseSince = now; ClearLauncherWait(r); SetStatus(r, "Game đã tắt, mở lại"); return; }
                 if (unchecked(now - r.PhaseSince) > 120000) { Fail(r, "Game mở quá lâu không thấy cửa sổ"); return; }
                 SetStatus(r, "Chờ cửa sổ game");
                 return;
@@ -428,9 +511,10 @@ namespace KL3DAuto.Gui
             int left = RELOG_WAIT_MS - unchecked(now - r.LostSince);
             if (left > 0) { SetStatus(r, "Rớt, đăng nhập lại sau " + (left / 1000 + 1) + "s"); return; }
             if (r.Relogs >= RELOG_MAX) { Stop(r, "Đã đăng nhập lại " + RELOG_MAX + " lần liền, dừng"); return; }
+            if (!alive && WaitForLauncherIfNeeded(r, now)) return;
             r.Relogs++;
             Say("[" + r.Profile.Name + "] Đăng nhập lại lần " + r.Relogs + "/" + RELOG_MAX + ".");
-            BeginLogin(r, alive);
+            BeginLogin(r, alive, !alive);
         }
 
         private void EnterPlaying(GLRun r, AccountContext acc, int now)
@@ -472,7 +556,7 @@ namespace KL3DAuto.Gui
                 r.Relogs++;
                 bool alive = r.Pid != 0 && ProcessAlive(r.Pid);
                 Say("[" + r.Profile.Name + "] Thử lại lần " + r.Relogs + "/" + RELOG_MAX + ".");
-                BeginLogin(r, alive);
+                BeginLogin(r, alive, !alive);
                 return;
             }
             Stop(r, why);
@@ -482,6 +566,7 @@ namespace KL3DAuto.Gui
         {
             r.Phase = GLPhase.Stopped;
             r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
+            ClearLauncherWait(r);
             SetStatus(r, "Dừng: " + why);
             Say("[" + r.Profile.Name + "] DỪNG: " + why + ".");
         }

@@ -81,6 +81,8 @@ namespace KL3DAuto.Gui
         public bool DisconnectAlarmed = false;
         public DateTime NotInGameSince = DateTime.MinValue;
         public DateTime InGameSince = DateTime.MinValue;
+        // FIX-27 F3.3: thời điểm gần nhất thấy kết nối TCP ESTABLISHED của PID này
+        public DateTime LastTcpEstablishedAt = DateTime.MinValue;
         public bool DeathAlarmed = false;
         public DateTime LastAlarmSoundAt = DateTime.MinValue;
         public DateTime IdleExitRequestedAt = DateTime.MinValue;
@@ -140,6 +142,13 @@ namespace KL3DAuto.Gui
         public bool CoreVerAsked = false;
         public bool CoreCoLastSeh = false;
         public int AutoClosedAt = 0;
+
+        // GHOST-02 (26/12): giả lập "hiện thành quái" từ menu chuột phải
+        public bool GhostTest = false;
+        public DateTime GhostTestStart = DateTime.MinValue;
+        public DateTime GhostTestSceneAt = DateTime.MinValue;
+        public int GhostTestPollAt = 0;
+        public bool GhostTestEnding = false;
 
         public AccountContext(int pid)
         {

@@ -154,14 +154,14 @@ GAutoAdapter.MON_PHAI = {
     [16] = { x = 99,  y = 150, name = "Thiên Lang Tử",     short = "Tinh Túc",  dtOpt = 0 },
     [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn", dtOpt = 3 },
     -- Phái mới Kiếm Long 3D (mã dtOpt script 990010 từ log dịch trạm 12:27; NPC/toạ độ từ Config.axp event/shimen)
-    [435] = { x = 27,  y = 137, name = "Đặng Vân Nhân",    short = "Mộ Dung",      dtOpt = 11 },
+    [435] = { x = 27,  y = 137, name = "Đặng Vạn Nhận",    short = "Mộ Dung",      dtOpt = 11 },
     [521] = { x = 126, y = 68,  name = "Đường Dư Thành",   short = "Đường Môn",    dtOpt = 10 },
     -- Mạn Đà (dtOpt = 9, NPC U Thảo): chưa rõ scene (184 là Lôi đài theo SoDoMap), chờ Sandy xác minh
     [720] = { x = 256, y = 169, name = "Đào Ân",           short = "Đào Hoa" },
-    [318] = { x = 60,  y = 83,  name = "Cẩn Hành",         short = "Vạn Kiếm Cốc", dtOpt = 14 },
-    [437] = { x = 123, y = 150, name = "Tôn Tam Bá",       short = "Ác Nhân Cốc",  dtOpt = 15 },
+    [318] = { x = 60,  y = 86,  name = "Cẩn Hành",         short = "Vạn Kiếm Cốc", dtOpt = 14 },
+    [437] = { x = 120, y = 150, name = "Tôn Tam Bá",       short = "Ác Nhân Cốc",  dtOpt = 15 },
     [197] = { x = 89,  y = 149, name = "Cửu Nhất Thông",   short = "Quỷ Cốc" },
-    [438] = { x = 93,  y = 43,  name = "Lục Song Song",    short = "Côn Luân",     dtOpt = 17 },
+    [438] = { x = 96,  y = 44,  name = "Lục Song Song",    short = "Côn Luân",     dtOpt = 17 },
 }
 -- Đã chuyển toàn bộ phái mới lên GAutoAdapter.MON_PHAI (làm cả điểm đi lẫn điểm đến). Xoá khỏi KL_SECT tránh trùng cạnh khi hot-reload.
 GAutoAdapter.KL_SECT = GAutoAdapter.KL_SECT or {}
@@ -707,6 +707,7 @@ function GAutoAdapter.ResetStuck()
     mv.qb10Dest = nil
     mv.qb10K = nil
     mv.qb10KCount = 0
+    mv.qb19GiuLogged = nil
 end
 
 local function TrackStuck(p, destKey, nowMs)
@@ -728,6 +729,7 @@ local function TrackStuck(p, destKey, nowMs)
         mv.qb10Dest = nil
         mv.qb10K = nil
         mv.qb10KCount = 0
+        mv.qb19GiuLogged = nil
     end
     if mv.ketPos and (mv.scene ~= p.SceneID or GAutoAdapter.Distance(mv.ketPos.x, mv.ketPos.y, p.X, p.Y) >= 3.0) then
         mv.ketPos = nil
@@ -886,6 +888,96 @@ end
 
 local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
 
+-- QB-19: đối chiếu vị trí đang đọc với vị trí thật từ Core (KL3D_SelfPos).
+-- Trả về: "KHONG_DOC" | "KHOP", nil, cx, cy | "KHONG_RO", nil, cx, cy, thoX, thoY | "LECH", heSoMoi, cx, cy, thoX, thoY
+function GAutoAdapter.SoViTriCore(p)
+    if not p or type(KL3D_SelfPos) ~= "function" then return "KHONG_DOC" end
+    local ok, raw = pcall(KL3D_SelfPos)
+    if not ok or type(raw) ~= "string" or raw == "" then return "KHONG_DOC" end
+    local _, _, sx, sy = string.find(raw, "^([%-%d%.]+)|([%-%d%.]+)$")
+    local cx, cy = tonumber(sx), tonumber(sy)
+    if not cx or not cy or (cx == 0 and cy == 0) then return "KHONG_DOC" end
+    if GAutoAdapter.Distance(p.X, p.Y, cx, cy) <= 1.5 then
+        return "KHOP", nil, cx, cy
+    end
+    if not (Player and type(Player.GetPos) == "function") then
+        return "KHONG_RO", nil, cx, cy
+    end
+    local okP, rawA, rawB = pcall(function() return Player:GetPos() end)
+    if not okP then
+        return "KHONG_RO", nil, cx, cy
+    end
+    local a, b = tonumber(rawA), tonumber(rawB)
+    if not a or not b then
+        return "KHONG_RO", nil, cx, cy
+    end
+    local cs = (KL3DUI and tonumber(KL3DUI.COORD_SCALE)) or 1.6
+    if cs <= 0 then cs = 1.6 end
+    local thoX, thoY = a / cs, b / cs
+    local useX = (cx >= 5)
+    local useY = (cy >= 5)
+    if not useX and not useY then
+        return "KHONG_RO", nil, cx, cy, thoX, thoY
+    end
+    local fx = useX and (thoX / cx) or nil
+    local fy = useY and (thoY / cy) or nil
+    local avg
+    if useX and useY then
+        avg = (fx + fy) / 2
+        if avg <= 0 or math.abs(fx - fy) > 0.10 * avg then
+            return "KHONG_RO", nil, cx, cy, thoX, thoY
+        end
+    else
+        avg = useX and fx or fy
+    end
+    if not avg or avg <= 0 then
+        return "KHONG_RO", nil, cx, cy, thoX, thoY
+    end
+    local heSoMoi = avg
+    local mocList = { 1, 1.66, 2.5, 5, 8 }
+    for _, moc in ipairs(mocList) do
+        if math.abs(avg - moc) <= 0.05 * moc then
+            heSoMoi = moc
+            break
+        end
+    end
+    if heSoMoi < 0.95 then
+        return "KHONG_RO", nil, cx, cy, thoX, thoY
+    end
+    local curScale = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(p.SceneID)) or 1
+    if curScale > 0 and math.abs(heSoMoi - curScale) < 0.02 * curScale then
+        return "KHONG_RO", nil, cx, cy, thoX, thoY
+    end
+    return "LECH", heSoMoi, cx, cy, thoX, thoY
+end
+
+local function LogCoreKeepOnce(mv, destKey, p, nx, ny, cx, cy)
+    if mv.qb19GiuLogged ~= destKey then
+        mv.qb19GiuLogged = destKey
+        local curF = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(p.SceneID)) or 1
+        GAutoAdapter.Log(string.format("QB-19 giu he so map %d = %.2f: vi tri khop Core (%.1f,%.1f), dich (%d,%d) khong toi duoc",
+            p.SceneID, tonumber(curF) or 1, tonumber(cx) or 0, tonumber(cy) or 0, math.floor(nx), math.floor(ny)))
+    end
+end
+
+local function ApplyCoreScale(p, heSoMoi, cx, cy, thoX, thoY)
+    local fOld = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(p.SceneID)) or 1
+    local wasLocked = (KL3DUI and KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(p.SceneID)) and true or false
+    if KL3DUI and KL3DUI.SetSceneScale then
+        KL3DUI.SetSceneScale(p.SceneID, heSoMoi)
+    elseif KL3DUI and KL3DUI.SCENE_SCALE then
+        KL3DUI.SCENE_SCALE[p.SceneID] = heSoMoi
+    end
+    if wasLocked and KL3DUI and KL3DUI.LockSceneScale then
+        KL3DUI.LockSceneScale(p.SceneID)
+    end
+    GAutoAdapter._ketMapCount = 0
+    GAutoAdapter.ResetStuck()
+    GAutoAdapter.Log(string.format("QB-19 he so map %d lay tu Core: %.2f -> %.2f (tho %.1f,%.1f / Core %.1f,%.1f)",
+        p.SceneID, tonumber(fOld) or 1, tonumber(heSoMoi) or 1,
+        tonumber(thoX) or 0, tonumber(thoY) or 0, tonumber(cx) or 0, tonumber(cy) or 0))
+end
+
 --- Di chuyển tới (targetX, targetY) trên bản đồ targetSceneId. Gọi lặp lại mỗi chu kỳ.
 --- tol: khoảng cách coi là đã tới (mặc định MoveTolerance = 2). Tuần tra / chạm bọc dùng 5-6 như GAutoFree.
 --- Trả về: ok, trạng thái ("ARRIVED" | "MOVING" | "LEN_NGUA" | "GATE" | "STUCK" | "DI_VONG" | "NO_PATH" | ...)
@@ -1021,17 +1113,25 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
                     GAutoAdapter._ketMapCount = 1
                 end
                 if GAutoAdapter._ketMapCount >= 2 and KL3DUI and KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[p.SceneID] then
-                    local oldF = KL3DUI.SCENE_SCALE_LEARNED[p.SceneID]
-                    if KL3DUI.ClearSceneScaleLearned then KL3DUI.ClearSceneScaleLearned(p.SceneID) else KL3DUI.SCENE_SCALE_LEARNED[p.SceneID] = nil end
-                    GAutoAdapter._ketMapCount = 0
-                    mv.ketRounds = 0
-                    mv.ketPos = nil
-                    mv.stuckCount = 0
-                    mv.ketLogged = nil
-                    mv.ketAt = nil
-                    mv.since = nowMs
-                    GAutoAdapter.Log(string.format("Bo he so toa do tu hoc %.3f cua map %d do KET_HAN 2 lan lien tiep, thu lai voi 1.0.", tonumber(oldF) or 1, p.SceneID))
-                    return true, "BO_HE_SO_HOC"
+                    local kq, heSoMoi, cx, cy, thoX, thoY = GAutoAdapter.SoViTriCore(p)
+                    if kq == "LECH" then
+                        ApplyCoreScale(p, heSoMoi, cx, cy, thoX, thoY)
+                        return true, "HOC_TOA_DO"
+                    elseif kq == "KHOP" then
+                        LogCoreKeepOnce(mv, destKey, p, nx, ny, cx, cy)
+                    elseif kq == "KHONG_DOC" then
+                        local oldF = KL3DUI.SCENE_SCALE_LEARNED[p.SceneID]
+                        if KL3DUI.ClearSceneScaleLearned then KL3DUI.ClearSceneScaleLearned(p.SceneID) else KL3DUI.SCENE_SCALE_LEARNED[p.SceneID] = nil end
+                        GAutoAdapter._ketMapCount = 0
+                        mv.ketRounds = 0
+                        mv.ketPos = nil
+                        mv.stuckCount = 0
+                        mv.ketLogged = nil
+                        mv.ketAt = nil
+                        mv.since = nowMs
+                        GAutoAdapter.Log(string.format("Bo he so toa do tu hoc %.3f cua map %d do KET_HAN 2 lan lien tiep, thu lai voi 1.0.", tonumber(oldF) or 1, p.SceneID))
+                        return true, "BO_HE_SO_HOC"
+                    end
                 end
                 -- SPEC_KET_CUNG_CUNG_MAP #2: vòng KET_HAN đầu tiên -> xuống ngựa và cấm lên ngựa lại cho đích này
                 if mv.ketRounds == 1 then
@@ -1069,8 +1169,27 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
             -- liệu tìm đường liên map của game, nên gọi AutoRunToTarget(x, y, scene) thì game bỏ qua. Nay xoay vòng
             -- 6 cách: (1) AutoRunToTarget 2 tham số (cùng map), (2) đoạn 15 ô 2 tham số, (3) đoạn 15 ô có scene,
             -- (4) chữ L qua (đích x, đang y), (5) chữ L qua (đang x, đích y), (6) lùi 10 ô rồi đi lại. Ghi kết quả gọi.
+            -- QB-19: đối chiếu vị trí với Core khi stuckCount >= 2 (không gọi mỗi tick, bỏ qua khi UsingCorePos)
+            local coreRes = "KHONG_DOC"
+            if mv.stuckCount >= 2 and not (KL3DUI and KL3DUI.UsingCorePos and KL3DUI.UsingCorePos(p.SceneID)) then
+                local kq, heSoMoi, cx, cy, thoX, thoY = GAutoAdapter.SoViTriCore(p)
+                coreRes = kq
+                if kq == "LECH" then
+                    ApplyCoreScale(p, heSoMoi, cx, cy, thoX, thoY)
+                    return true, "HOC_TOA_DO"
+                elseif kq == "KHOP" then
+                    LogCoreKeepOnce(mv, destKey, p, nx, ny, cx, cy)
+                    mv.qb10Dest = nil
+                    mv.qb10K = nil
+                    mv.qb10KCount = 0
+                elseif kq == "KHONG_RO" then
+                    mv.qb10Dest = nil
+                    mv.qb10K = nil
+                    mv.qb10KCount = 0
+                end
+            end
             -- QB-10 (4.3): lưới an toàn khi scene đã khoá hệ số nhưng kẹt >= 3 lần liên tiếp cùng đích với tỉ lệ ổn định
-            if nx > 5 and ny > 5 and KL3DUI and KL3DUI.SceneScale
+            if coreRes == "KHONG_DOC" and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SceneScale
                and KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(p.SceneID)
                and not (KL3DUI.UsingCorePos and KL3DUI.UsingCorePos(p.SceneID)) then
                 GAutoAdapter._qb10Relearned = GAutoAdapter._qb10Relearned or {}
@@ -1111,7 +1230,7 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
             end
             -- Tự học hệ số toạ độ của map (06/12 23:03: thành bang đứng đúng NPC mà vị trí đọc = đích x 1.66): kẹt lần 2+
             -- mà vị trí/đích cùng một tỉ lệ (lệch < 3%) trong khoảng 1.15-3 hoặc 0.33-0.87 => nhân vào hệ số scene.
-            if mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale
+            if coreRes == "KHONG_DOC" and mv.stuckCount >= 2 and nx > 5 and ny > 5 and KL3DUI and KL3DUI.SCENE_SCALE and KL3DUI.SceneScale
                and not (KL3DUI.UsingCorePos and KL3DUI.UsingCorePos(p.SceneID)) then
                 local rx, ry = p.X / nx, p.Y / ny
                 local avg = (rx + ry) / 2

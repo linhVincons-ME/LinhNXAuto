@@ -523,6 +523,10 @@ end
 
 local function IsFixedSceneForCorePos(sc)
     if sc == nil or sc < 0 then return false end
+    if sc == KL3DUI.GetScene() and ModQ12 and type(ModQ12.IsQ3Map) == "function" then
+        local okQ3, inQ3 = pcall(ModQ12.IsQ3Map, KL3DUI)
+        if okQ3 and inQ3 == true then return true end
+    end
     if KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(sc) then return false end
     if IsScaleByNameScene(sc) then return false end
     local isCity = ((sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704) or (ModQBang and ModQBang.CITY_SCENES and ModQBang.CITY_SCENES[sc]))
@@ -2060,9 +2064,45 @@ end
 -- ---------------------------------------------------------------------------
 KL3DUI._pendingLootFilter = nil
 
+function KL3DUI.IsQ3Leaving()
+    local untilSec = KL3DUI._q3LeavingUntil
+    if type(untilSec) ~= "number" then return false end
+    local nowSec = 0
+    if type(os) == "table" and type(os.time) == "function" then
+        local ok, t = pcall(os.time)
+        if ok and type(t) == "number" then nowSec = t end
+    end
+    local setAt = KL3DUI._q3LeavingSetAt
+    if nowSec <= 0 or nowSec >= untilSec or (untilSec - nowSec) > 10 or (type(setAt) == "number" and nowSec < setAt) then
+        KL3DUI._q3LeavingUntil = nil
+        KL3DUI._q3LeavingSetAt = nil
+        local isDead = false
+        if type(KL3DUI.IsDead) == "function" then
+            local okD, d = pcall(KL3DUI.IsDead)
+            if okD and d == true then isDead = true end
+        end
+        if not isDead then
+            if ModQ12 and type(ModQ12.RestoreQ3LeavePause) == "function" then
+                pcall(ModQ12.RestoreQ3LeavePause)
+            elseif KL3DUI._q3RestoreTrain == true then
+                KL3DUI._q3RestoreTrain = nil
+                if type(KL3DUI.SetAutoTrain) == "function" then
+                    pcall(KL3DUI.SetAutoTrain, true)
+                end
+            end
+        end
+        return false
+    end
+    return true
+end
+
 function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
     mode = tonumber(mode) or 0
     nowMs = tonumber(nowMs)
+    if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
+        __KL3D_OUT = ""
+        return
+    end
     if KL3DUI._qbNoLootUntil and nowMs and nowMs < KL3DUI._qbNoLootUntil then
         __KL3D_OUT = ""
         return
@@ -2093,6 +2133,7 @@ KL3DUI._boxTried = {}
 --- Bọc gần nhất chưa thử quá 2 lần (thử lại sau 20 s). Trả "" nếu không có việc, "NHAT_DI" / "NHAT_MO_<kết quả>".
 function KL3DUI.LootBoxStep(range, nowMs)
     local nMs = tonumber(nowMs)
+    if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then return "" end
     if KL3DUI._qbNoLootUntil and nMs and nMs < KL3DUI._qbNoLootUntil then return "" end
     if type(KL3D_ListTrippers) ~= "function" or type(KL3D_TripperActive) ~= "function" then return "" end
     local ok, raw = pcall(KL3D_ListTrippers)
@@ -2120,7 +2161,18 @@ function KL3DUI.LootBoxStep(range, nowMs)
     if bestD > 1.5 then
         if Ready("lootmove", nowMs, 1500) then
             Mark("lootmove", nowMs)
-            if type(AutoRunToTarget) == "function" then pcall(AutoRunToTarget, best.x, best.y, KL3DUI.GetScene()) end
+            if type(AutoRunToTarget) == "function" then
+                local inQ3 = false
+                if ModQ12 and type(ModQ12.IsQ3Map) == "function" then
+                    local okQ3, vQ3 = pcall(ModQ12.IsQ3Map, KL3DUI)
+                    if okQ3 and vQ3 == true then inQ3 = true end
+                end
+                if inQ3 then
+                    pcall(AutoRunToTarget, best.x, best.y)
+                else
+                    pcall(AutoRunToTarget, best.x, best.y, KL3DUI.GetScene())
+                end
+            end
         end
         return "NHAT_DI"
     end
@@ -2343,6 +2395,11 @@ end
 function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, targetName, tamDanh, onlyPet, prioCsv, ignoreCsv, gomCount, keyLeaderName)
     nowMs = tonumber(nowMs) or 0
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return end
+    if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
+        KL3DUI.SetAutoTrain(false)
+        __KL3D_OUT = "Q3_DANG_RA"
+        return
+    end
     -- Tạm dừng đánh/chạy khi Nga My đang niệm buff máu / Phật Quang / Hồi Sinh để không cắt ngang chiêu
     if KL3DUI._nmCastUntil and nowMs > 0 and nowMs < KL3DUI._nmCastUntil and (KL3DUI._nmCastUntil - nowMs) <= 12000 then
         KL3DUI.SetAutoTrain(false)

@@ -174,6 +174,9 @@ local function ResetSellState(st)
     st.sellStuck = false
     st.pendingBuy = nil
     st.buyMiss = 0
+    st.buyWaitUntil = nil
+    st.buyWaitScene = nil
+    st.buyWaitStart = nil
     st.shopReopenCount = 0
     st.shopReopenAt = nil
     st.mainSoldHere = nil
@@ -320,6 +323,40 @@ local function TradeBagMax()
     return m
 end
 
+local function NowSec()
+    local t = 0
+    if os and type(os.time) == "function" then pcall(function() t = tonumber(os.time()) or 0 end) end
+    return t
+end
+
+local function BagReadable()
+    local ui = U()
+    if not ui or type(ui.BagAction) ~= "function" or type(ui.ActionId) ~= "function" then return false end
+    if type(ui.BagMax) == "function" then
+        local okM, m = pcall(ui.BagMax)
+        if not okM or not m or tonumber(m) <= 0 then return false end
+    end
+    if type(GetBaseBag_MaxNum) == "function" then
+        local okG, n = pcall(GetBaseBag_MaxNum)
+        if not okG or not n or tonumber(n) <= 0 then return false end
+    end
+    local okA = pcall(ui.BagAction, 0)
+    if not okA then return false end
+    return true
+end
+
+local function FreeTradeBagSlots()
+    local ui = U()
+    if not ui or type(ui.BagAction) ~= "function" or type(ui.ActionId) ~= "function" then return -1 end
+    local free = 0
+    for i = 60, 89 do
+        if ui.ActionId(ui.BagAction(i)) <= 0 then
+            free = free + 1
+        end
+    end
+    return free
+end
+
 local function FindNote()
     local ui = U()
     if not NOTE_KEYS then NOTE_KEYS = K({ "ngân phiếu", "ngan phieu" }) end
@@ -437,6 +474,15 @@ local function GoodsInBag()
     return out
 end
 
+local function GoodsCountInBag()
+    local total = 0
+    for _, g in ipairs(GoodsInBag()) do
+        local n = U().ItemNum(g.act)
+        total = total + ((n > 0) and n or 1)
+    end
+    return total
+end
+
 -- ---------------------------------------------------------------------------
 -- Lưu / khôi phục trạng thái bền vững theo nhân vật (sống sót qua out game / tắt bật Auto)
 -- ---------------------------------------------------------------------------
@@ -467,6 +513,15 @@ SaveState = function()
         f:write("done=" .. tostring(tonumber(st.doneTurns) or 0) .. nl)
         if st.sellM and tonumber(st.sellM) then
             f:write("sellM=" .. tostring(math.floor(tonumber(st.sellM))) .. nl)
+        end
+        if type(st.traTay) == "table" and tonumber(st.traTay.at) and tonumber(st.traTay.at) > 0 then
+            local line = "traTay=" .. tostring(math.floor(tonumber(st.traTay.at)))
+                .. ":" .. tostring(math.floor(tonumber(st.traTay.cash) or 0))
+                .. ":" .. tostring(st.traTay.date or st.todayDate or TodayKey())
+            if tonumber(st.traTay.goods) ~= nil then
+                line = line .. ":" .. tostring(math.floor(tonumber(st.traTay.goods)))
+            end
+            f:write(line .. nl)
         end
         local op = {}
         for def, sc in pairs(st.origin or {}) do
@@ -521,6 +576,16 @@ local function LoadState()
             elseif k == "sellM" and tonumber(v) then
                 local sm = math.floor(tonumber(v))
                 if sm >= 1 and sm <= 5 then st.sellM = sm end
+            elseif k == "traTay" and v ~= "" then
+                local _, _, atS, cashS, dtS, goodsS = string.find(v, "^(%d+):(%d+):([^:]*):(%d+)$")
+                if atS then
+                    st.traTay = { at = tonumber(atS) or 0, cash = tonumber(cashS) or 0, goods = tonumber(goodsS), date = (dtS ~= "" and dtS) or nil }
+                else
+                    local _, _, at2, cash2, dt2 = string.find(v, "^(%d+):(%d+):(.*)$")
+                    if at2 then
+                        st.traTay = { at = tonumber(at2) or 0, cash = tonumber(cash2) or 0, goods = nil, date = (dt2 ~= "" and dt2) or nil }
+                    end
+                end
             elseif k == "origin" and v ~= "" then
                 for d, s in string.gfind(v, "(%d+):(%d+)") do
                     st.origin[tonumber(d)] = tonumber(s)
@@ -551,9 +616,13 @@ local function LoadState()
     if savedDate == curDate then
         st.todayDate = curDate
         st.todayTurns = savedToday
+        if type(st.traTay) == "table" and st.traTay.date and st.traTay.date ~= curDate then
+            st.traTay = nil
+        end
     else
         st.todayDate = curDate
         st.todayTurns = 0
+        st.traTay = nil
     end
     return okLoad
 end
@@ -639,6 +708,38 @@ local function TalkOption(optList, keys, nowMs)
     if not OpenDialog(nowMs) then return false end
     return ChooseOption(optList, keys)
 end
+
+-- FIX-27 F1.1/F1.2: Bọc QuestFrameOptionClicked (1 lần kể cả khi Lua nạp lại) để ghi dấu trả phiếu ngoài Auto.
+function ModThuongNhan._OnQuestOptionClicked(a1, a2, a3, a4)
+    if ModThuongNhan._inAutoTra then return end
+    if tonumber(a2) ~= SCRIPT_TN or not OptInList(tonumber(a3), OPTS_TRA) then return end
+    local st = ModThuongNhan.State
+    if not st then return end
+    if not st.loaded then LoadState() end
+    local home = ModThuongNhan.Config and ModThuongNhan.Config.HomeCityMapId or -1
+    if home < 0 or Scene() ~= home then return end
+    local ns, na = FindNote()
+    if not ns then return end
+    local cash = NoteMoney(ns, na)
+    st.traTay = { at = NowSec(), cash = tonumber(cash) or 0, goods = GoodsCountInBag(), date = TodayKey() }
+    st.traTayGoneAt = nil
+    st.traTayGoneScene = nil
+    SaveState()
+end
+
+function ModThuongNhan._HookQuestOpt()
+    if ModThuongNhan._questOptHooked then return end
+    local orig = _G["QuestFrameOptionClicked"]
+    if type(orig) ~= "function" then return end
+    ModThuongNhan._questOptHooked = true
+    _G["QuestFrameOptionClicked"] = function(a1, a2, a3, a4)
+        if type(ModThuongNhan._OnQuestOptionClicked) == "function" then
+            pcall(ModThuongNhan._OnQuestOptionClicked, a1, a2, a3, a4)
+        end
+        return orig(a1, a2, a3, a4)
+    end
+end
+pcall(ModThuongNhan._HookQuestOpt)
 
 -- ---------------------------------------------------------------------------
 -- Cửa hàng thương nhân
@@ -1373,6 +1474,14 @@ local function TraPhieu(nowMs, cash, fullNeed, why)
             st.mode = "GO"
             st.soldHomeVisit = nil
             ResetSellState(st)
+            st.traTay = nil
+            st.traTayGoneAt = nil
+            st.traTayGoneScene = nil
+            st.hadNote = nil
+            st.lastNoteCash = nil
+            st.noteLostAt = nil
+            st.noteLostScene = nil
+            st.noteLostLogged = nil
             Log(string.format("TN-23 tra/nhan lan %d/5 ket qua OK cash=%s full=%s", lan, tostring(newCash), tostring(origFull)))
             Log(string.format("Thương nhân: hoàn trả phiếu %d/%d -> xong lượt %d (hôm nay %d/8)", origCash, origFull, st.sessionTurns, st.todayTurns))
             st.tra = nil
@@ -1397,7 +1506,10 @@ local function TraPhieu(nowMs, cash, fullNeed, why)
     else
         st.tra = { lan = 0, miss = 0, at = nowMs, cash0 = cash, full = fullNeed, why = why }
     end
-    local clicked = TalkOption(OPTS_TRA, KEY_TRA, nowMs)
+    ModThuongNhan._inAutoTra = true
+    local okClick, clicked = pcall(TalkOption, OPTS_TRA, KEY_TRA, nowMs)
+    ModThuongNhan._inAutoTra = false
+    if not okClick then clicked = false end
     if clicked then
         if type(DoConfirm) == "function" then pcall(DoConfirm) end
         st.tra.lan = (st.tra.lan or 0) + 1
@@ -1443,19 +1555,60 @@ function ModThuongNhan._NhanRoundFail(st, nowMs, why)
         Log(string.format("Thương nhân: nhận phiếu thất bại vòng %d/3 (%s), đóng hộp và chờ 20 s thử lại.", r, tostring(why or "")))
         return "TN_CHO_NHAN_LAI"
     end
+    if why == "bấm 5 lần không có phiếu" and (tonumber(st.todayTurns) or 0) >= 7 then
+        Log(string.format("Thương nhân: có thể đã hết lượt hôm nay (đếm được %d/8)", tonumber(st.todayTurns) or 0))
+        st.nhanFailStop = "TN_DUNG_CO_THE_HET_LUOT"
+        st.nhanWaitUntil = nil
+        return "TN_DUNG_CO_THE_HET_LUOT"
+    end
     Log(string.format("TN-23 NHAN_PHIEU_THAT_BAI sau 3 vòng (%s)", tostring(why or "")))
-    st.nhanFailStop = true
+    st.nhanFailStop = "TN_DUNG_NHAN_PHIEU_THAT_BAI"
     st.nhanWaitUntil = nil
     return "TN_DUNG_NHAN_PHIEU_THAT_BAI"
 end
 
+local function CompleteTraTay(st, hasNote, scene, newCash)
+    st.doneTurns = (st.doneTurns or 0) + 1
+    st.sessionTurns = (st.sessionTurns or 0) + 1
+    st.todayTurns = (st.todayTurns or 0) + 1
+    st.buyFloor = nil
+    st.tradedAt = nil
+    st.shopEmptyAt = nil
+    st.forceSubmit = nil
+    st.mode = "GO"
+    st.soldHomeVisit = nil
+    ResetSellState(st)
+    st.traTay = nil
+    st.traTayGoneAt = nil
+    st.traTayGoneScene = nil
+    if hasNote then
+        st.hadNote = true
+        st.hadNoteScene = scene
+        st.lastNoteCash = newCash
+    else
+        st.hadNote = nil
+        st.hadNoteScene = nil
+        st.lastNoteCash = nil
+    end
+    st.noteLostAt = nil
+    st.noteLostScene = nil
+    st.noteLostLogged = nil
+    Log(string.format("Thương nhân: phiếu được trả ngoài Auto, tính 1 lượt (hôm nay %d/8)", st.todayTurns))
+    SaveState()
+    return "TN_TRA_PHIEU_XONG"
+end
+
 function ModThuongNhan.Step(nowMs)
+    pcall(ModThuongNhan._HookQuestOpt)
     local cfg = ModThuongNhan.Config
     local st = ModThuongNhan.State
     if not st.loaded then LoadState() end
     if st.todayDate ~= TodayKey() then
         st.todayDate = TodayKey()
         st.todayTurns = 0
+        st.traTay = nil
+        st.traTayGoneAt = nil
+        st.traTayGoneScene = nil
         SaveState()
     end
     if not cfg.Enabled then
@@ -1522,6 +1675,7 @@ function ModThuongNhan.Step(nowMs)
         return "TN_DUNG_TRA_PHIEU_THAT_BAI"
     end
     if st.nhanFailStop then
+        if type(st.nhanFailStop) == "string" then return st.nhanFailStop end
         return "TN_DUNG_NHAN_PHIEU_THAT_BAI"
     end
     if cfg.RunOnly then
@@ -1541,6 +1695,97 @@ function ModThuongNhan.Step(nowMs)
             end
         end
         noteSlot, noteAct = FindNote()
+        -- FIX-27 F1.3/F1.4/F1.5: Xác nhận trả phiếu ngoài Auto (traTay) hoặc ghi nhận phiếu mất không rõ lý do
+        local curDate = TodayKey()
+        local tNowSec = NowSec()
+        if type(st.traTay) == "table" then
+            local tt = st.traTay
+            local expired = false
+            if tt.date and tt.date ~= curDate then
+                expired = true
+            elseif tNowSec > 0 and tonumber(tt.at) and tonumber(tt.at) > 0 then
+                local age = tNowSec - tonumber(tt.at)
+                if age > 600 or age < -60 then expired = true end
+            end
+            if expired then
+                st.traTay = nil
+                st.traTayGoneAt = nil
+                st.traTayGoneScene = nil
+                SaveState()
+            end
+        end
+        if type(st.traTay) == "table" then
+            local tt = st.traTay
+            local bagOk = BagReadable()
+            if noteSlot then
+                st.traTayGoneAt = nil
+                st.traTayGoneScene = nil
+                local newCash = NoteMoney(noteSlot, noteAct)
+                local ttGoods = tonumber(tt.goods)
+                local cashDropped = (scene == home and bagOk and newCash ~= nil
+                    and tonumber(tt.cash) and tonumber(tt.cash) > 0 and newCash < tonumber(tt.cash)
+                    and ttGoods ~= nil and GoodsCountInBag() <= ttGoods)
+                if cashDropped then
+                    return CompleteTraTay(st, true, scene, newCash)
+                else
+                    local tickBack = (tt.stillSinceMs ~= nil and nowMs < tt.stillSinceMs)
+                    if not tt.stillSinceMs then tt.stillSinceMs = nowMs end
+                    local waitedSec = (tNowSec > 0 and tonumber(tt.at) and tonumber(tt.at) > 0 and (tNowSec - tonumber(tt.at)) >= 10)
+                    local waitedMs = (nowMs >= tt.stillSinceMs and (nowMs - tt.stillSinceMs) >= 10000)
+                    if waitedSec or waitedMs or tickBack then
+                        st.traTay = nil
+                        st.traTayGoneAt = nil
+                        st.traTayGoneScene = nil
+                        SaveState()
+                    elseif scene == home and bagOk then
+                        return "TN_CHO_XAC_NHAN_TRA_TAY"
+                    end
+                end
+            else
+                if scene == home and bagOk then
+                    if not st.traTayGoneAt or st.traTayGoneScene ~= scene or nowMs < st.traTayGoneAt then
+                        st.traTayGoneAt = nowMs
+                        st.traTayGoneScene = scene
+                        return "TN_CHO_XAC_NHAN_TRA_TAY"
+                    end
+                    if (nowMs - st.traTayGoneAt) < 1000 then
+                        return "TN_CHO_XAC_NHAN_TRA_TAY"
+                    end
+                    return CompleteTraTay(st, false)
+                else
+                    st.traTayGoneAt = nil
+                    st.traTayGoneScene = nil
+                end
+            end
+        end
+        if noteSlot then
+            st.hadNote = true
+            st.hadNoteScene = scene
+            local cSeen = NoteMoney(noteSlot, noteAct)
+            if cSeen and cSeen > 0 then st.lastNoteCash = cSeen end
+            st.noteLostAt = nil
+            st.noteLostScene = nil
+            st.noteLostLogged = nil
+        elseif st.hadNote and not st.tra and not st.traTay and not st.noteLostLogged then
+            if scene > 0 and scene == st.hadNoteScene and BagReadable() then
+                if not st.noteLostAt or st.noteLostScene ~= scene or nowMs < st.noteLostAt then
+                    st.noteLostAt = nowMs
+                    st.noteLostScene = scene
+                    return "TN_CHO_XAC_NHAN_MAT_PHIEU"
+                elseif (nowMs - st.noteLostAt) >= 1000 then
+                    Log(string.format("Thương nhân: phiếu mất, chưa rõ lý do, không tính lượt (tiền lần cuối %s)", tostring(st.lastNoteCash or 0)))
+                    st.noteLostLogged = true
+                    st.hadNote = nil
+                    st.noteLostAt = nil
+                    st.noteLostScene = nil
+                else
+                    return "TN_CHO_XAC_NHAN_MAT_PHIEU"
+                end
+            else
+                st.noteLostAt = nil
+                st.noteLostScene = nil
+            end
+        end
         if noteSlot then
             st.nhanRound = nil
             st.nhanWaitUntil = nil
@@ -1664,6 +1909,21 @@ function ModThuongNhan.Step(nowMs)
     end
 
     -- 4. Mở Hiệu buôn thành thị, bán MAX giá rồi mua FULL phiếu
+    -- FIX-27 F4.2: Chờ mở lại shop khi mua hụt liên tiếp (không chặn trả phiếu, bán hàng, dừng, đổi map; tự hết nếu tick lùi)
+    if st.buyWaitUntil then
+        if st.buyWaitScene ~= scene
+            or nowMs >= st.buyWaitUntil
+            or (st.buyWaitStart and nowMs < st.buyWaitStart)
+            or (st.buyWaitUntil - nowMs) > 60000
+            or HasMaxPriceGoods() then
+            st.buyWaitUntil = nil
+            st.buyWaitScene = nil
+            st.buyWaitStart = nil
+        else
+            if ShopOpen() and U().ShopClose then U().ShopClose() end
+            return "TN_CHO_MUA_LAI"
+        end
+    end
     if not ShopOpen() then
         st.strangePriceLogged = nil
         if Every("shop", nowMs, 4000) then
@@ -1875,6 +2135,9 @@ function ModThuongNhan.Step(nowMs)
             local confirmed = (goodsNow > pb.count) or (pb.cash ~= nil and cash ~= nil and cash < pb.cash)
             if confirmed then
                 st.buyMiss = 0
+                st.buyWaitUntil = nil
+                st.buyWaitScene = nil
+                st.buyWaitStart = nil
                 st.noGain = 0
                 st.shopReopenCount = 0
                 st.origin = st.origin or {}
@@ -1901,9 +2164,59 @@ function ModThuongNhan.Step(nowMs)
                 SaveState()
             else
                 st.buyMiss = (st.buyMiss or 0) + 1
+                -- FIX-27 F4.1: Đọc câu thông báo game TRƯỚC khi ReopenShop xoá; không đổi mã hai lần.
+                local sysText = nil
+                local mSys = KL3DUI and KL3DUI._lastSysMsg
+                if type(mSys) == "table" and type(mSys.text) == "string" and mSys.text ~= "" then
+                    local mAt = tonumber(mSys.at) or 0
+                    local pbAtSec = tonumber(pb.atSec) or 0
+                    if mAt >= pbAtSec and (pbAtSec == 0 or (mAt - pbAtSec) <= 15) then
+                        sysText = mSys.text
+                    end
+                end
+                local freeBag = FreeTradeBagSlots()
+                local toG = (KL3DUI and KL3DUI.ToGame) and KL3DUI.ToGame or function(x) return x end
+                local head = toG("Thương nhân: mua hụt ") .. tostring(pb.name or "") .. toG(string.format(
+                    " | giá=%s tiền=%s ô_trống=%d sl_shop=%s buyMiss=%d | báo=",
+                    tostring(pb.price), tostring(cash), freeBag, tostring(pb.stock), st.buyMiss))
+                local tail = (sysText and sysText ~= "") and sysText or toG("không có")
+                local missLine = head .. tail
+                GAutoAdapter.Log(missLine)
+                ModThuongNhan.State.msg = missLine
                 local canAfford = (cash == nil) or (pb.price == nil) or (cash >= pb.price)
-                if canAfford and ReopenShop("mua hụt " .. tostring(pb.name)) then
-                    return "TN_MO_LAI_SHOP"
+                if canAfford then
+                    if st.buyMiss >= 3 then
+                        -- FIX-27 F4.2: Hụt liên tiếp từ lần 3 -> đóng shop, chờ 5/10/20/30s (vẫn giữ nhánh sau 10 lần).
+                        st.shopReopenCount = (st.shopReopenCount or 0) + 1
+                        st.shopReopenAt = nowMs
+                        if st.shopReopenCount <= 10 then
+                            local waitMs = 30000
+                            if st.buyMiss == 3 then waitMs = 5000
+                            elseif st.buyMiss == 4 then waitMs = 10000
+                            elseif st.buyMiss == 5 then waitMs = 20000
+                            end
+                            if U().ShopClose then U().ShopClose() end
+                            if U().NpcClose then U().NpcClose() end
+                            if KL3DUI and KL3DUI._lastSysMsg then KL3DUI._lastSysMsg.text = "" end
+                            st.pendingBuy = nil
+                            st.shopWait = 0
+                            st.shopClickAt = nil
+                            st.maxAfford = nil
+                            st.targetLogKey = nil
+                            st.strangePriceLogged = nil
+                            if st.shopLogged then st.shopLogged[scene] = nil end
+                            st.buyWaitStart = nowMs
+                            st.buyWaitUntil = nowMs + waitMs
+                            st.buyWaitScene = scene
+                            Log(string.format("Thương nhân: mua hụt lần %d (mở lại %d/10), đóng cửa hàng chờ %ds mở lại.",
+                                st.buyMiss, st.shopReopenCount, math.floor(waitMs / 1000)))
+                            return "TN_CHO_MUA_LAI"
+                        else
+                            Log("Thương nhân: đã mở lại cửa hàng quá 10 lần liên tiếp (mua hụt " .. tostring(pb.name) .. "), đi bước kế.")
+                        end
+                    elseif ReopenShop("mua hụt " .. tostring(pb.name)) then
+                        return "TN_MO_LAI_SHOP"
+                    end
                 end
                 st.noGain = (st.noGain or 0) + 1
                 if C.BuyMode == 0 and pb.price and pb.price > 0 then
@@ -1924,10 +2237,12 @@ function ModThuongNhan.Step(nowMs)
                 cash = cash,
                 name = it.name,
                 price = it.price,
+                stock = tonumber(it.amount) or 0,
                 slot1 = slot1,
                 def = it.def,
                 here = scene,
                 at = nowMs,
+                atSec = NowSec(),
                 extra = (it.isExtra == true),
             }
             return "TN_MUA " .. tostring(it.name or "")

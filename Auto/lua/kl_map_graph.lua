@@ -224,10 +224,10 @@ KLMapGraph.Npcs = {
     { 112, 82, 30, "Qui Giai" },
     -- Mạn Đà (U Thảo): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
     { 197, 89, 149, "Cửu Nhất Thông" },
-    { 318, 60, 83, "Cẩn Hành" },
-    { 435, 27, 137, "Đặng Vân Nhân" },
-    { 437, 123, 150, "Tôn Tam Bá" },
-    { 438, 93, 43, "Lục Song Song" },
+    { 318, 60, 86, "Cẩn Hành" },
+    { 435, 27, 137, "Đặng Vạn Nhận" },
+    { 437, 120, 150, "Tôn Tam Bá" },
+    { 438, 96, 44, "Lục Song Song" },
     { 521, 126, 68, "Đường Dư Thành" },
     { 720, 256, 169, "Đào Ân" },
 }

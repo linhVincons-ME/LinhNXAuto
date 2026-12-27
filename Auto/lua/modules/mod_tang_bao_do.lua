@@ -63,6 +63,45 @@ local function Log(msg, raw)
     end
 end
 
+-- FIX-27 F5: Chỉ ghi log chẩn đoán mỗi lần dùng Trừng ác lệnh + câu game báo trong 2s sau đó (không chạm State).
+local function LogCmdUseDiag(ui, pt, vars, lan, cx, cy, okUse, nowMs)
+    local curScene = (ui and type(ui.GetScene) == "function") and ui.GetScene() or -1
+    local qx, qz = tonumber(pt and pt.x) or 0, tonumber(pt and pt.z) or 0
+    local rx, ry = tonumber(cx) or 0, tonumber(cy) or 0
+    local dist = (ui and type(ui.Dist) == "function") and (tonumber(ui.Dist(rx, ry, qx, qz)) or 0) or 0
+    Log(string.format("Trừng ác lệnh [DIAG] lần=%d map=%s/%s Q=(%s,%s) thật=(%.1f,%.1f) cách=%.1f v5=%s okUse=%s",
+        tonumber(lan) or 0, tostring(curScene), tostring(pt and pt.scene),
+        tostring(pt and pt.x), tostring(pt and pt.z),
+        rx, ry, dist, tostring(vars and vars[5]), tostring(okUse == true)))
+    local tSec = 0
+    if os and type(os.time) == "function" then pcall(function() tSec = tonumber(os.time()) or 0 end) end
+    ModTangBaoDo._cmdSysWatch = {
+        lan = tonumber(lan) or 0,
+        atMs = tonumber(nowMs) or 0,
+        atSec = tSec,
+        logged = false,
+    }
+end
+
+local function FlushCmdSysMsgDiag(nowMs)
+    local w = ModTangBaoDo._cmdSysWatch
+    if not w or w.logged then return end
+    local m = KL3DUI and KL3DUI._lastSysMsg
+    if type(m) == "table" and type(m.text) == "string" and m.text ~= "" then
+        local mAt = tonumber(m.at) or 0
+        if mAt >= (w.atSec or 0) and ((w.atSec or 0) == 0 or (mAt - w.atSec) <= 5) then
+            Log("Trừng ác lệnh [DIAG] lần=" .. tostring(w.lan) .. " câu game báo: ", m.text)
+            w.logged = true
+            return
+        end
+    end
+    local tMs = tonumber(nowMs) or 0
+    if tMs < (w.atMs or 0) or (tMs - (w.atMs or 0)) >= 2000 then
+        Log("Trừng ác lệnh [DIAG] lần=" .. tostring(w.lan) .. " câu game báo: không có")
+        w.logged = true
+    end
+end
+
 local function Stop(why)
     local ui = U()
     if ui and ui.SetAutoTrain then ui.SetAutoTrain(false) end
@@ -1817,6 +1856,7 @@ local function StepQNgoGioi(nowMs)
                 st.cmdLastUseAt = nowMs
                 st.cmdUseCount = (st.cmdUseCount or 0) + 1
                 st.cmdCx, st.cmdCy = ui.GetPos()
+                LogCmdUseDiag(ui, pt, vars, st.cmdUseCount, st.cmdCx, st.cmdCy, okUse, nowMs)
                 if not st.reUseLogAt or nowMs < st.reUseLogAt or (nowMs - st.reUseLogAt) >= 30000 then
                     st.reUseLogAt = nowMs
                     Log("chưa gọi ra quái Q (v5=" .. tostring(vars[5]) .. "), dùng lại Trừng ác lệnh (lần " ..
@@ -1970,6 +2010,7 @@ local function StepQNgoGioi(nowMs)
     st.cmdLastUseAt = nowMs
     st.cmdUseCount = (st.cmdUseCount or 0) + 1
     st.cmdCx, st.cmdCy = ui.GetPos()
+    LogCmdUseDiag(ui, pt, vars, st.cmdUseCount, st.cmdCx, st.cmdCy, okUse, nowMs)
     st.lastDiagAt = nowMs
     -- FIX-22.5: lưu v5 lúc dùng lệnh lần đầu, bắt đầu trạng thái chưa summoned
     st.v5AtUse = vars[5]
@@ -1991,6 +2032,7 @@ end
 function ModTangBaoDo.Step(nowMs)
     if not C.Enabled then return "BTD_OFF" end
     nowMs = tonumber(nowMs) or 0
+    FlushCmdSysMsgDiag(nowMs)
     local ui = U()
     if HasGuajiQuestion(ui) then
         Log("phát hiện câu hỏi chống treo máy, dừng để người chơi tự trả lời.")
