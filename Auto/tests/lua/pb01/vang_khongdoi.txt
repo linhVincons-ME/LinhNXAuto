@@ -60,7 +60,7 @@ TN	435	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
 TN	139	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
    	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
 KNS	0	KNS_MOVING	25,true,true,false,false,false,false,4500	25
-KNS	9	KNS_MOVING	25,true,true,false,false,false,false,4500	25
+KNS	9	KNS_MOVING>KNS_AT_POINT>KNS_MOVING>KNS_AT_POINT>KNS_MOVING	25,true,true,false,false,false,false,4500	17
 KNS	48	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KNS	44	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KNS	100	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
@@ -68,7 +68,7 @@ KNS	295	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KNS	435	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KNS	139	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KK	0	KNS_MOVING	25,true,true,false,false,false,false,4500	25
-KK	9	KNS_MOVING	25,true,true,false,false,false,false,4500	25
+KK	9	KNS_MOVING>KNS_AT_POINT>KNS_MOVING>KNS_AT_POINT>KNS_MOVING	25,true,true,false,false,false,false,4500	17
 KK	48	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KK	44	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
 KK	100	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0

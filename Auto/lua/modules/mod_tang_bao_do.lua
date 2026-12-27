@@ -884,6 +884,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
     local emptyCode = stopCodeWhenEmpty or "HET_BAN_DO"
     st.mapCache = st.mapCache or {}
     st.badSlots = st.badSlots or {}
+    st.probeFails = st.probeFails or {}
 
     -- -----------------------------------------------------------------------
     -- Pha A: Đang xử lý sau khi chuột phải đào bản đồ (st.dig)
@@ -1072,6 +1073,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 countBefore = pr.countBefore,
                 mobsBefore = pr.mobsBefore,
             }
+            st.probeFails[tostring(pr.slot) .. ":" .. tostring(pr.actId)] = nil
             st.probe = nil
             Log("chuột phải dò ô " .. tostring(pr.slot) .. " đúng ngay điểm đào -> chuyển sang xử lý sau đào.")
             return "BTD_CHO_KET_QUA"
@@ -1081,6 +1083,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
             ui.NpcClose()
             if aim then
                 st.mapCache[pr.slot] = { scene = aim.scene, x = aim.x, y = aim.y, actId = pr.actId, src = "dialog" }
+                st.probeFails[tostring(pr.slot) .. ":" .. tostring(pr.actId)] = nil
                 Log("đọc toạ độ ô " .. tostring(pr.slot) .. ": " ..
                     Q.SceneName(aim.scene) .. " [" .. tostring(aim.x) .. "," .. tostring(aim.y) .. "]")
                 st.probe = nil
@@ -1090,10 +1093,14 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
         end
         if (nowMs - pr.sentAt) >= 1800 then
             if ui.NpcDialogOpen() then ui.NpcClose() end
-            pr.tries = (pr.tries or 1)
-            if pr.tries >= 2 then
+            local failKey = tostring(pr.slot) .. ":" .. tostring(pr.actId)
+            local fails = (st.probeFails[failKey] or 0) + 1
+            if fails >= 2 then
                 st.badSlots[pr.slot] = true
+                st.probeFails[failKey] = nil
                 Log("không đọc được toạ độ bản đồ ô " .. tostring(pr.slot) .. " -> bỏ qua.")
+            else
+                st.probeFails[failKey] = fails
             end
             st.probe = nil
             st.probeWaitUntil = nowMs + 300
@@ -1144,6 +1151,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 actId = firstItem.actId,
                 src = "raw",
             }
+            st.probeFails[tostring(firstItem.slot) .. ":" .. tostring(firstItem.actId)] = nil
             cached = st.mapCache[firstItem.slot]
         else
             -- Tấm chưa kích hoạt: chuột phải đọc hội thoại _INFOAIM (an toàn, không mất bản đồ)
@@ -1158,7 +1166,6 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 countBefore = cntBefore,
                 mobsBefore = mobsBefore and SnapshotMobSids(mobsBefore) or nil,
                 sentAt = nowMs,
-                tries = 1,
             }
             if not okClick then
                 Log("chưa chuột phải được ô " .. tostring(firstItem.slot) .. " để đọc toạ độ.")
@@ -1199,6 +1206,20 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
     local t = st.target
     if curScene ~= t.scene or ui.Dist(px, py, t.x, t.y) > 2 then
         local _, mv = GAutoAdapter.MoveTo(t.x, t.y, t.scene, nowMs, 1)
+        local mvStr = tostring(mv or "")
+        if string.find(mvStr, "KET_LO_TRINH", 1, true) ~= nil then
+            if not t.ketLoAt or nowMs < t.ketLoAt then
+                t.ketLoAt = nowMs
+            end
+            if (nowMs - t.ketLoAt) >= 60000 then
+                st.badSlots[t.slot] = true
+                st.target = nil
+                Log("kẹt lộ trình quá 60s tới " .. Q.SceneName(t.scene) .. " [" .. tostring(t.x) .. "," .. tostring(t.y) .. "] (" .. mvStr .. ") -> bỏ qua ô " .. tostring(t.slot))
+                return "BTD_BO_QUA_KET"
+            end
+        else
+            t.ketLoAt = nil
+        end
         if mv == "KET_CUNG" then
             t.stuck = (t.stuck or 0) + 1
             if t.stuck >= 3 then
@@ -1208,8 +1229,9 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 return "BTD_BO_QUA_KET"
             end
         end
-        return "BTD_DI_" .. tostring(mv)
+        return "BTD_DI_" .. mvStr
     end
+    t.ketLoAt = nil
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "BTD_XUONG_NGUA" end
     end
@@ -1796,6 +1818,16 @@ local function StepQNgoGioi(nowMs)
             local whyLim = (elapsed >= ModTangBaoDo.TIM_QUAI_MAX_MS) and "quá trần 20 phút chưa xong Q" or "quá 6 phút chưa xong Q"
             local detail = whyLim .. " (summoned=" .. tostring(st.summoned == true) ..
                 ", v5=" .. tostring(vars[5]) .. ", lệnh=" .. (cmdSlot and "còn" or "hết") .. ")"
+            if not st.abandonSince and GAutoAdapter and GAutoAdapter.LogLoi then
+                local whyTag = (elapsed >= ModTangBaoDo.TIM_QUAI_MAX_MS) and "qua 20 phut" or "qua 6 phut"
+                GAutoAdapter.LogLoi("BTD_HUY_Q", string.format(
+                    "Huy Q 229020: %s, da_goi_quai=%s, map=%d, Q=(%d,%d), dung=(%.1f,%.1f), so_lan_dung_lenh=%d, sau %d s, v5=%s, lenh=%s",
+                    whyTag, st.summoned and "co" or "khong",
+                    tonumber(pt.scene) or -1, tonumber(pt.x) or 0, tonumber(pt.z) or 0,
+                    tonumber(cx) or 0, tonumber(cy) or 0,
+                    tonumber(st.cmdUseCount) or 0, math.floor((tonumber(elapsed) or 0) / 1000),
+                    tostring(vars[5]), cmdSlot and "con" or "het"))
+            end
             return ModTangBaoDo._StepAbandon(st, ui, nowMs, detail)
         end
 

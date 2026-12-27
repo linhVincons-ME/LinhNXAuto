@@ -35,10 +35,28 @@ Fresh() G.box = "5,I,140,100,0;" U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-05 
 Fresh() G.box = "5,R,101,100,0;" U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-06 khoang san khong phai do roi", Cnt("open"), 0)
 Fresh() G.box = "5,I,101,100,0;" for i = 0, 4 do U.AutoLoot(0, "", "", 30, NOW + i * 1300) end EQ("LUA-LOOT-07 toi da 2 lan moi boc", Cnt("open"), 2)
 Fresh() G.hp = 0 U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-08 chet khong nhat", Cnt("pickall"), 0)
-Fresh() Item(0, 1, 9, "Cu", 1) U.AutoLoot(1, VN("ngọc"), "", 0, NOW) Item(1, 2, 9, "Ngọc Đỏ") Item(2, 3, 9, "Rác") U.ApplyLootFilter() EQ("LUA-LOOT-09 chi nhat theo DS: vut do la", table.concat(G.dropped, ","), "2")
-Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) Item(1, 2, 9, "Ngọc Đỏ") Item(2, 3, 9, "Rác") U.ApplyLootFilter() EQ("LUA-LOOT-10 nhat het tru DS", table.concat(G.dropped, ","), "2")
-Fresh() Item(0, 1, 9, "Rác") U.AutoLoot(2, "", VN("rác"), 0, NOW) U.ApplyLootFilter() EQ("LUA-LOOT-11 khong dung do co san", table.concat(G.dropped, ","), "")
-Fresh() U.AutoLoot(1, VN("ngọc"), "", 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() EQ("LUA-ITEM-08 (R8) nhat theo DS, chua doc duoc ten thi khong vut", table.concat(G.dropped, ","), "")
+-- ITEM-02: bọc đang mở, trong bọc có món muốn và không muốn (Bao = tên các món trong bọc)
+local cuEA, bao, bam = EnumAction, {}, ""
+EnumAction = function(i, t) if t ~= "lootitem" then return cuEA(i, t) end local n = bao[i + 1] if not n then return nil end return { GetID = function() return n.id or (900 + i) end, GetName = function() return VN(n[1]) end, i = i } end
+local cuCA = U.ClickAction U.ClickAction = function(a, h) if a.i ~= nil and bao[a.i + 1] then bam = bam .. h .. ":" .. bao[a.i + 1][1] .. ";" if G.nhatRieng then table.remove(bao, a.i + 1) end return true end return cuCA(a, h) end
+local function Boc(t) Fresh() bam = "" bao = {} for _, n in ipairs(t) do table.insert(bao, { n }) end G.loot = true U._lootStall = nil U._lootSingleOff = nil G.nhatRieng = true
+  LootPacket_Env.this.Hide = function() G.loot = false end end
+Boc({ "Ngọc Đỏ" }) U.AutoLoot(1, VN("ngọc"), "", 0, NOW) EQ("LUA-LOOT-09a chi nhat theo DS, bao toan mon muon: nhat het", Cnt("pickall") .. bam, "1")
+Boc({ "Ngọc Đỏ", "Rác" }) U.AutoLoot(1, VN("ngọc"), "", 0, NOW) EQ("LUA-LOOT-09b nhat rieng mon muon", Cnt("pickall") .. bam, "0Do:Ngọc Đỏ;") U.AutoLoot(1, VN("ngọc"), "", 0, NOW + 500) EQ("LUA-LOOT-09c con lai toan rac: dong bang", Cnt("pickall") .. tostring(G.loot), "0false")
+Boc({ "Ngọc Đỏ", "Rác" }) U.AutoLoot(2, "", VN("rác"), 0, NOW) EQ("LUA-LOOT-10a nhat het tru DS", bam, "Do:Ngọc Đỏ;")
+Boc({ "Rác Thải" }) U.AutoLoot(2, "", VN("rác"), 0, NOW) EQ("LUA-LOOT-10b tru DS phai dung ten", Cnt("pickall"), 1) Boc({ "Rác Thải" }) U.AutoLoot(2, "", VN("rác*"), 0, NOW) EQ("LUA-LOOT-10c dau * khop mot phan", Cnt("pickall") .. tostring(G.loot), "0false")
+Boc({ "Rác", "Quý" }) U.AutoLoot(1, VN("không có"), "", 0, NOW, VN("quý")) EQ("LUA-LOOT-10d mon bao ve luon duoc nhat", bam, "Do:Quý;")
+Boc({ "", "Rác" }) U.AutoLoot(2, "", VN("rác"), 0, NOW) EQ("LUA-LOOT-10e mon chua doc duoc ten thi nhat", bam, "Do:;")
+Boc({}) U.AutoLoot(2, "", VN("rác"), 0, NOW) EQ("LUA-LOOT-10f khong doc duoc bao: nhat het, khong huy", Cnt("pickall") .. tostring(U._pendingLootFilter), "1nil")
+Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) EQ("LUA-LOOT-10g bao chua mo thi khong nhat bua", Cnt("pickall"), 0)
+-- nhặt riêng không được 3 lần -> nhặt hết rồi hủy đúng món, đúng số, chỉ ô vừa có đồ
+local function Hut() Boc({ "Ngọc", "Rác" }) Item(0, 1, 9, "Rác") G.nhatRieng = false for i = 0, 3 do U.AutoLoot(2, "", VN("rác"), 0, NOW + i * 500) end end
+Hut() EQ("LUA-LOOT-11a chuyen sang nhat het", Cnt("pickall") .. tostring(U._lootSingleOff), "1true") Item(1, 2, 9, "Ngọc") Item(2, 3, 9, "Rác") Item(3, 4, 9, "Rác") U.ApplyLootFilter(NOW + 2500)
+EQ("LUA-LOOT-11b huy dung 1 mon, khong dung do co san", table.getn(G.dropped) .. tostring(G.bag[0] ~= nil) .. tostring(G.bag[1] ~= nil), "1truetrue")
+Hut() Item(2, 3, 9, "Rác") U.ApplyLootFilter(NOW + 9000) EQ("LUA-LOOT-11c qua 4 giay thi khong huy", table.getn(G.dropped), 0)
+Hut() Item(2, 3, 9, "") U.ApplyLootFilter(NOW + 2500) EQ("LUA-LOOT-11d chua co ten thi khong huy", table.getn(G.dropped), 0)
+Hut() Item(2, 3, 9, "Rác") U._lastPackUpAt = 0 U.PackUpBag(true, NOW + 2000) U.ApplyLootFilter(NOW + 2500) EQ("LUA-LOOT-11e vua sap xep tui thi khong huy", table.getn(G.dropped), 0)
+EnumAction = cuEA U.ClickAction = cuCA U._lootSingleOff = nil
 -- ===== Hủy, bán =====
 Fresh() Item(0, 1, 9, "Cỏ Khô") Item(1, 2, 10102000, "Kiếm Sắt", 1, 0) Item(2, 3, 10113000, "Áo Vải", 1, 0) EQ("LUA-DEL-01 theo ten + do dom, giu vu khi", U.DiscardItems(VN("cỏ khô"), true, true), 2) EQ("LUA-DEL-02 vu khi con", G.bag[1] ~= nil, true)
 Fresh() Item(1, 2, 10102000, "Kiếm Sắt", 1, 0) EQ("LUA-DEL-03 khong giu vu khi", U.DiscardItems("", true, false), 1)
@@ -46,8 +64,14 @@ Fresh() Item(1, 2, 10113000, "Áo", 1, 0) EQ("LUA-DEL-04 danh sach rong khong hu
 Fresh() Item(1, 2, 20109999, "Nguyên Liệu Quý", 1, 0) EQ("LUA-DEL-05 (A2) pham chat 0 khong phai trang bi thi khong huy", U.DiscardItems("", true, false), 0)
 Fresh() Item(1, 2, 9, "Cỏ Khô") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-01 shop dong khong ban", __KL3D_OUT .. Used(), "NOSHOP")
 DataPool.IsNpcShopOpen = function() return true end U._fnMiss = {}
-Fresh() Item(1, 2, 9, "Cỏ Khô") Item(2, 3, 9, "Ngọc") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-02 shop mo: chi ban do trong DS", __KL3D_OUT .. Used(), "1" .. VN("Cỏ Khô"))
-NpcShop = { RepairAll = function() Inc("repair") end } Fresh() U.AutoRepairAll(NOW) KD("N3 tu sua do khi shop mo (ham nam trong DataPool)", Cnt("repair"), 1)
+Fresh() Item(1, 2, 9, "Cỏ Khô") Item(2, 3, 9, "Ngọc") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-02 shop mo: chi ban do trong DS", __KL3D_OUT .. ";" .. Used(), "1|" .. VN("Cỏ Khô") .. " x 1;" .. VN("Cỏ Khô"))
+Fresh() Item(1, 2, 9, "Cỏ Khô Quý") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-03 phai dung ten", __KL3D_OUT .. Used(), "0")
+Fresh() Item(1, 2, 9, "Cỏ Khô") U.SellItems(VN("cỏ*"), VN("cỏ khô")) EQ("LUA-SELL-04 mon bao ve khong ban", __KL3D_OUT .. Used(), "0")
+Fresh() for i = 0, 6 do Item(i, i + 1, 9, "Cỏ Khô") end EQ("LUA-SELL-05 toi da N mon moi lan", U.SellItems(VN("cỏ khô"), "", 5), 5)
+Fresh() Item(1, 2, 9, "Cỏ Khô") Item(2, 3, 9, "Cỏ Khô") KL3D_ShopSell = function(i) table.insert(G.used, "o" .. i) return "ERR" end EQ("LUA-SELL-06 Core bao loi thi khong tinh la ban", U.SellItems(VN("cỏ khô")) .. Used(), "0o1;o2") KL3D_ShopSell = nil
+Fresh() Item(1, 2, 10102000, "Kiếm Sắt", 1, 0) EQ("LUA-DEL-06 mon bao ve khong huy du la do dom", U.DiscardItems("", true, false, VN("kiếm*")), 0)
+Fresh() Item(1, 2, 9, "Cỏ Khô Quý") EQ("LUA-DEL-07 huy phai dung ten", U.DiscardItems(VN("cỏ khô"), false, false), 0)
+NpcShop = { RepairAll = function() Inc("repair") end } Fresh() U.AutoRepairAll(NOW) EQ("LUA-REPAIR-01 (N3) tu sua do khi shop mo (ham nam trong DataPool)", Cnt("repair"), 1)
 DataPool.IsNpcShopOpen = nil U._fnCache = {}
 -- ===== Chết / hồi sinh (GAuto: DEATH) =====
 Fresh() U.HandleDeath(0, true, 20, NOW) EQ("LUA-DIE-01 song", __KL3D_OUT, "ALIVE")
@@ -62,7 +86,7 @@ Fresh() G.inv = { "Bancu" } EQ("LUA-PT-03 phai khop ca ten", U.AutoAcceptTeam("B
 Fresh() G.inv = { "Ban" } G.team = 2 EQ("LUA-PT-04 da co doi", U.AutoAcceptTeam("Ban", NOW), "BO_QUA|da co doi")
 Fresh() EQ("LUA-PT-05 khong co loi moi", U.AutoAcceptTeam("Ban", NOW), "KHONG_CO")
 Fresh() Player.IsLeader = function() return 1 end DataPool.GetApplyMemberCount = function() return 1 end DataPool.GetApplyMemberInfo = function() return "Ban", 0, 80 end Player.SendAgreeJoinTeam_Apply = function() Inc("allow") end
-U.RunTeamHelper(false, 0, false, "", true, "", "", false, "", NOW) KD("N6 doi truong duyet don xin vao (Player:IsLeader)", Cnt("allow"), 1)
+U.RunTeamHelper(false, 0, false, "", true, "", "", false, "", NOW) EQ("LUA-PT-06 (L5) doi truong duyet don xin vao (Player:IsLeader)", Cnt("allow"), 1)
 -- ===== Đánh quái (GAuto: AIModes) =====
 Fresh() EQ("LUA-FIGHT-01 tu do: bat danh", Fight() .. G.train, "TRAIN1")
 Fresh() G.hp = 0 EQ("LUA-FIGHT-02 chet", Fight(), "DEAD")
@@ -78,8 +102,8 @@ Fresh() Mob(7, 101, 100, 50, "Sói") Mob(8, 105, 100, 50, "Hổ") G.target = "7|
 Fresh() Mob(7, 101, 100, 50, "Sói") G.target = "7|101|100|" .. VN("Sói") EQ("LUA-FIGHT-12 chi con Bo qua: ngung", Fight({ bo = "sói" }) .. G.train, "TIM_QUAI0")
 Fresh() EQ("LUA-FIGHT-13 theo ten, khong thay: ngung", Fight({ ten = "Sói" }) .. G.train, "TIM_QUAI0")
 Fresh() Mob(7, 101, 100, 50, "Sói") EQ("LUA-FIGHT-14 theo ten: nham dung con", Fight({ ten = "Sói" }) .. G.talk, "TRAIN7")
-Fresh() Fight({ ten = "Sói" }) Mob(7, 101, 100, 50, "Sói") Fight({ ten = "Sói" }) KD("R7 theo ten, thay quai thi bat danh", G.train, 1)
-Fresh() Mob(7, 101, 100, 50, "Hổ") Fight({ ten = "Sói", gom = 3 }) KD("R7b gom quai van phai theo ten", tostring(G.talk), "nil")
+Fresh() Fight({ ten = "Sói" }) Mob(7, 101, 100, 50, "Sói") Fight({ ten = "Sói" }) EQ("LUA-FIGHT-17 (L7) theo ten, thay quai thi bat danh", G.train, 1)
+Fresh() Mob(7, 101, 100, 50, "Hổ") Fight({ ten = "Sói", gom = 3 }) EQ("LUA-FIGHT-18 (L8) gom quai van phai theo ten", tostring(G.talk), "nil")
 Fresh() Mob(1, 101, 100, 50, "A") Mob(2, 102, 100, 50, "B") Mob(3, 103, 100, 50, "C") U._gomIdx = 0 local s = "" for i = 1, 4 do Fight({ gom = 2 }) s = s .. G.talk end EQ("LUA-FIGHT-15 gom 2 con gan nhat, xoay vong", s, "1212")
 Fresh() U._lootBusyUntil = NOW + 5000 EQ("LUA-FIGHT-16 dang nhat do", Fight(), "NHAT")
 -- ===== Khác =====
@@ -89,7 +113,7 @@ Fresh() Item(4, 5, 9, "Đại Hoàn Đan", 2) EQ("LUA-ITEM-01 dung theo ten", U.
 Fresh() U._lastPackUpAt = 0 EQ("LUA-BAG-01 xep tui", U.PackUpBag(false, NOW), "OK") EQ("LUA-BAG-02 cach 60 giay", U.PackUpBag(false, NOW + 59999), "CHO") EQ("LUA-BAG-03 du 60 giay", U.PackUpBag(false, NOW + 60000), "OK") EQ("LUA-BAG-04 bam tay khong cho", U.PackUpBag(true, NOW + 60001), "OK")
 Fresh() Item(0, 1, 9, "A") Item(59, 2, 9, "B") local u, m = U.BagUsage() EQ("LUA-BAG-05 dem o", u .. "/" .. m, "2/60")
 Fresh() EQ("LUA-CITY-01 du mau", U.HealAndRepairAtCity(100, 100, NOW), "FULL") EQ("LUA-CITY-02 ngoai thanh", (function() G.sc = 30 return U.HealAndRepairAtCity(10, 10, NOW) end)(), "NOT_CITY") G.sc = 0 EQ("LUA-CITY-03 thieu mau: di tri lieu", U.HealAndRepairAtCity(64, 100, NOW), "DI_HEAL")
-Fresh() KD("N11 mau 80% van tri lieu khi ve thanh", U.HealAndRepairAtCity(80, 100, NOW), "DI_HEAL")
+Fresh() EQ("LUA-CITY-04 (N11) mau 80% van tri lieu khi ve thanh", U.HealAndRepairAtCity(80, 100, NOW, 95), "DI_HEAL")
 -- ===== ITEM-01: chặn mất đồ =====
 for _, v in ipairs({ { 20109999, "Huyết Ngọc" }, { 30504141, "Bát Quái Kim Đan - Thiên" }, { 30001000, "Ngân Phiếu" }, { 30402045, "Bí Kíp Huyết Tế" } }) do
   Fresh() G.hp = 100 G.mp = 10 Item(0, 11, v[1], v[2]) U.AutoEat(50, 50, 0, NOW) EQ("LUA-ITEM-01 khong an ma " .. v[1], Used(), "") end
@@ -117,7 +141,6 @@ for _, d in ipairs({ 10110000, 10115000, 10120000, 10123000, 10440000, 10445000,
 for _, d in ipairs({ 10100000, 10108000, 10404001, 10430000, 10436000 }) do
   Fresh() Item(0, 2, d, "Bạch Vũ", 1, 0) EQ("LUA-ITEM-07b giu vu khi theo ma " .. d, U.DiscardItems("", true, true), 0) EQ("LUA-ITEM-07c khong tich giu thi huy " .. d, U.DiscardItems("", true, false), 1) end
 Fresh() Item(0, 2, 10113000, "Áo", 1, 1) EQ("LUA-ITEM-07d pham chat khac 0 khong huy", U.DiscardItems("", true, false), 0)
-Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() EQ("LUA-ITEM-08b nhat het tru DS, chua co ten: khong vut", table.concat(G.dropped, ","), "")
 -- ===== HEAL-01: không uống thuốc khi cưỡi ngựa =====
 local mount = -1
 GetMountID = function() return mount end

@@ -63,7 +63,10 @@ namespace KiemThu
             for (int i = 0; i < vals.Length; i++)
                 EQ("GUI-INI-0" + (i + 1) + " ghi roi doc lai", Call("Unescape", Call("Escape", vals[i])), vals[i]);
             const string dir = "D:\\nhanvat\\Kiem";
-            KD("R12 duong dan co \\n ghi roi doc lai", Call("Unescape", Call("Escape", dir)), dir);
+            string loai, noi;
+            EQ("GUI-LOG2-01 tach loai loi", KL3DAuto.Gui.MainForm.TachLoi("[LOI:TN_MUA_HUT] a [b]", out loai, out noi) + loai + noi, "TrueTN_MUA_HUTa [b]");
+            EQ("GUI-LOG2-02 loai sai dang", KL3DAuto.Gui.MainForm.TachLoi("[LOI:sai] a", out loai, out noi) + (loai ?? "-") + noi, "False-[LOI:sai] a");
+            EQ("GUI-INI-R12 (L14) duong dan co \\n ghi roi doc lai", Call("Unescape", Call("Escape", dir)), dir);
             EQ("GUI-MOB-01 gop dong, bo dau |", Call("NormalizeMobList", " Sói \r\n\r\nH|ổ"), "Sói|Hổ");
             EQ("GUI-MOB-02 dem", Call("CountPipeItems", "a||b| "), 2);
             EQ("GUI-MAP-01 ma map", Call("ParseMapComboId", "18 - Nhạn Nam", -1), 18);

@@ -922,8 +922,27 @@ local function AbandonSM(m, why, nowMs)
     return "SM_HUY_" .. tostring(why)
 end
 
+local SM_LOI_WHY = {
+    TIM_VAT_MUA_HUT = true,
+    KHAI_QUANG_HUT = true,
+    DUA_THU_HUT = true,
+    KHONG_VAO_DUOC_VUNG = true,
+    DUNG_VP_HUT = true,
+    FB_QUA_10_PHUT = true,
+    FB_KHONG_XONG = true,
+    THU_THAP_QUA_20_PHUT = true,
+}
+
 local function AbandonOrStop(m, why, detail, nowMs)
     if C.Huy then
+        if why and SM_LOI_WHY[why] and GAutoAdapter and GAutoAdapter.LogLoi then
+            local sc = U().GetScene()
+            local px, py = U().GetPos()
+            GAutoAdapter.LogLoi("SM_HUY_Q", string.format(
+                "Huy Q: %s, id=%s, map=%d, dung=(%d,%d), Q=",
+                tostring(why), tostring(m and m.id), tonumber(sc) or -1,
+                math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0)) .. tostring((m and m.name) or ""))
+        end
         return AbandonSM(m, why, nowMs)
     end
     if detail and detail ~= "" then Log(detail, "") end
@@ -3201,6 +3220,14 @@ function ModSuMon.Step(nowMs)
 
     local sect = Q.MySectMap()
     if not sect or sect < 0 or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
+        local tNow = tonumber(nowMs) or 0
+        if st.khongRoTu == nil or tNow < st.khongRoTu then
+            st.khongRoTu = tNow
+        end
+        if (tNow - st.khongRoTu) < 10000 then
+            return "SM_CHO_DOC_PHAI"
+        end
+        st.khongRoTu = nil
         local ui = U()
         local mpRaw = -1
         pcall(function() mpRaw = tonumber(Player:GetData("MEMPAI")) or -1 end)
@@ -3229,6 +3256,7 @@ function ModSuMon.Step(nowMs)
         end
         return Stop("KHONG_RO_MAP")
     end
+    st.khongRoTu = nil
     if GAutoAdapter then GAutoAdapter.MySect = sect end
 
     local list = Q.ReadMissions()

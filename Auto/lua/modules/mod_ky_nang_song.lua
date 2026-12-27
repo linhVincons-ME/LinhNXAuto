@@ -87,6 +87,9 @@ function ModKyNangSong.ResetKhoangDuoc()
     end
     ModKyNangSong.Patrol = GAutoAdapter.Patrol.New("KNS")
     ModKyNangSong._fixed = nil
+    ModKyNangSong._tuan = nil
+    ModKyNangSong._tuanMap = nil
+    ModKyNangSong._tuanLap = nil
     ModKyNangSong.Gather = { cur = nil, taken = {}, bad = {} }
     ModKyNangSong._noRideUntil = nil
     ModKyNangSong._bagFull = nil
@@ -218,7 +221,6 @@ end
 ModKyNangSong.Gather = ModKyNangSong.Gather or { cur = nil, taken = {}, bad = {} }
 ModKyNangSong.Gather.bad = ModKyNangSong.Gather.bad or {}
 local TAKEN_TTL_MS = 600000      -- bọc đã lấy: bỏ qua 10 phút (bọc mọc lại)
-local BAD_TTL_MS = 1800000       -- bọc không tới / lỗi thu (vực?): bỏ 30 phút (lưu theo vị trí)
 local GATHER_MAX_MS = 12000      -- GAutoFree chờ tối đa 9 s (khoáng/dược) + thời gian chạy lệnh
 local GATHER_START_MS = 4000     -- gọi xong mà 4 s chưa thấy trạng thái 8 thì thử lại
 local GATHER_TRIES = 3
@@ -455,21 +457,47 @@ local function IsBad(n)
     end
     return true
 end
+local LearnedLoad
 local function MarkBad(n, nowMs, why)
     if not n then return end
+    local G = ModKyNangSong.Gather
     local bad = BadLoad()
     local k = ClaimKey(n)
-    bad[k] = NowSec() + math.floor(BAD_TTL_MS / 1000)
+    G.lanBad = G.lanBad or {}
+    local lan = (G.lanBad[k] or 0) + 1
+    G.lanBad[k] = lan
+    local mins = (lan == 1) and 10 or 30
+    bad[k] = NowSec() + mins * 60
+    if G.canh then G.canh[k] = nil end
+    if lan >= 2 then
+        local sc = U().GetScene()
+        local lp = LearnedLoad()[sc]
+        if lp then
+            local kept = {}
+            local removed = false
+            for _, p in ipairs(lp) do
+                if U().Dist(p.x, p.y, n.x, n.y) <= 3.0 then
+                    removed = true
+                else
+                    table.insert(kept, p)
+                end
+            end
+            if removed then
+                ModKyNangSong.Learned[sc] = kept
+                ModKyNangSong._learnDirty = true
+            end
+        end
+    end
     BadSave()
-    GAutoAdapter.Log(string.format("Khai khoang: bo boc (%d,%d) 30 phut - %s",
-        math.floor(n.x or 0), math.floor(n.y or 0), tostring(why or "")))
+    GAutoAdapter.Log(string.format("Khai khoang: bo boc (%d,%d) %d phut - %s",
+        math.floor(n.x or 0), math.floor(n.y or 0), mins, tostring(why or "")))
 end
 
 -- Tự học điểm mỏ: thấy bọc khoáng/dược ở đâu thì ghi lại (theo map) để đi tuần, lưu %TEMP%\KL3DAuto_DiemKhoang.txt.
 ModKyNangSong.KD_VER = "KD-3 vuc + thoat ket (11/12)"
 local LEARN_GAP = 10           -- 2 điểm cách nhau < 10 ô thì gộp
 local LEARN_MAX = 40
-local function LearnedLoad()
+LearnedLoad = function()
     if ModKyNangSong.Learned then return ModKyNangSong.Learned end
     ModKyNangSong.Learned = {}
     local dir = SharedDir()
@@ -532,6 +560,31 @@ local function RideIfFar(x, y, nowMs)
     if GAutoAdapter.Ride(true, nowMs) == "CASTING" then return "LEN_NGUA" end
     return nil
 end
+local function LogNodeResult(n, result, nowMs, fallbackAt)
+    if not n then return end
+    local G = ModKyNangSong.Gather
+    local c = G and G.canh and G.canh[ClaimKey(n)]
+    local sec = 0
+    if c and c.since then
+        sec = math.max(0, math.floor((nowMs - c.since) / 1000))
+    elseif c and c.ms then
+        local extra = (fallbackAt and nowMs > fallbackAt) and (nowMs - fallbackAt) or 0
+        sec = math.max(0, math.floor((c.ms + extra) / 1000))
+    elseif fallbackAt then
+        sec = math.max(0, math.floor((nowMs - fallbackAt) / 1000))
+    end
+    GAutoAdapter.Log(string.format("Khai khoang: boc %d (%d,%d) kn=%d loai=%d => %s, %d giay",
+        tonumber(n.sid) or -1, math.floor(n.x or 0), math.floor(n.y or 0),
+        tonumber(n.abil) or -1, tonumber(n.type) or -1, tostring(result or ""), sec))
+end
+
+local function ConBoc(sid)
+    for _, n in ipairs((ModKyNangSong.ListTrippers())) do
+        if n.sid == sid then return true end
+    end
+    return false
+end
+
 local PICK_MAX_MS = 5000         -- quá 5 s mà bảng "Vật phẩm" vẫn mở => nhặt lỗi (túi đầy?)
 
 --- Một bước thọc bọc. want(n) chọn bọc; maxDist tính từ (cx, cy).
@@ -544,13 +597,15 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
     local G = ModKyNangSong.Gather
     G.tried = G.tried or {}
     G.stuck = G.stuck or {}
+    G.canh = G.canh or {}
+    G.thieu = G.thieu or {}
     local scene = U().GetScene()
     local act = ActionState()
 
     if G.cur then
         local cur = G.cur
         if nowMs < cur.at then cur.at = nowMs end
-        if cur.scene ~= scene then G.cur = nil return nil, false end
+        if cur.scene ~= scene then G.cur = nil G.muc = nil return nil, false end
 
         -- Bước nhặt: thanh thu thập đã chạy xong.
         if cur.pick then
@@ -566,6 +621,23 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
                 finish = loot and "LOI" or (cur.sawLoot and "OK" or "KHONG_CO_DO")
             end
             if finish then
+                local tk = TakenKey(cur.n)
+                if finish == "KHONG_CO_DO" and opts.touch and (G.thieu[tk] or 0) < 2 then
+                    if ConBoc(cur.n.sid) then
+                        G.cur = nil
+                        G.thieu[tk] = (G.thieu[tk] or 0) + 1
+                        return "THU_LAI_" .. cur.n.sid, false
+                    end
+                end
+                if opts.touch then
+                    LogNodeResult(cur.n, finish, nowMs, cur.at)
+                    if finish == "OK" and not opts.noLearn then
+                        LearnPoint(scene, cur.n.x, cur.n.y)
+                    end
+                    G.canh[ClaimKey(cur.n)] = nil
+                    G.muc = nil
+                end
+                G.thieu[tk] = nil
                 MarkTaken(cur.n, nowMs)
                 G.cur = nil
                 G.count = (G.count or 0) + 1
@@ -592,6 +664,11 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
         if act == 8 then
             cur.busy = true
             if (nowMs - cur.at) > GATHER_MAX_MS then
+                if opts.touch then
+                    LogNodeResult(cur.n, "BOC_QUA_GIO", nowMs, cur.at)
+                    G.canh[ClaimKey(cur.n)] = nil
+                    G.muc = nil
+                end
                 MarkTaken(cur.n, nowMs)
                 G.cur = nil
                 if opts.claim then Claim(nil) end
@@ -616,6 +693,7 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
             MarkTaken(cur.n, nowMs)
             if opts.touch then
                 MarkBad(cur.n, nowMs, "cham 3 lan khong thu duoc")
+                G.muc = nil
                 ModKyNangSong._noRideUntil = nowMs + 8000
                 GAutoAdapter._noRideUntil = nowMs + 8000
             end
@@ -645,17 +723,65 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
     if not target then
         local lim = maxDist or C.GatherRadius
         local bs = 1e9
+        local kept, keptScore = nil, 1e9
         for _, n in ipairs(list) do
             if n.kind == "R" and not IsTaken(n, nowMs) and not (opts.touch and IsBad(n)) and want(n) and not (opts.claim and ClaimedByOther(n)) then
                 local d = U().Dist(cx, cy, n.x, n.y)
                 -- iAuto: ưu tiên bọc chưa thử (bọc đã chạm hỏng bị đẩy xa thêm 30 ô).
                 local score = d + ((G.tried[TakenKey(n)] or 0) > 0 and 30 or 0)
                 if d < lim and score < bs then target, bs = n, score end
+                if opts.touch and G.muc and d < (lim + 15) then
+                    if n.sid == G.muc.sid or ClaimKey(n) == G.muc.key then
+                        if score < keptScore then kept, keptScore = n, score end
+                    end
+                end
+            end
+        end
+        if opts.touch and kept then
+            if not target or (keptScore - bs) < 15 then
+                target, bs = kept, keptScore
+            end
+        end
+        if opts.touch then
+            if target then
+                G.muc = { sid = target.sid, key = ClaimKey(target) }
+            else
+                G.muc = nil
             end
         end
         if target and opts.claim then Claim(target) end
     end
     if not target then return nil, false end
+
+    if opts.touch and not G.cur then
+        local ck = ClaimKey(target)
+        local c = G.canh[ck]
+        if not c or (nowMs - c.at) > 300000 then
+            c = { ms = 0, at = nowMs, since = nowMs }
+            G.canh[ck] = c
+        else
+            local dt = nowMs - c.at
+            if dt > 0 then
+                if dt > 3000 then dt = 3000 end
+                c.ms = (c.ms or 0) + dt
+            end
+            c.at = nowMs
+        end
+        if (c.ms or 0) >= 45000 then
+            MarkBad(target, nowMs, "qua 45 giay khong lay duoc")
+            MarkTaken(target, nowMs)
+            G.canh[ck] = nil
+            G.goKey = nil
+            G.goSince = nil
+            G.goBest = nil
+            G.goBestAt = nil
+            G.cur = nil
+            G.muc = nil
+            if opts.claim then Claim(nil) end
+            if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
+            return "BO_BOC_KET", false
+        end
+    end
 
     local function CheckMoveStuck(t, mvs, dist)
         local tk = TakenKey(t)
@@ -668,11 +794,17 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
         if nowMs < (G.goSince or nowMs) then G.goSince = nowMs end
         if opts.touch and dist then
             if nowMs < (G.goBestAt or nowMs) then G.goBestAt = nowMs end
+            -- Đang vòng qua tường: khoảng cách thẳng không giảm nhưng nhân vật vẫn chạy thì chưa phải kẹt (hạn chung 45 giây vẫn tính).
+            local gx, gy = U().GetPos()
+            if G.goPosKey ~= tk or U().Dist(gx, gy, G.goX, G.goY) >= 6 then
+                G.goPosKey, G.goX, G.goY = tk, gx, gy
+                G.goBestAt = nowMs
+            end
             if G.goBest == nil or dist <= G.goBest - 1.0 then
                 G.goBest = dist
                 G.goBestAt = nowMs
-            elseif dist < 15 and (nowMs - (G.goBestAt or nowMs)) >= 6000 then
-                MarkBad(t, nowMs, "khong lai gan duoc (vuc?)")
+            elseif dist < 15 and (nowMs - (G.goBestAt or nowMs)) >= 16000 then
+                MarkBad(t, nowMs, "khong lai gan duoc")
                 MarkTaken(t, nowMs)
                 G.stuck[tk] = nil
                 G.goKey = nil
@@ -680,6 +812,7 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
                 G.goBest = nil
                 G.goBestAt = nil
                 G.cur = nil
+                G.muc = nil
                 ModKyNangSong._noRideUntil = nowMs + 8000
                 GAutoAdapter._noRideUntil = nowMs + 8000
                 if opts.claim then Claim(nil) end
@@ -691,11 +824,12 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
             G.stuck[tk] = (G.stuck[tk] or 0) + 1
         end
         local sc = G.stuck[tk] or 0
-        local stuckLim = opts.touch and 2 or 6
+        local stuckLim = opts.touch and 4 or 6
         local timedOut = (nowMs - (G.goSince or nowMs)) >= 60000
         if mvs == "KET_HAN" or sc >= stuckLim or timedOut then
             if opts.touch then
                 MarkBad(t, nowMs, string.format("khong toi duoc (ly do=%s, ket=%d)", tostring(mvs), sc))
+                G.muc = nil
                 ModKyNangSong._noRideUntil = nowMs + 8000
                 GAutoAdapter._noRideUntil = nowMs + 8000
             else
@@ -762,6 +896,11 @@ function ModKyNangSong.StepGather(nowMs, want, cx, cy, maxDist, opts)
         return "THOC_" .. target.sid, false
     end
     if r == "BUSY" then return "DANG_BAN", false end
+    if opts.touch then
+        LogNodeResult(target, "BOC_LOI_" .. r, nowMs, G.cur and G.cur.at or nowMs)
+        G.canh[ClaimKey(target)] = nil
+        G.muc = nil
+    end
     MarkTaken(target, nowMs)
     G.cur = nil
     if opts.claim then Claim(nil) end
@@ -1019,42 +1158,107 @@ local function DefendWatch(nowMs)
     return nil
 end
 
+local function DiemTuan(map)
+    local raw = {}
+    local function HasNear(x, y, gap)
+        for _, q in ipairs(raw) do
+            if gap <= 0 then
+                if q.x == x and q.y == y then return true end
+            elseif U().Dist(q.x, q.y, x, y) < gap then
+                return true
+            end
+        end
+        return false
+    end
+    for _, p in ipairs(PointsForMap(map)) do
+        if not HasNear(p.x, p.y, 0) then table.insert(raw, p) end
+    end
+    for _, p in ipairs((LearnedLoad())[map] or {}) do
+        if not HasNear(p.x, p.y, LEARN_GAP) then table.insert(raw, p) end
+    end
+    local n = table.getn(raw)
+    if n <= 1 then return raw end
+
+    local px, py = 0, 0
+    if U() and U().GetPos then px, py = U().GetPos() end
+    local used = {}
+    local out = {}
+    local cx, cy = px, py
+    local k = 1
+    while k <= n do
+        local bestIdx, bestD = nil, 1e9
+        local i = 1
+        while i <= n do
+            if not used[i] then
+                local d = U().Dist(cx, cy, raw[i].x, raw[i].y)
+                if d < bestD then
+                    bestD = d
+                    bestIdx = i
+                end
+            end
+            i = i + 1
+        end
+        if not bestIdx then break end
+        used[bestIdx] = true
+        local chosen = raw[bestIdx]
+        table.insert(out, chosen)
+        cx, cy = chosen.x, chosen.y
+        k = k + 1
+    end
+    return out
+end
+ModKyNangSong.DiemTuan = DiemTuan
+
 local function StepKhoangDuoc(nowMs, job)
     local map = job and job.map or C.MapId
     if not map or map < 0 then map = (U() and U().GetScene()) or -1 end
     local curScene = (U() and U().GetScene()) or -1
     local dungIm = (not job) and C.DungIm
 
-    -- Điểm tuần tra: khi chạy job Q bang chỉ dùng job.pts (không trộn điểm tự học); chạy KNS thường dùng bảng GAuto + điểm tự học.
+    -- Điểm tuần tra: khi chạy job Q bang chỉ dùng job.pts (không trộn điểm tự học);
+    -- KNS thường (không đứng im) đi theo thứ tự điểm gần nhất (DiemTuan).
     local pts
     if job then
         pts = job.pts or {}
-    else
+    elseif dungIm then
         pts = PointsForMap(map)
         for _, p in ipairs((LearnedLoad())[map] or {}) do table.insert(pts, p) end
     end
 
-    -- GAutoFree (DiTimBauVat): khi đổi bản đồ (hoặc đổi job Q bang) thì lập lại vòng tuần tra và bắt đầu
-    -- từ một điểm ngẫu nhiên (riêng Thái Hồ - map 4 ở KNS thường bắt đầu ở điểm thứ 8).
     local jobKey = job and (tostring(job.map or -1) .. ":" .. tostring(job.abil or -1) .. ":" .. tostring(job.type or -1)) or nil
     local pt = ModKyNangSong.Patrol
     if pt.kdMap ~= map or pt.kdJob ~= jobKey then
         pt = GAutoAdapter.Patrol.New("KNS")
         pt.kdMap = map
         pt.kdJob = jobKey
-        local n = table.getn(pts)
-        if not job and map == 4 and n >= 8 then
-            pt.idx = 8
-        elseif n > 1 then
-            pt.idx = math.random(1, n)
+        if job then
+            local n = table.getn(pts)
+            if n > 1 then pt.idx = math.random(1, n) end
+        else
+            pt.idx = 1
         end
         ModKyNangSong.Patrol = pt
         ModKyNangSong._fixed = nil
+        ModKyNangSong._tuan = nil
+        ModKyNangSong._tuanMap = nil
+        ModKyNangSong._tuanLap = nil
     end
 
     if curScene ~= map and map >= 0 then
         local _, st = GAutoAdapter.GoToMap(map, nowMs)
         return "KNS_CHUYEN_MAP_" .. tostring(st)
+    end
+
+    if not job and not dungIm then
+        -- Dựng lại sau mỗi vòng: dựng ngay khi học điểm mới sẽ quay lại các điểm vừa qua, không tới được điểm xa.
+        local lap = ModKyNangSong.Patrol.lap or 0
+        if not ModKyNangSong._tuan or ModKyNangSong._tuanMap ~= map or ModKyNangSong._tuanLap ~= lap then
+            ModKyNangSong._tuan = DiemTuan(map)
+            ModKyNangSong._tuanMap = map
+            ModKyNangSong._tuanLap = lap
+            ModKyNangSong.Patrol.idx = 1
+        end
+        pts = ModKyNangSong._tuan
     end
 
     local w1 = GatherStateWatch(nowMs)
@@ -1155,18 +1359,10 @@ local function StepKhoangDuoc(nowMs, job)
         end
     end
 
-    -- Tự học điểm mỏ: bọc hợp lệ nhìn thấy ở đâu thì ghi lại cho lần tuần tra sau (chỉ ở KNS thường).
-    if not job and Every("kd_learn", nowMs, 5000) then
-        local list = ModKyNangSong.ListTrippers()
-        for _, n in ipairs(list) do
-            if n.kind == "R" and ((wantMine and IsMineNode(n)) or (wantHerb and IsHerbNode(n))) then
-                LearnPoint(curScene, n.x, n.y)
-            end
-        end
-        if ModKyNangSong._learnDirty and Every("kd_learn_save", nowMs, 60000) then
-            ModKyNangSong._learnDirty = nil
-            LearnedSave()
-        end
+    -- Lưu điểm tự học khi có thay đổi (điểm học chỉ được ghi khi thu xong OK, hoặc xoá khi hỏng 2 lần).
+    if ModKyNangSong._learnDirty and Every("kd_learn_save", nowMs, 60000) then
+        ModKyNangSong._learnDirty = nil
+        LearnedSave()
     end
 
     local P = ModKyNangSong.Patrol
@@ -1189,7 +1385,7 @@ local function StepKhoangDuoc(nowMs, job)
             return (wantMine and IsMineNode(n)) or (wantHerb and IsHerbNode(n))
         end
     end
-    local gs = ModKyNangSong.StepGather(nowMs, wantFn, cx, cy, C.GatherRadius, { claim = true, touch = TOUCH_DIST, ride = true })
+    local gs = ModKyNangSong.StepGather(nowMs, wantFn, cx, cy, C.GatherRadius, { claim = true, touch = TOUCH_DIST, ride = true, noLearn = (job ~= nil) })
     if gs then
         -- Chạm liên tiếp 4 bọc không lên thanh thu: có thể quá cấp / bị ngắt. Ghi log để biết.
         if (G.noStart or 0) >= 4 and Every("kd_nostart_log", nowMs, 120000) then
@@ -1231,6 +1427,7 @@ function ModKyNangSong.StopQuest()
     local G = ModKyNangSong.Gather
     if G then
         G.cur = nil
+        G.muc = nil
         G.goKey = nil
         G.goSince = nil
         G.goBest = nil

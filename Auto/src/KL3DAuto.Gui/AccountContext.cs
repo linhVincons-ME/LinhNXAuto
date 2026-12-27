@@ -57,6 +57,7 @@ namespace KL3DAuto.Gui
         public string LastModuleCfg = string.Empty;
         public string ObjMgrSourceLogged;
         public string ModuleStatus = string.Empty;
+        public string VeThanhStatus = string.Empty;
         public bool PetWasOut = false;
         public string LastDeathState = string.Empty;
         public string LastLootState = string.Empty;
@@ -169,6 +170,7 @@ namespace KL3DAuto.Gui
             LastPetSignature = string.Empty;
             FightWasOn = false;
             LootFilterPending = false;
+            VeThanhStatus = string.Empty;
             KeyStatus = string.Empty;
             KeyTargetName = string.Empty;
         }

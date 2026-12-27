@@ -888,6 +888,17 @@ end
 
 local function rkNoPath(a, b) return tostring(a) .. ">" .. tostring(b) end
 
+-- LOG-02: trả chuỗi vị trí thật từ Core dạng "(x,y)" hoặc "khong_doc"
+function GAutoAdapter.CoreText()
+    if type(KL3D_SelfPos) ~= "function" then return "khong_doc" end
+    local ok, raw = pcall(KL3D_SelfPos)
+    if not ok or type(raw) ~= "string" or raw == "" then return "khong_doc" end
+    local _, _, sx, sy = string.find(raw, "^([%-%d%.]+)|([%-%d%.]+)$")
+    local cx, cy = tonumber(sx), tonumber(sy)
+    if not cx or not cy or (cx == 0 and cy == 0) then return "khong_doc" end
+    return string.format("(%.1f,%.1f)", cx, cy)
+end
+
 -- QB-19: đối chiếu vị trí đang đọc với vị trí thật từ Core (KL3D_SelfPos).
 -- Trả về: "KHONG_DOC" | "KHOP", nil, cx, cy | "KHONG_RO", nil, cx, cy, thoX, thoY | "LECH", heSoMoi, cx, cy, thoX, thoY
 function GAutoAdapter.SoViTriCore(p)
@@ -976,6 +987,12 @@ local function ApplyCoreScale(p, heSoMoi, cx, cy, thoX, thoY)
     GAutoAdapter.Log(string.format("QB-19 he so map %d lay tu Core: %.2f -> %.2f (tho %.1f,%.1f / Core %.1f,%.1f)",
         p.SceneID, tonumber(fOld) or 1, tonumber(heSoMoi) or 1,
         tonumber(thoX) or 0, tonumber(thoY) or 0, tonumber(cx) or 0, tonumber(cy) or 0))
+    if wasLocked and GAutoAdapter and GAutoAdapter.LogLoi then
+        GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+            "Doi he so map %d: %.2f -> %.2f, Core=(%.1f,%.1f), tho=(%.1f,%.1f)",
+            tonumber(p.SceneID) or -1, tonumber(fOld) or 1, tonumber(heSoMoi) or 1,
+            tonumber(cx) or 0, tonumber(cy) or 0, tonumber(thoX) or 0, tonumber(thoY) or 0))
+    end
 end
 
 --- Di chuyển tới (targetX, targetY) trên bản đồ targetSceneId. Gọi lặp lại mỗi chu kỳ.
@@ -983,7 +1000,7 @@ end
 --- Trả về: ok, trạng thái ("ARRIVED" | "MOVING" | "LEN_NGUA" | "GATE" | "STUCK" | "DI_VONG" | "NO_PATH" | ...)
 --- Kẹt (đứng yên 4,5 s): lần 1 gửi lại lệnh; lần 2-3 đi vòng 1 điểm lệch; từ lần 4 trên đường cổng dữ liệu
 --- thì nhờ auto-path liên map của game (iAuto AutoRunToTargetEx(x,y,scene)). Mỗi lần kẹt ghi log.
-function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcName)
+local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     nowMs = tonumber(nowMs) or 0
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
@@ -1057,6 +1074,16 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
                 end
                 GAutoAdapter.Log(string.format("Ket han tai (%d,%d) map %d -> dich (%d,%d) sau %d lan (vong %d), dung di vong.",
                     math.floor(p.X), math.floor(p.Y), p.SceneID, math.floor(nx), math.floor(ny), mv.stuckCount, mv.ketRounds))
+                if KL3DUI and KL3DUI.IsSceneScaleLocked and KL3DUI.IsSceneScaleLocked(p.SceneID) and GAutoAdapter and GAutoAdapter.LogLoi then
+                    local scF = (KL3DUI.SceneScale and KL3DUI.SceneScale(p.SceneID)) or 1
+                    local coreTxt = GAutoAdapter.CoreText and GAutoAdapter.CoreText() or "khong_doc"
+                    GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                        "Ket han map %d tai (%d,%d) -> dich (%d,%d) sau %d lan (vong %d), he_so=%.2f, Core=%s",
+                        tonumber(p.SceneID) or -1, math.floor(tonumber(p.X) or 0), math.floor(tonumber(p.Y) or 0),
+                        math.floor(tonumber(nx) or 0), math.floor(tonumber(ny) or 0),
+                        tonumber(mv.stuckCount) or 0, tonumber(mv.ketRounds) or 0,
+                        tonumber(scF) or 1, tostring(coreTxt)))
+                end
                 -- B1 + SPEC_KET_CUNG_CUNG_MAP #2: log chẩn đoán 1 lần cho đích này
                 if mv.diagLogged ~= destKey then
                     mv.diagLogged = destKey
@@ -1217,6 +1244,12 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
                                 GAutoAdapter.ResetStuck()
                                 GAutoAdapter.Log(string.format("QB-10 mo khoa hoc lai he so map %d: %.2f -> %.2f (ti le %.2f)",
                                     p.SceneID, fOld, fNew, kRatio))
+                                if GAutoAdapter and GAutoAdapter.LogLoi then
+                                    GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                                        "Doi he so map %d: %.2f -> %.2f (ti le %.2f), Core khong doc duoc, doc=(%.1f,%.1f), dich=(%d,%d)",
+                                        tonumber(p.SceneID) or -1, tonumber(fOld) or 1, tonumber(fNew) or 1, tonumber(kRatio) or 1,
+                                        tonumber(p.X) or 0, tonumber(p.Y) or 0, math.floor(tonumber(nx) or 0), math.floor(tonumber(ny) or 0)))
+                                end
                                 return true, "HOC_TOA_DO"
                             end
                         end
@@ -1446,6 +1479,14 @@ function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcNam
     end
     IssueRun(gx, gy, p.SceneID, nowMs, stuck)
     return true, stuck and "STUCK" or "MOVING"
+end
+
+-- LOGIC-02 (M3): ghi lại lần MoveTo báo kẹt lộ trình trong nhịp này để bộ canh chung ở KL3DAuto.Step thấy được,
+-- kể cả khi module trả trạng thái khác (hàng đợi thao tác, đi tới NPC...).
+function GAutoAdapter.MoveTo(targetX, targetY, targetSceneId, nowMs, tol, npcName)
+    local ok, st = DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
+    if type(st) == "string" and string.find(st, "KET_LO_TRINH", 1, true) then GAutoAdapter._ketTick = st end
+    return ok, st
 end
 
 -- ---------------------------------------------------------------------------
@@ -2583,6 +2624,15 @@ function GAutoAdapter.Log(msg)
         GAutoAdapter.LogLost = (GAutoAdapter.LogLost or 0) + 1
     end
 end
+function GAutoAdapter.LogLoi(loai, msg)
+    local s = tostring(msg)
+    s = string.gsub(s, "[" .. string.char(10) .. string.char(13) .. "]", " ")
+    if type(loai) == "string" and string.find(loai, "^[A-Z0-9_]+$") then
+        GAutoAdapter.Log("[LOI:" .. loai .. "] " .. s)
+    else
+        GAutoAdapter.Log(s)
+    end
+end
 function GAutoAdapter.PopLog()
     local q = GAutoAdapter.LogQ
     local lost = GAutoAdapter.LogLost or 0
@@ -2821,4 +2871,14 @@ function GAutoAdapter.DescribePathEx(fromId, toId, asTrader)
         table.insert(lines, row)
     end
     return table.concat(lines, string.char(10))
+end
+
+-- Xoá mọi nhớ kẹt của bộ đi đường để tìm lại lộ trình từ đầu.
+function GAutoAdapter.QuenKet()
+    GAutoAdapter._dt.bad = {}
+    GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1
+    GAutoAdapter._mv.noPathKey = nil
+    GAutoAdapter._gr.failed = {}
+    GAutoAdapter._gr.cur = nil
+    GAutoAdapter.ResetStuck()
 end

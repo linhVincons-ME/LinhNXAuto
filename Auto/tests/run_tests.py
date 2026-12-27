@@ -108,11 +108,16 @@ def main():
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
-            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 182)
+            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 203)
             them_lua("LUA Thuong nhan", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_adapter.lua"), os.path.join(lua, "modules", "mod_thuong_nhan.lua"), L("unit", "t_thuong_nhan.lua")], 21)
+            nen = [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_specs_data.lua"), os.path.join(lua, "gauto_adapter.lua")]
+            them_lua("LUA hai duoc, khai khoang", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_ky_nang_song.lua")], 15)
+            them_lua("LUA di vong tuong Nhan Nam", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_nhan_nam.lua")], 7)
+            them_lua("LUA logic 01", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_q12_to_chau.lua"), L("unit", "t_logic01.lua")], 49)
+            them_lua("LUA ve thanh", nen + [os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_ve_thanh.lua")], 30)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
-            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
+            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_logic02": 21, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
             for t, n in it.items(): them_lua("LUA pho ban " + t, mb + [L("pb01", t + ".lua")], n)
             for c in ("false", "true"):
                 with open(T("cancel_%s.lua" % c), "w") as f: f.write("CANCEL=%s\n" % c)

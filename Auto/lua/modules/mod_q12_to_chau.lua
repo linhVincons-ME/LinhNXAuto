@@ -1418,6 +1418,88 @@ function ModQ12.ExitConfirmGate()
     return allow, reason
 end
 
+-- LOGIC-01 (L4): Tự bấm đồng ý chuyển cảnh (thay DoConfirm không tồn tại ở toàn cục).
+local SCENE_ALLOW_RAW = {
+    "chuyển cảnh", "truyền tống", "dịch chuyển đến", "di chuyển đến",
+    "vào phụ bản", "vào phó bản", "triệu tập",
+}
+local SCENE_DENY_RAW = {
+    "hủy", "huỷ", "xóa", "xoá", "bán", "mua", "phí",
+    "nguyên bảo", "vứt", "rời đội", "giao dịch", "bang",
+}
+local SCENE_ALLOW_KEYS = nil
+local SCENE_DENY_KEYS = nil
+
+local function BuildSceneKeys(ui, rawList)
+    local out = {}
+    for i = 1, table.getn(rawList) do
+        local w = rawList[i]
+        if ui and ui.ToGame and ui.GL then
+            table.insert(out, ui.GL(ui.ToGame(w)))
+        else
+            table.insert(out, string.lower(w))
+        end
+    end
+    return out
+end
+
+local function NormalizeSceneBoxText(ui, txt)
+    local s = string.gsub(tostring(txt or ""), "#[cC]%x%x%x%x%x%x", " ")
+    s = string.gsub(s, "#[rR]", " ")
+    s = string.gsub(s, "[" .. string.char(9, 10, 13) .. "]", " ")
+    s = string.gsub(s, "%s+", " ")
+    s = TrimStr(s)
+    if ui and ui.GL then return ui.GL(s) end
+    return string.lower(s)
+end
+
+local function ContainsAnySceneKey(low, keys)
+    for i = 1, table.getn(keys) do
+        if string.find(low, keys[i], 1, true) ~= nil then return true end
+    end
+    return false
+end
+
+function ModQ12.AutoConfirmScene()
+    local ui = U()
+    if IsInQ3Map(ui) then return false, "Q3_MAP" end
+    local allowGate = ModQ12.ExitConfirmGate()
+    if allowGate == false then return false, "GATE_BLOCK" end
+
+    if ui and ui.ToGame and ui.GL then
+        if not SCENE_ALLOW_KEYS then SCENE_ALLOW_KEYS = BuildSceneKeys(ui, SCENE_ALLOW_RAW) end
+        if not SCENE_DENY_KEYS then SCENE_DENY_KEYS = BuildSceneKeys(ui, SCENE_DENY_RAW) end
+    end
+    local allowKeys = SCENE_ALLOW_KEYS or BuildSceneKeys(ui, SCENE_ALLOW_RAW)
+    local denyKeys = SCENE_DENY_KEYS or BuildSceneKeys(ui, SCENE_DENY_RAW)
+
+    for i = 1, table.getn(EXIT_BOX_ENVS) do
+        local envName = EXIT_BOX_ENVS[i]
+        local env = _G[envName]
+        if IsBoxVisible(env) then
+            local txt = ReadBoxText(envName, env)
+            if txt ~= "" then
+                local low = NormalizeSceneBoxText(ui, txt)
+                if ContainsAnySceneKey(low, denyKeys) then
+                    return false, "TU_CHOI"
+                end
+                if ContainsAnySceneKey(low, allowKeys) then
+                    local btnRes, clicked = ClickBoxOk(envName, env)
+                    return clicked, btnRes
+                end
+                ModQ12._sceneUnknownLogged = ModQ12._sceneUnknownLogged or {}
+                local snippet = CleanLogVal(txt, 80)
+                if snippet ~= "" and not ModQ12._sceneUnknownLogged[snippet] then
+                    ModQ12._sceneUnknownLogged[snippet] = true
+                    Log("Tự đồng ý chuyển cảnh: bỏ qua bảng lạ (" .. tostring(envName) .. "): ", snippet)
+                end
+                return false, "BANG_LA"
+            end
+        end
+    end
+    return false, "KHONG_BANG"
+end
+
 local function IsGameTrue(v)
     return v == true or v == 1
 end

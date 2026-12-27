@@ -64,7 +64,18 @@ namespace KL3DAuto.Gui
                             bool needWrite = true;
                             if (File.Exists(dest))
                             {
-                                try { needWrite = new FileInfo(dest).Length != len; }
+                                try
+                                {
+                                    byte[] existing = File.ReadAllBytes(dest);
+                                    if (existing.Length == data.Length)
+                                    {
+                                        needWrite = false;
+                                        for (int j = 0; j < data.Length; j++)
+                                        {
+                                            if (existing[j] != data[j]) { needWrite = true; break; }
+                                        }
+                                    }
+                                }
                                 catch { needWrite = true; }
                             }
                             if (needWrite)

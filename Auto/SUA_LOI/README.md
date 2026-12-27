@@ -118,3 +118,8 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md) | SPEC | ITEM-01 | Chặn 4 lỗi dễ mất đồ: ăn thuốc theo mã, không dùng đồ khi mở cửa hàng, chỉ huỷ trang bị thật, chưa đọc được tên thì không vứt |
 | [2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md) | SPEC | HEAL-01 | Cưỡi ngựa thì không bấm thuốc, không đổi cách bấm; xuống ngựa máu còn thấp thì uống ngay |
 | [2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md](2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md) | SPEC | TN-27 | Gộp TN-26 (chống bán hớ, trả phiếu sớm) với FIX-27, map Mạn Đà 184 và Đường Môn 495 |
+| [2026-12-28_SPEC_LOG02_BO_SUNG_FILE_LOI.md](2026-12-28_SPEC_LOG02_BO_SUNG_FILE_LOI.md) | SPEC | LOG-02 | File lỗi ghi cả lỗi lặp lại |
+| [2026-12-28_SPEC_KD4_KET_KHI_HAI_DUOC.md](2026-12-28_SPEC_KD4_KET_KHI_HAI_DUOC.md) | SPEC | KD-4 | Hái dược kẹt ở Nhạn Nam |
+| [2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md](2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md) | SPEC | LOGIC-01 | 17 lỗi logic khi rà toàn bộ Auto |
+| [2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md) | SPEC | LOGIC-02 | Đứng im hoặc lặp vô hạn khi kẹt đường, bản đồ đọc hỏng |
+| [2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md](2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md) | SPEC | ITEM-02 | Nhặt đúng món, hủy và bán đúng tên, vòng về thành: trị liệu, bán, sửa, mua rồi quay lại bãi |

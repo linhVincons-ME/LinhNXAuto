@@ -336,6 +336,59 @@ function KL3DAuto.PickDungeon(nowMs)
     return pick, reason
 end
 
+-- LOGIC-02 (M3): bộ canh kẹt đường chung. Q bang tự lo; Kỹ năng sống chỉ thử lại, không dừng.
+local KET_DUONG = {
+    { p = "TA_", dung = "TA_DUNG_" }, { p = "SM_", dung = "SM_DUNG_" }, { p = "KC_", dung = "KC_DUNG_" },
+    { p = "TC_", dung = "TC_DUNG_" }, { p = "ATAB_AT", dung = "ATAB_DUNG_AT_" }, { p = "ATAB_AB", dung = "ATAB_DUNG_AB_" },
+    { p = "LT_", dung = "LT_DUNG_" }, { p = "CP_", dung = "CP_DUNG_" }, { p = "CT_", dung = "CT_DUNG_" },
+    { p = "BTD_", dung = "BTD_DUNG_" }, { p = "TN_", dung = "TN_DUNG_" }, { p = "Q12_", dung = "Q12_DUNG_" },
+    { p = "CD_", dung = "CD_DUNG_" }, { p = "KNS_" },
+}
+
+-- Trạng thái kẹt: chữ trạng thái có KET_LO_TRINH / KET_CUNG, hoặc MoveTo vừa báo KET_LO_TRINH (GAutoAdapter._ketTick).
+-- Kẹt 60 giây quanh một chỗ -> quên nhớ kẹt, tìm lại đường; kẹt thêm 120 giây -> dừng module và báo lỗi.
+local function CanhKetDuong(status, nowMs)
+    local s = tostring(status or "")
+    local e = nil
+    for _, v in ipairs(KET_DUONG) do
+        if string.sub(s, 1, string.len(v.p)) == v.p then e = v break end
+    end
+    if not e or string.find(s, "_DUNG_", 1, true) or string.find(s, "_XONG", 1, true) then
+        KL3DAuto._ketDuong = nil
+        return status
+    end
+    local ket = GAutoAdapter._ketTick
+    if string.find(s, "KET_LO_TRINH", 1, true) or string.find(s, "KET_CUNG", 1, true) then ket = s end
+    local st = KL3DAuto._ketDuong
+    local sc = GhostSceneId()
+    local px, py = GhostPos()
+    if st and (st.mod ~= e.p or st.sc ~= sc or nowMs < st.cuoi or nowMs - st.cuoi > 15000
+        or math.abs(px - st.x) > 30 or math.abs(py - st.y) > 30) then
+        st = nil
+        KL3DAuto._ketDuong = nil
+    end
+    if not ket then return status end
+    if not st then
+        KL3DAuto._ketDuong = { mod = e.p, sc = sc, x = px, y = py, tu = nowMs, cuoi = nowMs }
+        return status
+    end
+    st.cuoi = nowMs
+    local cho = string.format(" (%s) tai map %d (%d,%d)", ket, sc, math.floor(px), math.floor(py))
+    if nowMs - st.tu >= 60000 and (not st.daThu or not e.dung) then
+        st.daThu = true
+        st.tu = nowMs
+        GAutoAdapter.QuenKet()
+        PbLog("Kẹt đường 60 giây" .. cho .. ", tìm lại đường từ đầu.")
+    elseif st.daThu and nowMs - st.tu >= 120000 then
+        KL3DAuto._ketDuong = nil
+        KL3DUI.SetAutoTrain(false)
+        PbLog("Kẹt đường, tìm lại vẫn không đi được" .. cho .. " -> dừng " .. e.dung .. "KET_DUONG")
+        if GAutoAdapter.LogLoi then GAutoAdapter.LogLoi("KET_DUONG", e.dung .. "KET_DUONG" .. cho) end
+        return e.dung .. "KET_DUONG"
+    end
+    return status
+end
+
 function KL3DAuto.Step(nowMs)
     nowMs = tonumber(nowMs) or 0
     local status = "IDLE"
@@ -355,6 +408,7 @@ function KL3DAuto.Step(nowMs)
     local kc = ModKyNangSong and ModKyNangSong.Config
     local rideDist = 0
     if kc and kc.UseMount then rideDist = tonumber(kc.MountDist) or 25 end
+    GAutoAdapter._ketTick = nil
     GAutoAdapter.Config.RideDist = 0
     GAutoAdapter.Config.StuckTimeoutMs = 4500
     -- Sơ đồ map Tiên nhân chỉ lộ (lua/kl_map_graph.lua): Q bang, Kỹ năng sống, Kỳ Cuộc, Trừng Ác, Sư Môn, Ác Tặc/Ác Bá; Thương nhân giữ dữ liệu GAuto
@@ -515,6 +569,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UsePhu = (not ModQBang) or (not ModQBang.Config) or (ModQBang.Config.DungPhu ~= false)
         status = ModTangBaoDo.Step(nowMs)
     end
+    status = CanhKetDuong(status, nowMs)
     __KL3D_OUT = tostring(status)
     return __KL3D_OUT
 end

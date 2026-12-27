@@ -49,6 +49,11 @@ namespace KL3DAuto.Gui
         private string _lootIncludeList = "";
         private string _discardList = "";
         private string _sellList = "";
+        private string _buyList = "";
+        private string _protectList = "";
+        private string _npcBanSpec = "";
+        private string _npcSuaSpec = "";
+        private string _npcMuaSpec = "";
         private bool _quickBarExpanded = false;
         private bool _suppressPauseLog = false;
         private bool _suppressUiSync = false;
@@ -96,8 +101,9 @@ namespace KL3DAuto.Gui
 
         // Tab Vật phẩm
         private CheckBox _cboxTuNhatVatPham, _cboxHuyVatPham, _cboxDanhSachBan, _cboxHuyDoDom, _cboxGiuVK, _cboxDayThungVeThanh, _cboxDayNgung;
+        private CheckBox _cboxKhongNhatPB, _cboxVeThieuDo, _cboxVeSuaDo, _cboxVeTriLieu;
         private RadioButton _rdioNhatHet, _rdioNhatHetTru, _rdioNhatTheoDS;
-        private NumericUpDown _numNhatRange, _numDayNgungPhut;
+        private NumericUpDown _numNhatRange, _numDayNgungPhut, _numVeSuaPct, _numVeTriLieuPct;
 
         // Tab Thương nhân (Ưu tiên 1)
         private CheckBox _cboxTNFullAuto, _cboxTNFixKetThanh, _cboxTNTuNhanPhieu, _cboxTNMinhGiaCao, _cboxTNFriendGiaCao;
@@ -166,7 +172,7 @@ namespace KL3DAuto.Gui
         private NumericUpDown _numQ12SoVong;
 
         // Tab Tiện ích
-        private CheckBox _cboxAutoChat, _cboxThoatXacSau;
+        private CheckBox _cboxAutoChat, _cboxThoatXacSau, _cboxNhanHoiSinh;
         private CheckBox _cboxBuyHpMp, _cboxBuyPetFood;
         private NumericUpDown _numBuyHpMin, _numBuyMpMin;
         private ComboBox _cboBuyPetFood;
@@ -987,7 +993,7 @@ namespace KL3DAuto.Gui
             _rdioNhatHetTru = new RadioButton { Text = "Nhặt hết trừ", Location = new Point(22, 58), AutoSize = true };
             _toolTip.SetToolTip(_rdioNhatHetTru, "Nhặt tất cả vật phẩm ngoại trừ các món trong danh sách loại trừ.");
             var btnDsTru = new Button { Text = "DS", Location = new Point(146, 56), Size = new Size(26, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsTru.Click += (s, e) => EditItemListDialog("Danh sách không nhặt (cách nhau dấu phẩy)", ref _lootExcludeList, "list.lootExclude");
+            btnDsTru.Click += (s, e) => EditItemListDialog("Danh sách không nhặt (đúng tên; thêm * để khớp một phần; cách nhau dấu phẩy)", ref _lootExcludeList, "list.lootExclude");
             _toolTip.SetToolTip(btnDsTru, "Mở danh sách vật phẩm không nhặt.");
 
             _rdioNhatTheoDS = new RadioButton { Text = "Theo danh sách", Location = new Point(22, 82), AutoSize = true };
@@ -1002,7 +1008,7 @@ namespace KL3DAuto.Gui
             btnHuyNgay.Click += (s, e) => RunDiscardItemsNow();
             _toolTip.SetToolTip(btnHuyNgay, "Bấm nút này auto sẽ lập tức hủy các vật phẩm trong danh sách cài đặt kế bên");
             var btnDsHuy = new Button { Text = "DS", Location = new Point(148, 107), Size = new Size(26, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsHuy.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Hủy (cách nhau dấu phẩy)", ref _discardList, "list.discard");
+            btnDsHuy.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Hủy (đúng tên; thêm * để khớp một phần; cách nhau dấu phẩy)", ref _discardList, "list.discard");
             _toolTip.SetToolTip(btnDsHuy, "Cài đặt danh sách tên vật phẩm tự động hủy.");
 
             _cboxDanhSachBan = new CheckBox { Text = "Danh sách bán", Location = new Point(8, 136), AutoSize = true };
@@ -1012,7 +1018,7 @@ namespace KL3DAuto.Gui
             btnBanNgay.Click += (s, e) => RunSellItemsNow(true);
             _toolTip.SetToolTip(btnBanNgay, "Bấm nút này để bán ngay các vật phẩm trong danh sách (khi đang mở tiệm tạp hóa).");
             var btnDsBan = new Button { Text = "DS", Location = new Point(148, 133), Size = new Size(26, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
-            btnDsBan.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Bán (cách nhau dấu phẩy)", ref _sellList, "list.sell");
+            btnDsBan.Click += (s, e) => EditItemListDialog("Danh sách vật phẩm cần Bán (đúng tên; thêm * để khớp một phần; cách nhau dấu phẩy)", ref _sellList, "list.sell");
             _toolTip.SetToolTip(btnDsBan, "Cài đặt danh sách tên vật phẩm tự động bán.");
 
             _cboxHuyDoDom = new CheckBox { Text = "Hủy trang bị dỏm", Location = new Point(8, 162), AutoSize = true };
@@ -1020,18 +1026,18 @@ namespace KL3DAuto.Gui
             _cboxGiuVK = new CheckBox { Text = "Giữ VK", Location = new Point(122, 162), AutoSize = true };
             _toolTip.SetToolTip(_cboxGiuVK, "Không hủy vũ khí khi bật Hủy trang bị dỏm.");
             _cboxDayThungVeThanh = new CheckBox { Text = "Đầy thùng về thành", Location = new Point(8, 188), AutoSize = true };
-            _toolTip.SetToolTip(_cboxDayThungVeThanh, "Túi đầy: ngưng đánh và chạy về Thành của mình (số bản đồ ở tab Thương nhân).");
+            _toolTip.SetToolTip(_cboxDayThungVeThanh, "Túi đầy: ngưng đánh và chạy về Thành đã chọn (tab Tiện ích) để bán/sửa/mua đồ.");
             _cboxDayNgung = new CheckBox { Text = "Đầy - ngưng", Location = new Point(8, 214), AutoSize = true };
             _toolTip.SetToolTip(_cboxDayNgung, "Tạm ngưng đánh khi thùng đồ đầy trong số phút cài đặt.");
             _numDayNgungPhut = new NumericUpDown { Location = new Point(98, 212), Width = 40, Minimum = 1, Maximum = 60, Value = 1, BackColor = Color.FromArgb(215, 232, 248) };
             var lblPhut = new Label { Text = "phút", Location = new Point(142, 215), AutoSize = true };
 
-            var grpVP = new GroupBox { Text = "Vật phẩm", Location = new Point(182, 8), Size = new Size(212, 290) };
-            var btnMuaDo = new Button { Text = "+", Location = new Point(10, 22), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat, ForeColor = PendingTextColor };
-            var lblMua = new Label { Text = "Mua đồ", Location = new Point(32, 24), AutoSize = true, ForeColor = PendingTextColor };
-            btnMuaDo.Click += (s, e) => MessageBox.Show("Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.", "Mua đồ");
-            _toolTip.SetToolTip(btnMuaDo, "Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.");
-            _toolTip.SetToolTip(lblMua, "Chưa hỗ trợ trên Kiếm Long: cần dữ liệu cửa hàng NPC.");
+            var grpVP = new GroupBox { Text = "Vật phẩm", Location = new Point(182, 8), Size = new Size(238, 324) };
+            var btnMuaDo = new Button { Text = "+", Location = new Point(10, 22), Size = new Size(18, 18), FlatStyle = FlatStyle.Flat };
+            var lblMua = new Label { Text = "Mua đồ", Location = new Point(32, 24), AutoSize = true };
+            btnMuaDo.Click += (s, e) => EditItemListDialog("Danh sách Mua đồ (dạng: Tên vật phẩm:Số lượng, cách nhau dấu phẩy)", ref _buyList, "list.buy");
+            _toolTip.SetToolTip(btnMuaDo, "Mở danh sách vật phẩm cần mua khi về thành (cú pháp: Tên:Số lượng, mặc định 1).");
+            _toolTip.SetToolTip(lblMua, "Mở danh sách vật phẩm cần mua khi về thành (cú pháp: Tên:Số lượng, mặc định 1).");
 
             _cboxDungItem = new CheckBox { Text = "Dùng item theo thời gian", Location = new Point(10, 48), AutoSize = true };
             _toolTip.SetToolTip(_cboxDungItem, "Tự động bấm dùng vật phẩm trong túi theo chu kỳ phút (bấm nút DS bên cạnh để cài danh sách).");
@@ -1041,7 +1047,37 @@ namespace KL3DAuto.Gui
             var lblTimedHint = new Label { Text = "Cú pháp DS: Tên vật phẩm:Phút\nVD: Thiên Linh Đan:60", Location = new Point(12, 72), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.25f) };
             _cboxTuSuaDo = new CheckBox { Text = "Tự sửa trang bị khi mở shop", Location = new Point(10, 106), AutoSize = true };
             _toolTip.SetToolTip(_cboxTuSuaDo, "Khi mở bất kỳ cửa hàng NPC nào, tự gọi NpcShop:RepairAll() sửa toàn bộ trang bị đang mặc.");
-            grpVP.Controls.AddRange(new Control[] { btnMuaDo, lblMua, _cboxDungItem, btnDsTimed, lblTimedHint, _cboxTuSuaDo });
+
+            _cboxKhongNhatPB = new CheckBox { Text = "Không nhặt trong phó bản", Location = new Point(10, 130), AutoSize = true };
+            _toolTip.SetToolTip(_cboxKhongNhatPB, "Tạm dừng tự nhặt bọc khi đang ở trong phó bản.");
+            _cboxVeThieuDo = new CheckBox { Text = "Về thành khi hết đồ DS Mua", Location = new Point(10, 154), AutoSize = true };
+            _toolTip.SetToolTip(_cboxVeThieuDo, "Khi đang đánh quái và món trong danh sách Mua đồ còn 0 trong túi thì tự về thành mua.");
+            _cboxVeSuaDo = new CheckBox { Text = "Về sửa khi độ bền <", Location = new Point(10, 178), AutoSize = true };
+            _toolTip.SetToolTip(_cboxVeSuaDo, "Khi đang đánh quái và độ bền trang bị xuống dưới mức này thì tự về thành sửa.");
+            _numVeSuaPct = new NumericUpDown { Location = new Point(142, 176), Width = 44, Minimum = 1, Maximum = 99, Value = 20, BackColor = Color.FromArgb(215, 232, 248) };
+            var lblVeSuaPct = new Label { Text = "%", Location = new Point(190, 179), AutoSize = true };
+            _cboxVeTriLieu = new CheckBox { Text = "Về trị liệu khi máu <", Location = new Point(10, 202), AutoSize = true };
+            _toolTip.SetToolTip(_cboxVeTriLieu, "Khi đang đánh quái và máu dưới mức này liên tục 5 giây thì tự về thành trị liệu.");
+            _numVeTriLieuPct = new NumericUpDown { Location = new Point(142, 200), Width = 44, Minimum = 1, Maximum = 90, Value = 30, BackColor = Color.FromArgb(215, 232, 248) };
+            var lblVeTriLieuPct = new Label { Text = "%", Location = new Point(190, 203), AutoSize = true };
+            var btnProtect = new Button { Text = "Không hủy/bán", Location = new Point(10, 228), Size = new Size(116, 22), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 245, 225) };
+            btnProtect.Click += (s, e) => EditItemListDialog("Danh sách Không hủy/bán (đúng tên; thêm * để khớp một phần; cách nhau dấu phẩy)", ref _protectList, "list.protect");
+            _toolTip.SetToolTip(btnProtect, "Các vật phẩm trong danh sách này sẽ không bao giờ bị hủy hay bán.");
+            var btnNpcBan = new Button { Text = "NPC bán", Location = new Point(10, 258), Size = new Size(68, 22), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            btnNpcBan.Click += (s, e) => FetchVeThanhNpc("NPC bán", "list.npcBan");
+            _toolTip.SetToolTip(btnNpcBan, "Đang mở cửa hàng NPC: bấm để nhớ NPC bán đồ cho nhân vật đang chọn. Chưa mở cửa hàng: hỏi xóa NPC đã nhớ.");
+            var btnNpcSua = new Button { Text = "NPC sửa", Location = new Point(84, 258), Size = new Size(68, 22), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            btnNpcSua.Click += (s, e) => FetchVeThanhNpc("NPC sửa", "list.npcSua");
+            _toolTip.SetToolTip(btnNpcSua, "Đang mở cửa hàng NPC: bấm để nhớ NPC sửa đồ cho nhân vật đang chọn. Chưa mở cửa hàng: hỏi xóa NPC đã nhớ.");
+            var btnNpcMua = new Button { Text = "NPC mua", Location = new Point(158, 258), Size = new Size(68, 22), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            btnNpcMua.Click += (s, e) => FetchVeThanhNpc("NPC mua", "list.npcMua");
+            _toolTip.SetToolTip(btnNpcMua, "Đang mở cửa hàng NPC: bấm để nhớ NPC mua đồ cho nhân vật đang chọn. Chưa mở cửa hàng: hỏi xóa NPC đã nhớ.");
+
+            grpVP.Controls.AddRange(new Control[] {
+                btnMuaDo, lblMua, _cboxDungItem, btnDsTimed, lblTimedHint, _cboxTuSuaDo,
+                _cboxKhongNhatPB, _cboxVeThieuDo, _cboxVeSuaDo, _numVeSuaPct, lblVeSuaPct,
+                _cboxVeTriLieu, _numVeTriLieuPct, lblVeTriLieuPct, btnProtect, btnNpcBan, btnNpcSua, btnNpcMua
+            });
 
             tab.Controls.AddRange(new Control[] {
                 _cboxTuNhatVatPham, _numNhatRange, _rdioNhatHet, _rdioNhatHetTru, btnDsTru, _rdioNhatTheoDS, btnDsNhat,
@@ -2032,14 +2068,17 @@ namespace KL3DAuto.Gui
             gTeam.Controls.AddRange(new Control[] { _cboxPTLv, _numPTLv, _cboxPTTuVao, bAccept, _cboxPTChoVao, bChoVao, lblCam, bCam, _cboxPTMoiCungMay, _cboxPTAccAuto });
 
             // ---------------- Sau khi chết (luôn mở) ----------------
-            var gDead = TiGroup("Sau khi chết", 44, false, true);
+            var gDead = TiGroup("Sau khi chết", 68, false, true);
             _rdioChetTreo = new RadioButton { Text = "Treo", Location = new Point(9, 19), AutoSize = true };
             _rdioChetOut = new RadioButton { Text = "Out game", Location = new Point(66, 19), AutoSize = true };
             _rdioChetLenBai = new RadioButton { Text = "Lên bãi", Checked = true, Location = new Point(150, 19), AutoSize = true };
             _cboxThoatXacSau = new CheckBox { Text = "Thoát xác sau", Location = new Point(230, 18), AutoSize = true };
             _numThoatXacSec = new NumericUpDown { Location = new Point(328, 17), Width = 42, Maximum = 300, Value = 20, BackColor = Color.FromArgb(215, 232, 248) };
             var lblXs = new Label { Text = "s", Location = new Point(372, 19), AutoSize = true };
-            gDead.Controls.AddRange(new Control[] { _rdioChetTreo, _rdioChetOut, _rdioChetLenBai, _cboxThoatXacSau, _numThoatXacSec, lblXs });
+            _cboxNhanHoiSinh = new CheckBox { Text = "Nhận hồi sinh", Location = new Point(9, 43), AutoSize = true };
+            tt.SetToolTip(_cboxNhanHoiSinh, "Tự gửi yêu cầu nhận hồi sinh khi chết (có thể tốn món hồi sinh trong túi).");
+            var lblNhanHsNote = new Label { Text = "(có thể tốn món hồi sinh trong túi)", Location = new Point(114, 45), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.5f) };
+            gDead.Controls.AddRange(new Control[] { _rdioChetTreo, _rdioChetOut, _rdioChetLenBai, _cboxThoatXacSau, _numThoatXacSec, lblXs, _cboxNhanHoiSinh, lblNhanHsNote });
 
             // ---------------- Khác (LinhNXAuto) ----------------
             var gKhac = TiGroup("Khác (LinhNXAuto)", 142, true, true);
@@ -2532,7 +2571,7 @@ namespace KL3DAuto.Gui
             {
                 "gauto_specs_data.lua", "kl_map_graph.lua", "gauto_adapter.lua",
                 // Các module lấy KLQuest ngay lúc nạp nên kl_quest phải nạp trước.
-                @"modules\kl_quest.lua", @"modules\mod_thuong_nhan.lua", @"modules\mod_ky_nang_song.lua", @"modules\mod_ac_tac_ac_ba.lua", @"modules\mod_q_bang.lua", @"modules\mod_trung_ac.lua", @"modules\mod_su_mon.lua", @"modules\mod_ky_cuoc.lua", @"modules\mod_tuc_cau.lua", @"modules\mod_linh_thu.lua", @"modules\mod_cau_phuc.lua", @"modules\mod_q12_to_chau.lua", @"modules\mod_tang_bao_do.lua", @"modules\mod_chinh_tuyen.lua", @"modules\mod_che_duoc.lua",
+                @"modules\kl_quest.lua", @"modules\mod_thuong_nhan.lua", @"modules\mod_ky_nang_song.lua", @"modules\mod_ac_tac_ac_ba.lua", @"modules\mod_q_bang.lua", @"modules\mod_trung_ac.lua", @"modules\mod_su_mon.lua", @"modules\mod_ky_cuoc.lua", @"modules\mod_tuc_cau.lua", @"modules\mod_linh_thu.lua", @"modules\mod_cau_phuc.lua", @"modules\mod_q12_to_chau.lua", @"modules\mod_tang_bao_do.lua", @"modules\mod_chinh_tuyen.lua", @"modules\mod_che_duoc.lua", @"modules\mod_ve_thanh.lua",
                 "kl3d_auto_main.lua"
             };
             foreach (string f in files)
@@ -2612,11 +2651,14 @@ namespace KL3DAuto.Gui
         private readonly HashSet<Control> _globalControls = new HashSet<Control>();
         private AccountContext _writeOnly = null;
         private bool _settingsDirty = false;
+        private bool _settingsLoadFailed = false;
+        private bool _settingsSaveBlockedLogged = false;
+        private readonly Dictionary<int, string> _followLeaders = new Dictionary<int, string>();
         private bool _selSettlePending = false;
         private Label _lblEditing;
         private Button _btnCopyCfg;
         private CheckBox _chkTuTheo;
-        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom", "list.attackSkills", "list.buffSkills", "list.timedItems", "list.ptAccept", "list.ptAllow", "list.ptBan", "list.mobPriority", "list.mobIgnore" };
+        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom", "list.attackSkills", "list.buffSkills", "list.timedItems", "list.ptAccept", "list.ptAllow", "list.ptBan", "list.mobPriority", "list.mobIgnore", "list.buy", "list.protect", "list.npcBan", "list.npcSua", "list.npcMua" };
 
         private static bool IsSettingControl(Control c)
         {
@@ -2806,6 +2848,11 @@ namespace KL3DAuto.Gui
                 case "list.ptBan": return _ptBanList;
                 case "list.mobPriority": return _mobPriorityList;
                 case "list.mobIgnore": return _mobIgnoreList;
+                case "list.buy": return _buyList;
+                case "list.protect": return _protectList;
+                case "list.npcBan": return _npcBanSpec;
+                case "list.npcSua": return _npcSuaSpec;
+                case "list.npcMua": return _npcMuaSpec;
                 default: return _nmCustomBuffList;
             }
         }
@@ -2827,6 +2874,11 @@ namespace KL3DAuto.Gui
                 case "list.ptBan": _ptBanList = v; break;
                 case "list.mobPriority": _mobPriorityList = v; break;
                 case "list.mobIgnore": _mobIgnoreList = v; break;
+                case "list.buy": _buyList = v; break;
+                case "list.protect": _protectList = v; break;
+                case "list.npcBan": _npcBanSpec = v; break;
+                case "list.npcSua": _npcSuaSpec = v; break;
+                case "list.npcMua": _npcMuaSpec = v; break;
                 default: _nmCustomBuffList = v; break;
             }
         }
@@ -3377,6 +3429,16 @@ namespace KL3DAuto.Gui
 
         private void SaveSettings()
         {
+            if (_settingsLoadFailed)
+            {
+                if (!_settingsSaveBlockedLogged)
+                {
+                    _settingsSaveBlockedLogged = true;
+                    AppendLog("Bỏ qua lưu cấu hình vì đọc KL3DAuto.ini thất bại lúc khởi động.");
+                }
+                _settingsDirty = false;
+                return;
+            }
             foreach (var acc in _accounts) RememberProfile(acc);
 
             if (File.Exists(_settingsPath) && !File.Exists(_settingsPath + ".bak"))
@@ -3413,13 +3475,31 @@ namespace KL3DAuto.Gui
             }
             string tmp = _settingsPath + ".tmp";
             File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
-            if (File.Exists(_settingsPath)) File.Delete(_settingsPath);
-            File.Move(tmp, _settingsPath);
+            if (File.Exists(_settingsPath))
+                File.Replace(tmp, _settingsPath, _settingsPath + ".bak");
+            else
+                File.Move(tmp, _settingsPath);
             _settingsDirty = false;
         }
 
         private static string Escape(string v) { return (v ?? "").Replace("\\", "\\\\").Replace("\r", "").Replace("\n", "\\n"); }
-        private static string Unescape(string v) { return (v ?? "").Replace("\\n", "\n").Replace("\\\\", "\\"); }
+        private static string Unescape(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return "";
+            var sb = new StringBuilder(v.Length);
+            for (int i = 0; i < v.Length; i++)
+            {
+                char c = v[i];
+                if (c == '\\' && i + 1 < v.Length)
+                {
+                    char next = v[i + 1];
+                    if (next == 'n') { sb.Append('\n'); i++; continue; }
+                    if (next == '\\') { sb.Append('\\'); i++; continue; }
+                }
+                sb.Append(c);
+            }
+            return sb.ToString();
+        }
 
         /// <summary>Đổi một bộ khóa kiểu cũ (đường dẫn số) sang khóa mới. Chỉ giữ ô riêng của nhân vật (bỏ ô chung, menu).</summary>
         private Dictionary<string, string> MigrateLegacy(Dictionary<string, string> raw, bool keepGlobal)
@@ -3529,7 +3609,8 @@ namespace KL3DAuto.Gui
             }
             catch (Exception ex)
             {
-                AppendLog("Không đọc được cấu hình: " + ex.Message);
+                _settingsLoadFailed = true;
+                AppendLog("Không đọc được cấu hình: " + ex.Message + " (tắt lưu đè cấu hình trong phiên này).");
             }
         }
 
@@ -4117,13 +4198,113 @@ namespace KL3DAuto.Gui
                 AppendLog("[" + acc.CharName + "] " + logMessage);
         }
 
+        private void FetchVeThanhNpc(string label, string listKey)
+        {
+            var acc = ActiveAccount;
+            if (acc == null || !EnsureUiHelpersLoaded(acc))
+            {
+                AppendLog("Chưa gắn kết vào game để lấy thông tin " + label + ".");
+                return;
+            }
+            string raw = acc.Mem.QueryLua("if KL3DUI and KL3DUI.NpcGanNhat then pcall(KL3DUI.NpcGanNhat) end");
+            if (raw == "CHUA_MO_SHOP")
+            {
+                string cur = GetL(acc.Settings, listKey);
+                string msg = string.IsNullOrEmpty(cur)
+                    ? "Chưa mở cửa hàng NPC. Bạn có muốn xóa " + label + " đã nhớ (dùng mặc định) không?"
+                    : ("Chưa mở cửa hàng NPC.\n" + label + " hiện nhớ: " + cur + "\nBạn có muốn xóa để dùng mặc định không?");
+                if (MessageBox.Show(this, msg, label, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    _writeOnly = acc;
+                    try
+                    {
+                        SetListField(listKey, "");
+                        WriteListToTargets(listKey);
+                    }
+                    finally { _writeOnly = null; }
+                    acc.LastModuleCfg = string.Empty;
+                    AppendLog("[" + acc.CharName + "] Đã xóa " + label + " đã nhớ (dùng mặc định).");
+                }
+                return;
+            }
+            if (string.IsNullOrEmpty(raw) || !raw.StartsWith("OK|"))
+            {
+                AppendLog(string.Format("[{0}] Lấy {1}: không tìm thấy NPC gần nhất ({2}).", acc.CharName, label, string.IsNullOrEmpty(raw) ? "trống" : raw));
+                return;
+            }
+            string spec = raw.Substring(3);
+            _writeOnly = acc;
+            try
+            {
+                SetListField(listKey, spec);
+                WriteListToTargets(listKey);
+            }
+            finally { _writeOnly = null; }
+            acc.LastModuleCfg = string.Empty;
+            AppendLog(string.Format("[{0}] Đã nhớ {1}: {2}", acc.CharName, label, spec));
+        }
+
+        private static string ProtectCsv(AccountRuntimeConfig cfg)
+        {
+            if (cfg == null) return string.Empty;
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(cfg.ProtectList))
+                parts.Add(cfg.ProtectList.Trim());
+            AddItemNamesBeforeColon(parts, cfg.BuyList);
+            AddItemNamesBeforeColon(parts, cfg.TimedItemsList);
+            return string.Join(",", parts.ToArray());
+        }
+
+        private static void AddItemNamesBeforeColon(List<string> dst, string csv)
+        {
+            if (string.IsNullOrWhiteSpace(csv)) return;
+            foreach (string raw in csv.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string tok = raw.Trim();
+                if (tok.Length == 0) continue;
+                int colon = tok.LastIndexOf(':');
+                string name = (colon >= 0 ? tok.Substring(0, colon) : tok).Trim();
+                if (name.Length > 0) dst.Add(name);
+            }
+        }
+
+        private static bool ParseItemCountResult(string raw, out int count, out string detail)
+        {
+            count = 0;
+            detail = string.Empty;
+            if (string.IsNullOrEmpty(raw)) return false;
+            int sep = raw.IndexOf('|');
+            string numPart = sep >= 0 ? raw.Substring(0, sep) : raw;
+            if (!int.TryParse(numPart, out count)) { count = 0; return false; }
+            if (sep >= 0 && sep + 1 < raw.Length) detail = raw.Substring(sep + 1).Trim();
+            return true;
+        }
+
+        private static string FormatVeThanhStatus(string st)
+        {
+            if (st == "VT_DI_THANH") return "Về thành: Đi thành";
+            if (st == "VT_TRI_LIEU") return "Về thành: Trị liệu";
+            if (st == "VT_BAN") return "Về thành: Bán đồ";
+            if (st == "VT_SUA") return "Về thành: Sửa đồ";
+            if (st == "VT_MUA") return "Về thành: Mua đồ";
+            if (st == "VT_TUI_VAN_DAY") return "Về thành: Túi vẫn đầy";
+            if (st == "VT_VE_BAI") return "Về thành: Về bãi";
+            return "Về thành: " + (st.StartsWith("VT_") ? st.Substring(3) : st);
+        }
+
         private void RunDiscardItemsNow()
         {
             var acc = ActiveAccount;
             if (acc == null || !EnsureUiHelpersLoaded(acc)) return;
-            string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.DiscardItems then pcall(KL3DUI.DiscardItems, {0}, {1}, {2}) end",
-                LuaStr(_discardList), B(_cboxHuyDoDom.Checked), B(_cboxGiuVK.Checked)));
-            AppendLog("Hủy vật phẩm hoàn tất (đã hủy: " + (string.IsNullOrEmpty(res) ? "0" : res) + " món).");
+            var cfg = ReadConfigForAccount(acc);
+            string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.DiscardItems then pcall(KL3DUI.DiscardItems, {0}, {1}, {2}, {3}) end",
+                LuaStr(_discardList), B(_cboxHuyDoDom.Checked), B(_cboxGiuVK.Checked), LuaStr(ProtectCsv(cfg))));
+            int cnt;
+            string names;
+            ParseItemCountResult(res, out cnt, out names);
+            AppendLog(cnt > 0 && !string.IsNullOrEmpty(names)
+                ? string.Format("Hủy vật phẩm hoàn tất (đã hủy {0} món: {1}).", cnt, names)
+                : string.Format("Hủy vật phẩm hoàn tất (đã hủy: {0} món).", cnt));
         }
 
         private static int NowMs() { return Environment.TickCount & 0x7FFFFFFF; }
@@ -4230,8 +4411,9 @@ namespace KL3DAuto.Gui
             public string AttackSkills = "", BuffSkills = "";
             public int NhatRange;
             public bool TuNhat, NhatTheoDS, NhatHetTru, HuyVatPham, HuyDoDom, GiuVK, DanhSachBan, DayThungVeThanh, DayNgung;
-            public int DayNgungPhut;
-            public string LootInclude = "", LootExclude = "", DiscardList = "", SellList = "";
+            public bool KhongNhatPB, VeThieuDo, VeSuaDo, VeTriLieu;
+            public int DayNgungPhut, VeSuaPct = 20, VeTriLieuPct = 30;
+            public string LootInclude = "", LootExclude = "", DiscardList = "", SellList = "", BuyList = "", ProtectList = "", NpcBan = "", NpcSua = "", NpcMua = "";
             public bool TNFullAuto, TNFixKetThanh, TNTuNhanPhieu, TNRunOnly, TNChiDinh, TNMinhGiaCao, TNFriendGiaCao;
             public int HomeCity, FriendCity, TNLuot, TNMinhItem, TNFriendItem, TNMinhGia, TNFriendGia, TNNpcX, TNNpcY;
             public bool KhoangDuoc, KhaiKhoang, HaiDuoc, DungIm, TrongTrot, CheDuoc, AcTac, AcBa, QSM, KyCuoc, TucCau, KCSieuToc;
@@ -4250,7 +4432,7 @@ namespace KL3DAuto.Gui
             public int KDNguaDist = 25;
             public string TTPlantName = "Lúa mì", TTNpc1Name = "", TTNpc2Name = "";
             public bool TTEarly, TTHarvest;
-            public bool AutoChat, ThoatXacSau, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood;
+            public bool AutoChat, ThoatXacSau, NhanHoiSinh, TuUpLevel, ChayNhanh, BuyHpMp, BuyPetFood;
             public int ChatChannel = 1, UpLevel = 89, VeThanhCity, BuyHpMin = 1, BuyMpMin = 1;
             public int ChatSec, DeathMode, ThoatXacSec;
             public string ChatMsg = "";
@@ -4658,10 +4840,21 @@ namespace KL3DAuto.Gui
                 DayThungVeThanh = GetB(map, _cboxDayThungVeThanh),
                 DayNgung = GetB(map, _cboxDayNgung),
                 DayNgungPhut = GetI(map, _numDayNgungPhut, 1),
+                KhongNhatPB = GetB(map, _cboxKhongNhatPB),
+                VeThieuDo = GetB(map, _cboxVeThieuDo),
+                VeSuaDo = GetB(map, _cboxVeSuaDo),
+                VeSuaPct = GetI(map, _numVeSuaPct, 20),
+                VeTriLieu = GetB(map, _cboxVeTriLieu),
+                VeTriLieuPct = GetI(map, _numVeTriLieuPct, 30),
                 LootInclude = GetL(map, "list.lootInclude"),
                 LootExclude = GetL(map, "list.lootExclude"),
                 DiscardList = GetL(map, "list.discard"),
                 SellList = GetL(map, "list.sell"),
+                BuyList = GetL(map, "list.buy"),
+                ProtectList = GetL(map, "list.protect"),
+                NpcBan = GetL(map, "list.npcBan"),
+                NpcSua = GetL(map, "list.npcSua"),
+                NpcMua = GetL(map, "list.npcMua"),
                 TNFullAuto = GetB(map, _cboxTNFullAuto),
                 TNFixKetThanh = GetB(map, _cboxTNFixKetThanh),
                 TNTuNhanPhieu = GetB(map, _cboxTNTuNhanPhieu),
@@ -4749,6 +4942,7 @@ namespace KL3DAuto.Gui
                 DeathMode = GetB(map, _rdioChetOut) ? 1 : (GetB(map, _rdioChetLenBai, true) ? 2 : 0),
                 ThoatXacSau = GetB(map, _cboxThoatXacSau),
                 ThoatXacSec = GetI(map, _numThoatXacSec, 20),
+                NhanHoiSinh = GetB(map, _cboxNhanHoiSinh),
                 AlarmOn = GetB(map, _cboxAlarmOn, true),
                 AlarmDisconnect = GetB(map, _cboxAlarmDisconnect, true),
                 AlarmDead = GetB(map, _cboxAlarmDead, true),
@@ -5000,6 +5194,43 @@ namespace KL3DAuto.Gui
         private void ReportError(string loai, AccountContext acc, AccountRuntimeConfig cfg, string chiTiet)
         {
             ErrorLog.Report(BuildErrorInfo(loai, acc, cfg, chiTiet, false));
+        }
+
+        internal static bool TachLoi(string line, out string loai, out string msg)
+        {
+            loai = null;
+            msg = line;
+            if (string.IsNullOrEmpty(line) || !line.StartsWith("[LOI:", StringComparison.Ordinal))
+                return false;
+            int close = line.IndexOf(']', 5);
+            if (close < 0) return false;
+            int len = close - 5;
+            if (len < 1 || len > 40) return false;
+            for (int i = 5; i < close; i++)
+            {
+                char c = line[i];
+                bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+                if (!ok) return false;
+            }
+            loai = line.Substring(5, len);
+            int start = close + 1;
+            if (start < line.Length && line[start] == ' ') start++;
+            msg = line.Substring(start);
+            return true;
+        }
+
+        private void NhanLogLua(AccountContext acc, AccountRuntimeConfig cfg, string line)
+        {
+            string loai, msg;
+            if (!TachLoi(line, out loai, out msg))
+            {
+                AppendLog("[" + acc.CharName + "] " + line);
+                return;
+            }
+            if (_glogin != null)
+                msg = LogMask.MaskNames(msg, _glogin.AllKnownUsers());
+            AppendLog("[" + acc.CharName + "] " + msg);
+            ReportError(loai, acc, cfg, msg);
         }
 
         private static bool ShouldReportModuleStop(string why)
@@ -5729,7 +5960,7 @@ namespace KL3DAuto.Gui
                                 double dx = px - acc.HiddenLastPosX, dy = py - acc.HiddenLastPosY;
                                 double dPos = Math.Sqrt(dx * dx + dy * dy);
                                 AppendLog(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                    "[{0}] Ẩn: cpu +{1} ms / thực +{2} ms, vị trí đổi {3:0.1} ô, act={4}",
+                                    "[{0}] Ẩn: đồng hồ game +{1} ms / thực +{2} ms, vị trí đổi {3:0.0} ô, act={4}",
                                     acc.CharName, dGame, dReal, dPos, act));
                                 if (act == 2 && dPos < 0.5) acc.HiddenAct2StuckCount++;
                                 else acc.HiddenAct2StuckCount = 0;
@@ -5758,6 +5989,7 @@ namespace KL3DAuto.Gui
             else if (acc.GhostSince != DateTime.MinValue) stateText = "GHOST: " + acc.GhostName;
             else if (!acc.IsAutoEnabled) stateText = (acc.GoMap >= 0 && !string.IsNullOrEmpty(acc.GoName)) ? ("Go: " + acc.GoName) : "Tạm dừng";
             else if (acc.IsDead) stateText = "Đã chết";
+            else if (!string.IsNullOrEmpty(acc.VeThanhStatus)) stateText = FormatVeThanhStatus(acc.VeThanhStatus);
             else if (!string.IsNullOrEmpty(acc.ModuleStatus) && cfg.AnyModuleOn) stateText = acc.ModuleStatus;
             else if (cfg.DanhQuai)
             {
@@ -5934,8 +6166,8 @@ namespace KL3DAuto.Gui
             // 0. Sau khi chết
             if (_tickCount % 5 == 3)
             {
-                string ds = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.HandleDeath then pcall(KL3DUI.HandleDeath, {0}, {1}, {2}, {3}) end",
-                    cfg.DeathMode, B(cfg.ThoatXacSau), cfg.ThoatXacSec, now));
+                string ds = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.HandleDeath then pcall(KL3DUI.HandleDeath, {0}, {1}, {2}, {3}, {4}) end",
+                    cfg.DeathMode, B(cfg.ThoatXacSau), cfg.ThoatXacSec, now, B(cfg.NhanHoiSinh)));
                 if (ds != acc.LastDeathState && !string.IsNullOrEmpty(ds))
                 {
                     if (ds == "DEAD") AppendLog("[" + acc.CharName + "] Nhân vật đã chết.");
@@ -5963,7 +6195,7 @@ namespace KL3DAuto.Gui
                 CheckDeathAlarm(acc, cfg);
                 if (acc.IsDead && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
             }
-            if (acc.IsDead) { ResetIdleTrack(acc); ResetIdleLogTrack(acc); acc.FightWasOn = false; return; }
+            if (acc.IsDead) { ResetIdleTrack(acc); ResetIdleLogTrack(acc); acc.FightWasOn = false; acc.VeThanhStatus = string.Empty; return; }
 
             // 0b. 46o: Kinh Mạch Nghịch Hành (Tinh Túc, ưu tiên trước tự ăn bình khí)
             if (_mKMNH.Checked && (_tickCount % 3 == 0))
@@ -6009,7 +6241,8 @@ namespace KL3DAuto.Gui
             {
                 if (cfg.XuatPet >= 0 || cfg.PetMaxLv > 0)
                 {
-                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.EnsurePet then pcall(KL3DUI.EnsurePet, {0}, {1}) end", cfg.XuatPet, cfg.PetMaxLv));
+                    bool chiKhiTrong = (_mAutoSwitchPet != null && _mAutoSwitchPet.Checked);
+                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.EnsurePet then pcall(KL3DUI.EnsurePet, {0}, {1}, {2}) end", cfg.XuatPet, cfg.PetMaxLv, B(chiKhiTrong)));
                     if (cfg.XuatPet >= 0) acc.PetWasOut = true;
                 }
                 else if (acc.PetWasOut)
@@ -6020,11 +6253,12 @@ namespace KL3DAuto.Gui
             }
 
             // 3. Chăm sóc Pet
-            if ((cfg.CongSinh || cfg.HuyetTe || cfg.TuAOE) && (_tickCount % 5 == 0))
+            bool runAoe = cfg.TuAOE && acc.AutoTrainOn;
+            if ((cfg.CongSinh || cfg.HuyetTe || runAoe) && (_tickCount % 5 == 0))
             {
                 acc.Mem.ExecuteLua(string.Format(
                     "if KL3DUI and KL3DUI.RunPetCare then pcall(KL3DUI.RunPetCare, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}) end",
-                    B(cfg.CongSinh), cfg.PetCS, B(cfg.HuyetTe), cfg.PetHT, B(cfg.TuAOE), cfg.XuatPet, cfg.HpThresh, cfg.MpThresh, now));
+                    B(cfg.CongSinh), cfg.PetCS, B(cfg.HuyetTe), cfg.PetHT, B(runAoe), cfg.XuatPet, cfg.HpThresh, cfg.MpThresh, now));
             }
 
             // 4. Buff Nga My (kèm Tự hồi sinh đồng đội & Ưu tiên acc cùng máy)
@@ -6069,18 +6303,21 @@ namespace KL3DAuto.Gui
             if (cfg.AutoStat && !acc.IsDead && (_tickCount % 30 == 11))
                 acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.AutoAddStats then pcall(KL3DUI.AutoAddStats, {0}, {1}) end", cfg.AutoStatIdx, now));
 
+            string protCsv = ProtectCsv(cfg);
+            bool veThanhActive = !string.IsNullOrEmpty(acc.VeThanhStatus);
+
             // 5. Nhặt bọc + lọc
             if (acc.LootFilterPending && (_tickCount % 6 == 3))
             {
-                string removed = acc.Mem.QueryLua("if KL3DUI and KL3DUI.ApplyLootFilter then pcall(KL3DUI.ApplyLootFilter) end");
+                string removed = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.ApplyLootFilter then pcall(KL3DUI.ApplyLootFilter, {0}) end", now));
                 if (!string.IsNullOrEmpty(removed)) AppendLog("[" + acc.CharName + "] Bỏ vật phẩm: " + removed);
                 acc.LootFilterPending = false;
             }
-            if (cfg.TuNhat && (_tickCount % 6 == 0))
+            if (!veThanhActive && cfg.TuNhat && (_tickCount % 6 == 0))
             {
                 int lootMode = cfg.NhatTheoDS ? 1 : (cfg.NhatHetTru ? 2 : 0);
-                string ls = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.AutoLoot then pcall(KL3DUI.AutoLoot, {0}, {1}, {2}, {3}, {4}) end",
-                    lootMode, LuaStr(cfg.LootInclude), LuaStr(cfg.LootExclude), cfg.NhatRange, now));
+                string ls = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.AutoLoot then pcall(KL3DUI.AutoLoot, {0}, {1}, {2}, {3}, {4}, {5}, {6}) end",
+                    lootMode, LuaStr(cfg.LootInclude), LuaStr(cfg.LootExclude), cfg.NhatRange, now, LuaStr(protCsv), B(cfg.KhongNhatPB)));
                 if (ls != null && ls.StartsWith("NHAT_MO_") && ls != acc.LastLootState)
                     AppendLog("[" + acc.CharName + "] Tự nhặt: mở bọc => " + ls.Substring(8));
                 acc.LastLootState = ls;
@@ -6091,16 +6328,27 @@ namespace KL3DAuto.Gui
             if ((cfg.HuyVatPham || cfg.HuyDoDom) && (_tickCount % 25 == 0))
             {
                 string listCsv = cfg.HuyVatPham ? cfg.DiscardList : "";
-                acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.DiscardItems then pcall(KL3DUI.DiscardItems, {0}, {1}, {2}) end",
-                    LuaStr(listCsv), B(cfg.HuyDoDom), B(cfg.GiuVK)));
+                string dr = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.DiscardItems then pcall(KL3DUI.DiscardItems, {0}, {1}, {2}, {3}) end",
+                    LuaStr(listCsv), B(cfg.HuyDoDom), B(cfg.GiuVK), LuaStr(protCsv)));
+                int dCnt;
+                string dNames;
+                if (ParseItemCountResult(dr, out dCnt, out dNames) && dCnt > 0)
+                    AppendLog(string.Format("[{0}] Tự hủy {1} món{2}.", acc.CharName, dCnt, string.IsNullOrEmpty(dNames) ? "" : (": " + dNames)));
             }
 
             // 7. Tự bán
-            if (cfg.DanhSachBan && (_tickCount % 17 == 0))
-                acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.SellItems then pcall(KL3DUI.SellItems, {0}) end", LuaStr(cfg.SellList)));
+            if (!veThanhActive && cfg.DanhSachBan && (_tickCount % 17 == 0))
+            {
+                string sr = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.SellItems then pcall(KL3DUI.SellItems, {0}, {1}) end",
+                    LuaStr(cfg.SellList), LuaStr(protCsv)));
+                int sCnt;
+                string sNames;
+                if (sr != "NOSHOP" && ParseItemCountResult(sr, out sCnt, out sNames) && sCnt > 0)
+                    AppendLog(string.Format("[{0}] Tự bán {1} món{2}.", acc.CharName, sCnt, string.IsNullOrEmpty(sNames) ? "" : (": " + sNames)));
+            }
 
             // 7b. Tự mua HP / MP / Thức ăn pet từ Shop Điểm Tặng -> Tiệm Tạp Hóa khi thiếu
-            if ((cfg.BuyHpMp || cfg.BuyPetFood) && !acc.IsDead && !(acc.BagMax > 0 && acc.BagUsed >= acc.BagMax) && (_tickCount % 35 == 7))
+            if (!veThanhActive && (cfg.BuyHpMp || cfg.BuyPetFood) && !acc.IsDead && !(acc.BagMax > 0 && acc.BagUsed >= acc.BagMax) && (_tickCount % 35 == 7))
             {
                 int hpMin = cfg.BuyHpMp ? cfg.BuyHpMin : 0;
                 int mpMin = cfg.BuyHpMp ? cfg.BuyMpMin : 0;
@@ -6148,12 +6396,11 @@ namespace KL3DAuto.Gui
                     AppendLog(string.Format("[{0}] Túi đầy => ngưng đánh {1} phút.", acc.CharName, cfg.DayNgungPhut));
                 }
                 if (cfg.DayThungVeThanh)
-                    AppendLog("[" + acc.CharName + "] Túi đầy => về thành Lạc Dương.");
+                    AppendLog("[" + acc.CharName + "] Túi đầy => về thành.");
             }
             if (!bagFull) acc.BagFullLogged = false;
             bool fightPaused = acc.PauseFightUntil != 0 && now < acc.PauseFightUntil;
             if (acc.PauseFightUntil != 0 && !fightPaused) acc.PauseFightUntil = 0;
-            bool goHomeBagFull = bagFull && cfg.DayThungVeThanh;
 
             // FIX-21c (B2): Triệu tập theo nhóm (còn hạn thì gọi MoveTo mỗi 3 nhịp, tạm không chạy FightStep)
             bool summoning = false;
@@ -6192,7 +6439,9 @@ namespace KL3DAuto.Gui
 
             // 9. AutoLua modules
             bool btdSorting = _btdSortPids.Contains(acc.Pid);
-            bool needAutoLua = cfg.AnyModuleOn || btdSorting || goHomeBagFull || (cfg.DanhQuai && cfg.BanKinh) || acc.GhostSince != DateTime.MinValue || summoning;
+            bool vtOn = (cfg.DayThungVeThanh || cfg.VeThieuDo || cfg.VeSuaDo || cfg.VeTriLieu)
+                && acc.GhostSince == DateTime.MinValue && !summoning;
+            bool needAutoLua = cfg.AnyModuleOn || btdSorting || vtOn || (cfg.DanhQuai && cfg.BanKinh) || acc.GhostSince != DateTime.MinValue || summoning;
             if (needAutoLua) EnsureAutoLuaLoaded(acc);
             if (acc.LuaBootstrapped) PushModuleConfig(acc, cfg, false);
 
@@ -6202,21 +6451,48 @@ namespace KL3DAuto.Gui
                 string glSort = acc.Mem.QueryLua("if GAutoAdapter and GAutoAdapter.PopLog then GAutoAdapter.PopLog() end");
                 if (!string.IsNullOrEmpty(glSort))
                     foreach (string line in glSort.Split('\n'))
-                        if (!string.IsNullOrWhiteSpace(line)) AppendLog("[" + acc.CharName + "] " + line.Trim());
+                        if (!string.IsNullOrWhiteSpace(line)) NhanLogLua(acc, cfg, line.Trim());
                 if (sr == "SORT_XONG" || sr == "SORT_LOI" || sr == "SORT_IDLE")
                     _btdSortPids.Remove(acc.Pid);
             }
 
-            if (goHomeBagFull && cfg.Q3 && acc.LuaBootstrapped)
+            if (vtOn)
             {
-                string inQ3 = acc.Mem.QueryLua("if ModQ12 and type(ModQ12.IsQ3Map)=='function' and KL3DUI then __KL3D_OUT = ModQ12.IsQ3Map(KL3DUI) and '1' or '0' else __KL3D_OUT = '0' end");
-                if (inQ3 == "1") goHomeBagFull = false;
+                if (acc.LuaBootstrapped && (_tickCount % 3 == 0))
+                {
+                    string vtRes = acc.Mem.QueryLua(string.Format(
+                        "if ModVeThanh and ModVeThanh.Step then local ok, r = pcall(ModVeThanh.Step, {0}, {1}, {2}, {3}); if not ok then __KL3D_OUT = 'LUA_ERR:' .. tostring(r) else __KL3D_OUT = tostring(r or '') end else __KL3D_OUT = '' end",
+                        now, B(cfg.DanhQuai), B(cfg.AnyModuleOn), B(cfg.BanKinh)));
+                    if (!string.IsNullOrEmpty(vtRes) && vtRes.StartsWith("LUA_ERR:"))
+                    {
+                        AppendLog("[" + acc.CharName + "] Lỗi Lua ModVeThanh: " + vtRes.Substring(8));
+                        acc.VeThanhStatus = string.Empty;
+                    }
+                    else if (!string.IsNullOrEmpty(vtRes) && vtRes.StartsWith("VT_"))
+                    {
+                        acc.VeThanhStatus = vtRes;
+                    }
+                    else
+                    {
+                        acc.VeThanhStatus = string.Empty;
+                    }
+                    string glVt = acc.Mem.QueryLua("if GAutoAdapter and GAutoAdapter.PopLog then GAutoAdapter.PopLog() end");
+                    if (!string.IsNullOrEmpty(glVt))
+                        foreach (string line in glVt.Split('\n'))
+                            if (line.Length > 0) NhanLogLua(acc, cfg, line);
+                }
             }
-            if (goHomeBagFull && acc.GhostSince == DateTime.MinValue)
+            else if (!string.IsNullOrEmpty(acc.VeThanhStatus))
+            {
+                if (acc.LuaBootstrapped)
+                    acc.Mem.ExecuteLua("if ModVeThanh and ModVeThanh.Reset then pcall(ModVeThanh.Reset) end");
+                acc.VeThanhStatus = string.Empty;
+            }
+            veThanhActive = !string.IsNullOrEmpty(acc.VeThanhStatus);
+
+            if (veThanhActive)
             {
                 StopFightIfNeeded(acc);
-                if (_tickCount % 5 == 0 && acc.LuaBootstrapped)
-                    acc.Mem.ExecuteLua(string.Format("pcall(GAutoAdapter.GoToMap, {0}, {1})", cfg.VeThanhCity, now));
             }
             else if (cfg.AnyModuleOn || acc.GhostSince != DateTime.MinValue)
             {
@@ -6375,7 +6651,7 @@ namespace KL3DAuto.Gui
                     string gl = acc.Mem.QueryLua("if GAutoAdapter and GAutoAdapter.PopLog then GAutoAdapter.PopLog() end");
                     if (!string.IsNullOrEmpty(gl))
                         foreach (string line in gl.Split('\n'))
-                            if (line.Length > 0) AppendLog("[" + acc.CharName + "] " + line);
+                            if (line.Length > 0) NhanLogLua(acc, cfg, line);
                     if (acc.CoreCoLastSeh)
                     {
                         string lastSeh = acc.Mem.QueryLua("if KL3D_LastSeh then __KL3D_OUT = KL3D_LastSeh() end");
@@ -6407,26 +6683,7 @@ namespace KL3DAuto.Gui
                     if (cfg.DanhTheoKey)
                     {
                         string lookupName = !string.IsNullOrEmpty(acc.KeyTargetName) ? acc.KeyTargetName : keyLeader;
-                        if (!string.IsNullOrEmpty(lookupName))
-                        {
-                            foreach (var other in _accounts)
-                            {
-                                if (other == null || other.Pid == acc.Pid) continue;
-                                if (!other.WasInGame || other.NotInGameSince != DateTime.MinValue) continue;
-                                if (string.IsNullOrEmpty(other.CharName) || other.CharName.StartsWith("(")) continue;
-                                if (string.Equals(other.CharName, lookupName, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    if (other.LastSceneId >= 0 && (other.LastPosX > 0 || other.LastPosY > 0))
-                                    {
-                                        keySameMachine = true;
-                                        keyMap = other.LastSceneId;
-                                        keyX = other.LastPosX;
-                                        keyY = other.LastPosY;
-                                    }
-                                    break;
-                                }
-                            }
-                        }
+                        keySameMachine = TryGetSameMachinePos(acc, lookupName, out keyMap, out keyX, out keyY);
                     }
                     string fs;
                     if (cfg.DanhTheoKey)
@@ -6503,12 +6760,39 @@ namespace KL3DAuto.Gui
                 RunPeriodicBuffs(acc, cfg, now);
 
             // 11. Theo sau
-            if (cfg.TheoSau && (_tickCount % 10 == 0))
+            if (cfg.TheoSau && !veThanhActive && !cfg.AnyModuleOn && !acc.IsDead && !(cfg.DanhQuai && cfg.DanhTheoKey) && (_tickCount % 5 == 0))
             {
-                if (cfg.TheoTen && !string.IsNullOrEmpty(cfg.FollowName))
-                    acc.Mem.ExecuteLua(string.Format("if not (KL3DUI and type(KL3DUI.IsQ3Leaving)=='function' and KL3DUI.IsQ3Leaving()) and type(SetAutoRunTargetNPCName)=='function' then pcall(SetAutoRunTargetNPCName, {0}) end", LuaStr(cfg.FollowName)));
-                else if (cfg.TheoDoiTruong)
-                    acc.Mem.ExecuteLua("pcall(function() if not (KL3DUI and type(KL3DUI.IsQ3Leaving)=='function' and KL3DUI.IsQ3Leaving()) and type(InTeamFollowMode)=='function' and not InTeamFollowMode() and type(SendAgreeTeamFollow)=='function' then SendAgreeTeamFollow() end end)");
+                string followMode = cfg.TheoTen ? "TEN" : (cfg.TheoDoiTruong ? "DOI" : "");
+                if (!string.IsNullOrEmpty(followMode))
+                {
+                    string leaderLookup = "";
+                    if (followMode == "TEN")
+                    {
+                        leaderLookup = cfg.FollowName ?? "";
+                    }
+                    else
+                    {
+                        string prevLeader;
+                        if (_followLeaders.TryGetValue(acc.Pid, out prevLeader))
+                            leaderLookup = prevLeader ?? "";
+                    }
+                    int fMap, fX, fY;
+                    bool fSameMachine = TryGetSameMachinePos(acc, leaderLookup, out fMap, out fX, out fY);
+                    if (fSameMachine && !acc.LuaBootstrapped) EnsureAutoLuaLoaded(acc);
+                    string fRes = acc.Mem.QueryLua(string.Format(
+                        "if KL3DUI and KL3DUI.FollowStep then KL3DUI.FollowStep({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}) end",
+                        LuaStr(followMode), LuaStr(followMode == "TEN" ? (cfg.FollowName ?? "") : ""),
+                        B(cfg.DanhQuai && acc.AutoTrainOn), B(fSameMachine), fMap, fX, fY, now));
+                    if (followMode == "DOI" && !string.IsNullOrEmpty(fRes))
+                    {
+                        int sep = fRes.IndexOf('|');
+                        if (sep >= 0)
+                        {
+                            string ln = fRes.Substring(sep + 1).Trim();
+                            if (!string.IsNullOrEmpty(ln)) _followLeaders[acc.Pid] = ln;
+                        }
+                    }
+                }
             }
 
             // 11b. Q3-01 (R4): xử lý bảng xác nhận rời phụ bản độc lập với Step và không phụ thuộc ô Tự bấm đồng ý chuyển cảnh
@@ -6517,7 +6801,11 @@ namespace KL3DAuto.Gui
 
             // 12. Tự đồng ý chuyển cảnh
             if (_mAutoConfirmScene.Checked && (_tickCount % 12 == 0))
-                acc.Mem.ExecuteLua("if type(DoConfirm)=='function' then local okc = true; if ModQ12 and type(ModQ12.IsQ3Map)=='function' and KL3DUI then local q1, q2 = pcall(ModQ12.IsQ3Map, KL3DUI); if q1 and q2 == true then okc = false end end; if okc and ModQ12 and type(ModQ12.ExitConfirmGate)=='function' then local g1, g2 = pcall(ModQ12.ExitConfirmGate); if g1 and g2 == false then okc = false end end; if okc then pcall(DoConfirm) end end");
+            {
+                if (!acc.LuaBootstrapped) EnsureAutoLuaLoaded(acc);
+                if (acc.LuaBootstrapped)
+                    acc.Mem.ExecuteLua("if ModQ12 and type(ModQ12.AutoConfirmScene)=='function' then pcall(ModQ12.AutoConfirmScene) end");
+            }
 
             // 12b. GĐ 1 / FIX-21c (B6): Tự sắp xếp tay nải định kỳ (5 phút/lần)
             if (_mAutoPackUpBag != null && _mAutoPackUpBag.Checked && acc.UiHelperBootstrapped)
@@ -6659,10 +6947,20 @@ namespace KL3DAuto.Gui
         {
             var acc = ActiveAccount;
             if (acc == null || !EnsureUiHelpersLoaded(acc)) return;
-            string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.SellItems then pcall(KL3DUI.SellItems, {0}) end", LuaStr(_sellList)));
+            var cfg = ReadConfigForAccount(acc);
+            string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.SellItems then pcall(KL3DUI.SellItems, {0}, {1}) end",
+                LuaStr(_sellList), LuaStr(ProtectCsv(cfg))));
             if (res == "NOSHOP") { if (manual) AppendLog("Chưa mở cửa hàng NPC: hãy nói chuyện với NPC bán hàng trước."); }
-            else if (!string.IsNullOrEmpty(res) && res != "0") AppendLog("Đã bán " + res + " món theo danh sách.");
-            else if (manual) AppendLog("Không có món nào trong danh sách bán.");
+            else
+            {
+                int cnt;
+                string names;
+                if (ParseItemCountResult(res, out cnt, out names) && cnt > 0)
+                    AppendLog(string.IsNullOrEmpty(names)
+                        ? string.Format("Đã bán {0} món theo danh sách.", cnt)
+                        : string.Format("Đã bán {0} món: {1}.", cnt, names));
+                else if (manual) AppendLog("Không có món nào trong danh sách bán.");
+            }
         }
 
         private string BuildModuleConfigLua(AccountRuntimeConfig cfg)
@@ -6706,6 +7004,7 @@ namespace KL3DAuto.Gui
                 "; if ModTangBaoDo then local c = ModTangBaoDo.Config; c.Enabled = " + B(cfg.BTD || cfg.MoBTD) + "; c.CheDo = \"" + ((!cfg.BTD && cfg.MoBTD) ? "MO_BAN_DO" : "Q_NGO_GIOI") + "\"; c.BanKinh = " + bk + "; c.SoVong = " + cfg.BTDSoVong + "; c.MoBanDo = false end" +
                 "; if ModCauPhuc then ModCauPhuc.Config.Enabled = " + B(cfg.CauPhuc) + " end" +
                 "; if ModQ12 then local c = ModQ12.Config; c.Q1 = " + B(cfg.Q1) + "; c.Q2 = " + B(cfg.Q2) + "; c.Q3 = " + B(cfg.Q3) + "; c.Nhan = " + B(cfg.Q12Nhan) + "; c.Tra = " + B(cfg.Q12Tra) + "; c.SoVong = " + cfg.Q12SoVong + "; c.Dem1 = " + cfg.Q12Dem1 + "; c.Dem2 = " + cfg.Q12Dem2 + "; c.Dem3 = " + cfg.Q12Dem3 + "; c.DemTra = true; c.CheDo = \"NHAN_TRA\" end" +
+                "; if ModVeThanh then local c = ModVeThanh.Config; c.DayTui = " + B(cfg.DayThungVeThanh) + "; c.MuaThieu = " + B(cfg.VeThieuDo) + "; c.SuaDo = " + B(cfg.VeSuaDo) + "; c.TriLieu = " + B(cfg.VeTriLieu) + "; c.Ban = " + B(cfg.DanhSachBan) + "; c.City = " + cfg.VeThanhCity + "; c.SuaPct = " + cfg.VeSuaPct + "; c.TriLieuPct = " + cfg.VeTriLieuPct + "; c.SellList = " + LuaStr(cfg.SellList) + "; c.BuyList = " + LuaStr(cfg.BuyList) + "; c.Protect = " + LuaStr(ProtectCsv(cfg)) + "; c.NpcBan = " + LuaStr(cfg.NpcBan) + "; c.NpcSua = " + LuaStr(cfg.NpcSua) + "; c.NpcMua = " + LuaStr(cfg.NpcMua) + "; c.RideDist = " + (cfg.KDNgua ? cfg.KDNguaDist : 0) + " end" +
                 "; if KL3DAuto then KL3DAuto.RunFast = " + B(cfg.ChayNhanh) + " end";
         }
 
@@ -7217,6 +7516,32 @@ namespace KL3DAuto.Gui
             if (verbose) AppendLog(string.Format("[{0}] Đã nạp {1} kỹ năng từ game (kèm F1..F10).", acc.CharName, gameCount));
         }
 
+        private bool TryGetSameMachinePos(AccountContext self, string targetName, out int mapId, out int posX, out int posY)
+        {
+            mapId = -1;
+            posX = 0;
+            posY = 0;
+            if (self == null || string.IsNullOrEmpty(targetName)) return false;
+            foreach (var other in _accounts)
+            {
+                if (other == null || other.Pid == self.Pid) continue;
+                if (!other.WasInGame || other.NotInGameSince != DateTime.MinValue) continue;
+                if (string.IsNullOrEmpty(other.CharName) || other.CharName.StartsWith("(")) continue;
+                if (string.Equals(other.CharName, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (other.LastSceneId >= 0 && (other.LastPosX > 0 || other.LastPosY > 0))
+                    {
+                        mapId = other.LastSceneId;
+                        posX = other.LastPosX;
+                        posY = other.LastPosY;
+                        return true;
+                    }
+                    break;
+                }
+            }
+            return false;
+        }
+
         private void CastNextAttackSkill(AccountContext acc, AccountRuntimeConfig cfg, int nowMs)
         {
             var list = ParseSkillEntries(cfg.AttackSkills);
@@ -7229,6 +7554,7 @@ namespace KL3DAuto.Gui
             }
             // 1. Ưu tiên cao nhất: các chiêu có Delay > 0 đã hết hồi chiêu (duyệt từ trên xuống)
             var zeroDelay = new List<SkillEntry>();
+            int calls = 0;
             for (int i = 0; i < list.Count; i++)
             {
                 var e = list[i];
@@ -7236,13 +7562,21 @@ namespace KL3DAuto.Gui
                 if (e.Key == "F:1" && _mUseF1Skill != null && !_mUseF1Skill.Checked) continue;
                 if (e.DelaySec > 0)
                 {
+                    if (calls >= 3) continue;
                     int lastAt;
                     bool hasLast = acc.SkillLastCast.TryGetValue(e.Key, out lastAt);
                     if (!hasLast || unchecked(nowMs - lastAt) >= e.DelaySec * 1000)
                     {
-                        acc.SkillLastCast[e.Key] = nowMs;
-                        acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(e.Key)));
-                        return;
+                        calls++;
+                        string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(e.Key)));
+                        if (res == "OK")
+                        {
+                            acc.SkillLastCast[e.Key] = nowMs;
+                            return;
+                        }
+                        // Ra hụt: thử lại sau 2 giây và cho chiêu kế tiếp trong danh sách
+                        acc.SkillLastCast[e.Key] = unchecked(nowMs - (e.DelaySec * 1000) + 2000);
+                        if (calls >= 3) return;
                     }
                 }
                 else
@@ -7251,13 +7585,23 @@ namespace KL3DAuto.Gui
                 }
             }
             // 2. Nếu không có chiêu ưu tiên nào sẵn sàng -> xoay vòng các chiêu Delay = 0s
-            if (zeroDelay.Count > 0)
+            if (zeroDelay.Count > 0 && calls < 3)
             {
-                int idx = acc.SkillCursor % zeroDelay.Count;
-                acc.SkillCursor = (idx + 1) % zeroDelay.Count;
-                var pick = zeroDelay[idx];
-                acc.SkillLastCast[pick.Key] = nowMs;
-                acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(pick.Key)));
+                int tried = 0;
+                while (tried < zeroDelay.Count && calls < 3)
+                {
+                    int idx = acc.SkillCursor % zeroDelay.Count;
+                    acc.SkillCursor = (idx + 1) % zeroDelay.Count;
+                    var pick = zeroDelay[idx];
+                    calls++;
+                    tried++;
+                    string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(pick.Key)));
+                    if (res == "OK")
+                    {
+                        acc.SkillLastCast[pick.Key] = nowMs;
+                        return;
+                    }
+                }
             }
         }
 
@@ -7316,10 +7660,20 @@ namespace KL3DAuto.Gui
                 bool hasLast = acc.TimedItemLastUse.TryGetValue(itemName, out lastAt);
                 if (!hasLast || unchecked(nowMs - lastAt) >= mins * 60000)
                 {
-                    acc.TimedItemLastUse[itemName] = nowMs;
                     string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.UseItemByName then KL3DUI.UseItemByName({0}) end", LuaStr(itemName)));
-                    if (r == "SHOP_OPEN") acc.TimedItemLastUse.Remove(itemName);
-                    if (r == "OK") AppendLog(string.Format("[{0}] Đã tự dùng vật phẩm: {1} (chu kỳ {2} phút).", acc.CharName, itemName, mins));
+                    if (r == "OK")
+                    {
+                        acc.TimedItemLastUse[itemName] = nowMs;
+                        AppendLog(string.Format("[{0}] Đã tự dùng vật phẩm: {1} (chu kỳ {2} phút).", acc.CharName, itemName, mins));
+                    }
+                    else if (r == "SHOP_OPEN")
+                    {
+                        acc.TimedItemLastUse.Remove(itemName);
+                    }
+                    else
+                    {
+                        acc.TimedItemLastUse[itemName] = unchecked(nowMs - (mins * 60000) + 60000);
+                    }
                     return;
                 }
             }

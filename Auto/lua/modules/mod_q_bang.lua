@@ -5067,6 +5067,15 @@ local function InstanceFight(chu, nowMs, m)
                     end
                     if stopPatrol then
                         Log("Q bang: phó bản Khuếch Trương - bỏ liên tiếp " .. tostring(P.boLienTiep) .. " điểm không tới được, ngừng tuần tra, đánh quanh chỗ vào")
+                        if GAutoAdapter and GAutoAdapter.LogLoi then
+                            local coreTxt = GAutoAdapter.CoreText and GAutoAdapter.CoreText() or "khong_doc"
+                            local scF = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(scene)) or 1
+                            GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                                "Bo lien tiep %d diem khong toi duoc, ngung tuan tra, map=%d, dung=(%d,%d), Core=%s, he_so=%.2f",
+                                tonumber(P.boLienTiep) or 0, tonumber(scene) or -1,
+                                math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0),
+                                tostring(coreTxt), tonumber(scF) or 1))
+                        end
                         P.cfg = nil
                         P.cfgDisabled = true
                         tx, ty, rad = P.x, P.y, 30
@@ -5079,6 +5088,15 @@ local function InstanceFight(chu, nowMs, m)
                         tx, ty = nx.x, nx.y
                     else
                         Log("Q bang: phó bản - bỏ điểm (" .. oldx .. "," .. oldy .. ") không tới được, đánh quanh chỗ vào")
+                        if GAutoAdapter and GAutoAdapter.LogLoi then
+                            local coreTxt = GAutoAdapter.CoreText and GAutoAdapter.CoreText() or "khong_doc"
+                            local scF = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(scene)) or 1
+                            GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                                "Bo diem duy nhat (%d,%d), map=%d, dung=(%d,%d), Core=%s, he_so=%.2f",
+                                math.floor(tonumber(oldx) or 0), math.floor(tonumber(oldy) or 0),
+                                tonumber(scene) or -1, math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0),
+                                tostring(coreTxt), tonumber(scF) or 1))
+                        end
                         P.cfg = nil
                         P.cfgDisabled = true
                         tx, ty, rad = P.x, P.y, 30
@@ -5484,11 +5502,7 @@ function ModQBang.Step(nowMs)
             st.ketGateTried = curSc
             st.ketGateMode = true
             st.q = nil
-            if GAutoAdapter then
-                if GAutoAdapter._dt then GAutoAdapter._dt.bad = {} GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1 end
-                if GAutoAdapter._mv then GAutoAdapter._mv.noPathKey = nil end
-                if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
-            end
+            GAutoAdapter.QuenKet()
             Log("Q bang: KET_LO_TRINH tại map " .. tostring(curSc) .. " - thử về thành bang (VE_GATE / phù) trước khi dừng.")
             local rGate = GoCity(nowMs)
             s = "QB_VE_GATE_" .. tostring(rGate)
@@ -5817,6 +5831,14 @@ StepInner = function(nowMs)
         if (nowMs - st.memoAt) > cutLimit then
             -- QB-16: không dừng cả Q bang và không hủy Q; đánh dấu chữ này kẹt và chuyển chữ khác
             Log("Q bang: kẹt quá " .. (activePbFight and "30" or "15") .. " phút ở " .. chu.ten .. " (id=" .. tostring(m.id) .. ", trạng thái cuối=" .. tostring(st.lastLogStatus or "?") .. ") - chuyển chữ khác, memo: ", Clean(m.memo))
+            if GAutoAdapter and GAutoAdapter.LogLoi then
+                local px, py = U().GetPos()
+                GAutoAdapter.LogLoi("QB_KET_CHU", string.format(
+                    "Ket qua %s phut, chuyen chu khac, id=%s, trang_thai=%s, map=%d, dung=(%d,%d)",
+                    activePbFight and "30" or "15", tostring(m.id),
+                    tostring(st.lastLogStatus or "?"), tonumber(scene) or -1,
+                    math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0)))
+            end
             ModQBang._StopHai()
             st.stuck = st.stuck or {}
             st.stuck[chu.id] = m.memo

@@ -373,6 +373,35 @@ end
 KL3DUI.CsvTokens = CsvTokens
 KL3DUI.MatchAny = MatchAny
 
+local function ItemRules(csv)
+    local out = {}
+    for _, tok in ipairs(CsvTokens(csv)) do
+        if string.find(tok, "*", 1, true) then
+            local t = Trim((string.gsub(tok, "%*", "")))
+            if t ~= "" then table.insert(out, { t = t, part = true }) end
+        else
+            table.insert(out, { t = tok, part = false })
+        end
+    end
+    return out
+end
+
+local function RuleHit(nameLower, rules)
+    if not rules then return false end
+    local nm = Trim(nameLower or "")
+    if nm == "" then return false end
+    for _, r in ipairs(rules) do
+        if r.part then
+            if string.find(nm, r.t, 1, true) then return true end
+        else
+            if nm == r.t then return true end
+        end
+    end
+    return false
+end
+KL3DUI.ItemRules = ItemRules
+KL3DUI.RuleHit = RuleHit
+
 local function PlayerPct(cur, maxKey)
     local pct = 100
     if not Player then return pct end
@@ -553,6 +582,20 @@ local function IsScaleByNameScene(sc)
     return false
 end
 
+local function SceneNameMismatch(sc)
+    if sc == KL3DUI.GetScene() and type(GetCurrentSceneNameById) == "function" then
+        local nm = KL3DUI.SceneName()
+        local byId = ""
+        pcall(function() byId = tostring(GetCurrentSceneNameById(sc) or "") end)
+        if nm ~= "" and byId ~= "" then
+            local b1 = (string.gsub(GL(nm), "[%s%d]+$", ""))
+            local b2 = (string.gsub(GL(byId), "[%s%d]+$", ""))
+            if b1 ~= b2 then return true end
+        end
+    end
+    return false
+end
+
 local function IsFixedSceneForCorePos(sc)
     if sc == nil or sc < 0 then return false end
     if sc == KL3DUI.GetScene() and ModQ12 and type(ModQ12.IsQ3Map) == "function" then
@@ -565,17 +608,26 @@ local function IsFixedSceneForCorePos(sc)
     local inGraph = (KLMapGraph and KLMapGraph.Scenes and KLMapGraph.Scenes[sc] ~= nil)
     if not inGraph and not isCity then return false end
     -- R6-1: phó bản trùng ID bản đồ cố định -> so tên map hiện tại với GetCurrentSceneNameById(sc)
-    if sc == KL3DUI.GetScene() and type(GetCurrentSceneNameById) == "function" then
-        local nm = KL3DUI.SceneName()
-        local byId = ""
-        pcall(function() byId = tostring(GetCurrentSceneNameById(sc) or "") end)
-        if nm ~= "" and byId ~= "" then
-            local b1 = (string.gsub(GL(nm), "[%s%d]+$", ""))
-            local b2 = (string.gsub(GL(byId), "[%s%d]+$", ""))
-            if b1 ~= b2 then return false end
-        end
-    end
+    if SceneNameMismatch(sc) then return false end
     return true
+end
+
+function KL3DUI.InDungeon()
+    if ModQ12 and type(ModQ12.IsQ3Map) == "function" then
+        local okQ3, inQ3 = pcall(ModQ12.IsQ3Map, KL3DUI)
+        if okQ3 and inQ3 == true then return true end
+    end
+    if KL3DUI.IsInstScene() then return true end
+    local sc = KL3DUI.GetScene()
+    if sc < 0 or sc == 77 then return false end
+    if (sc >= 205 and sc <= 312) or (sc >= 597 and sc <= 704)
+       or (ModQBang and ModQBang.CITY_SCENES and ModQBang.CITY_SCENES[sc]) then
+        return false
+    end
+    if not (KLMapGraph and KLMapGraph.Scenes) then return false end
+    if KLMapGraph.Scenes[sc] == nil then return true end
+    if SceneNameMismatch(sc) then return true end
+    return false
 end
 
 function KL3DUI.UsingCorePos(sc)
@@ -1260,7 +1312,7 @@ local function PetLevel(i)
     return lv
 end
 
-function KL3DUI.EnsurePet(targetIdx, maxPetLevel)
+function KL3DUI.EnsurePet(targetIdx, maxPetLevel, chiKhiTrong)
     targetIdx = tonumber(targetIdx) or -1
     maxPetLevel = tonumber(maxPetLevel) or 0
     if not Pet or KL3DUI.IsDead() then return end
@@ -1272,6 +1324,15 @@ function KL3DUI.EnsurePet(targetIdx, maxPetLevel)
             return
         end
     end
+    -- LOGIC-01 (L17): RunPetCare đang gọi pet phụ ra dùng chiêu thì chưa kéo pet chính về (tối đa 8 lần gọi)
+    local giu = KL3DUI._petGiu
+    if giu and targetIdx ~= giu.idx then
+        giu.lan = giu.lan - 1
+        if giu.lan > 0 then return end
+        KL3DUI._petGiu = nil
+        KL3DUI._petGiuHet = giu.khoa
+    end
+    if chiKhiTrong and ActivePetIndex() >= 0 then return end
     if targetIdx < 0 or targetIdx >= PetCount() then return end
     if maxPetLevel > 0 and PetLevel(targetIdx) >= maxPetLevel then return end
     if IsPetActive(targetIdx) then return end
@@ -1308,6 +1369,7 @@ function KL3DUI.MenuPet(mode, idx)
         if KL3DUI.IsDead() then __KL3D_OUT = "BO_QUA|dang chet" return end
         local target = tonumber(idx) or 0
         if target < 0 or target >= cnt then target = 0 end
+        KL3DUI._petGiu = nil
         KL3DUI.EnsurePet(target, 0)
         __KL3D_OUT = "OK|xuat " .. tostring(target)
         return
@@ -1317,14 +1379,24 @@ function KL3DUI.MenuPet(mode, idx)
 end
 
 local function TryCastPetSkill(keywords)
-    if type(EnumPetSkillBarItem) ~= "function" then return false end
+    local hasPetEnum = (Pet ~= nil and type(Pet.EnumPetSkillBarItem) == "function")
+    local hasGlobEnum = (type(EnumPetSkillBarItem) == "function")
+    if (not hasPetEnum) and (not hasGlobEnum) then return false end
     local cnt = 6
-    if type(GetPetSkillBarItemCount) == "function" then
+    if Pet ~= nil and type(Pet.GetPetSkillBarItemCount) == "function" then
+        local ok, n = pcall(function() return Pet:GetPetSkillBarItemCount() end)
+        if ok and tonumber(n) and tonumber(n) > 0 then cnt = tonumber(n) end
+    elseif type(GetPetSkillBarItemCount) == "function" then
         local ok, n = pcall(GetPetSkillBarItemCount)
         if ok and tonumber(n) and tonumber(n) > 0 then cnt = tonumber(n) end
     end
     for i = 0, cnt - 1 do
-        local ok, act = pcall(EnumPetSkillBarItem, i)
+        local ok, act = false, nil
+        if hasPetEnum then
+            ok, act = pcall(function() return Pet:EnumPetSkillBarItem(i) end)
+        else
+            ok, act = pcall(EnumPetSkillBarItem, i)
+        end
         if ok and act and ActionId(act) > 0 then
             local name = ""
             pcall(function()
@@ -1352,24 +1424,36 @@ function KL3DUI.RunPetCare(useCS, petCsIdx, useHT, petHtIdx, useAOE, mainPetIdx,
     local csCut = (hpThresh and hpThresh > 0) and hpThresh or 70
     local htCut = (mpThresh and mpThresh > 0) and mpThresh or 50
 
-    if useCS and hpPct > 0 and hpPct < csCut and Ready("cs", nowMs, 4500) then
-        if petCsIdx >= 0 then KL3DUI.EnsurePet(petCsIdx) end
-        if TryCastPetSkill(K{ "cộng sinh", "cong sinh" }) then
-            Mark("cs", nowMs)
-            if mainPetIdx >= 0 and mainPetIdx ~= petCsIdx then KL3DUI.EnsurePet(mainPetIdx) end
+    -- L17: pet phụ gọi mãi không dùng được chiêu thì nghỉ 60 giây, trả pet chính về
+    if KL3DUI._petGiuHet then
+        Mark(KL3DUI._petGiuHet .. "_nghi", nowMs)
+        KL3DUI._petGiuHet = nil
+    end
+    local function DungChieuPetPhu(khoa, can, idx, tuKhoa)
+        local giu = KL3DUI._petGiu
+        if not can then
+            if giu and giu.khoa == khoa then KL3DUI._petGiu = nil end
+            return
+        end
+        if not Ready(khoa, nowMs, 4500) or not Ready(khoa .. "_nghi", nowMs, 60000) then return end
+        if giu and giu.khoa ~= khoa then return end
+        if idx >= 0 and not IsPetActive(idx) then
+            if not giu and idx ~= mainPetIdx and idx < PetCount() then
+                KL3DUI._petGiu = { idx = idx, khoa = khoa, lan = 8 }
+            end
+            KL3DUI.EnsurePet(idx)
+        end
+        if TryCastPetSkill(tuKhoa) then
+            Mark(khoa, nowMs)
+            KL3DUI._petGiu = nil
+            if mainPetIdx >= 0 and mainPetIdx ~= idx then KL3DUI.EnsurePet(mainPetIdx) end
         end
     end
-
-    if useHT and mpPct > 0 and mpPct < htCut and Ready("ht", nowMs, 4500) then
-        if petHtIdx >= 0 then KL3DUI.EnsurePet(petHtIdx) end
-        if TryCastPetSkill(K{ "huyết tế", "huyet te" }) then
-            Mark("ht", nowMs)
-            if mainPetIdx >= 0 and mainPetIdx ~= petHtIdx then KL3DUI.EnsurePet(mainPetIdx) end
-        end
-    end
+    DungChieuPetPhu("cs", useCS and hpPct > 0 and hpPct < csCut, petCsIdx, K{ "cộng sinh", "cong sinh" })
+    DungChieuPetPhu("ht", useHT and mpPct > 0 and mpPct < htCut, petHtIdx, K{ "huyết tế", "huyet te" })
 
     if useAOE and Ready("aoe", nowMs, 2700) then
-        if TryCastPetSkill(PET_AOE_KEYS) or TryCastPetSkill({}) then
+        if TryCastPetSkill(PET_AOE_KEYS) then
             Mark("aoe", nowMs)
         end
     end
@@ -1495,20 +1579,28 @@ end
 
 --- Tung kỹ năng theo mã: "F:1".."F:10" (thanh phím) hoặc "S:<defId>" (gọi thẳng theo DefineID)
 function KL3DUI.CastSkillKey(key)
-    if KL3DUI.IsDead() then return false end
+    if KL3DUI.IsDead() then __KL3D_OUT = "HUT" return false end
     key = tostring(key or "")
     if string.sub(key, 1, 2) == "F:" then
         local slot = tonumber(string.sub(key, 3)) or 0
         if slot >= 1 and slot <= 10 then
             KL3DUI.CastSlot(slot)
+            __KL3D_OUT = "OK"
             return true
         end
+        __KL3D_OUT = "HUT"
         return false
     elseif string.sub(key, 1, 2) == "S:" then
         local defId = tonumber(string.sub(key, 3)) or 0
-        if defId > 0 then return FindAndCastSkill(nil, defId) end
+        if defId > 0 then
+            local ok = FindAndCastSkill(nil, defId)
+            __KL3D_OUT = ok and "OK" or "HUT"
+            return ok
+        end
+        __KL3D_OUT = "HUT"
         return false
     end
+    __KL3D_OUT = "HUT"
     return false
 end
 
@@ -2183,7 +2275,127 @@ function KL3DUI.IsQ3Leaving()
     return true
 end
 
-function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
+local function FormatItemCounts(counts, order)
+    local parts = {}
+    for _, nm in ipairs(order) do
+        table.insert(parts, nm .. " x " .. tostring(counts[nm]))
+    end
+    return table.concat(parts, ", ")
+end
+
+local function CloseSkipLootBox(nowMs)
+    local env = _G["LootPacket_Env"]
+    if type(env) == "table" and env.this then
+        pcall(function() env.this:Hide() end)
+    end
+    if KL3DUI._boxLastSid ~= nil then
+        KL3DUI._boxTried[KL3DUI._boxLastSid] = { n = 99, at = nowMs or 0, hold = 180000 }
+        KL3DUI._boxLastSid = nil
+    end
+    KL3DUI._lootStall = nil
+end
+
+local function LootFiltered(mode, incTokens, excRules, protRules, nowMs)
+    local items = {}
+    if type(EnumAction) == "function" then
+        for i = 0, 29 do
+            local ok, act = pcall(EnumAction, i, "lootitem")
+            if not ok or act == nil then break end
+            if ActionId(act) > 0 then
+                local nm = ""
+                if type(act.GetName) == "function" then
+                    pcall(function() nm = tostring(act:GetName() or "") end)
+                end
+                table.insert(items, { act = act, name = GL(nm) })
+            end
+        end
+    end
+    if table.getn(items) == 0 then
+        if not KL3DUI._lootReadWarned then
+            KL3DUI._lootReadWarned = true
+            Notify(ToGame("Tự nhặt: không đọc được món trong bọc, nhặt hết không hủy."))
+        end
+        KL3DUI.PickAll()
+        return
+    end
+    local want, unwant = {}, {}
+    for _, it in ipairs(items) do
+        local nm = it.name
+        local isWant = (nm == "")
+            or (mode == 1 and MatchAny(nm, incTokens))
+            or (mode == 2 and not RuleHit(nm, excRules))
+            or RuleHit(nm, protRules)
+        if isWant then
+            table.insert(want, it)
+        else
+            table.insert(unwant, it)
+        end
+    end
+    if table.getn(unwant) == 0 then
+        KL3DUI._lootStall = nil
+        KL3DUI.PickAll()
+        return
+    end
+    local wantN = table.getn(want)
+    if wantN == 0 then
+        CloseSkipLootBox(nowMs)
+        return
+    end
+    if not KL3DUI._lootSingleOff then
+        local st = KL3DUI._lootStall
+        if st then
+            if wantN < st.lastWant then
+                KL3DUI._lootStall = { lastWant = wantN, tries = 0 }
+            else
+                st.tries = (st.tries or 0) + 1
+                st.lastWant = wantN
+                if st.tries >= 3 then
+                    local used, maxS = KL3DUI.BagUsage()
+                    if maxS > 0 and used >= maxS then
+                        CloseSkipLootBox(nowMs)
+                        return
+                    end
+                    KL3DUI._lootSingleOff = true
+                    KL3DUI._lootStall = nil
+                    if not KL3DUI._lootSingleOffLogged then
+                        KL3DUI._lootSingleOffLogged = true
+                        Notify(ToGame("Nhặt từng món không được, chuyển sang nhặt hết rồi hủy đúng món trong bọc"))
+                    end
+                end
+            end
+        else
+            KL3DUI._lootStall = { lastWant = wantN, tries = 0 }
+        end
+        if not KL3DUI._lootSingleOff then
+            local lim = wantN
+            if lim > 5 then lim = 5 end
+            for idx = 1, lim do
+                KL3DUI.ClickAction(want[idx].act, "Do")
+            end
+            return
+        end
+    end
+    local empty = {}
+    local maxSlot = BagMax()
+    for i = 0, maxSlot - 1 do
+        if ActionId(BagAction(i)) <= 0 then empty[i] = true end
+    end
+    local junk = {}
+    for _, it in ipairs(unwant) do
+        if it.name ~= "" then
+            junk[it.name] = (junk[it.name] or 0) + 1
+        end
+    end
+    KL3DUI._pendingLootFilter = {
+        at = nowMs,
+        empty = empty,
+        junk = junk,
+        protect = protRules,
+    }
+    KL3DUI.PickAll()
+end
+
+function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs, protectCsv, noDungeon)
     mode = tonumber(mode) or 0
     nowMs = tonumber(nowMs)
     if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
@@ -2198,23 +2410,34 @@ function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs)
         __KL3D_OUT = ""
         return
     end
+    if noDungeon == true and KL3DUI.InDungeon() then
+        __KL3D_OUT = ""
+        return
+    end
     local pp = _G["PlayerPackage"]
     local canPick = (pp and pp.PickAllItem) or type(_G["PickAllItem"]) == "function"
     if KL3DUI.IsDead() or not canPick then __KL3D_OUT = "" return end
-    if mode ~= 0 and KL3DUI._pendingLootFilter == nil then
-        local empty = {}
-        local maxSlot = BagMax()
-        for i = 0, maxSlot - 1 do
-            if ActionId(BagAction(i)) <= 0 then empty[i] = true end
-        end
-        KL3DUI._pendingLootFilter = { mode = mode, empty = empty,
-            inc = CsvTokens(includeCsv), exc = CsvTokens(excludeCsv) }
-    end
+    local incTokens = CsvTokens(includeCsv)
+    if mode == 1 and table.getn(incTokens) == 0 then mode = 0 end
     -- Bảng "Vật phẩm" chưa mở: tìm bọc quái rơi (CTripperObject_ItemBox) trong phạm vi, chạy tới rồi mở bằng
     -- hàm của game qua Core (KL3D_TripperActive = vtable Tripper_Active, như bấm chuột vào bọc), xong mới PickAllItem.
-    if not KL3DUI.LootOpen() and nowMs and (tonumber(range) or 0) > 0 then
-        local r = KL3DUI.LootBoxStep(tonumber(range), nowMs)
-        if r ~= "" then __KL3D_OUT = r return end
+    if not KL3DUI.LootOpen() then
+        if nowMs and (tonumber(range) or 0) > 0 then
+            local r = KL3DUI.LootBoxStep(tonumber(range), nowMs)
+            if r ~= "" then __KL3D_OUT = r return end
+        end
+        if mode ~= 0 then
+            __KL3D_OUT = ""
+            return
+        end
+        KL3DUI.PickAll()
+        __KL3D_OUT = ""
+        return
+    end
+    if mode ~= 0 then
+        LootFiltered(mode, incTokens, ItemRules(excludeCsv), ItemRules(protectCsv), nowMs)
+        __KL3D_OUT = ""
+        return
     end
     KL3DUI.PickAll()
     __KL3D_OUT = ""
@@ -2242,7 +2465,7 @@ function KL3DUI.LootBoxStep(range, nowMs)
         if sid and kind == "I" then
             x = tonumber(x) y = tonumber(y)
             local t = KL3DUI._boxTried[sid]
-            if t and nowMs - t.at > 20000 then KL3DUI._boxTried[sid] = nil t = nil end
+            if t and (nowMs < t.at or nowMs - t.at > (t.hold or 20000)) then KL3DUI._boxTried[sid] = nil t = nil end
             local d = Dist(px, py, x, y)
             if (not t or t.n < 2) and d < bestD then best = { sid = sid, x = x, y = y } bestD = d end
         end
@@ -2273,24 +2496,31 @@ function KL3DUI.LootBoxStep(range, nowMs)
     local t = KL3DUI._boxTried[best.sid] or { n = 0, at = nowMs }
     t.n = t.n + 1 t.at = nowMs
     KL3DUI._boxTried[best.sid] = t
+    KL3DUI._boxLastSid = best.sid
     local okA, res = pcall(KL3D_TripperActive, tostring(best.sid))
     return "NHAT_MO_" .. tostring(okA and res or "ERR")
 end
 
-function KL3DUI.ApplyLootFilter()
+function KL3DUI.ApplyLootFilter(nowMs)
     local f = KL3DUI._pendingLootFilter
     KL3DUI._pendingLootFilter = nil
     local removed = {}
-    if not f then __KL3D_OUT = "" return end
+    nowMs = tonumber(nowMs)
+    if not f or not nowMs or type(f.at) ~= "number" then __KL3D_OUT = "" return end
+    local age = nowMs - f.at
+    if age < 0 or age > 4000 then __KL3D_OUT = "" return end
+    if type(f.empty) ~= "table" or type(f.junk) ~= "table" then __KL3D_OUT = "" return end
     for i, _ in pairs(f.empty) do
         local act = BagAction(i)
         if ActionId(act) > 0 then
-            local nm = GL(BagItemName(act, i))
-            local keep
-            if nm == "" then keep = true
-            elseif f.mode == 1 then keep = MatchAny(nm, f.inc)
-            else keep = not MatchAny(nm, f.exc) end
-            if not keep and KL3DUI.DiscardSlot(i) then table.insert(removed, SafeStr(nm)) end
+            local rawNm = BagItemName(act, i)
+            local nm = GL(rawNm)
+            if nm ~= "" and (f.junk[nm] or 0) > 0 and not RuleHit(nm, f.protect) then
+                if KL3DUI.DiscardSlot(i) then
+                    f.junk[nm] = f.junk[nm] - 1
+                    table.insert(removed, SafeStr(rawNm))
+                end
+            end
         end
     end
     __KL3D_OUT = table.concat(removed, ",")
@@ -2320,39 +2550,54 @@ local function EquipKind(def)
     end
     return nil
 end
-function KL3DUI.DiscardItems(listCsv, discardJunk, keepWeapon)
-    local tokens = CsvTokens(listCsv)
+function KL3DUI.DiscardItems(listCsv, discardJunk, keepWeapon, protectCsv)
+    local rules = ItemRules(listCsv)
+    local protRules = ItemRules(protectCsv)
     local maxSlot = BagMax()
     local count = 0
+    local counts, order = {}, {}
     for i = 0, maxSlot - 1 do
         local act = BagAction(i)
         if ActionId(act) > 0 then
-            local nameLower = GL(BagItemName(act, i))
-            local shouldDiscard = MatchAny(nameLower, tokens)
-            if not shouldDiscard and discardJunk then
-                local kind = EquipKind(BagItemDefId(act, i))
-                if kind ~= nil and nameLower ~= "" then
-                    local qual = -1
-                    pcall(function()
-                        if type(GetItemQuality) == "function" then qual = tonumber(GetItemQuality(i)) or -1 end
-                    end)
-                    if qual == 0 then
-                        local isWeapon = (kind == "VK") or MatchAny(nameLower, WEAPON_KEYS)
-                        if not (keepWeapon and isWeapon) then shouldDiscard = true end
+            local rawName = BagItemName(act, i)
+            local nameLower = GL(rawName)
+            if not RuleHit(nameLower, protRules) then
+                local shouldDiscard = RuleHit(nameLower, rules)
+                if not shouldDiscard and discardJunk then
+                    local kind = EquipKind(BagItemDefId(act, i))
+                    if kind ~= nil and nameLower ~= "" then
+                        local qual = -1
+                        pcall(function()
+                            if type(GetItemQuality) == "function" then qual = tonumber(GetItemQuality(i)) or -1 end
+                        end)
+                        if qual == 0 then
+                            local isWeapon = (kind == "VK") or MatchAny(nameLower, WEAPON_KEYS)
+                            if not (keepWeapon and isWeapon) then shouldDiscard = true end
+                        end
                     end
                 end
+                if shouldDiscard and KL3DUI.DiscardSlot(i) then
+                    count = count + 1
+                    local disp = SafeStr(rawName)
+                    if disp == "" then disp = "?" end
+                    if not counts[disp] then
+                        counts[disp] = 0
+                        table.insert(order, disp)
+                    end
+                    counts[disp] = counts[disp] + 1
+                end
             end
-            if shouldDiscard and KL3DUI.DiscardSlot(i) then count = count + 1 end
         end
     end
-    __KL3D_OUT = tostring(count)
+    if count == 0 then
+        __KL3D_OUT = "0"
+    else
+        __KL3D_OUT = tostring(count) .. "|" .. FormatItemCounts(counts, order)
+    end
     return count
 end
 
--- Bán vật phẩm theo danh sách khi đang mở cửa hàng NPC (GAutoFree SELLING_NPC).
--- Trong game, dùng vật phẩm lúc cửa hàng NPC đang mở = bán vật phẩm đó.
-function KL3DUI.SellItems(listCsv)
-    local tokens = CsvTokens(listCsv)
+function KL3DUI.NpcShopOpen()
     local open = false
     local isOpenFn = KL3DUI.Fn("IsNpcShopOpen")
     if isOpenFn then
@@ -2361,17 +2606,59 @@ function KL3DUI.SellItems(listCsv)
             open = (v == true or v == 1)
         end)
     end
-    if not open then __KL3D_OUT = "NOSHOP" return end
-    if table.getn(tokens) == 0 then __KL3D_OUT = "0" return end
+    return open
+end
+
+-- Bán vật phẩm theo danh sách khi đang mở cửa hàng NPC (GAutoFree SELLING_NPC).
+function KL3DUI.SellItems(listCsv, protectCsv, maxN)
+    if not KL3DUI.NpcShopOpen() then __KL3D_OUT = "NOSHOP" return 0 end
+    local rules = ItemRules(listCsv)
+    if table.getn(rules) == 0 then __KL3D_OUT = "0" return 0 end
+    local protRules = ItemRules(protectCsv)
+    maxN = tonumber(maxN) or 60
+    if maxN < 1 then maxN = 1 end
     local count = 0
+    local counts, order = {}, {}
     local maxSlot = BagMax()
     for i = 0, maxSlot - 1 do
+        if count >= maxN then break end
+        if not KL3DUI.NpcShopOpen() then break end
         local act = BagAction(i)
-        if ActionId(act) > 0 and MatchAny(GL(BagItemName(act, i)), tokens) then
-            if ActivateBagItem(act, i) then count = count + 1 end
+        if ActionId(act) > 0 then
+            local rawName = BagItemName(act, i)
+            local nameLower = GL(rawName)
+            if RuleHit(nameLower, rules) and not RuleHit(nameLower, protRules) then
+                local sold = false
+                if type(KL3D_ShopSell) == "function" then
+                    local ok, res = pcall(KL3D_ShopSell, tostring(i))
+                    res = ok and tostring(res or "") or "ERR"
+                    if string.sub(res, 1, 2) == "OK" then
+                        sold = true
+                    elseif res == "OFF" or res == "NO_SHOP" then
+                        if ActivateBagItem(act, i) then sold = true end
+                    end
+                else
+                    if ActivateBagItem(act, i) then sold = true end
+                end
+                if sold then
+                    count = count + 1
+                    local disp = SafeStr(rawName)
+                    if disp == "" then disp = "?" end
+                    if not counts[disp] then
+                        counts[disp] = 0
+                        table.insert(order, disp)
+                    end
+                    counts[disp] = counts[disp] + 1
+                end
+            end
         end
     end
-    __KL3D_OUT = tostring(count)
+    if count == 0 then
+        __KL3D_OUT = "0"
+    else
+        __KL3D_OUT = tostring(count) .. "|" .. FormatItemCounts(counts, order)
+    end
+    return count
 end
 
 -- ---------------------------------------------------------------------------
@@ -2380,6 +2667,13 @@ end
 -- ---------------------------------------------------------------------------
 function KL3DUI.AutoTrainActive()
     local on = false
+    if Player and type(Player.IsAutoTrainActive) == "function" then
+        pcall(function()
+            local v = Player:IsAutoTrainActive()
+            on = (v == true or v == 1)
+        end)
+        return on
+    end
     if type(IsAutoTrainActive) == "function" then
         pcall(function()
             local v = IsAutoTrainActive()
@@ -2859,6 +3153,8 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
     local ignTok = PipeTokens(ignoreCsv)
     local hasPrio = table.getn(prioTok) > 0
     local hasIgn = table.getn(ignTok) > 0
+    local wantName = Trim(tostring(targetName or ""))
+    local wantLow = (wantName ~= "") and GL(wantName) or ""
     -- GĐ 2 / FIX-21c (B3): Chế độ Gom quái (Lure): lọc quái sống, không phải pet/Bỏ qua, trong Tâm đánh & bán kính bãi,
     -- xếp ưu tiên lên đầu rồi theo khoảng cách, chọn bằng Player:TalkToNpc(mob.sid)
     if gomCount > 1 and Ready("gom_pick", nowMs, 1500) then
@@ -2877,7 +3173,7 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
                         end
                         if inArea then
                             local low = GL(m.name)
-                            if not (hasIgn and MatchAny(low, ignTok)) then
+                            if (wantLow == "" or string.find(low, wantLow, 1, true)) and not (hasIgn and MatchAny(low, ignTok)) then
                                 local rk = hasPrio and PrioRank(low, prioTok) or nil
                                 table.insert(cands, { sid = m.sid, d = dm, pr = rk or 999999 })
                             end
@@ -2903,7 +3199,6 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
             end
         end
     end
-    local wantName = Trim(tostring(targetName or ""))
     if wantName ~= "" then
         local searchRad = math.max(5, tonumber(tamDanh) or 20)
         local mob = KL3DUI.NpcFind and KL3DUI.NpcFind(wantName, x, y, searchRad) or nil
@@ -2941,6 +3236,8 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
         end
         if onlyPet then
             KL3DUI.SetAutoTrain(false)
+        else
+            KL3DUI.SetAutoTrain(true)
         end
         if Player and Player.TalkToNpc and Ready("targetmob", nowMs, 1500) then
             Mark("targetmob", nowMs)
@@ -3032,6 +3329,118 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
     __KL3D_OUT = "TRAIN"
 end
 
+-- LOGIC-01 (L3): Theo sau Đội trưởng ("DOI") hoặc theo Tên ("TEN").
+-- Trả qua __KL3D_OUT: "<trạng thái>|<tên người dẫn>".
+function KL3DUI.FollowStep(mode, name, dangDanh, cungMay, map, x, y, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    if KL3DUI.IsDead() then
+        __KL3D_OUT = "DEAD|"
+        return __KL3D_OUT
+    end
+    if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
+        __KL3D_OUT = "Q3_DANG_RA|"
+        return __KL3D_OUT
+    end
+    if type(KL3D_ActionState) == "function" then
+        local okA, act = pcall(KL3D_ActionState)
+        if okA and tonumber(act) == 8 then
+            __KL3D_OUT = "THAO_TAC|"
+            return __KL3D_OUT
+        end
+    end
+
+    local px, py = KL3DUI.GetPos()
+    local scene = KL3DUI.GetScene()
+    local thresh = dangDanh and 15 or 5
+    local leaderName = Trim(tostring(name or ""))
+    local found, lx, ly = false, nil, nil
+
+    if mode == "DOI" then
+        if type(KL3D_KeyTarget) ~= "function" then
+            __KL3D_OUT = "TAT|"
+            return __KL3D_OUT
+        end
+        local ok, raw = pcall(KL3D_KeyTarget, "")
+        if not ok or type(raw) ~= "string" or raw == "" then
+            __KL3D_OUT = "TAM|"
+            return __KL3D_OUT
+        end
+        local f = SplitPipeExact(raw)
+        local tt = f[1] or ""
+        if tt == "LA_KEY" or tt == "KHONG_KEY" or tt == "TAT" or tt == "TAM" then
+            __KL3D_OUT = tt .. "|"
+            return __KL3D_OUT
+        end
+        if tt == "OK" then
+            if f[3] and f[3] ~= "" then leaderName = f[3] end
+            lx = tonumber(f[5])
+            ly = tonumber(f[6])
+            if lx and ly and lx >= 0 and ly >= 0 then found = true end
+        elseif tt == "KHONG_THAY" then
+            if f[3] and f[3] ~= "" then leaderName = f[3] end
+        else
+            __KL3D_OUT = tt .. "|" .. SafeStr(leaderName)
+            return __KL3D_OUT
+        end
+    elseif mode == "TEN" then
+        if leaderName == "" then
+            __KL3D_OUT = "KHONG_TEN|"
+            return __KL3D_OUT
+        end
+        if type(KL3D_FindPlayer) == "function" then
+            local ok, res = pcall(KL3D_FindPlayer, leaderName, tostring(px or 0), tostring(py or 0), "80")
+            if ok and type(res) == "string" and res ~= "" then
+                local f = SplitPipeExact(res)
+                if table.getn(f) >= 3 then
+                    local fx, fy = tonumber(f[2]), tonumber(f[3])
+                    if fx and fy then
+                        found = true
+                        lx = fx
+                        ly = fy
+                        if f[4] and f[4] ~= "" then leaderName = f[4] end
+                    end
+                end
+            end
+        end
+    else
+        __KL3D_OUT = "LOI_MODE|"
+        return __KL3D_OUT
+    end
+
+    if found then
+        if Dist(px, py, lx, ly) > thresh then
+            if Ready("follow_run", nowMs, 1000) then
+                Mark("follow_run", nowMs)
+                if type(AutoRunToTarget) == "function" then
+                    pcall(AutoRunToTarget, lx, ly, scene)
+                end
+            end
+            __KL3D_OUT = "CHAY|" .. SafeStr(leaderName)
+        else
+            __KL3D_OUT = "GAN|" .. SafeStr(leaderName)
+        end
+        return __KL3D_OUT
+    end
+
+    local mDest = tonumber(map) or -1
+    local xDest = tonumber(x) or 0
+    local yDest = tonumber(y) or 0
+    if cungMay and mDest >= 0 and (xDest > 0 or yDest > 0) then
+        if Ready("follow_moveto", nowMs, 1000) then
+            Mark("follow_moveto", nowMs)
+            if GAutoAdapter and GAutoAdapter.MoveTo then
+                pcall(GAutoAdapter.MoveTo, xDest, yDest, mDest, nowMs, 5)
+            elseif type(AutoRunToTarget) == "function" then
+                pcall(AutoRunToTarget, xDest, yDest, mDest)
+            end
+        end
+        __KL3D_OUT = "DI_TOI|" .. SafeStr(leaderName)
+    else
+        __KL3D_OUT = "XA|" .. SafeStr(leaderName)
+    end
+    return __KL3D_OUT
+end
+
 -- ---------------------------------------------------------------------------
 -- Thoát ra màn chọn máy chủ (R1/R5 - 46f): dùng chung cho HandleDeath và HandleIdleAction.
 -- Thử lần lượt: KL3DLogin.BackToServer (nạp kl3d_glogin.lua nếu chưa có)
@@ -3102,18 +3511,30 @@ end
 -- Sau khi chết (GAuto AfterDeathSettings). mode: 0 Treo, 1 Out game, 2 Lên bãi
 -- ---------------------------------------------------------------------------
 KL3DUI._deadSince = nil
-function KL3DUI.HandleDeath(mode, releaseOn, releaseSec, nowMs)
+function KL3DUI.HandleDeath(mode, releaseOn, releaseSec, nowMs, nhanHoiSinh)
     nowMs = tonumber(nowMs) or 0
     mode = tonumber(mode) or 0
     if not KL3DUI.IsDead() then
         local was = KL3DUI._deadSince ~= nil
         KL3DUI._deadSince = nil
+        KL3DUI._reliveLogged = nil
         __KL3D_OUT = was and "REVIVED" or "ALIVE"
         return
     end
     if KL3DUI._deadSince == nil then KL3DUI._deadSince = nowMs end
     local elapsed = nowMs - KL3DUI._deadSince
     if elapsed < 0 then KL3DUI._deadSince = nowMs elapsed = 0 end
+
+    if nhanHoiSinh == true and Player and type(Player.SendReliveMessage_Relive) == "function" then
+        if Ready("nhanhs", nowMs, 3000) then
+            Mark("nhanhs", nowMs)
+            pcall(function() Player:SendReliveMessage_Relive() end)
+            if not KL3DUI._reliveLogged then
+                KL3DUI._reliveLogged = true
+                Notify(ToGame("Đã chết: gửi yêu cầu Nhận hồi sinh."))
+            end
+        end
+    end
 
     if mode == 1 then
         if Ready("outgame", nowMs, 15000) then
@@ -3303,6 +3724,18 @@ function KL3DUI.AutoAcceptTeam(allowCsv, nowMs)
     return kq
 end
 
+local function IsTeamLeaderLocal()
+    if Player and type(Player.IsLeader) == "function" then
+        local ok, v = pcall(function() return Player:IsLeader() end)
+        if ok then return (v == true or v == 1) end
+    end
+    if DataPool and type(DataPool.IsTeamLeader) == "function" then
+        local ok, v = pcall(function() return DataPool:IsTeamLeader() end)
+        if ok then return (v == true or v == 1) end
+    end
+    return false
+end
+
 function KL3DUI.RunTeamHelper(minLvOn, minLv, autoAccept, acceptCsv, autoAllow, allowCsv, banCsv, inviteSamePcOn, samePcCsv, nowMs)
     if not Player or not DataPool or KL3DUI.IsDead() then return end
     nowMs = tonumber(nowMs) or 0
@@ -3338,9 +3771,8 @@ function KL3DUI.RunTeamHelper(minLvOn, minLv, autoAccept, acceptCsv, autoAllow, 
     end
 
     -- 2. Tự cho vào tổ đội (duyệt đơn xin vào khi là đội trưởng)
-    if autoAllow and type(Player.IsTeamLeader) == "function" then
-        local okL, isLead = pcall(function() return Player:IsTeamLeader() == 1 or Player:IsTeamLeader() == true end)
-        if okL and isLead and type(DataPool.GetApplyMemberCount) == "function" then
+    if autoAllow and IsTeamLeaderLocal() then
+        if type(DataPool.GetApplyMemberCount) == "function" then
             local okA, acnt = pcall(function() return tonumber(DataPool:GetApplyMemberCount()) or 0 end)
             if okA and acnt > 0 then
                 local nm, lv = "", 0
@@ -3374,10 +3806,7 @@ function KL3DUI.RunTeamHelper(minLvOn, minLv, autoAccept, acceptCsv, autoAllow, 
         if tcnt == 0 and type(Player.CreateTeamSelf) == "function" then
             pcall(function() Player:CreateTeamSelf() end)
         end
-        local canInv = (tcnt == 0)
-        if not canInv and type(Player.IsTeamLeader) == "function" then
-            pcall(function() canInv = (Player:IsTeamLeader() == 1 or Player:IsTeamLeader() == true) end)
-        end
+        local canInv = (tcnt == 0) or IsTeamLeaderLocal()
         if canInv and KL3DUI.InviteToTeam ~= nil then
             local inTeam = {}
             for idx = 0, tcnt - 1 do
@@ -3453,23 +3882,76 @@ end
 -- ---------------------------------------------------------------------------
 -- Tự sửa toàn bộ trang bị khi mở cửa hàng NPC (NpcShop:RepairAll - đã xác minh trong KL3DClient.exe)
 -- ---------------------------------------------------------------------------
+function KL3DUI.MinEquipDur()
+    if type(EnumAction) ~= "function" then return -1 end
+    local minPct = nil
+    for i = 0, 20 do
+        local ok, act = pcall(EnumAction, i, "equip")
+        if ok and act ~= nil and ActionId(act) > 0 and type(act.GetEquipDur) == "function" then
+            local okD, v = pcall(function() return act:GetEquipDur() end)
+            v = okD and tonumber(v) or nil
+            if v ~= nil and v >= 0 then
+                local pct = nil
+                if v <= 1 then pct = v * 100
+                elseif v <= 100 then pct = v end
+                if pct ~= nil and (minPct == nil or pct < minPct) then
+                    minPct = pct
+                end
+            end
+        end
+    end
+    return minPct ~= nil and minPct or -1
+end
+
+function KL3DUI.RepairAllNow()
+    if NpcShop and type(NpcShop.RepairAll) == "function" then
+        local ok = pcall(function() NpcShop:RepairAll() end)
+        if ok then return true end
+    end
+    local f = KL3DUI.Fn("RepairAll")
+    if f then
+        local ok = pcall(f)
+        if ok then return true end
+    end
+    return false
+end
+
 function KL3DUI.AutoRepairAll(nowMs)
     if KL3DUI.IsDead() then return end
     nowMs = tonumber(nowMs) or 0
     if not Ready("repair", nowMs, 8000) then return end
-    local open = false
-    if type(IsNpcShopOpen) == "function" then
-        pcall(function() local v = IsNpcShopOpen() open = (v == true or v == 1) end)
-    end
-    if not open then return end
+    if not KL3DUI.NpcShopOpen() then return end
     Mark("repair", nowMs)
-    if NpcShop and type(NpcShop.RepairAll) == "function" then
-        pcall(function() NpcShop:RepairAll() end)
-        __KL3D_OUT = "OK"
-    elseif type(RepairAll) == "function" then
-        pcall(RepairAll)
+    if KL3DUI.RepairAllNow() then
         __KL3D_OUT = "OK"
     end
+end
+
+function KL3DUI.NpcGanNhat()
+    if not KL3DUI.NpcShopOpen() then
+        __KL3D_OUT = "CHUA_MO_SHOP"
+        return __KL3D_OUT
+    end
+    local px, py = KL3DUI.GetPos()
+    local sc = KL3DUI.GetScene()
+    local best, bestD = nil, 8.001
+    for _, n in ipairs(KL3DUI.ListNpcs()) do
+        if n.name and Trim(n.name) ~= "" then
+            local d = Dist(px, py, n.x, n.y)
+            if d < bestD then
+                bestD = d
+                best = n
+            end
+        end
+    end
+    if not best then
+        __KL3D_OUT = "KHONG_THAY"
+        return __KL3D_OUT
+    end
+    local rx = math.floor((tonumber(best.x) or 0) + 0.5)
+    local ry = math.floor((tonumber(best.y) or 0) + 0.5)
+    __KL3D_OUT = "OK|" .. SafeStr(best.name) .. "|" .. tostring(rx) .. "|" .. tostring(ry) .. "|" .. tostring(sc)
+    return __KL3D_OUT
 end
 
 -- ---------------------------------------------------------------------------
@@ -4681,6 +5163,7 @@ function KL3DUI.PackUpBag(force, nowMs)
     end
     if okCall then
         KL3DUI._lastPackUpAt = nowMs
+        KL3DUI._pendingLootFilter = nil
         __KL3D_OUT = "OK"
         return "OK"
     end
@@ -4710,21 +5193,14 @@ function KL3DUI.CheckRepairNeeded()
     return n
 end
 
-function KL3DUI.HealAndRepairAtCity(hpPct, mpPct, nowMs)
+function KL3DUI.HealAndRepairAtCity(hpPct, mpPct, nowMs, nguong)
     nowMs = tonumber(nowMs) or 0
+    nguong = tonumber(nguong) or 65
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return "DEAD" end
-    -- Chỉ gọi RepairAll khi shop NPC đang mở (IsNpcShopOpen) và cách lần trước >= 60 s
-    local shopOpen = false
-    if type(IsNpcShopOpen) == "function" then
-        pcall(function() local v = IsNpcShopOpen() shopOpen = (v == true or v == 1) end)
-    end
-    if shopOpen and Ready("city_repair", nowMs, 60000) and KL3DUI.CheckRepairNeeded() > 0 then
+    -- Chỉ gọi RepairAll khi shop NPC đang mở (NpcShopOpen) và cách lần trước >= 60 s
+    if KL3DUI.NpcShopOpen() and Ready("city_repair", nowMs, 60000) and KL3DUI.CheckRepairNeeded() > 0 then
         Mark("city_repair", nowMs)
-        if NpcShop and type(NpcShop.RepairAll) == "function" then
-            pcall(function() NpcShop:RepairAll() end)
-        elseif type(RepairAll) == "function" then
-            pcall(RepairAll)
-        end
+        KL3DUI.RepairAllNow()
     end
     local sc = KL3DUI.GetScene()
     KL3DUI._healNoNpc = KL3DUI._healNoNpc or { scene = -1, count = 0, skip = false }
@@ -4737,7 +5213,7 @@ function KL3DUI.HealAndRepairAtCity(hpPct, mpPct, nowMs)
     local h = KL3DUI.CITY_HEALERS[sc]
     if not h then __KL3D_OUT = "NOT_CITY" return "NOT_CITY" end
     if hn.skip then __KL3D_OUT = "NO_NPC_SKIP" return "NO_NPC_SKIP" end
-    local needHeal = (tonumber(hpPct) or 100) < 65 or (tonumber(mpPct) or 100) < 65
+    local needHeal = (tonumber(hpPct) or 100) < nguong or (tonumber(mpPct) or 100) < nguong
     if not needHeal then __KL3D_OUT = "FULL" return "FULL" end
     if not Ready("city_heal", nowMs, 15000) then __KL3D_OUT = "CHO" return "CHO" end
     local px, py = KL3DUI.GetPos()
@@ -4823,6 +5299,7 @@ function KL3DUI.BankStoreItems(csvNames, maxMove)
     local moved = 0
     for slot = 0, 89 do
         if moved >= maxMove then break end
+        if EnvVisible("Bank_Env") ~= true then break end
         local act = BagAction(slot)
         if act then
             local nm = ""

@@ -2018,6 +2018,14 @@ function ModThuongNhan.Step(nowMs)
         st.shopReopenCount = (st.shopReopenCount or 0) + 1
         st.shopReopenAt = nowMs
         if st.shopReopenCount > 10 then
+            if st.shopReopenCount == 11 and GAutoAdapter and GAutoAdapter.LogLoi then
+                local pb = st.pendingBuy
+                local freeBag = FreeTradeBagSlots()
+                GAutoAdapter.LogLoi("TN_MUA_HUT", string.format(
+                    "Mua hut qua 10 lan mo lai, gia=%s, tien=%s, o_trong=%d, ton=%s, buyMiss=%d, map=%d, mon=",
+                    tostring(pb and pb.price), tostring(cash), tonumber(freeBag) or 0,
+                    tostring(pb and pb.stock), tonumber(st.buyMiss) or 0, tonumber(scene) or -1) .. tostring((pb and pb.name) or "?"))
+            end
             Log("Thương nhân: đã mở lại cửa hàng quá 10 lần liên tiếp (" .. tostring(whyTag or "") .. "), đi bước kế.")
             return false
         end
@@ -2300,6 +2308,12 @@ function ModThuongNhan.Step(nowMs)
                                 st.buyMiss, st.shopReopenCount, math.floor(waitMs / 1000)))
                             return "TN_CHO_MUA_LAI"
                         else
+                            if st.shopReopenCount == 11 and GAutoAdapter and GAutoAdapter.LogLoi then
+                                GAutoAdapter.LogLoi("TN_MUA_HUT", string.format(
+                                    "Mua hut qua 10 lan mo lai, gia=%s, tien=%s, o_trong=%d, ton=%s, buyMiss=%d, map=%d, mon=",
+                                    tostring(pb.price), tostring(cash), tonumber(freeBag) or 0,
+                                    tostring(pb.stock), tonumber(st.buyMiss) or 0, tonumber(scene) or -1) .. tostring(pb.name or "?"))
+                            end
                             Log("Thương nhân: đã mở lại cửa hàng quá 10 lần liên tiếp (mua hụt " .. tostring(pb.name) .. "), đi bước kế.")
                         end
                     elseif ReopenShop("mua hụt " .. tostring(pb.name)) then

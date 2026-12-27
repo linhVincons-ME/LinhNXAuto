@@ -3477,3 +3477,42 @@ Theo [SPEC TN-27](2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md). Claude gộp và
 - Sửa thêm: đồng hồ lùi lúc chờ kiểm chứng tiền không còn làm treo Thương nhân; dừng module thì dọn trạng thái cửa hàng.
 - Map: Đường Môn 495 (trước 521), Mạn Đà 184, toạ độ NPC dịch chuyển mới, bỏ cổng giả ở 184. Áp dụng cả cho phó bản Ác Tặc, Ác Bá và giao diện.
 - Test: thêm 21 phép thử Thương nhân, 2 phép thử map; tổng 688 đạt, 0 hỏng. Chưa thử trong game.
+
+## LOG-02 (28/12/2026): File lỗi ghi cả lỗi lặp lại
+Theo [SPEC LOG-02](2026-12-28_SPEC_LOG02_BO_SUNG_FILE_LOI.md).
+- Lỗi kẹt phó bản, mua hụt, huỷ Q Sư Môn, huỷ Q Tàng Bảo Đồ, kẹt chữ Q bang nay vào file `Loi_*` kèm map và toạ độ.
+- Sửa dòng log "Ẩn" in sai số ô.
+
+## KD-4 (28/12/2026): Hái dược ở Nhạn Nam hay đứng kẹt
+Theo [SPEC KD-4](2026-12-28_SPEC_KD4_KET_KHI_HAI_DUOC.md). agy sửa, Claude duyệt.
+- Nguyên nhân: có bụi dược nằm ở chỗ không đi tới được, Auto cố mãi một bụi (có lần 3 phút 32 giây).
+- Kẹt thì bỏ bụi đó sớm và nhớ chỗ kẹt; vòng tuần tra xếp lại cho ngắn.
+- Test: 16 phép thử, code cũ trượt 11.
+
+## LOGIC-01 (28/12/2026): Sửa 17 lỗi logic khi rà toàn bộ Auto
+Theo [SPEC LOGIC-01](2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md). agy sửa, Claude duyệt và sửa L17.
+- Tính năng im lặng không chạy nay đã nối đúng hàm của game: chiêu pet (AOE, Cộng Sinh, Huyết Tế), Theo sau, tự đồng ý chuyển cảnh, đội trưởng duyệt đơn.
+- Đánh theo tên: thấy lại quái thì đánh tiếp; Gom chỉ gom quái đúng tên.
+- "Tự đổi Pet" và "Xuất Pet" không giành nhau; pet phụ có thời gian ra chiêu.
+- Chiêu ra hụt và đồ theo giờ dùng hụt được thử lại.
+- Lưu cấu hình không còn lúc mất file; đọc cấu hình lỗi thì không ghi đè. Bản mới cùng độ dài vẫn được bung. Nạp Lua lỗi thì báo lỗi.
+
+## LOGIC-02 (28/12/2026): Đứng im hoặc lặp vô hạn
+Theo [SPEC LOGIC-02](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md). agy sửa, Claude duyệt và viết lại bộ canh.
+- Kẹt đường 60 giây thì tìm lại đường từ đầu, kẹt thêm 120 giây thì dừng và báo lỗi, áp dụng cho 13 việc. Kỹ năng sống chỉ tìm lại đường.
+- Tàng Bảo Đồ: đọc hỏng 2 lần hoặc không có đường 60 giây thì bỏ tấm đó.
+- Sư Môn: chỉ dừng `KHONG_RO_MAP` khi đọc hụt môn phái 10 giây liền.
+- File mẫu `vang_khongdoi.txt` đổi 2 dòng do vòng tuần tra mới của KD-4.
+- Test: tổng cộng 779 phép thử đạt, 0 hỏng. Chưa thử trong game.
+
+## ITEM-02: nhặt, hủy, bán đồ và về thành (28/12/2026)
+- Nhặt: đọc món trong bọc đang mở, lấy riêng món muốn. Không đọc được thì nhặt hết và không hủy.
+- Hủy, bán, "nhặt hết trừ": phải đúng tên, thêm dấu * để khớp một phần. Có danh sách "Không hủy/bán".
+- Về thành: khi túi đầy, đồ sắp hỏng, hết đồ cần mua hoặc máu thấp thì về thành trị liệu, bán, sửa, mua rồi quay lại bãi. Bước nào không làm được thì bỏ qua và ghi log.
+- Ô mới: Không nhặt trong phó bản, Về thành khi hết đồ, Về sửa, Về trị liệu, Nhận hồi sinh. Mặc định đều tắt.
+- Đã biết N3 (tự sửa) và N11 (trị liệu ở thành) hết lỗi.
+- Đặc tả: `2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md`. Chưa thử trong game.
+
+## KD-4 bổ sung: vòng qua tường ở Nhạn Nam (28/12/2026)
+- Nhân vật còn đang chạy vòng qua tường thì không tính là kẹt sau 16 giây; hạn 45 giây cho mỗi bọc giữ nguyên.
+- Thêm testcase dùng vùng cản thật của map 18. Toàn bộ: 837 phép thử đạt, 0 hỏng, 2 lỗi đã biết (R3, R11). Chưa thử trong game.

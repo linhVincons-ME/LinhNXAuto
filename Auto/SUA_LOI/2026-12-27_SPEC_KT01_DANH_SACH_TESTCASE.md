@@ -14,7 +14,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 ## BUILD core: DAT (đạt 1, hỏng 0, đã biết 0)
 
 
-## CSHARP don vi: DAT (đạt 57, hỏng 0, đã biết 1)
+## CSHARP don vi: DAT (đạt 60, hỏng 0, đã biết 0)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -30,63 +30,65 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 10 | GUI-INI-02 ghi roi doc lai | DAT |
 | 11 | GUI-INI-03 ghi roi doc lai | DAT |
 | 12 | GUI-INI-04 ghi roi doc lai | DAT |
-| 13 | R12 duong dan co \n ghi roi doc lai: co [D:\ | DA_BIET |
-| 14 | GUI-MOB-01 gop dong, bo dau / | DAT |
-| 15 | GUI-MOB-02 dem | DAT |
-| 16 | GUI-MAP-01 ma map | DAT |
-| 17 | GUI-MAP-02 chu la | DAT |
-| 18 | GUI-MAP-03 rong | DAT |
-| 19 | GUI-CROP-01 bo cap | DAT |
-| 20 | GUI-CROP-02 ten cu | DAT |
-| 21 | GUI-ARG-01 tham so co nhay | DAT |
-| 22 | GUI-ARG-02 khong tham so | DAT |
-| 23 | GUI-NUM-01 rut gon | DAT |
-| 24 | GUI-SKILL-01 ky nang ghi roi doc | DAT |
-| 25 | GUI-SKILL-02 dong hong bi bo | DAT |
-| 26 | GUI-QB-01 thu tu Q bang du, khong trung | DAT |
-| 27 | GUI-IDLE-01 cho hop le | DAT |
-| 28 | GUI-IDLE-02 trong cho kem viec khac | DAT |
-| 29 | GUI-IDLE-03 dang danh | DAT |
-| 30 | GUI-STOP-01 xong viec khong bao loi | DAT |
-| 31 | GUI-STOP-02 dung vi loi thi bao | DAT |
-| 32 | GUI-Q12-01 dem hom nay, so am ve 0 | DAT |
-| 33 | GUI-Q12-02 sang ngay moi ve 0 | DAT |
-| 34 | GUI-TAB-01 AcBaPhaiItems khop so dong | DAT |
-| 35 | GUI-TAB-01 AcTacMapItems khop so dong | DAT |
-| 36 | GUI-ERR-01 gop loi giong nhau (khac so) | DAT |
-| 37 | GUI-ERR-02 che ten Windows | DAT |
-| 38 | GUI-ERR-03 truoc 5 phut van gop | DAT |
-| 39 | GUI-ERR-04 qua 5 phut ghi lai | DAT |
-| 40 | GUI-ERR-05 ghi so lan lap | DAT |
-| 41 | GUI-ERR-06 nhan may giu nguyen | DAT |
-| 42 | GUI-ERR-07 xoa log cu hon 7 ngay | DAT |
-| 43 | GUI-ERR-08 khong dong toi file khac | DAT |
-| 44 | GUI-PACK-01 ten file bo dau | DAT |
-| 45 | GUI-PACK-02 chi lay log trong han | DAT |
-| 46 | GUI-PACK-03 che tai khoan (hoa/thuong) | DAT |
-| 47 | GUI-PACK-04 che ten Windows | DAT |
-| 48 | GUI-ACC-01 ma hoa DPAPI | DAT |
-| 49 | GUI-ACC-02 giai lai | DAT |
-| 50 | GUI-ACC-03 du lieu hong tra null | DAT |
-| 51 | GUI-ACC-04 luu roi doc, khong bi chen dong | DAT |
-| 52 | GUI-ACC-05 file khong co mat khau tho | DAT |
-| 53 | GUI-DIR-01 bo BinRelease | DAT |
-| 54 | GUI-ACC-06 sai mat khau thi dung han | DAT |
-| 55 | GUI-ACC-07 may chu day thi thu lai | DAT |
-| 56 | GUI-SRV-01 doc cum va may chu | DAT |
-| 57 | GUI-SRV-02 file that cua game co may chu | DAT |
-| 58 | GUI-CFG-01 lenh cau hinh vua vung nho chung (32760 byte) | DAT |
+| 13 | GUI-LOG2-01 tach loai loi | DAT |
+| 14 | GUI-LOG2-02 loai sai dang | DAT |
+| 15 | GUI-INI-R12 (L14) duong dan co \n ghi roi doc lai | DAT |
+| 16 | GUI-MOB-01 gop dong, bo dau / | DAT |
+| 17 | GUI-MOB-02 dem | DAT |
+| 18 | GUI-MAP-01 ma map | DAT |
+| 19 | GUI-MAP-02 chu la | DAT |
+| 20 | GUI-MAP-03 rong | DAT |
+| 21 | GUI-CROP-01 bo cap | DAT |
+| 22 | GUI-CROP-02 ten cu | DAT |
+| 23 | GUI-ARG-01 tham so co nhay | DAT |
+| 24 | GUI-ARG-02 khong tham so | DAT |
+| 25 | GUI-NUM-01 rut gon | DAT |
+| 26 | GUI-SKILL-01 ky nang ghi roi doc | DAT |
+| 27 | GUI-SKILL-02 dong hong bi bo | DAT |
+| 28 | GUI-QB-01 thu tu Q bang du, khong trung | DAT |
+| 29 | GUI-IDLE-01 cho hop le | DAT |
+| 30 | GUI-IDLE-02 trong cho kem viec khac | DAT |
+| 31 | GUI-IDLE-03 dang danh | DAT |
+| 32 | GUI-STOP-01 xong viec khong bao loi | DAT |
+| 33 | GUI-STOP-02 dung vi loi thi bao | DAT |
+| 34 | GUI-Q12-01 dem hom nay, so am ve 0 | DAT |
+| 35 | GUI-Q12-02 sang ngay moi ve 0 | DAT |
+| 36 | GUI-TAB-01 AcBaPhaiItems khop so dong | DAT |
+| 37 | GUI-TAB-01 AcTacMapItems khop so dong | DAT |
+| 38 | GUI-ERR-01 gop loi giong nhau (khac so) | DAT |
+| 39 | GUI-ERR-02 che ten Windows | DAT |
+| 40 | GUI-ERR-03 truoc 5 phut van gop | DAT |
+| 41 | GUI-ERR-04 qua 5 phut ghi lai | DAT |
+| 42 | GUI-ERR-05 ghi so lan lap | DAT |
+| 43 | GUI-ERR-06 nhan may giu nguyen | DAT |
+| 44 | GUI-ERR-07 xoa log cu hon 7 ngay | DAT |
+| 45 | GUI-ERR-08 khong dong toi file khac | DAT |
+| 46 | GUI-PACK-01 ten file bo dau | DAT |
+| 47 | GUI-PACK-02 chi lay log trong han | DAT |
+| 48 | GUI-PACK-03 che tai khoan (hoa/thuong) | DAT |
+| 49 | GUI-PACK-04 che ten Windows | DAT |
+| 50 | GUI-ACC-01 ma hoa DPAPI | DAT |
+| 51 | GUI-ACC-02 giai lai | DAT |
+| 52 | GUI-ACC-03 du lieu hong tra null | DAT |
+| 53 | GUI-ACC-04 luu roi doc, khong bi chen dong | DAT |
+| 54 | GUI-ACC-05 file khong co mat khau tho | DAT |
+| 55 | GUI-DIR-01 bo BinRelease | DAT |
+| 56 | GUI-ACC-06 sai mat khau thi dung han | DAT |
+| 57 | GUI-ACC-07 may chu day thi thu lai | DAT |
+| 58 | GUI-SRV-01 doc cum va may chu | DAT |
+| 59 | GUI-SRV-02 file that cua game co may chu | DAT |
+| 60 | GUI-CFG-01 lenh cau hinh vua vung nho chung (32760 byte) | DAT |
 
-## LUA bien dich bang LuaPlus cua game: DAT (đạt 21, hỏng 0, đã biết 0)
+## LUA bien dich bang LuaPlus cua game: DAT (đạt 22, hỏng 0, đã biết 0)
 
 
 ## STATIC hop dong GUI-Lua: DAT (đạt 6, hỏng 0, đã biết 0)
 
 | # | Testcase | Kết quả |
 |---|---|---|
-| 1 | HD-01 ham/bang Lua ma GUI goi deu ton tai (257 cho) | DAT |
-| 2 | HD-02 khoa cau hinh GUI ghi deu co module doc (94 khoa) | DAT |
-| 3 | HD-03 ma dung *_DUNG* tu Lua deu duoc GUI xu ly (36 ma) | DAT |
+| 1 | HD-01 ham/bang Lua ma GUI goi deu ton tai (259 cho) | DAT |
+| 2 | HD-02 khoa cau hinh GUI ghi deu co module doc (109 khoa) | DAT |
+| 3 | HD-03 ma dung *_DUNG* tu Lua deu duoc GUI xu ly (38 ma) | DAT |
 | 4 | HD-04 trang thai cho phep dung im con ton tai trong Lua (13) | DAT |
 | 5 | HD-05 moi file Lua deu duoc nap | DAT |
 | 6 | HD-06 ham KL3D_* Lua goi deu co trong Core (34 ham) | DAT |
@@ -121,7 +123,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 8 | lint bat: ham khong ai goi | DAT |
 | 9 | lint bat: goi ham Core khong dang ky | DAT |
 
-## LUA don vi ui_helpers: DAT (đạt 182, hỏng 0, đã biết 5)
+## LUA don vi ui_helpers: DAT (đạt 203, hỏng 0, đã biết 0)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -171,147 +173,163 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 44 | LUA-LOOT-06 khoang san khong phai do roi | DAT |
 | 45 | LUA-LOOT-07 toi da 2 lan moi boc | DAT |
 | 46 | LUA-LOOT-08 chet khong nhat | DAT |
-| 47 | LUA-LOOT-09 chi nhat theo DS: vut do la | DAT |
-| 48 | LUA-LOOT-10 nhat het tru DS | DAT |
-| 49 | LUA-LOOT-11 khong dung do co san | DAT |
-| 50 | LUA-ITEM-08 (R8) nhat theo DS, chua doc duoc ten thi khong vut | DAT |
-| 51 | LUA-DEL-01 theo ten + do dom, giu vu khi | DAT |
-| 52 | LUA-DEL-02 vu khi con | DAT |
-| 53 | LUA-DEL-03 khong giu vu khi | DAT |
-| 54 | LUA-DEL-04 danh sach rong khong huy | DAT |
-| 55 | LUA-DEL-05 (A2) pham chat 0 khong phai trang bi thi khong huy | DAT |
-| 56 | LUA-SELL-01 shop dong khong ban | DAT |
-| 57 | LUA-SELL-02 shop mo: chi ban do trong DS | DAT |
-| 58 | N3 tu sua do khi shop mo (ham nam trong DataPool): co [0] can [1] | DA_BIET |
-| 59 | LUA-DIE-01 song | DAT |
-| 60 | LUA-DIE-02 moi chet | DAT |
-| 61 | LUA-DIE-03 chua du giay | DAT |
-| 62 | LUA-DIE-04 du giay thi thoat xac | DAT |
-| 63 | LUA-DIE-05 khong goi don dap | DAT |
-| 64 | LUA-DIE-06 bao da song lai | DAT |
-| 65 | LUA-DIE-07 bo tich thi nam yen | DAT |
-| 66 | LUA-PT-01 chi nhan nguoi trong DS | DAT |
-| 67 | LUA-PT-02 nguoi la: bo qua | DAT |
-| 68 | LUA-PT-03 phai khop ca ten | DAT |
-| 69 | LUA-PT-04 da co doi | DAT |
-| 70 | LUA-PT-05 khong co loi moi | DAT |
-| 71 | N6 doi truong duyet don xin vao (Player:IsLeader): co [0] can [1] | DA_BIET |
-| 72 | LUA-FIGHT-01 tu do: bat danh | DAT |
-| 73 | LUA-FIGHT-02 chet | DAT |
-| 74 | LUA-FIGHT-03 ngoai ban kinh: ve bai | DAT |
-| 75 | LUA-FIGHT-04 dung bien ban kinh: danh | DAT |
-| 76 | LUA-FIGHT-05 khac map: ve bai | DAT |
-| 77 | LUA-FIGHT-06 chi pet danh | DAT |
-| 78 | LUA-FIGHT-07 uu tien | DAT |
-| 79 | LUA-FIGHT-08 thu tu uu tien | DAT |
-| 80 | LUA-FIGHT-09 bo xac chet | DAT |
-| 81 | LUA-FIGHT-10 ngoai tam danh | DAT |
-| 82 | LUA-FIGHT-11 dang danh con Bo qua: doi con | DAT |
-| 83 | LUA-FIGHT-12 chi con Bo qua: ngung | DAT |
-| 84 | LUA-FIGHT-13 theo ten, khong thay: ngung | DAT |
-| 85 | LUA-FIGHT-14 theo ten: nham dung con | DAT |
-| 86 | R7 theo ten, thay quai thi bat danh: co [0] can [1] | DA_BIET |
-| 87 | R7b gom quai van phai theo ten: co [7] can [nil] | DA_BIET |
-| 88 | LUA-FIGHT-15 gom 2 con gan nhat, xoay vong | DAT |
-| 89 | LUA-FIGHT-16 dang nhat do | DAT |
-| 90 | LUA-STAT-01 cong het vao cuong luc | DAT |
-| 91 | LUA-STAT-02 than phap | DAT |
-| 92 | LUA-STAT-03 khong con diem | DAT |
-| 93 | LUA-ITEM-01 dung theo ten | DAT |
-| 94 | LUA-ITEM-02 khong co | DAT |
-| 95 | LUA-ITEM-03 ten rong | DAT |
-| 96 | LUA-BAG-01 xep tui | DAT |
-| 97 | LUA-BAG-02 cach 60 giay | DAT |
-| 98 | LUA-BAG-03 du 60 giay | DAT |
-| 99 | LUA-BAG-04 bam tay khong cho | DAT |
-| 100 | LUA-BAG-05 dem o | DAT |
-| 101 | LUA-CITY-01 du mau | DAT |
-| 102 | LUA-CITY-02 ngoai thanh | DAT |
-| 103 | LUA-CITY-03 thieu mau: di tri lieu | DAT |
-| 104 | N11 mau 80% van tri lieu khi ve thanh: co [FULL] can [DI_HEAL] | DA_BIET |
-| 105 | LUA-ITEM-01 khong an ma 20109999 | DAT |
-| 106 | LUA-ITEM-01 khong an ma 30504141 | DAT |
-| 107 | LUA-ITEM-01 khong an ma 30001000 | DAT |
-| 108 | LUA-ITEM-01 khong an ma 30402045 | DAT |
-| 109 | LUA-ITEM-02 thieu hp thi an 31000005 | DAT |
-| 110 | LUA-ITEM-03 khong thieu hp thi khong an 31000005 | DAT |
-| 111 | LUA-ITEM-02 thieu hp thi an 31000006 | DAT |
-| 112 | LUA-ITEM-03 khong thieu hp thi khong an 31000006 | DAT |
-| 113 | LUA-ITEM-02 thieu mp thi an 31000007 | DAT |
-| 114 | LUA-ITEM-03 khong thieu mp thi khong an 31000007 | DAT |
-| 115 | LUA-ITEM-02 thieu mp thi an 31000002 | DAT |
-| 116 | LUA-ITEM-03 khong thieu mp thi khong an 31000002 | DAT |
-| 117 | LUA-ITEM-04a khong doc duoc ma: dung ten day du thi an | DAT |
-| 118 | LUA-ITEM-04b khong doc duoc ma: ten gan giong thi khong an | DAT |
-| 119 | LUA-ITEM-04c khong xet mo ta | DAT |
-| 120 | LUA-ITEM-05a NpcShop_Env mo (true): khong an | DAT |
-| 121 | LUA-ITEM-05b NpcShop_Env mo: khong dung do theo gio | DAT |
-| 122 | LUA-ITEM-05a NpcShop_Env mo (1): khong an | DAT |
-| 123 | LUA-ITEM-05b NpcShop_Env mo: khong dung do theo gio | DAT |
-| 124 | LUA-ITEM-05c NpcShop_Env dong (false): an binh thuong | DAT |
-| 125 | LUA-ITEM-05c NpcShop_Env dong (0): an binh thuong | DAT |
-| 126 | LUA-ITEM-05a Shop_Env mo (true): khong an | DAT |
-| 127 | LUA-ITEM-05b Shop_Env mo: khong dung do theo gio | DAT |
-| 128 | LUA-ITEM-05a Shop_Env mo (1): khong an | DAT |
-| 129 | LUA-ITEM-05b Shop_Env mo: khong dung do theo gio | DAT |
-| 130 | LUA-ITEM-05c Shop_Env dong (false): an binh thuong | DAT |
-| 131 | LUA-ITEM-05c Shop_Env dong (0): an binh thuong | DAT |
-| 132 | LUA-ITEM-05a CityShop_Env mo (true): khong an | DAT |
-| 133 | LUA-ITEM-05b CityShop_Env mo: khong dung do theo gio | DAT |
-| 134 | LUA-ITEM-05a CityShop_Env mo (1): khong an | DAT |
-| 135 | LUA-ITEM-05b CityShop_Env mo: khong dung do theo gio | DAT |
-| 136 | LUA-ITEM-05c CityShop_Env dong (false): an binh thuong | DAT |
-| 137 | LUA-ITEM-05c CityShop_Env dong (0): an binh thuong | DAT |
-| 138 | LUA-ITEM-05a Bank_Env mo (true): khong an | DAT |
-| 139 | LUA-ITEM-05b Bank_Env mo: khong dung do theo gio | DAT |
-| 140 | LUA-ITEM-05a Bank_Env mo (1): khong an | DAT |
-| 141 | LUA-ITEM-05b Bank_Env mo: khong dung do theo gio | DAT |
-| 142 | LUA-ITEM-05c Bank_Env dong (false): an binh thuong | DAT |
-| 143 | LUA-ITEM-05c Bank_Env dong (0): an binh thuong | DAT |
-| 144 | LUA-ITEM-05d khong mo gi: do theo gio dung duoc | DAT |
-| 145 | LUA-ITEM-06 pham chat 0 khong huy: ma 31000005 | DAT |
-| 146 | LUA-ITEM-06 pham chat 0 khong huy: ma 10102012 | DAT |
-| 147 | LUA-ITEM-06 pham chat 0 khong huy: ma 10102013 | DAT |
-| 148 | LUA-ITEM-06 pham chat 0 khong huy: ma 10100031 | DAT |
-| 149 | LUA-ITEM-06 pham chat 0 khong huy: ma 10100032 | DAT |
-| 150 | LUA-ITEM-06 pham chat 0 khong huy: ma 10124001 | DAT |
-| 151 | LUA-ITEM-06 pham chat 0 khong huy: ma 10141001 | DAT |
-| 152 | LUA-ITEM-06 pham chat 0 khong huy: ma 10155001 | DAT |
-| 153 | LUA-ITEM-06 pham chat 0 khong huy: ma 0 | DAT |
-| 154 | LUA-ITEM-06 pham chat 0 khong huy: ma 10113000 (chua co ten) | DAT |
-| 155 | LUA-ITEM-06 pham chat 0 khong huy: ma 70500001 | DAT |
-| 156 | LUA-ITEM-07a trang bi dom thi huy: ma 10110000 | DAT |
-| 157 | LUA-ITEM-07a trang bi dom thi huy: ma 10115000 | DAT |
-| 158 | LUA-ITEM-07a trang bi dom thi huy: ma 10120000 | DAT |
-| 159 | LUA-ITEM-07a trang bi dom thi huy: ma 10123000 | DAT |
-| 160 | LUA-ITEM-07a trang bi dom thi huy: ma 10440000 | DAT |
-| 161 | LUA-ITEM-07a trang bi dom thi huy: ma 10445000 | DAT |
-| 162 | LUA-ITEM-07a trang bi dom thi huy: ma 10450000 | DAT |
-| 163 | LUA-ITEM-07a trang bi dom thi huy: ma 10453000 | DAT |
-| 164 | LUA-ITEM-07a trang bi dom thi huy: ma 10570000 | DAT |
-| 165 | LUA-ITEM-07a trang bi dom thi huy: ma 10573000 | DAT |
-| 166 | LUA-ITEM-07b giu vu khi theo ma 10100000 | DAT |
-| 167 | LUA-ITEM-07c khong tich giu thi huy 10100000 | DAT |
-| 168 | LUA-ITEM-07b giu vu khi theo ma 10108000 | DAT |
-| 169 | LUA-ITEM-07c khong tich giu thi huy 10108000 | DAT |
-| 170 | LUA-ITEM-07b giu vu khi theo ma 10404001 | DAT |
-| 171 | LUA-ITEM-07c khong tich giu thi huy 10404001 | DAT |
-| 172 | LUA-ITEM-07b giu vu khi theo ma 10430000 | DAT |
-| 173 | LUA-ITEM-07c khong tich giu thi huy 10430000 | DAT |
-| 174 | LUA-ITEM-07b giu vu khi theo ma 10436000 | DAT |
-| 175 | LUA-ITEM-07c khong tich giu thi huy 10436000 | DAT |
-| 176 | LUA-ITEM-07d pham chat khac 0 khong huy | DAT |
-| 177 | LUA-ITEM-08b nhat het tru DS, chua co ten: khong vut | DAT |
-| 178 | LUA-HEAL-01 cuoi ngua khong uong | DAT |
-| 179 | LUA-HEAL-02 xuong ngua uong ngay | DAT |
-| 180 | LUA-HEAL-03 nut Hoi phuc khi cuoi ngua | DAT |
-| 181 | LUA-HEAL-03b mau day thi khong bao cuoi ngua | DAT |
-| 182 | LUA-HEAL-04 dang cuoi ngua khong doi cach bam | DAT |
-| 183 | LUA-HEAL-05 do an thu khong lam doi cach bam | DAT |
-| 184 | LUA-HEAL-06a hong 2 lan van giu | DAT |
-| 185 | LUA-HEAL-06b hong 3 lan thi do cach khac | DAT |
-| 186 | LUA-HEAL-07a ma ngua 0 la dang cuoi | DAT |
-| 187 | LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong | DAT |
+| 47 | LUA-LOOT-09a chi nhat theo DS, bao toan mon muon: nhat het | DAT |
+| 48 | LUA-LOOT-09b nhat rieng mon muon | DAT |
+| 49 | LUA-LOOT-09c con lai toan rac: dong bang | DAT |
+| 50 | LUA-LOOT-10a nhat het tru DS | DAT |
+| 51 | LUA-LOOT-10b tru DS phai dung ten | DAT |
+| 52 | LUA-LOOT-10c dau * khop mot phan | DAT |
+| 53 | LUA-LOOT-10d mon bao ve luon duoc nhat | DAT |
+| 54 | LUA-LOOT-10e mon chua doc duoc ten thi nhat | DAT |
+| 55 | LUA-LOOT-10f khong doc duoc bao: nhat het, khong huy | DAT |
+| 56 | LUA-LOOT-10g bao chua mo thi khong nhat bua | DAT |
+| 57 | LUA-LOOT-11a chuyen sang nhat het | DAT |
+| 58 | LUA-LOOT-11b huy dung 1 mon, khong dung do co san | DAT |
+| 59 | LUA-LOOT-11c qua 4 giay thi khong huy | DAT |
+| 60 | LUA-LOOT-11d chua co ten thi khong huy | DAT |
+| 61 | LUA-LOOT-11e vua sap xep tui thi khong huy | DAT |
+| 62 | LUA-DEL-01 theo ten + do dom, giu vu khi | DAT |
+| 63 | LUA-DEL-02 vu khi con | DAT |
+| 64 | LUA-DEL-03 khong giu vu khi | DAT |
+| 65 | LUA-DEL-04 danh sach rong khong huy | DAT |
+| 66 | LUA-DEL-05 (A2) pham chat 0 khong phai trang bi thi khong huy | DAT |
+| 67 | LUA-SELL-01 shop dong khong ban | DAT |
+| 68 | LUA-SELL-02 shop mo: chi ban do trong DS | DAT |
+| 69 | LUA-SELL-03 phai dung ten | DAT |
+| 70 | LUA-SELL-04 mon bao ve khong ban | DAT |
+| 71 | LUA-SELL-05 toi da N mon moi lan | DAT |
+| 72 | LUA-SELL-06 Core bao loi thi khong tinh la ban | DAT |
+| 73 | LUA-DEL-06 mon bao ve khong huy du la do dom | DAT |
+| 74 | LUA-DEL-07 huy phai dung ten | DAT |
+| 75 | LUA-REPAIR-01 (N3) tu sua do khi shop mo (ham nam trong DataPool) | DAT |
+| 76 | LUA-DIE-01 song | DAT |
+| 77 | LUA-DIE-02 moi chet | DAT |
+| 78 | LUA-DIE-03 chua du giay | DAT |
+| 79 | LUA-DIE-04 du giay thi thoat xac | DAT |
+| 80 | LUA-DIE-05 khong goi don dap | DAT |
+| 81 | LUA-DIE-06 bao da song lai | DAT |
+| 82 | LUA-DIE-07 bo tich thi nam yen | DAT |
+| 83 | LUA-PT-01 chi nhan nguoi trong DS | DAT |
+| 84 | LUA-PT-02 nguoi la: bo qua | DAT |
+| 85 | LUA-PT-03 phai khop ca ten | DAT |
+| 86 | LUA-PT-04 da co doi | DAT |
+| 87 | LUA-PT-05 khong co loi moi | DAT |
+| 88 | LUA-PT-06 (L5) doi truong duyet don xin vao (Player:IsLeader) | DAT |
+| 89 | LUA-FIGHT-01 tu do: bat danh | DAT |
+| 90 | LUA-FIGHT-02 chet | DAT |
+| 91 | LUA-FIGHT-03 ngoai ban kinh: ve bai | DAT |
+| 92 | LUA-FIGHT-04 dung bien ban kinh: danh | DAT |
+| 93 | LUA-FIGHT-05 khac map: ve bai | DAT |
+| 94 | LUA-FIGHT-06 chi pet danh | DAT |
+| 95 | LUA-FIGHT-07 uu tien | DAT |
+| 96 | LUA-FIGHT-08 thu tu uu tien | DAT |
+| 97 | LUA-FIGHT-09 bo xac chet | DAT |
+| 98 | LUA-FIGHT-10 ngoai tam danh | DAT |
+| 99 | LUA-FIGHT-11 dang danh con Bo qua: doi con | DAT |
+| 100 | LUA-FIGHT-12 chi con Bo qua: ngung | DAT |
+| 101 | LUA-FIGHT-13 theo ten, khong thay: ngung | DAT |
+| 102 | LUA-FIGHT-14 theo ten: nham dung con | DAT |
+| 103 | LUA-FIGHT-17 (L7) theo ten, thay quai thi bat danh | DAT |
+| 104 | LUA-FIGHT-18 (L8) gom quai van phai theo ten | DAT |
+| 105 | LUA-FIGHT-15 gom 2 con gan nhat, xoay vong | DAT |
+| 106 | LUA-FIGHT-16 dang nhat do | DAT |
+| 107 | LUA-STAT-01 cong het vao cuong luc | DAT |
+| 108 | LUA-STAT-02 than phap | DAT |
+| 109 | LUA-STAT-03 khong con diem | DAT |
+| 110 | LUA-ITEM-01 dung theo ten | DAT |
+| 111 | LUA-ITEM-02 khong co | DAT |
+| 112 | LUA-ITEM-03 ten rong | DAT |
+| 113 | LUA-BAG-01 xep tui | DAT |
+| 114 | LUA-BAG-02 cach 60 giay | DAT |
+| 115 | LUA-BAG-03 du 60 giay | DAT |
+| 116 | LUA-BAG-04 bam tay khong cho | DAT |
+| 117 | LUA-BAG-05 dem o | DAT |
+| 118 | LUA-CITY-01 du mau | DAT |
+| 119 | LUA-CITY-02 ngoai thanh | DAT |
+| 120 | LUA-CITY-03 thieu mau: di tri lieu | DAT |
+| 121 | LUA-CITY-04 (N11) mau 80% van tri lieu khi ve thanh | DAT |
+| 122 | LUA-ITEM-01 khong an ma 20109999 | DAT |
+| 123 | LUA-ITEM-01 khong an ma 30504141 | DAT |
+| 124 | LUA-ITEM-01 khong an ma 30001000 | DAT |
+| 125 | LUA-ITEM-01 khong an ma 30402045 | DAT |
+| 126 | LUA-ITEM-02 thieu hp thi an 31000005 | DAT |
+| 127 | LUA-ITEM-03 khong thieu hp thi khong an 31000005 | DAT |
+| 128 | LUA-ITEM-02 thieu hp thi an 31000006 | DAT |
+| 129 | LUA-ITEM-03 khong thieu hp thi khong an 31000006 | DAT |
+| 130 | LUA-ITEM-02 thieu mp thi an 31000007 | DAT |
+| 131 | LUA-ITEM-03 khong thieu mp thi khong an 31000007 | DAT |
+| 132 | LUA-ITEM-02 thieu mp thi an 31000002 | DAT |
+| 133 | LUA-ITEM-03 khong thieu mp thi khong an 31000002 | DAT |
+| 134 | LUA-ITEM-04a khong doc duoc ma: dung ten day du thi an | DAT |
+| 135 | LUA-ITEM-04b khong doc duoc ma: ten gan giong thi khong an | DAT |
+| 136 | LUA-ITEM-04c khong xet mo ta | DAT |
+| 137 | LUA-ITEM-05a NpcShop_Env mo (true): khong an | DAT |
+| 138 | LUA-ITEM-05b NpcShop_Env mo: khong dung do theo gio | DAT |
+| 139 | LUA-ITEM-05a NpcShop_Env mo (1): khong an | DAT |
+| 140 | LUA-ITEM-05b NpcShop_Env mo: khong dung do theo gio | DAT |
+| 141 | LUA-ITEM-05c NpcShop_Env dong (false): an binh thuong | DAT |
+| 142 | LUA-ITEM-05c NpcShop_Env dong (0): an binh thuong | DAT |
+| 143 | LUA-ITEM-05a Shop_Env mo (true): khong an | DAT |
+| 144 | LUA-ITEM-05b Shop_Env mo: khong dung do theo gio | DAT |
+| 145 | LUA-ITEM-05a Shop_Env mo (1): khong an | DAT |
+| 146 | LUA-ITEM-05b Shop_Env mo: khong dung do theo gio | DAT |
+| 147 | LUA-ITEM-05c Shop_Env dong (false): an binh thuong | DAT |
+| 148 | LUA-ITEM-05c Shop_Env dong (0): an binh thuong | DAT |
+| 149 | LUA-ITEM-05a CityShop_Env mo (true): khong an | DAT |
+| 150 | LUA-ITEM-05b CityShop_Env mo: khong dung do theo gio | DAT |
+| 151 | LUA-ITEM-05a CityShop_Env mo (1): khong an | DAT |
+| 152 | LUA-ITEM-05b CityShop_Env mo: khong dung do theo gio | DAT |
+| 153 | LUA-ITEM-05c CityShop_Env dong (false): an binh thuong | DAT |
+| 154 | LUA-ITEM-05c CityShop_Env dong (0): an binh thuong | DAT |
+| 155 | LUA-ITEM-05a Bank_Env mo (true): khong an | DAT |
+| 156 | LUA-ITEM-05b Bank_Env mo: khong dung do theo gio | DAT |
+| 157 | LUA-ITEM-05a Bank_Env mo (1): khong an | DAT |
+| 158 | LUA-ITEM-05b Bank_Env mo: khong dung do theo gio | DAT |
+| 159 | LUA-ITEM-05c Bank_Env dong (false): an binh thuong | DAT |
+| 160 | LUA-ITEM-05c Bank_Env dong (0): an binh thuong | DAT |
+| 161 | LUA-ITEM-05d khong mo gi: do theo gio dung duoc | DAT |
+| 162 | LUA-ITEM-06 pham chat 0 khong huy: ma 31000005 | DAT |
+| 163 | LUA-ITEM-06 pham chat 0 khong huy: ma 10102012 | DAT |
+| 164 | LUA-ITEM-06 pham chat 0 khong huy: ma 10102013 | DAT |
+| 165 | LUA-ITEM-06 pham chat 0 khong huy: ma 10100031 | DAT |
+| 166 | LUA-ITEM-06 pham chat 0 khong huy: ma 10100032 | DAT |
+| 167 | LUA-ITEM-06 pham chat 0 khong huy: ma 10124001 | DAT |
+| 168 | LUA-ITEM-06 pham chat 0 khong huy: ma 10141001 | DAT |
+| 169 | LUA-ITEM-06 pham chat 0 khong huy: ma 10155001 | DAT |
+| 170 | LUA-ITEM-06 pham chat 0 khong huy: ma 0 | DAT |
+| 171 | LUA-ITEM-06 pham chat 0 khong huy: ma 10113000 (chua co ten) | DAT |
+| 172 | LUA-ITEM-06 pham chat 0 khong huy: ma 70500001 | DAT |
+| 173 | LUA-ITEM-07a trang bi dom thi huy: ma 10110000 | DAT |
+| 174 | LUA-ITEM-07a trang bi dom thi huy: ma 10115000 | DAT |
+| 175 | LUA-ITEM-07a trang bi dom thi huy: ma 10120000 | DAT |
+| 176 | LUA-ITEM-07a trang bi dom thi huy: ma 10123000 | DAT |
+| 177 | LUA-ITEM-07a trang bi dom thi huy: ma 10440000 | DAT |
+| 178 | LUA-ITEM-07a trang bi dom thi huy: ma 10445000 | DAT |
+| 179 | LUA-ITEM-07a trang bi dom thi huy: ma 10450000 | DAT |
+| 180 | LUA-ITEM-07a trang bi dom thi huy: ma 10453000 | DAT |
+| 181 | LUA-ITEM-07a trang bi dom thi huy: ma 10570000 | DAT |
+| 182 | LUA-ITEM-07a trang bi dom thi huy: ma 10573000 | DAT |
+| 183 | LUA-ITEM-07b giu vu khi theo ma 10100000 | DAT |
+| 184 | LUA-ITEM-07c khong tich giu thi huy 10100000 | DAT |
+| 185 | LUA-ITEM-07b giu vu khi theo ma 10108000 | DAT |
+| 186 | LUA-ITEM-07c khong tich giu thi huy 10108000 | DAT |
+| 187 | LUA-ITEM-07b giu vu khi theo ma 10404001 | DAT |
+| 188 | LUA-ITEM-07c khong tich giu thi huy 10404001 | DAT |
+| 189 | LUA-ITEM-07b giu vu khi theo ma 10430000 | DAT |
+| 190 | LUA-ITEM-07c khong tich giu thi huy 10430000 | DAT |
+| 191 | LUA-ITEM-07b giu vu khi theo ma 10436000 | DAT |
+| 192 | LUA-ITEM-07c khong tich giu thi huy 10436000 | DAT |
+| 193 | LUA-ITEM-07d pham chat khac 0 khong huy | DAT |
+| 194 | LUA-HEAL-01 cuoi ngua khong uong | DAT |
+| 195 | LUA-HEAL-02 xuong ngua uong ngay | DAT |
+| 196 | LUA-HEAL-03 nut Hoi phuc khi cuoi ngua | DAT |
+| 197 | LUA-HEAL-03b mau day thi khong bao cuoi ngua | DAT |
+| 198 | LUA-HEAL-04 dang cuoi ngua khong doi cach bam | DAT |
+| 199 | LUA-HEAL-05 do an thu khong lam doi cach bam | DAT |
+| 200 | LUA-HEAL-06a hong 2 lan van giu | DAT |
+| 201 | LUA-HEAL-06b hong 3 lan thi do cach khac | DAT |
+| 202 | LUA-HEAL-07a ma ngua 0 la dang cuoi | DAT |
+| 203 | LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong | DAT |
 
 ## LUA Thuong nhan: DAT (đạt 21, hỏng 0, đã biết 0)
 
@@ -338,6 +356,127 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 19 | LUA-TN-07b chieu ve, tui rong, du toi thieu thi tra phieu | DAT |
 | 20 | LUA-TN-07c chua du toi thieu thi khong tra | DAT |
 | 21 | LUA-TN-08 dung module thi don trang thai cua hang | DAT |
+
+## LUA hai duoc, khai khoang: DAT (đạt 15, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | KD4-01 khong ket qua 50 giay | DAT |
+| 2 | KD4-01 co log bo boc | DAT |
+| 3 | KD4-01 nhip sau bo qua boc do | DAT |
+| 4 | KD4-02 cho du thoi gian di vong | DAT |
+| 5 | KD4-02 khong ghi ly do vuc | DAT |
+| 6 | KD4-02b lan hai bo 30 phut | DAT |
+| 7 | KD4-03 khong doi qua doi lai | DAT |
+| 8 | KD4-03b boc gan hon nhieu thi doi | DAT |
+| 9 | KD4-04 thu lai toi da 2 lan | DAT |
+| 10 | KD4-04 co log ket qua | DAT |
+| 11 | KD4-04 khong ghi diem hoc khi hut | DAT |
+| 12 | KD4-06 ghi diem hoc sau khi thu | DAT |
+| 13 | KD4-06 log OK | DAT |
+| 14 | KD4-05 bo diem hoc trung | DAT |
+| 15 | KD4-05 vong tuan ngan hon | DAT |
+
+## LUA di vong tuong Nhan Nam: DAT (đạt 7, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | KD4-08 tui chu U, tu (239,234): lay du 3 boc duoi 45 giay | DAT |
+| 2 | KD4-08 tui chu U, tu (226,240): lay du 3 boc duoi 45 giay | DAT |
+| 3 | KD4-08 tui chu U, tu (222,255): lay du 3 boc duoi 45 giay | DAT |
+| 4 | KD4-08 tui chu U, tu (260,240): lay du 3 boc duoi 45 giay | DAT |
+| 5 | KD4-08 tui chu U, tu (240,270): lay du 3 boc duoi 45 giay | DAT |
+| 6 | KD4-08 tui chu U, tu (232,238): lay du 3 boc duoi 45 giay | DAT |
+| 7 | KD4-09 dang vong qua tuong thi khong bo boc | DAT |
+
+## LUA logic 01: DAT (đạt 49, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | LUA-L1-01 khong tich AOE thi khong ra chieu | DAT |
+| 2 | LUA-L1-02 AOE: dung chieu trong Pet, dung ten | DAT |
+| 3 | LUA-L1-03 khong co chieu AOE thi khong danh bua | DAT |
+| 4 | LUA-L9-01 dang co pet, tu doi pet bat: giu nguyen | DAT |
+| 5 | LUA-L9-02 chua co pet thi xuat | DAT |
+| 6 | LUA-L9-03 khong tu doi thi xuat dung pet da chon | DAT |
+| 7 | LUA-L17-01 thieu mau: goi pet phu | DAT |
+| 8 | LUA-L17-02 chua keo pet chinh ve | DAT |
+| 9 | LUA-L17-03 dung chieu xong tra pet chinh | DAT |
+| 10 | LUA-L17-04 goi mai khong duoc: het 8 lan thi tha | DAT |
+| 11 | LUA-L17-05 nghi 60 giay | DAT |
+| 12 | LUA-L17-06 het nghi thi goi lai | DAT |
+| 13 | LUA-L17-07 du mau thi tha | DAT |
+| 14 | LUA-L17-08 tra pet chinh | DAT |
+| 15 | LUA-L6-01 doc trang thai danh trong Player | DAT |
+| 16 | LUA-L6-02 dang tat | DAT |
+| 17 | LUA-L11-01 chet thi bao hut | DAT |
+| 18 | LUA-L11-02 khong co chieu thi bao hut | DAT |
+| 19 | LUA-L11-03 phim F bao da ra | DAT |
+| 20 | LUA-L3-01 doi truong cach 10 o: chay toi | DAT |
+| 21 | LUA-L3-02 cach 5 o: dung | DAT |
+| 22 | LUA-L3-03 dang danh, cach 14 o: khong bo quai | DAT |
+| 23 | LUA-L3-04 dang danh, cach 20 o: chay toi | DAT |
+| 24 | LUA-L3-05 LA_KEY thi khong chay | DAT |
+| 25 | LUA-L3-05 KHONG_KEY thi khong chay | DAT |
+| 26 | LUA-L3-05 TAT thi khong chay | DAT |
+| 27 | LUA-L3-05 TAM thi khong chay | DAT |
+| 28 | LUA-L3-06 khong thay, khac may: dung cho | DAT |
+| 29 | LUA-L3-07 khong thay, cung may: di toi map cua doi truong | DAT |
+| 30 | LUA-L3-08 theo ten | DAT |
+| 31 | LUA-L3-09 ten rong | DAT |
+| 32 | LUA-L3-10 dang thao tac thi khong chay | DAT |
+| 33 | LUA-L3-11 chet thi khong chay | DAT |
+| 34 | LUA-L3-12 khong goi chay don dap | DAT |
+| 35 | LUA-L4-01 bam dong y: C�c h� c� �ng � truy�n t�ng v� L�c D߽ng? | DAT |
+| 36 | LUA-L4-01 bam dong y: B�n c� mu�n v�o ph� b�n kh�ng? | DAT |
+| 37 | LUA-L4-01 bam dong y: #cFF0000еi tr߷ng tri�u t�p#r c�c h� | DAT |
+| 38 | LUA-L4-02 khong bam: C� ch�c mu�n h�y v�t ph�m n�y? | DAT |
+| 39 | LUA-L4-02 khong bam: D�ng 5 nguy�n b�o � truy�n t�ng? | DAT |
+| 40 | LUA-L4-02 khong bam: Truy�n t�ng t�n ph� 10 v�ng? | DAT |
+| 41 | LUA-L4-02 khong bam: C� �ng � giao d�ch? | DAT |
+| 42 | LUA-L4-02 khong bam: B�n mu�n r�i �i? | DAT |
+| 43 | LUA-L4-02 khong bam: Mua v�t ph�m n�y? | DAT |
+| 44 | LUA-L4-02 khong bam: B�ng l� ch�a bi�t | DAT |
+| 45 | LUA-L4-03 khong co bang | DAT |
+| 46 | LUA-LG2-01 khong co duong thi ghi dau ket | DAT |
+| 47 | LUA-LOG2-01 dung dang, bo xuong dong | DAT |
+| 48 | LUA-LOG2-02 loai sai thi log thuong | DAT |
+| 49 | LUA-LOG2-03 tham so nil khong loi | DAT |
+
+## LUA ve thanh: DAT (đạt 30, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | LUA-VT-01 tui chua day thi khong ve | DAT |
+| 2 | LUA-VT-02 day tui: ve thanh, ban het | DAT |
+| 3 | LUA-VT-03 quay lai bai cu | DAT |
+| 4 | LUA-VT-04 cac buoc | DAT |
+| 5 | LUA-VT-05 ban dung NPC mac dinh | DAT |
+| 6 | LUA-VT-06 tra lai cau hinh di duong | DAT |
+| 7 | LUA-VT-07 chi co mon bao ve: khong ban, dung cho o thanh | DAT |
+| 8 | LUA-VT-08 tui het day thi ve bai | DAT |
+| 9 | LUA-VT-09 ban khong duoc: bo buoc, co log | DAT |
+| 10 | LUA-VT-10 NPC da nho | DAT |
+| 11 | LUA-VT-11 day tui thi cat ca module | DAT |
+| 12 | LUA-VT-12 trong pho ban thi khong ve | DAT |
+| 13 | LUA-VT-13 Thuong nhan dang chay thi khong ve | DAT |
+| 14 | LUA-VT-14 do hong: sua roi ve | DAT |
+| 15 | LUA-VT-15 bang nguong thi chua ve | DAT |
+| 16 | LUA-VT-16 sua khong duoc: thoi, nghi 10 phut | DAT |
+| 17 | LUA-VT-17 dang nghi thi khong ve lai | DAT |
+| 18 | LUA-VT-18 het nghi thi xet lai | DAT |
+| 19 | LUA-VT-19 dang lam nhiem vu thi khong cat ngang de sua | DAT |
+| 20 | LUA-VT-20 thieu do: mua, moi lan toi da 99 | DAT |
+| 21 | LUA-VT-21 con 1 mon thi chua ve | DAT |
+| 22 | LUA-VT-22 NPC khong ban: log, nghi | DAT |
+| 23 | LUA-VT-23 tui chua doc duoc thi khong ve | DAT |
+| 24 | LUA-VT-24 mau thap chua du 5 giay | DAT |
+| 25 | LUA-VT-25 mau thap 5 giay: tri lieu roi ve | DAT |
+| 26 | LUA-VT-26 chet thi huy vong | DAT |
+| 27 | LUA-VT-27 Dia Phu: ra thanh, khong quay lai | DAT |
+| 28 | LUA-VT-28 NPC khong mo cua hang 40 giay thi bo buoc | DAT |
+| 29 | LUA-VT-29 qua 20 phut thi huy vong | DAT |
+| 30 | LUA-VT-30 co ban kinh bai: de FightStep tu len bai | DAT |
 
 ## LUA danh theo Key: DAT (đạt 72, hỏng 0, đã biết 0)
 
@@ -446,6 +585,32 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 5 | AT tu choi: Lv28-40 dung, khong noi chuyen lien tuc | DAT |
 | 6 | AT khong vao duoc: Lv28-40 dung | DAT |
 | 7 | KC xong, Q done: khong vao luot nua | DAT |
+
+## LUA pho ban t_logic02: DAT (đạt 21, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | M3 TA_ ket: thu lai 1 lan roi dung | DAT |
+| 2 | M3 SM_ ket: thu lai 1 lan roi dung | DAT |
+| 3 | M3 CT_ ket: thu lai 1 lan roi dung | DAT |
+| 4 | M3 CP_ ket: thu lai 1 lan roi dung | DAT |
+| 5 | M3 LT_ ket: thu lai 1 lan roi dung | DAT |
+| 6 | M3 BTD_ ket: thu lai 1 lan roi dung | DAT |
+| 7 | M3 TN_ ket: thu lai 1 lan roi dung | DAT |
+| 8 | M3 CD_ ket: thu lai 1 lan roi dung | DAT |
+| 9 | M3 KC_ ket: thu lai 1 lan roi dung | DAT |
+| 10 | M3 TC_ ket: thu lai 1 lan roi dung | DAT |
+| 11 | M3 ket nam trong hang doi thao tac van thay | DAT |
+| 12 | M3 ket ngan roi het: khong dung | DAT |
+| 13 | M3 van di duoc xa: khong dung | DAT |
+| 14 | M3 Q bang tu lo | DAT |
+| 15 | M3 Ky nang song: chi tim lai duong, khong dung | DAT |
+| 16 | QuenKet xoa het nho ket | DAT |
+| 17 | M4 doc hut mon phai 8 giay: cho | DAT |
+| 18 | M4 qua 10 giay moi dung | DAT |
+| 19 | M1 doc hong 2 lan thi bo o, khong lap mai | DAT |
+| 20 | M1 hong 1 lan chua bo o | DAT |
+| 21 | M2 ban do khong co duong: 60 giay thi bo o | DAT |
 
 ## LUA pho ban t_nhan: DAT (đạt 16, hỏng 0, đã biết 0)
 
@@ -751,7 +916,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 
 | # | Testcase | Kết quả |
 |---|---|---|
-| 1 | GUI-CFG-02 bat het: 21 o toi dung module | DAT |
+| 1 | GUI-CFG-02 bat het: 25 o toi dung module | DAT |
 | 2 | GUI-CFG-03 ten cay co dau, nhay, gach cheo con nguyen | DAT |
 | 3 | GUI-CFG-04 Trung Ac, Chinh tuyen luon tat | DAT |
 
@@ -759,7 +924,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 
 | # | Testcase | Kết quả |
 |---|---|---|
-| 1 | GUI-CFG-02 tat het: 21 o toi dung module | DAT |
+| 1 | GUI-CFG-02 tat het: 25 o toi dung module | DAT |
 | 2 | GUI-CFG-03 ten cay co dau, nhay, gach cheo con nguyen | DAT |
 | 3 | GUI-CFG-04 Trung Ac, Chinh tuyen luon tat | DAT |
 
@@ -792,7 +957,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 ## STATIC lint + ma thua Lua: DAT (đạt 1, hỏng 0, đã biết 0)
 
 
-## DOT BIEN ui_helpers: DAT (đạt 20, hỏng 0, đã biết 0)
+## DOT BIEN ui_helpers: DAT (đạt 22, hỏng 0, đã biết 0)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -809,10 +974,12 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 11 | test bat duoc: cong cu bi coi la vu khi | DAT |
 | 12 | test bat duoc: cuoi ngua van doi cach bam | DAT |
 | 13 | test bat duoc: ban khi shop dong | DAT |
-| 14 | test bat duoc: hoi sinh som | DAT |
-| 15 | test bat duoc: nhan loi moi nguoi la | DAT |
-| 16 | test bat duoc: ban kinh > thanh >= | DAT |
-| 17 | test bat duoc: uu tien nguoc thu tu | DAT |
-| 18 | test bat duoc: danh xac chet | DAT |
-| 19 | test bat duoc: cong nham diem | DAT |
-| 20 | test bat duoc: xep tui khong cho 60 giay | DAT |
+| 14 | test bat duoc: ban ca mon bao ve | DAT |
+| 15 | test bat duoc: nhat: bo qua mon bao ve | DAT |
+| 16 | test bat duoc: hoi sinh som | DAT |
+| 17 | test bat duoc: nhan loi moi nguoi la | DAT |
+| 18 | test bat duoc: ban kinh > thanh >= | DAT |
+| 19 | test bat duoc: uu tien nguoc thu tu | DAT |
+| 20 | test bat duoc: danh xac chet | DAT |
+| 21 | test bat duoc: cong nham diem | DAT |
+| 22 | test bat duoc: xep tui khong cho 60 giay | DAT |
