@@ -1,17 +1,20 @@
 -- ============================================================================
--- Kỳ Cuộc - Trân Long Kỳ Cuộc (KC-3, 20/12, theo iAuto method_62).
--- Kiếm Long (Tiên nhân chỉ lộ): Vương Tích Tân Lạc Dương (271,88); scene Trân Long kỳ cuộc = 44.
+-- Kỳ Cuộc - Trân Long Kỳ Cuộc (PB-01c, 26/12, theo iAuto method_62 + SPEC PB-01 Phần A-C).
+-- Kiếm Long (Tiên nhân chỉ lộ): Vương Tích Tân Lạc Dương (271,88); nhận phó bản động qua KLQuest.InstCheck.
 -- Làm:
---   1. Ngoài scene 44: tới Vương Tích Tân (271,88), mỗi lượt 1 bước qua Queue cách >= 1 s:
+--   1. Ngoài phó bản: tới Vương Tích Tân (271,88), mỗi lượt 1 bước qua Queue cách >= 1 s:
+--      - Kiểm tra từ chối FBJR_091019_13 (vừa mở bảng, giữa các bước và suốt thời gian chờ vào) => KC_DUNG_HET_LUOT.
 --      - Log dòng NPC; bấm script 401001 opt 110 (dự phòng: chữ "kỳ cuộc" / "trân long").
 --      - Chờ 1 s, log dòng cấp 2; chọn tốc độ theo C.Nhanh:
 --        Nhanh = script 90 opt 112 (dự phòng: "siêu tốc");
 --        Chậm = script 90 opt 113 (dự phòng: "kỳ cuộc"/"bình thường"/"chậm"/"tiến vào" không chứa "siêu tốc").
---      - Chờ 1 s; có dòng 401001/-1 thì bấm, rồi NpcClose(). Chờ vào scene 44 tối đa 12 s.
---   2. Trong scene 44: KLQuest.WanderFight (đánh, nhặt bọc, rảnh 20 s đi ±40 ô, rảnh 60 s vòng tròn 40).
---   3. Boss chết: chờ 20 s rồi MoveTo(40,40,44); cách < 8 ô gọi QuestFrameOptionClicked(-1, 44000, 0)
---      và TalkAt Tế Thánh để bấm dòng rời/ra/về. Thử tối đa 5 lần mỗi 3 s.
---   4. Bị đưa ra khỏi scene 44 (xong / hết giờ) => DỪNG KC_DUNG_XONG.
+--      - Chờ 1 s; có dòng 401001/-1 thì bấm, rồi NpcClose(). Chờ vào tối đa 12 s.
+--      - Dự phòng: bấm 5 lần liền (cách nhau >= 3 s, không thấy dòng cũng tính 1 lần) không vào => KC_DUNG_CHUA_VAO_DUOC.
+--   2. Trong phó bản: KLQuest.WanderFight (đánh, nhặt bọc, rảnh 20 s đi ±40 ô, rảnh 60 s vòng tròn 40).
+--   3. Boss chết: chỉ nhận quái tên chứa "Viễn Cổ Kỳ Hồn" có hp == 0; chờ 20 s rồi tới Tế Thánh (40,40),
+--      MỞ bảng rồi bấm script 44000 opt 0 (không thấy trong danh sách thì gọi QuestFrameOptionClicked(-1, 44000, 0)
+--      khi bảng đang mở, rồi mới tới tìm chữ rời/ra/về). Thử tối đa 5 lần mỗi 3 s.
+--   4. Ra khỏi phó bản: KHÔNG dừng; ghi "xong lượt N", xoá state (giữ số lượt), quay lại NPC đi lượt nữa.
 -- Lua 5.0.1: không dùng toán tử độ dài / %, gmatch/match, s:method().
 -- ============================================================================
 ModKyCuoc = ModKyCuoc or {}
@@ -20,15 +23,13 @@ local C = ModKyCuoc.Config
 if C.Enabled == nil then C.Enabled = false end
 C.BanKinh = C.BanKinh or 15
 if C.Nhanh == nil then C.Nhanh = false end
-if C.BossKeys == nil then C.BossKeys = {} end
 
-ModKyCuoc.VER = "KC-3 (20/12, theo iAuto)"
-ModKyCuoc.SCENE = 44
+ModKyCuoc.VER = "PB-01c (26/12)"
 ModKyCuoc.NPC = { scene = 0, npc = "Vương Tích Tân", x = 271, y = 88 }
 ModKyCuoc.KEYS = { { "kỳ cuộc", "trân long" }, { "tiến vào", "vào" } }
--- Boss Kỳ Cuộc Kiếm Long = "Viễn Cổ Kỳ Hồn" (Sandy 20/12 20:07); các khoá sau là dự phòng
-ModKyCuoc.BOSS_KEYS = { "viễn cổ kỳ hồn", "kỳ hồn", "kỳ thánh", "ky thanh", "thủ lĩnh", "boss" }
+ModKyCuoc.BOSS_KEYS = { "viễn cổ kỳ hồn" }
 ModKyCuoc.EXIT_KEYS = { "rời", "ra khỏi", "trở về", "về thành", "rời khỏi" }
+ModKyCuoc.REFUSE_CODES = { "FBJR_091019_13" }
 ModKyCuoc.State = {}
 
 local Q = KLQuest
@@ -42,6 +43,8 @@ end
 local function Stop(why)
     local st = ModKyCuoc.State
     KL3DUI.SetAutoTrain(false)
+    if U().NpcDialogOpen and U().NpcDialogOpen() then U().NpcClose() end
+    if st.instScene ~= nil and U().ClearInstScene then U().ClearInstScene() end
     st.q = nil
     Log("DỪNG - ", why)
     ModKyCuoc.State = {}
@@ -54,64 +57,49 @@ local function PickNpc()
     return ModKyCuoc.NPC
 end
 
-local function AllBossKeys()
-    local out = {}
-    for _, k in ipairs(ModKyCuoc.BOSS_KEYS) do table.insert(out, k) end
-    if type(C.BossKeys) == "table" then
-        for _, k in ipairs(C.BossKeys) do
-            if type(k) == "string" and k ~= "" then table.insert(out, k) end
-        end
+local function CaptureReply(st, ui)
+    local dlg = (ui.NpcDialogOpen and ui.NpcDialogOpen()) and Q.OptionsText() or ""
+    if dlg ~= "" then st.lastReply = dlg end
+    local sm = ui._lastSysMsg
+    if st.markSysMsg ~= nil and type(sm) == "table" and sm ~= st.markSysMsg and sm.text and sm.text ~= "" then
+        st.lastReply = tostring(sm.text)
     end
-    return out
 end
 
-local function IsMobDead(mb)
-    if not mb then return false end
-    if mb.flag ~= nil and mb.flag ~= 0 then return true end
-    if mb.hp ~= nil and mb.hp == 0 then return true end
-    return false
+local function CheckRefused(st, ui)
+    local ref, raw = Q.InstRefused(st, ModKyCuoc.REFUSE_CODES)
+    if ref then
+        Log("NPC từ chối (hết lượt): ", raw)
+        return Stop("HET_LUOT")
+    end
+    return nil
 end
 
-local function UpdateBoss(st, ui, nowMs)
+local function RecordEnterFail(st, ui, nowMs, reply)
+    st.enterFails = (st.enterFails or 0) + 1
+    st.clickAt = nil
+    st.q = nil
+    if ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+    local rtxt = tostring(reply or st.lastReply or st.lastOpts2 or st.lastOpts or "")
+    if st.enterFails >= 5 then
+        Log("bấm 5 lần liền không vào được. Trả lời lần cuối: ", rtxt)
+        return Stop("CHUA_VAO_DUOC")
+    end
+    st.retryAt = nowMs + 3000
+    Log("chưa vào được (lần " .. tostring(st.enterFails) .. "/5), thử lại sau 3 s. Trả lời: ", rtxt)
+    return "KC_CHO_THU_LAI"
+end
+
+local function UpdateBoss(st, nowMs)
     if st.bossDeadAt ~= nil then return end
     local mobs = Q.ListMobs()
     if not mobs then return end
-    if st.bossSid == nil then
-        local keys = AllBossKeys()
-        for _, mb in ipairs(mobs) do
-            if mb.name and mb.name ~= "" and Q.HasKey(mb.name, keys) then
-                st.bossSid = mb.sid
-                st.bossName = mb.name
-                st.bossX = mb.x
-                st.bossY = mb.y
-                if IsMobDead(mb) then
-                    st.bossDeadAt = nowMs
-                    LogBossDead(st.bossName)
-                end
-                break
-            end
-        end
-    else
-        local found = nil
-        for _, mb in ipairs(mobs) do
-            if mb.sid == st.bossSid then
-                found = mb
-                break
-            end
-        end
-        if found then
-            st.bossX = found.x
-            st.bossY = found.y
-            if IsMobDead(found) then
-                st.bossDeadAt = nowMs
-                LogBossDead(st.bossName)
-            end
-        elseif st.bossX ~= nil and st.bossY ~= nil then
-            local px, py = ui.GetPos()
-            if px ~= nil and py ~= nil and ui.Dist(px, py, st.bossX, st.bossY) <= 15 then
-                st.bossDeadAt = nowMs
-                LogBossDead(st.bossName)
-            end
+    for _, mb in ipairs(mobs) do
+        if mb.name and mb.name ~= "" and mb.hp == 0 and Q.HasKey(mb.name, ModKyCuoc.BOSS_KEYS) then
+            st.bossDeadAt = nowMs
+            st.bossName = mb.name
+            LogBossDead(st.bossName)
+            return
         end
     end
 end
@@ -119,16 +107,17 @@ end
 local function StepExitTeThanh(st, ui, nowMs)
     ui.SetAutoTrain(false)
     if Q.RunQueue(st, nowMs, "Kỳ Cuộc") then return "KC_" .. tostring(st.qTag or "THAO_TAC") end
-    if st.exitTryAt and nowMs - st.exitTryAt < 3000 then
+    if st.exitTryAt and nowMs >= st.exitTryAt and nowMs - st.exitTryAt < 3000 then
         return "KC_CHO_THU_RA"
     end
     if (st.exitTries or 0) >= 5 then
-        Log("đã thử nói chuyện Tế Thánh 5 lần vẫn còn trong scene 44.")
+        Log("đã thử nói chuyện Tế Thánh 5 lần vẫn còn trong phó bản.")
         return Stop("KHONG_RA_DUOC")
     end
+    local instSc = st.instScene
     local px, py = ui.GetPos()
     if px == nil or py == nil or ui.Dist(px, py, 40, 40) >= 8 then
-        local _, m = GAutoAdapter.MoveTo(40, 40, ModKyCuoc.SCENE, nowMs, 3)
+        local _, m = GAutoAdapter.MoveTo(40, 40, instSc, nowMs, 3)
         if m == "KET_CUNG" then
             st.exitTries = (st.exitTries or 0) + 1
             st.exitTryAt = nowMs
@@ -136,17 +125,12 @@ local function StepExitTeThanh(st, ui, nowMs)
         end
         return "KC_VE_TE_THANH_" .. tostring(m)
     end
-    local curTry = st.exitTries or 0
-    if st.exitOptSentTry ~= curTry then
-        st.exitOptSentTry = curTry
-        Q.Call("QuestFrameOptionClicked", -1, 44000, 0)
-    end
     local tx, ty = 40, 40
     local npc = ui.NpcFind(ui.ToGame("Tế Thánh"), 40, 40, 60)
     if npc and npc.x and npc.y then
         tx, ty = npc.x, npc.y
     end
-    local r = Q.TalkAt(tx, ty, ModKyCuoc.SCENE, "Tế Thánh", nowMs, "ky_cuoc_ra", 6)
+    local r = Q.TalkAt(tx, ty, instSc, "Tế Thánh", nowMs, "ky_cuoc_ra", 6)
     if r == "KHONG_THAY_NPC" or r == "KET_CUNG" then
         st.exitTries = (st.exitTries or 0) + 1
         st.exitTryAt = nowMs
@@ -157,8 +141,16 @@ local function StepExitTeThanh(st, ui, nowMs)
     st.exitTries = (st.exitTries or 0) + 1
     st.exitTryAt = nowMs
     Log("dòng Tế Thánh: ", Q.OptionsText())
-    Q.ClickQuest(nil, { ModKyCuoc.EXIT_KEYS, { "ra", "về" } })
+    local clicked = Q.ClickWhere(function(x) return x.script == 44000 and x.opt == 0 end)
+    if not clicked then
+        Q.Call("QuestFrameOptionClicked", -1, 44000, 0)
+    end
     Q.Queue(st, {
+        function()
+            if (not clicked) and ui.NpcDialogOpen() then
+                Q.ClickQuest(nil, { ModKyCuoc.EXIT_KEYS, { "ra", "về" } })
+            end
+        end,
         function() if ui.NpcDialogOpen() then ui.NpcClose() end end,
     }, nowMs, "RA_KY_CUOC")
     return "KC_RA_KY_CUOC"
@@ -170,37 +162,68 @@ function ModKyCuoc.Step(nowMs, force)
     local st = ModKyCuoc.State
     local ui = U()
 
-    if Q.InScene(ModKyCuoc.SCENE) then
+    if Q.InstCheck(st, "KC", nowMs) then
         if not st.inside then
             st.inside = true
             st.q = nil
+            st.clickAt = nil
+            st.enterFails = 0
+            st.retryAt = nil
             Log("đã vào Trân Long Kỳ Cuộc.")
         end
+        Q.InstLog(st, "KC", nowMs)
         if st.bossDeadAt ~= nil and nowMs - st.bossDeadAt >= 20000 then
             return StepExitTeThanh(st, ui, nowMs)
         end
-        local wf = Q.WanderFight(st, ModKyCuoc.SCENE, tonumber(C.BanKinh) or 15, nowMs, "KC")
+        local wf = Q.WanderFight(st, st.instScene, tonumber(C.BanKinh) or 15, nowMs, "KC")
         if st.bossDeadAt == nil then
-            UpdateBoss(st, ui, nowMs)
+            UpdateBoss(st, nowMs)
             return wf
         end
         return "KC_CHO_RA"
     end
     if st.inside then
-        Log("đã ra khỏi kỳ cuộc => xong")
-        return Stop("XONG")
+        local turns = (st.turns or 0) + 1
+        KL3DUI.SetAutoTrain(false)
+        if st.instScene ~= nil and ui.ClearInstScene then ui.ClearInstScene() end
+        Log("xong lượt " .. tostring(turns) .. ", quay lại NPC đi lượt nữa.")
+        ModKyCuoc.State = { turns = turns }
+        return "KC_XONG_LUOT_" .. tostring(turns)
     end
 
-    if Q.RunQueue(st, nowMs, "Kỳ Cuộc") then return "KC_" .. tostring(st.qTag or "THAO_TAC") end
+    if st.q then
+        local refStop = CheckRefused(st, ui)
+        if refStop then return refStop end
+    end
+    if Q.RunQueue(st, nowMs, "Kỳ Cuộc") then
+        local refStop = CheckRefused(st, ui)
+        if refStop then return refStop end
+        return "KC_" .. tostring(st.qTag or "THAO_TAC")
+    end
+    if st.refusedRaw then
+        local raw = st.refusedRaw
+        st.refusedRaw = nil
+        Log("NPC từ chối (hết lượt): ", raw)
+        return Stop("HET_LUOT")
+    end
     KL3DUI.SetAutoTrain(false)
 
     if st.clickAt then
-        if nowMs - st.clickAt < 12000 then return "KC_CHO_VAO" end
+        Q.LogNpcReply(st, "Kỳ Cuộc")
+        CaptureReply(st, ui)
+        local refStop = CheckRefused(st, ui)
+        if refStop then return refStop end
+        if nowMs >= st.clickAt and nowMs - st.clickAt < 12000 then return "KC_CHO_VAO" end
         local after = ui.NpcDialogOpen() and Q.OptionsText() or ""
-        Log("bấm vào nhưng không vào được (chưa tới giờ / cần tổ đội?). Dòng lúc bấm: ", tostring(st.lastOpts) ..
-            " || sau khi bấm: " .. tostring(st.lastOpts2 or "") .. " || hiện tại: " .. after)
-        ui.NpcClose()
-        return Stop("CHUA_VAO_DUOC")
+        local reply = (after ~= "" and after) or st.lastReply
+        return RecordEnterFail(st, ui, nowMs, reply)
+    end
+
+    if st.retryAt then
+        if nowMs < st.retryAt and (st.retryAt - nowMs) <= 60000 then
+            return "KC_CHO_THU_LAI"
+        end
+        st.retryAt = nil
     end
 
     st.npc = st.npc or PickNpc()
@@ -208,21 +231,29 @@ function ModKyCuoc.Step(nowMs, force)
     local r = Q.TalkAt(n.x, n.y, n.scene, n.npc, nowMs, "ky_cuoc")
     if r ~= "OPEN" then return "KC_DI_" .. r end
     st.lastOpts = Q.OptionsText()
+    st.lastReply = st.lastOpts
     Log("dòng NPC: ", st.lastOpts)
+    local refOpen = CheckRefused(st, ui)
+    if refOpen then return refOpen end
+    Q.InstMark(st, nowMs)
     local o1 = Q.ClickWhere(function(x) return x.script == 401001 and x.opt == 110 end)
     if not o1 then
         o1 = Q.ClickQuest(nil, { ModKyCuoc.KEYS[1] })
     end
     if not o1 then
         Log("NPC không có dòng Kỳ Cuộc. Các dòng: ", st.lastOpts)
-        ui.NpcClose()
-        return Stop("KHONG_THAY_DONG")
+        return RecordEnterFail(st, ui, nowMs, st.lastOpts)
     end
+    Q.LogNpcReply(st, "Kỳ Cuộc")
     Q.Queue(st, {
-        function()
+        function(t)
+            local ref, raw = Q.InstRefused(st, ModKyCuoc.REFUSE_CODES)
+            if ref then st.refusedRaw = raw return "STOP" end
             if ui.NpcDialogOpen() then
                 st.lastOpts2 = Q.OptionsText()
+                st.lastReply = st.lastOpts2
                 Log("dòng cấp 2: ", st.lastOpts2)
+                Q.InstMark(st, t)
                 if C.Nhanh then
                     local o = Q.ClickWhere(function(x) return x.script == 90 and x.opt == 112 end)
                     if not o then
@@ -237,11 +268,19 @@ function ModKyCuoc.Step(nowMs, force)
                         end)
                     end
                 end
+                Q.LogNpcReply(st, "Kỳ Cuộc")
             end
         end,
         function(t)
+            local ref, raw = Q.InstRefused(st, ModKyCuoc.REFUSE_CODES)
+            if ref then st.refusedRaw = raw return "STOP" end
             if ui.NpcDialogOpen() then
+                CaptureReply(st, ui)
+                Q.InstMark(st, t)
                 Q.ClickWhere(function(x) return x.script == 401001 and x.opt == -1 end)
+                Q.LogNpcReply(st, "Kỳ Cuộc")
+                local ref2, raw2 = Q.InstRefused(st, ModKyCuoc.REFUSE_CODES)
+                if ref2 then st.refusedRaw = raw2 return "STOP" end
                 ui.NpcClose()
             end
             st.clickAt = t

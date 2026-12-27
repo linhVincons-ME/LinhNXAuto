@@ -70,7 +70,9 @@ ModQ12.KEYS2 = { { "đồng ý", "xác nhận", "tiến vào", "vào" }, { "phó
 ModQ12.FORBID_KEYS = { "tiến vào", "vào phó bản", "tien vao", "vao pho ban" }
 ModQ12.HET_LUOT_KEYS = { "vượt quá", "vuot qua", "ngày mai", "ngay mai" }
 ModQ12.CHO_30P_KEYS = { "30 phút", "30 phut" }
-ModQ12.Q3_BOSS_KEYS = { "thủ lĩnh", "thu linh", "đầu lĩnh", "dau linh", "trại chủ", "trai chu" }
+ModQ12.Q3_BOSS_NAME = "son trai dai vuong"
+ModQ12.Q3_MAP_NAME = "da ngoai trai phi"
+ModQ12.Q3_CLIENT_MAP_ID = 80
 
 local function NewState()
     return {
@@ -108,6 +110,12 @@ local function U() return KL3DUI end
 local function Log(msg, raw) Q.Log("Q1/Q2/Q3 Tô Châu: " .. tostring(msg or ""), raw) end
 
 local function Stop(why)
+    if type(ModQ12.RestoreQ3LeavePause) == "function" then
+        ModQ12.RestoreQ3LeavePause()
+    elseif KL3DUI then
+        KL3DUI._q3LeavingUntil = nil
+        KL3DUI._q3LeavingSetAt = nil
+    end
     if C.CheDo == "DEMO" and KL3DUI and KL3DUI.SetAutoTrain then
         KL3DUI.SetAutoTrain(false)
     end
@@ -117,7 +125,27 @@ local function Stop(why)
 end
 
 function ModQ12.Reset()
+    if type(ModQ12.RestoreQ3LeavePause) == "function" then
+        ModQ12.RestoreQ3LeavePause()
+    elseif KL3DUI then
+        KL3DUI._q3LeavingUntil = nil
+        KL3DUI._q3LeavingSetAt = nil
+    end
     ModQ12.State = NewState()
+end
+
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: wait30pUntil (NPC báo chờ 30 phút là hạn thật của server),
+-- mọi mốc os.time (bossDeadAt, giờ tin hệ thống).
+function ModQ12.BuGio(dt, nowMs)
+    local st = ModQ12.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    if type(st.pending) == "table" then
+        Q.ShiftTimers(st.pending, { "at" }, dt, nowMs)
+    end
+    if type(st.q3pb) == "table" then
+        Q.ShiftTimers(st.q3pb, { "at", "raAt", "arriveAt" }, dt, nowMs)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -557,11 +585,14 @@ local function HandleAcceptNoMission(st, qName, missions, statesNow, afterOpts, 
 end
 
 -- ---------------------------------------------------------------------------
--- 46x-2 (6 + 6b): Nhận biết boss chết Q3 (ưu tiên Core KL3D_ListMobs, dự phòng sổ Q),
--- cổng duyệt ra phó bản scene 80 cổng (10,21), chờ 5 s rồi tự ra.
+-- Q3-01 (R1-R8): Nhận map Q3 theo tên "Dã ngoại trại phỉ" + KL3D_ClientMapId (80),
+-- boss chết theo máu thô đúng 0 (KL3D_MobHpRaw) hoặc sổ Q3 chuyển DANG_LAM -> XONG,
+-- giữ trạng thái sổ Q3 qua nạp lại, duyệt/huỷ bảng "rời khỏi phụ bản", nhặt 5-8s rồi ra (10,21).
 -- ---------------------------------------------------------------------------
 ModQ12.Gate = ModQ12.Gate or {}
+ModQ12.ClientMapCal = ModQ12.ClientMapCal or { status = "CHUA", logged = false, fallbackLogged = false, mismatchLogged = false }
 local EXIT_BOX_ENVS = { "MessageBox_Self_Env", "MessageBoxCommon_Env", "MessageBox_Other_Env" }
+local Q3_MAP_NAME_CACHE = { raw = nil, isMatch = false }
 
 local function NowSec()
     if type(os) == "table" and type(os.time) == "function" then
@@ -571,27 +602,338 @@ local function NowSec()
     return 0
 end
 
-local function InQ3PhoBan(ui, m)
-    local sc = (ui and ui.GetScene) and ui.GetScene() or -1
-    -- 47e (review tổng lỗi 1): chỉ phó bản Q3 (scene 80). KLMapGraph.Known chỉ có 0..15 nên
-    -- "map lạ + sổ có Q3" làm chặn nhầm ở Tinh Túc / Mộ Dung / Kỳ Cuộc / Ác Bá...
-    return sc == 80
+local function TrimStr(s)
+    s = string.gsub(tostring(s or ""), "^%s+", "")
+    s = string.gsub(s, "%s+$", "")
+    return s
 end
 
-local function EnsureGateScene(sc)
+local function CleanLogVal(s, maxLen)
+    local out = tostring(s or "")
+    out = string.gsub(out, "[" .. string.char(13) .. string.char(10) .. "|;]", " ")
+    out = TrimStr(out)
+    if maxLen and string.len(out) > maxLen then
+        out = string.sub(out, 1, maxLen)
+    end
+    return out
+end
+
+local function ReadClientMapId()
+    if type(KL3D_ClientMapId) ~= "function" then
+        return nil, "CORE_CU"
+    end
+    local ok, idStr, stStr = pcall(KL3D_ClientMapId)
+    if not ok then
+        return nil, "PCALL_ERR"
+    end
+    if tostring(stStr or "") ~= "OK" then
+        return nil, tostring(stStr or "ERR")
+    end
+    local n = tonumber(idStr)
+    if n == nil or n < 0 then
+        return nil, "BAD_ID"
+    end
+    return n, "OK"
+end
+
+local function IsQ3MapName(ui)
+    if not (ui and type(ui.SceneName) == "function") then return false end
+    local nm = ui.SceneName()
+    if not nm or nm == "" then return false end
+    if Q3_MAP_NAME_CACHE.raw == nm then
+        return Q3_MAP_NAME_CACHE.isMatch
+    end
+    local low = StripAccent(nm)
+    local matched = (string.find(low, ModQ12.Q3_MAP_NAME, 1, true) ~= nil)
+    Q3_MAP_NAME_CACHE.raw = nm
+    Q3_MAP_NAME_CACHE.isMatch = matched
+    return matched
+end
+
+local function CalibrateClientMap(ui)
+    local cal = ModQ12.ClientMapCal
+    if cal.status ~= "CHUA" then return end
+    local sc = (ui and ui.GetScene) and ui.GetScene() or -1
+    if sc ~= 1 or IsQ3MapName(ui) then return end
+    local cid, cst = ReadClientMapId()
+    if cst == "OK" then
+        if cid == 1 then
+            cal.status = "OK"
+        else
+            cal.status = "SAI(" .. tostring(cid) .. ")"
+            if not cal.logged then
+                cal.logged = true
+                Log("Q3 hiệu chuẩn KL3D_ClientMapId sai ở Tô Châu (srv=1, cli=" .. tostring(cid) .. "), dùng tên map.")
+            end
+        end
+    else
+        cal.status = "TAT(" .. tostring(cst) .. ")"
+        if not cal.logged then
+            cal.logged = true
+            Log("Q3 hàm KL3D_ClientMapId chưa dùng được (" .. tostring(cst) .. "), dùng tên map.")
+        end
+    end
+end
+
+local function IsInQ3Map(ui)
+    if not ui then ui = U() end
+    if not ui then return false end
+    CalibrateClientMap(ui)
+    if not IsQ3MapName(ui) then return false end
+    local cal = ModQ12.ClientMapCal
+    if cal.status == "OK" then
+        local cid, cst = ReadClientMapId()
+        if cst == "OK" then
+            if cid == ModQ12.Q3_CLIENT_MAP_ID then
+                return true
+            end
+            if not cal.mismatchLogged then
+                cal.mismatchLogged = true
+                Log("Q3 tên map khớp nhưng số map client khác " .. tostring(ModQ12.Q3_CLIENT_MAP_ID) .. " (cli=" .. tostring(cid) .. "), bỏ qua.")
+            end
+            return false
+        end
+        if not cal.fallbackLogged then
+            cal.fallbackLogged = true
+            Log("Q3 đọc KL3D_ClientMapId lỗi (" .. tostring(cst) .. "), tạm dùng tên map.")
+        end
+        return true
+    end
+    if not cal.fallbackLogged then
+        cal.fallbackLogged = true
+        Log("Q3 chưa hiệu chuẩn được KL3D_ClientMapId (" .. tostring(cal.status) .. "), dùng tên map.")
+    end
+    return true
+end
+
+ModQ12.IsQ3Map = IsInQ3Map
+
+local function Q3PersistPath()
+    if not (io and io.open) then return nil end
+    local dir = (KL3DUI and KL3DUI.DumpDir) or nil
+    if not dir and os and os.getenv then dir = os.getenv("TEMP") or os.getenv("TMP") end
+    if not dir or dir == "" then return nil end
+    local nm = "char"
+    pcall(function() if Player and Player.GetName then nm = tostring(Player:GetName() or "char") end end)
+    local safe = string.gsub(nm, "[^A-Za-z0-9_%-]", "_")
+    if safe == "" then safe = "char" end
+    return string.gsub(dir, string.char(92), "/") .. "/kl3d_q3_" .. safe .. ".txt"
+end
+
+local function SaveQ3Persist(g)
+    local path = Q3PersistPath()
+    if not path or not g or g.scene == nil then return end
+    local nl = string.char(10)
+    pcall(function()
+        local f = io.open(path, "w")
+        if not f then return end
+        f:write("scene=" .. tostring(g.scene) .. nl)
+        f:write("savedAt=" .. tostring(NowSec()) .. nl)
+        f:write("entryQ3=" .. tostring(g.entryQ3 or "KHONG_RO") .. nl)
+        f:write("bossSeen=" .. (g.bossSeen and "1" or "0") .. nl)
+        f:write("bossDead=" .. (g.bossDeadAt ~= nil and "1" or "0") .. nl)
+        f:write("bossDeadAt=" .. tostring(g.bossDeadAt or 0) .. nl)
+        f:write("bossDeadSrc=" .. tostring(g.bossDeadSrc or "") .. nl)
+        f:close()
+    end)
+end
+
+local function ClearQ3Persist()
+    local path = Q3PersistPath()
+    if not path then return end
+    local nl = string.char(10)
+    pcall(function()
+        local f = io.open(path, "w")
+        if not f then return end
+        f:write("scene=-1" .. nl)
+        f:write("savedAt=0" .. nl)
+        f:close()
+    end)
+end
+
+local function LoadQ3Persist(sc)
+    local path = Q3PersistPath()
+    if not path then return nil end
+    local data = {}
+    local ok = pcall(function()
+        local f = io.open(path, "r")
+        if not f then return end
+        for line in f:lines() do
+            local _, _, k, v = string.find(line, "^([^=]+)=(.*)$")
+            if k and v then
+                data[k] = TrimStr(v)
+            end
+        end
+        f:close()
+    end)
+    if not ok then return nil end
+    local savedSc = tonumber(data.scene)
+    local savedAt = tonumber(data.savedAt) or 0
+    local nowS = NowSec()
+    if savedSc == nil or savedSc ~= sc then return nil end
+    if savedAt <= 0 or nowS <= 0 or nowS < savedAt or (nowS - savedAt) > 3600 then
+        return nil
+    end
+    return data
+end
+
+local function LogQ3State(ui, g, m, boxInfo, btnClicked, reason)
+    if not ui then ui = U() end
+    local mapName = (ui and ui.SceneName) and CleanLogVal(ui.SceneName(), 48) or ""
+    local srv = (ui and ui.GetScene) and ui.GetScene() or -1
+    local cid, cst = ReadClientMapId()
+    local cliStr = (cst == "OK" and cid ~= nil) and tostring(cid) or tostring(cst or "n/a")
+    local px, py = 0, 0
+    if ui and ui.GetPos then
+        local x0, y0 = ui.GetPos()
+        px = math.floor((tonumber(x0) or 0) + 0.5)
+        py = math.floor((tonumber(y0) or 0) + 0.5)
+    end
+    local bossNm = (g and g.bossName and g.bossName ~= "") and CleanLogVal(g.bossName, 32) or "-"
+    local bossHp = (g and g.bossHpRawText and g.bossHpRawText ~= "") and tostring(g.bossHpRawText) or "-"
+    local entryQ3 = (g and g.entryQ3) and tostring(g.entryQ3) or "-"
+    local curQ3 = MissionState(m)
+    local boxNm = (boxInfo and boxInfo.envName) and tostring(boxInfo.envName) or "-"
+    local boxTxt = (boxInfo and boxInfo.text and boxInfo.text ~= "") and CleanLogVal(boxInfo.text, 80) or "-"
+    local btn = (btnClicked and btnClicked ~= "") and tostring(btnClicked) or "-"
+    local lydo = tostring(reason or "-")
+    local raw = "map=" .. mapName
+        .. " srv=" .. tostring(srv)
+        .. " cli=" .. cliStr
+        .. " pos=(" .. tostring(px) .. "," .. tostring(py) .. ")"
+        .. " boss=" .. bossNm .. ":" .. bossHp
+        .. " q3=" .. entryQ3 .. "->" .. curQ3
+        .. " box=" .. boxNm
+        .. " text=" .. boxTxt
+        .. " btn=" .. btn
+        .. " lydo=" .. lydo
+    Log("Q3-01 ", raw)
+end
+
+local function RefreshQ3LeavingLease()
+    if not KL3DUI then return end
+    local nowS = NowSec()
+    if nowS > 0 then
+        KL3DUI._q3LeavingSetAt = nowS
+        KL3DUI._q3LeavingUntil = nowS + 5
+    end
+end
+
+local function EnterLeaving(g, ui)
+    if not g.savedPause then
+        local wasTrain = false
+        if ui and type(ui.AutoTrainActive) == "function" then
+            local okT, vT = pcall(ui.AutoTrainActive)
+            if okT and vT == true then wasTrain = true end
+        end
+        g.savedPause = { autoTrain = wasTrain }
+        if KL3DUI then KL3DUI._q3RestoreTrain = wasTrain or nil end
+    end
+    RefreshQ3LeavingLease()
+    if ui and type(ui.SetAutoTrain) == "function" then
+        pcall(ui.SetAutoTrain, false)
+    end
+end
+
+local function LeaveCleanup(g, ui)
+    if not ui then ui = U() end
+    if KL3DUI then
+        KL3DUI._q3LeavingUntil = nil
+        KL3DUI._q3LeavingSetAt = nil
+    end
+    local needRestore = false
+    if g and g.savedPause then
+        if g.savedPause.autoTrain then needRestore = true end
+        g.savedPause = nil
+    end
+    if KL3DUI and KL3DUI._q3RestoreTrain then
+        needRestore = true
+        KL3DUI._q3RestoreTrain = nil
+    end
+    if g then g.leaving = nil end
+    if needRestore and ui and type(ui.SetAutoTrain) == "function" then
+        local dead = false
+        if type(ui.IsDead) == "function" then
+            local okD, d = pcall(ui.IsDead)
+            if okD and d == true then dead = true end
+        end
+        if not dead then
+            pcall(ui.SetAutoTrain, true)
+        end
+    end
+end
+
+ModQ12.RestoreQ3LeavePause = function()
+    LeaveCleanup(ModQ12.Gate, U())
+end
+
+local function EnsureGateScene(sc, m)
     ModQ12.Gate = ModQ12.Gate or {}
     local g = ModQ12.Gate
     if g.scene ~= sc then
+        local keepPause = nil
+        if g.savedPause then
+            local ui0 = U()
+            local dead0 = false
+            if ui0 and type(ui0.IsDead) == "function" then
+                local okD, d = pcall(ui0.IsDead)
+                if okD and d == true then dead0 = true end
+            end
+            if dead0 then
+                keepPause = g.savedPause
+            else
+                LeaveCleanup(g, ui0)
+            end
+        end
         g.scene = sc
         g.bossSid = nil
+        g.bossName = nil
         g.bossX = nil
         g.bossY = nil
+        g.bossSeen = false
+        g.bossAliveNow = false
+        g.bossHpRawText = "-"
+        g.bossZeroSid = nil
+        g.bossZeroSince = nil
         g.bossDeadAt = nil
         g.bossDeadSrc = nil
         g.bossDeadLogged = nil
         g.mobDiag = nil
+        g.noRawHpLogged = nil
         g.leaving = nil
+        g.wasDead = nil
+        g.savedPause = keepPause
+        g.waitGateAt = nil
         g.lastKey = nil
+        g.lastClickAt = 0
+        g.envFuncsLogged = {}
+        local saved = LoadQ3Persist(sc)
+        if saved and saved.entryQ3 and saved.entryQ3 ~= "" then
+            g.entryQ3 = saved.entryQ3
+            g.bossSeen = (saved.bossSeen == "1")
+            if saved.bossDead == "1" then
+                if g.entryQ3 == "DANG_LAM" and m ~= nil and (not m.done) then
+                    g.bossSeen = false
+                    g.bossDeadAt = nil
+                    g.bossDeadSrc = nil
+                    g.bossDeadLogged = nil
+                    SaveQ3Persist(g)
+                    LogQ3State(U(), g, m, nil, nil, "KHOI_PHUC_BO_DAU_CHET_CU")
+                else
+                    local dt = tonumber(saved.bossDeadAt) or NowSec()
+                    g.bossDeadAt = dt > 0 and dt or NowSec()
+                    g.bossDeadSrc = (saved.bossDeadSrc and saved.bossDeadSrc ~= "") and saved.bossDeadSrc or "RELOAD"
+                    g.bossDeadLogged = true
+                    LogQ3State(U(), g, m, nil, nil, "VAO_MAP_KHOI_PHUC")
+                end
+            else
+                LogQ3State(U(), g, m, nil, nil, "VAO_MAP_KHOI_PHUC")
+            end
+        else
+            g.entryQ3 = MissionState(m)
+            SaveQ3Persist(g)
+            LogQ3State(U(), g, m, nil, nil, "VAO_MAP_MOI")
+        end
     end
     return g
 end
@@ -616,31 +958,43 @@ local function ListMobsForQ3()
     return out
 end
 
-local function IsMobDead(mb)
-    if not mb then return false end
-    if mb.flag ~= nil and mb.flag ~= 0 then return true end
-    if mb.hp ~= nil and mb.hp ~= -1 and mb.hp <= 0 then return true end
-    return false
+local function IsQ3BossName(nm)
+    if not nm or nm == "" then return false end
+    return TrimStr(StripAccent(nm)) == ModQ12.Q3_BOSS_NAME
 end
 
-local function MarkBossDead(g, src)
+local function ReadMobHpRaw(sid)
+    if type(KL3D_MobHpRaw) ~= "function" then
+        return nil, -1, "CORE_CU"
+    end
+    local ok, hpStr, deadStr, stStr = pcall(KL3D_MobHpRaw, tostring(sid))
+    if not ok then
+        return nil, -1, "PCALL_ERR"
+    end
+    return tonumber(hpStr), tonumber(deadStr) or -1, tostring(stStr or "")
+end
+
+local function MarkBossDead(g, src, ui, m, deadAt)
     if g.bossDeadAt == nil then
-        g.bossDeadAt = NowSec()
+        local dt = tonumber(deadAt)
+        g.bossDeadAt = (dt and dt > 0) and dt or NowSec()
         g.bossDeadSrc = src
+        SaveQ3Persist(g)
     end
     if not g.bossDeadLogged then
         g.bossDeadLogged = true
-        Log("Q3 boss chết (nguồn " .. tostring(g.bossDeadSrc or src) .. ").")
+        LogQ3State(ui, g, m, nil, nil, "BOSS_CHET_" .. tostring(g.bossDeadSrc or src))
     end
 end
 
 local function UpdateBossState(g, sc, m)
+    local ui = U()
+    g.bossAliveNow = false
     local mobs = ListMobsForQ3()
-    if sc == 80 and not g.mobDiag and mobs and table.getn(mobs) > 0 then
+    if not g.mobDiag and mobs and table.getn(mobs) > 0 then
         g.mobDiag = true
         local seen = {}
         local names = {}
-        local i
         for i = 1, table.getn(mobs) do
             local nm = mobs[i].name
             if nm and nm ~= "" and not seen[nm] then
@@ -653,138 +1007,346 @@ local function UpdateBossState(g, sc, m)
         if string.len(txt) > 400 then
             txt = string.sub(txt, 1, 400)
         end
-        Log("Q3 chẩn đoán mob (scene 80): ", txt)
+        Log("Q3 chẩn đoán mob (srv=" .. tostring(sc) .. "): ", txt)
     end
+    local found = nil
     if mobs then
-        if g.bossSid == nil then
-            local i
+        if g.bossSid ~= nil then
             for i = 1, table.getn(mobs) do
-                local mb = mobs[i]
-                if mb.name and TextMatchesKeys(mb.name, ModQ12.Q3_BOSS_KEYS) then
-                    g.bossSid = mb.sid
-                    g.bossX = mb.x
-                    g.bossY = mb.y
-                    if IsMobDead(mb) then
-                        MarkBossDead(g, "CORE")
-                    end
-                    break
-                end
-            end
-        elseif g.bossDeadAt == nil then
-            local found = nil
-            local i
-            for i = 1, table.getn(mobs) do
-                if mobs[i].sid == g.bossSid then
+                if mobs[i].sid == g.bossSid and IsQ3BossName(mobs[i].name) then
                     found = mobs[i]
                     break
                 end
             end
-            if found then
-                g.bossX = found.x
-                g.bossY = found.y
-                if IsMobDead(found) then
-                    MarkBossDead(g, "CORE")
+        end
+        if not found then
+            for i = 1, table.getn(mobs) do
+                if IsQ3BossName(mobs[i].name) then
+                    found = mobs[i]
+                    break
                 end
-            elseif g.bossX ~= nil and g.bossY ~= nil then
-                local ui = U()
-                if ui and ui.GetPos and ui.Dist then
-                    local px, py = ui.GetPos()
-                    if px ~= nil and py ~= nil and ui.Dist(px, py, g.bossX, g.bossY) <= 15 then
-                        MarkBossDead(g, "CORE")
+            end
+        end
+    end
+    if found then
+        if g.bossZeroSid ~= nil and g.bossZeroSid ~= found.sid then
+            g.bossZeroSid = nil
+            g.bossZeroSince = nil
+        end
+        g.bossSid = found.sid
+        g.bossName = found.name
+        g.bossX = found.x
+        g.bossY = found.y
+        local newlySeen = not g.bossSeen
+        g.bossSeen = true
+        local rawHp, rawDead, rawSt = ReadMobHpRaw(found.sid)
+        if rawSt == "OK" and rawHp ~= nil then
+            g.bossHpRawText = tostring(rawHp)
+            if newlySeen then
+                SaveQ3Persist(g)
+                LogQ3State(ui, g, m, nil, nil, "THAY_BOSS")
+            end
+            if rawHp > 0 then
+                g.bossAliveNow = true
+                g.bossZeroSid = nil
+                g.bossZeroSince = nil
+                if g.bossDeadAt ~= nil and g.bossDeadSrc == "CORE_RAW0" then
+                    g.bossDeadAt = nil
+                    g.bossDeadSrc = nil
+                    g.bossDeadLogged = nil
+                    LeaveCleanup(g, ui)
+                    if ModQ12.State then ModQ12.State.q3pb = nil end
+                    SaveQ3Persist(g)
+                    LogQ3State(ui, g, m, nil, nil, "BOSS_CON_SONG_BO_DAU_CHET")
+                end
+            elseif rawDead == 1 and rawHp == 0 then
+                local nowS = NowSec()
+                if g.bossZeroSid == found.sid and g.bossZeroSince ~= nil and nowS > 0 and nowS >= g.bossZeroSince then
+                    if (nowS - g.bossZeroSince) >= 2 then
+                        MarkBossDead(g, "CORE_RAW0", ui, m, g.bossZeroSince)
+                    end
+                else
+                    g.bossZeroSid = found.sid
+                    g.bossZeroSince = nowS
+                end
+            else
+                g.bossZeroSid = nil
+                g.bossZeroSince = nil
+            end
+        else
+            g.bossZeroSid = nil
+            g.bossZeroSince = nil
+            g.bossHpRawText = "old:" .. tostring(found.hp) .. "(" .. tostring(rawSt) .. ")"
+            if newlySeen then
+                SaveQ3Persist(g)
+                LogQ3State(ui, g, m, nil, nil, "THAY_BOSS")
+            end
+            if rawSt == "CORE_CU" and not g.noRawHpLogged then
+                g.noRawHpLogged = true
+                Log("Q3 Core chưa có KL3D_MobHpRaw, không dùng máu làm tròn để xác nhận boss chết.")
+            end
+            if found.hp ~= nil and found.hp > 0 then
+                g.bossAliveNow = true
+            end
+        end
+    else
+        g.bossZeroSid = nil
+        g.bossZeroSince = nil
+    end
+    if g.bossDeadAt == nil and (not g.bossAliveNow) and g.entryQ3 == "DANG_LAM" and m and m.done then
+        MarkBossDead(g, "SO_Q", ui, m)
+    end
+    return (g.bossDeadAt ~= nil) and (not g.bossAliveNow)
+end
+
+local function IsBoxVisible(env)
+    if type(env) ~= "table" or not env.this then return false end
+    local ok, vis = pcall(function() return env.this:IsVisible() end)
+    return ok and (vis == true or vis == 1)
+end
+
+local function EnvBaseName(envName)
+    return (string.gsub(tostring(envName or ""), "_Env$", ""))
+end
+
+local function ReadBoxText(envName, env)
+    if type(env) ~= "table" then return "" end
+    local base = EnvBaseName(envName)
+    local cands = { base .. "_Text", base .. "_Info", base .. "_Content", "MessageBox_Self_Text" }
+    for i = 1, table.getn(cands) do
+        local w = env[cands[i]]
+        if w ~= nil then
+            local okT, t = pcall(function() return w:GetText() end)
+            if okT and type(t) == "string" and TrimStr(t) ~= "" then
+                return t
+            end
+        end
+    end
+    local foundTxt = ""
+    pcall(function()
+        for k, v in pairs(env) do
+            if type(k) == "string" and v ~= nil then
+                local lk = string.lower(k)
+                if string.find(lk, "text", 1, true) ~= nil or string.find(lk, "info", 1, true) ~= nil then
+                    local okT, t = pcall(function() return v:GetText() end)
+                    if okT and type(t) == "string" and TrimStr(t) ~= "" then
+                        foundTxt = t
+                        break
                     end
                 end
             end
         end
-    end
-    if g.bossDeadAt == nil and m and m.done then
-        MarkBossDead(g, "SO_Q")
-    end
-    return g.bossDeadAt ~= nil
+    end)
+    return foundTxt
 end
 
-local function RejectExitBox(reason)
-    local ui = U()
-    if not ui or type(ui.EnvVisible) ~= "function" then return "" end
-    local closed = {}
-    local i
+local function MatchesLeaveFbText(txt)
+    if not txt or txt == "" then return false end
+    local s = string.gsub(tostring(txt), "#[cC]%x%x%x%x%x%x", " ")
+    s = string.gsub(s, "#[rR]", " ")
+    s = string.gsub(s, "[" .. string.char(9, 10, 13) .. "]", " ")
+    s = string.gsub(s, "%s+", " ")
+    local low = StripAccent(s)
+    if string.find(low, "roi khoi phu ban", 1, true) ~= nil then return true end
+    if string.find(low, "roi khoi pho ban", 1, true) ~= nil then return true end
+    return false
+end
+
+local function FindExitBox()
+    local firstVis = nil
     for i = 1, table.getn(EXIT_BOX_ENVS) do
         local envName = EXIT_BOX_ENVS[i]
-        local okV, vis = pcall(ui.EnvVisible, envName)
-        if okV and vis == true then
-            local env = _G[envName]
-            if type(env) == "table" and env.this then
-                pcall(function() env.this:Hide() end)
-                table.insert(closed, envName)
+        local env = _G[envName]
+        if IsBoxVisible(env) then
+            local txt = ReadBoxText(envName, env)
+            local info = {
+                envName = envName,
+                env = env,
+                text = txt,
+                isExit = MatchesLeaveFbText(txt),
+            }
+            if info.isExit then
+                return info
+            end
+            if not firstVis then
+                firstVis = info
             end
         end
     end
-    return table.concat(closed, ",")
+    return firstVis
+end
+
+local function LogEnvFunctionsOnce(g, envName, env)
+    if not g or type(env) ~= "table" then return end
+    if not g.envFuncsLogged then g.envFuncsLogged = {} end
+    if g.envFuncsLogged[envName] then return end
+    g.envFuncsLogged[envName] = true
+    local fns = {}
+    pcall(function()
+        for k, v in pairs(env) do
+            if type(v) == "function" then
+                table.insert(fns, tostring(k))
+            end
+        end
+    end)
+    table.sort(fns)
+    local line = table.concat(fns, ", ")
+    if string.len(line) > 400 then line = string.sub(line, 1, 400) end
+    Log("Q3 danh sách hàm trong " .. tostring(envName) .. ": ", line)
+end
+
+local function ClickBoxCancel(envName, env)
+    if type(env) ~= "table" then return "NO_ENV" end
+    local base = EnvBaseName(envName)
+    local cands = {
+        base .. "_Cancel_Clicked",
+        base .. "_Cancel_Click",
+        base .. "_Close_Clicked",
+        base .. "_Close_Click",
+        base .. "_No_Clicked",
+        base .. "_No_Click",
+        base .. "_Refuse_Clicked",
+        base .. "_OnClose",
+    }
+    local chosenName, chosenFn = nil, nil
+    for i = 1, table.getn(cands) do
+        local nm = cands[i]
+        if type(env[nm]) == "function" then
+            chosenName = nm
+            chosenFn = env[nm]
+            break
+        end
+    end
+    if not chosenFn then
+        pcall(function()
+            for k, v in pairs(env) do
+                if type(k) == "string" and type(v) == "function" then
+                    local lk = string.lower(k)
+                    local isBad = (string.find(lk, "ok", 1, true) ~= nil)
+                        or (string.find(lk, "accept", 1, true) ~= nil)
+                        or (string.find(lk, "confirm", 1, true) ~= nil)
+                        or (string.find(lk, "yes", 1, true) ~= nil)
+                    if not isBad and (
+                        string.find(lk, "cancel", 1, true) ~= nil
+                        or string.find(lk, "close", 1, true) ~= nil
+                        or string.find(lk, "refuse", 1, true) ~= nil
+                    ) then
+                        chosenName = k
+                        chosenFn = v
+                        break
+                    end
+                end
+            end
+        end)
+    end
+    if chosenFn then
+        pcall(chosenFn)
+        local stillVis = IsBoxVisible(env)
+        return tostring(chosenName) .. (stillVis and "(CON_HIEN)" or "(DA_DONG)")
+    end
+    if env.this then
+        pcall(function() env.this:Hide() end)
+        local stillVis = IsBoxVisible(env)
+        return "HIDE_FALLBACK" .. (stillVis and "(CON_HIEN)" or "(DA_DONG)")
+    end
+    return "KHONG_CO_HAM_HUY"
+end
+
+local function ClickBoxOk(envName, env)
+    if type(env) ~= "table" then return "NO_ENV", false end
+    local base = EnvBaseName(envName)
+    local cands = {
+        base .. "_OK_Clicked",
+        base .. "_OK_Click",
+        base .. "_Ok_Clicked",
+        base .. "_Confirm_Clicked",
+    }
+    local chosenName, chosenFn = nil, nil
+    for i = 1, table.getn(cands) do
+        local nm = cands[i]
+        if type(env[nm]) == "function" then
+            chosenName = nm
+            chosenFn = env[nm]
+            break
+        end
+    end
+    if not chosenFn and envName == "MessageBox_Self_Env" and type(_G["MessageBox_Self_OK_Clicked"]) == "function" then
+        chosenName = "MessageBox_Self_OK_Clicked"
+        chosenFn = _G["MessageBox_Self_OK_Clicked"]
+    end
+    if not chosenFn then
+        return "KHONG_THAY_OK", false
+    end
+    pcall(chosenFn)
+    local stillVis = IsBoxVisible(env)
+    return tostring(chosenName) .. (stillVis and "(CON_HIEN)" or "(DA_DONG)"), true
 end
 
 local function ExitConfirmGateInner()
+    local ui = U()
     if not C.Q3 then
+        if (ModQ12.Gate and (ModQ12.Gate.savedPause or ModQ12.Gate.leaving)) or (KL3DUI and KL3DUI._q3LeavingUntil) then
+            LeaveCleanup(ModQ12.Gate, ui)
+        end
         return true, "Q3_TAT"
     end
-    local ui = U()
     ModQ12.Gate = ModQ12.Gate or {}
     local g = ModQ12.Gate
-    if ui and ui.IsDead and ui.IsDead() then
-        if g.scene ~= nil and g.lastKey ~= "CHET" then
-            g.lastKey = "CHET"
-            Log("Q3 duyệt ra: CHO PHÉP (CHET).")
+    if not IsInQ3Map(ui) then
+        if g.scene ~= nil then
+            LeaveCleanup(g, ui)
+            ClearQ3Persist()
+            LogQ3State(ui, g, FindMissionFor(Q.ReadMissions(), "Q3"), nil, nil, "DA_SANG_MAP_KHAC")
+            ModQ12.Gate = {}
         end
-        return true, "CHET"
-    end
-    local m = FindMissionFor(Q.ReadMissions(), "Q3")
-    if not InQ3PhoBan(ui, m) then
-        ModQ12.Gate = {}
         return true, "NGOAI_PB"
     end
     local sc = (ui and ui.GetScene) and ui.GetScene() or -1
-    g = EnsureGateScene(sc)
+    local m = FindMissionFor(Q.ReadMissions(), "Q3")
+    g = EnsureGateScene(sc, m)
 
-    local function Finish(allow, reason)
-        if allow then
-            if g.lastKey ~= reason then
-                g.lastKey = reason
-                Log("Q3 duyệt ra: CHO PHÉP (" .. reason .. ").")
-            end
-            return true, reason
+    if ui and ui.IsDead and ui.IsDead() then
+        g.wasDead = true
+        g.waitGateAt = nil
+        if KL3DUI then
+            KL3DUI._q3LeavingUntil = nil
+            KL3DUI._q3LeavingSetAt = nil
         end
-        local closed = RejectExitBox(reason)
-        local noteQuest = ""
-        if ui and type(ui.EnvVisible) == "function" then
-            local okQ, visQ = pcall(ui.EnvVisible, "Quest_Env")
-            if okQ and visQ == true then
-                noteQuest = " [đang hiện Quest_Env]"
-            end
+        if g.lastKey ~= "CHET" then
+            g.lastKey = "CHET"
+            LogQ3State(ui, g, m, nil, nil, "NHAN_VAT_CHET_TAM_DUNG")
         end
-        if g.lastKey ~= reason then
-            g.lastKey = reason
-            local extra = (closed ~= "") and (" - đã đóng " .. closed) or ""
-            Log("Q3 duyệt ra: CHẶN (" .. reason .. ")" .. extra .. noteQuest .. ".")
-        end
-        return false, reason
+        return false, "CHET"
     end
 
-    if m == nil then
-        return Finish(true, "KHONG_CO_Q3")
+    local bossDeadOk = UpdateBossState(g, sc, m)
+    local box = FindExitBox()
+    if not box then
+        g.waitGateAt = nil
+        return false, "TRONG_Q3_KHONG_BANG"
     end
-    if not UpdateBossState(g, sc, m) then
-        return Finish(false, "CHUA_GIET_BOSS")
+
+    LogEnvFunctionsOnce(g, box.envName, box.env)
+
+    if box.text == "" then
+        g.waitGateAt = nil
+        if g.lastKey ~= "KHONG_DOC_DUOC_CHU" then
+            g.lastKey = "KHONG_DOC_DUOC_CHU"
+            LogQ3State(ui, g, m, box, "KHONG_BAM", "KHONG_DOC_DUOC_CHU_BANG")
+        end
+        return false, "KHONG_DOC_DUOC_CHU"
     end
-    local nowS = NowSec()
-    local el = nowS - g.bossDeadAt
-    if el < 0 then
-        g.bossDeadAt = nowS
-        el = 0
+
+    if not box.isExit then
+        g.waitGateAt = nil
+        local bKey = "BANG_KHAC:" .. CleanLogVal(box.text, 32)
+        if g.lastKey ~= bKey then
+            g.lastKey = bKey
+            LogQ3State(ui, g, m, box, "KHONG_BAM", "BANG_KHONG_PHAI_ROI_PB")
+        end
+        return false, "BANG_KHAC"
     end
-    if el < 5 then
-        return Finish(false, "CHO_5S_BOSS_CHET")
-    end
-    if not g.leaving and el < 8 then
-        return Finish(false, "CHUA_DANG_RA")
-    end
+
     local nearGate = false
     if ui and ui.GetPos and ui.Dist then
         local px, py = ui.GetPos()
@@ -792,141 +1354,415 @@ local function ExitConfirmGateInner()
             nearGate = true
         end
     end
-    if not nearGate then
-        return Finish(false, "XA_CONG")
+
+    local nowS = NowSec()
+    if bossDeadOk and g.leaving == true and nearGate then
+        g.waitGateAt = nil
+        if not g.lastClickAt or nowS < g.lastClickAt or (nowS - g.lastClickAt) >= 1 then
+            g.lastClickAt = nowS
+            local btnRes = ClickBoxOk(box.envName, box.env)
+            g.lastKey = "DUYET"
+            LogQ3State(ui, g, m, box, btnRes, "DUYET_RA_PB")
+        end
+        return false, "DA_DUYET_Q3"
     end
-    return Finish(true, "BOSS_CHET_5S")
+
+    if bossDeadOk and g.leaving == true and (not nearGate) then
+        if g.waitGateAt == nil or nowS < g.waitGateAt then
+            g.waitGateAt = nowS
+        end
+        if (nowS - g.waitGateAt) <= 6 then
+            if g.lastKey ~= "CHO_TOI_CONG" then
+                g.lastKey = "CHO_TOI_CONG"
+                LogQ3State(ui, g, m, box, "KHONG_BAM", "CHO_TOI_CONG")
+            end
+            return false, "CHO_TOI_CONG"
+        end
+        g.waitGateAt = nil
+    else
+        g.waitGateAt = nil
+    end
+
+    local why = "CHUA_GIET_BOSS"
+    if g.bossAliveNow then
+        why = "BOSS_CON_MAU"
+    elseif not bossDeadOk then
+        why = "CHUA_GIET_BOSS"
+    elseif g.leaving ~= true then
+        why = "DANG_CHO_NHAT"
+    elseif not nearGate then
+        why = "XA_CONG"
+    end
+
+    local btnRes = ClickBoxCancel(box.envName, box.env)
+    if g.lastKey ~= ("HUY:" .. why) then
+        g.lastKey = "HUY:" .. why
+        LogQ3State(ui, g, m, box, btnRes, "HUY_" .. why)
+    end
+    return false, why
 end
 
 function ModQ12.ExitConfirmGate()
     local ok, allow, reason = pcall(ExitConfirmGateInner)
     if not ok then
         ModQ12.Gate = ModQ12.Gate or {}
+        if ModQ12.Gate.savedPause or ModQ12.Gate.leaving or (KL3DUI and KL3DUI._q3LeavingUntil) then
+            LeaveCleanup(ModQ12.Gate, U())
+        end
         if not ModQ12.Gate.errLogged then
             ModQ12.Gate.errLogged = true
-            Log("Q3 duyệt ra: lỗi cổng chặn (" .. tostring(allow) .. "), tạm cho phép.")
+            Log("Q3 duyệt ra: lỗi cổng chặn (" .. tostring(allow) .. "), không Duyệt.")
         end
-        return true, "LOI"
+        return false, "LOI"
     end
     return allow, reason
+end
+
+-- LOGIC-01 (L4): Tự bấm đồng ý chuyển cảnh (thay DoConfirm không tồn tại ở toàn cục).
+local SCENE_ALLOW_RAW = {
+    "chuyển cảnh", "truyền tống", "dịch chuyển đến", "di chuyển đến",
+    "vào phụ bản", "vào phó bản", "triệu tập",
+}
+local SCENE_DENY_RAW = {
+    "hủy", "huỷ", "xóa", "xoá", "bán", "mua", "phí",
+    "nguyên bảo", "vứt", "rời đội", "giao dịch", "bang",
+}
+local SCENE_ALLOW_KEYS = nil
+local SCENE_DENY_KEYS = nil
+
+local function BuildSceneKeys(ui, rawList)
+    local out = {}
+    for i = 1, table.getn(rawList) do
+        local w = rawList[i]
+        if ui and ui.ToGame and ui.GL then
+            table.insert(out, ui.GL(ui.ToGame(w)))
+        else
+            table.insert(out, string.lower(w))
+        end
+    end
+    return out
+end
+
+local function NormalizeSceneBoxText(ui, txt)
+    local s = string.gsub(tostring(txt or ""), "#[cC]%x%x%x%x%x%x", " ")
+    s = string.gsub(s, "#[rR]", " ")
+    s = string.gsub(s, "[" .. string.char(9, 10, 13) .. "]", " ")
+    s = string.gsub(s, "%s+", " ")
+    s = TrimStr(s)
+    if ui and ui.GL then return ui.GL(s) end
+    return string.lower(s)
+end
+
+local function ContainsAnySceneKey(low, keys)
+    for i = 1, table.getn(keys) do
+        if string.find(low, keys[i], 1, true) ~= nil then return true end
+    end
+    return false
+end
+
+function ModQ12.AutoConfirmScene()
+    local ui = U()
+    if IsInQ3Map(ui) then return false, "Q3_MAP" end
+    local allowGate = ModQ12.ExitConfirmGate()
+    if allowGate == false then return false, "GATE_BLOCK" end
+
+    if ui and ui.ToGame and ui.GL then
+        if not SCENE_ALLOW_KEYS then SCENE_ALLOW_KEYS = BuildSceneKeys(ui, SCENE_ALLOW_RAW) end
+        if not SCENE_DENY_KEYS then SCENE_DENY_KEYS = BuildSceneKeys(ui, SCENE_DENY_RAW) end
+    end
+    local allowKeys = SCENE_ALLOW_KEYS or BuildSceneKeys(ui, SCENE_ALLOW_RAW)
+    local denyKeys = SCENE_DENY_KEYS or BuildSceneKeys(ui, SCENE_DENY_RAW)
+
+    for i = 1, table.getn(EXIT_BOX_ENVS) do
+        local envName = EXIT_BOX_ENVS[i]
+        local env = _G[envName]
+        if IsBoxVisible(env) then
+            local txt = ReadBoxText(envName, env)
+            if txt ~= "" then
+                local low = NormalizeSceneBoxText(ui, txt)
+                if ContainsAnySceneKey(low, denyKeys) then
+                    return false, "TU_CHOI"
+                end
+                if ContainsAnySceneKey(low, allowKeys) then
+                    local btnRes, clicked = ClickBoxOk(envName, env)
+                    return clicked, btnRes
+                end
+                ModQ12._sceneUnknownLogged = ModQ12._sceneUnknownLogged or {}
+                local snippet = CleanLogVal(txt, 80)
+                if snippet ~= "" and not ModQ12._sceneUnknownLogged[snippet] then
+                    ModQ12._sceneUnknownLogged[snippet] = true
+                    Log("Tự đồng ý chuyển cảnh: bỏ qua bảng lạ (" .. tostring(envName) .. "): ", snippet)
+                end
+                return false, "BANG_LA"
+            end
+        end
+    end
+    return false, "KHONG_BANG"
+end
+
+local function IsGameTrue(v)
+    return v == true or v == 1
+end
+
+local function IsPlayerInTeamFollow()
+    local ok, v = pcall(function()
+        if Player ~= nil and type(Player.InTeamFollowMode) == "function" then
+            return Player:InTeamFollowMode()
+        end
+        return false
+    end)
+    return ok and IsGameTrue(v)
+end
+
+local function GetPlayerIsLeader()
+    local ok, hasFn, val = pcall(function()
+        if Player ~= nil and type(Player.IsLeader) == "function" then
+            return true, Player:IsLeader()
+        end
+        return false, nil
+    end)
+    if not ok or hasFn ~= true then
+        return nil
+    end
+    return IsGameTrue(val)
+end
+
+local function CallPlayerStopFollow()
+    local ok, called = pcall(function()
+        if Player ~= nil and type(Player.StopFollow) == "function" then
+            Player:StopFollow()
+            return true
+        end
+        return false
+    end)
+    return ok and called == true
+end
+
+local function MoveInQ3(pb, tx, ty, sc, nowMs)
+    if pb.moveAt and nowMs >= pb.moveAt and (nowMs - pb.moveAt) < 2500 then
+        return
+    end
+    pb.moveAt = nowMs
+    if type(AutoRunToTarget) == "function" then
+        pcall(AutoRunToTarget, tx, ty)
+    elseif GAutoAdapter and type(GAutoAdapter.MoveTo) == "function" then
+        pcall(GAutoAdapter.MoveTo, tx, ty, sc, nowMs, 1)
+    end
+end
+
+local function StopQ3Only(st, g, ui, m, why)
+    LeaveCleanup(g, ui)
+    st.q3pb = nil
+    C.Q3 = false
+    LogQ3State(ui, g, m, nil, nil, "DUNG_RIENG_Q3_" .. tostring(why))
+    return "Q12_Q3_KHONG_RA_DUOC"
 end
 
 local function StepQ3RaPhoBan(st, nowMs)
     local ui = U()
     if not C.Q3 then
+        if (ModQ12.Gate and (ModQ12.Gate.savedPause or ModQ12.Gate.leaving)) or (KL3DUI and KL3DUI._q3LeavingUntil) then
+            LeaveCleanup(ModQ12.Gate, ui)
+        end
         st.q3pb = nil
         return nil
     end
-    if not ui or ui.GetScene() ~= 80 then
+    if not IsInQ3Map(ui) then
         return nil
     end
+    local sc = ui.GetScene()
     local m = FindMissionFor(Q.ReadMissions(), "Q3")
-    if m == nil then
-        st.q3pb = nil
-        return nil
-    end
-    local g = EnsureGateScene(80)
-    if not UpdateBossState(g, 80, m) then
-        st.q3pb = nil
-        return nil
-    end
+    local g = EnsureGateScene(sc, m)
+
     if ui.IsDead and ui.IsDead() then
+        g.wasDead = true
+        g.waitGateAt = nil
+        if KL3DUI then
+            KL3DUI._q3LeavingUntil = nil
+            KL3DUI._q3LeavingSetAt = nil
+        end
         return "Q12_Q3_PB_CHET"
+    end
+
+    local bossDeadOk = UpdateBossState(g, sc, m)
+    if not bossDeadOk then
+        if g.leaving or st.q3pb or g.savedPause then
+            LeaveCleanup(g, ui)
+            st.q3pb = nil
+        end
+        return nil
     end
 
     local pb = st.q3pb
     if not pb then
-        local px, py = 0, 0
-        if ui.GetPos then px, py = ui.GetPos() end
         pb = {
             at = nowMs,
-            phase = "CHO_5S",
+            phase = "CHO_NHAT",
             raAt = nil,
             arriveAt = nil,
             fails = 0,
             nudge = false,
-            cfAt = nil,
+            nudgeAt = nil,
+            moveAt = nil,
+            followStopped = false,
+            followCheckAt = nil,
+            followStartDist = nil,
         }
         st.q3pb = pb
-        Log("Q3 xong (boss chết) trong phó bản tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), chờ 5 s rồi ra cổng (10,21).")
+        LogQ3State(ui, g, m, nil, nil, "BAT_DAU_CHO_NHAT")
     end
 
-    if pb.phase == "CHO_5S" then
+    if g.wasDead then
+        g.wasDead = nil
+        if pb.phase == "CHO_NHAT" then
+            pb.at = nowMs
+            g.bossDeadAt = NowSec()
+        elseif pb.phase == "RA" then
+            pb.raAt = nowMs
+            pb.arriveAt = nil
+            pb.nudgeAt = nil
+            pb.moveAt = nil
+            pb.followCheckAt = nil
+            pb.followStartDist = nil
+            EnterLeaving(g, ui)
+        end
+        LogQ3State(ui, g, m, nil, nil, "HOI_SINH_TINH_LAI_GIO")
+    end
+
+    if pb.phase == "CHO_NHAT" then
+        g.leaving = false
         if not pb.at or nowMs < pb.at then pb.at = nowMs end
-        local doneWait = false
+        local bagFull = false
+        if type(ui.BagUsage) == "function" then
+            local okB, used, maxSlot = pcall(ui.BagUsage)
+            if okB and tonumber(maxSlot) and tonumber(maxSlot) > 0 and (tonumber(used) or 0) >= tonumber(maxSlot) then
+                bagFull = true
+            end
+        end
+        local elS = 0
         local nowS = NowSec()
         if g.bossDeadAt and g.bossDeadAt > 0 and nowS > 0 then
-            local elS = nowS - g.bossDeadAt
+            elS = nowS - g.bossDeadAt
             if elS < 0 then
                 g.bossDeadAt = nowS
                 elS = 0
             end
-            doneWait = (elS >= 5)
         else
-            doneWait = ((nowMs - pb.at) >= 5000)
+            elS = (nowMs - pb.at) / 1000
         end
+        local lootBusy = false
+        if type(ui.LootOpen) == "function" then
+            local okL, lo = pcall(ui.LootOpen)
+            if okL and lo == true then lootBusy = true end
+        end
+        if (not lootBusy) and ui._lootBusyUntil and nowMs < ui._lootBusyUntil and (ui._lootBusyUntil - nowMs) <= 10000 then
+            lootBusy = true
+        end
+
+        local doneWait = bagFull or (elS >= 8) or (elS >= 5 and not lootBusy)
         if not doneWait then
-            return "Q12_Q3_PB_CHO_5S"
+            return (elS < 5) and "Q12_Q3_PB_CHO_5S" or "Q12_Q3_PB_CHO_NHAT"
         end
+
         pb.phase = "RA"
         pb.raAt = nowMs
         pb.arriveAt = nil
         pb.nudge = false
+        pb.nudgeAt = nil
+        pb.moveAt = nil
+        pb.followStopped = false
+        pb.followCheckAt = nil
+        pb.followStartDist = nil
+        EnterLeaving(g, ui)
         g.leaving = true
-        Log("Q3 boss chết đủ 5 s, đi ra cổng (10,21).")
-        if type(ui.SetAutoTrain) == "function" then pcall(ui.SetAutoTrain, false) end
+        local px0, py0 = 0, 0
+        if ui.GetPos then px0, py0 = ui.GetPos() end
+        local inZone0 = (px0 >= 8 and px0 <= 13 and py0 >= 19 and py0 <= 24)
+        local box0 = FindExitBox()
+        if inZone0 and (not box0 or not box0.isExit) then
+            pb.nudge = true
+            pb.nudgeAt = nowMs
+        end
+        local startReason = bagFull and "TUI_DAY_BO_QUA_NHAT_DI_RA" or (elS >= 8 and "HET_8S_NHAT_DI_RA" or "XONG_NHAT_DI_RA")
+        if pb.nudge then startReason = startReason .. "_BUOC_RA_VUNG_CONG" end
+        LogQ3State(ui, g, m, box0, nil, startReason)
     end
 
     g.leaving = true
+    EnterLeaving(g, ui)
     if not pb.raAt or nowMs < pb.raAt then pb.raAt = nowMs end
     if (nowMs - pb.raAt) >= 120000 then
-        local px, py = 0, 0
-        if ui.GetPos then px, py = ui.GetPos() end
-        Log("Q3 quá 2 phút chưa ra được phó bản tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), dừng.")
-        return Stop("Q3_KHONG_RA_DUOC_PB")
+        return StopQ3Only(st, g, ui, m, "QUA_2_PHUT")
     end
 
-    local tx, ty = 10, 21
-    if pb.nudge then
-        tx, ty = 11, 28
-    end
-    local mvSt = ""
-    if GAutoAdapter and type(GAutoAdapter.MoveTo) == "function" then
-        local okM, _, stM = pcall(GAutoAdapter.MoveTo, tx, ty, 80, nowMs, 1)
-        if okM and stM ~= nil then mvSt = tostring(stM) end
-    end
+    local px, py = 0, 0
+    if ui.GetPos then px, py = ui.GetPos() end
+    local inPortalZone = (px >= 8 and px <= 13 and py >= 19 and py <= 24)
+    local distGate = ui.Dist and ui.Dist(px, py, 10, 21) or 999
 
-    if mvSt == "ARRIVED" then
-        if pb.nudge then
-            pb.nudge = false
-            pb.arriveAt = nil
-        else
-            if pb.arriveAt == nil or nowMs < pb.arriveAt then
-                pb.arriveAt = nowMs
-            elseif (nowMs - pb.arriveAt) >= 8000 then
-                pb.fails = (pb.fails or 0) + 1
-                pb.arriveAt = nil
-                if pb.fails >= 3 then
-                    local px, py = 0, 0
-                    if ui.GetPos then px, py = ui.GetPos() end
-                    Log("Q3 tới cổng nhưng chưa ra (lần " .. tostring(pb.fails) .. "/3) tại (" .. tostring(math.floor(tonumber(px) or 0)) .. "," .. tostring(math.floor(tonumber(py) or 0)) .. "), dừng.")
-                    return Stop("Q3_KHONG_RA_DUOC_PB")
-                end
-                Log("Q3 tới cổng nhưng chưa ra (lần " .. tostring(pb.fails) .. "/3), thử lại.")
-                pb.nudge = true
-            end
-            if not pb.nudge then
-                if pb.cfAt == nil or nowMs < pb.cfAt or (nowMs - pb.cfAt) >= 1500 then
-                    pb.cfAt = nowMs
-                    local okG, allow = pcall(ModQ12.ExitConfirmGate)
-                    if okG and allow and type(DoConfirm) == "function" then
-                        pcall(DoConfirm)
+    if (not pb.followStopped) and (not pb.nudge) and distGate > 3.0 then
+        if IsPlayerInTeamFollow() then
+            if pb.followCheckAt == nil or nowMs < pb.followCheckAt or pb.followStartDist == nil then
+                pb.followCheckAt = nowMs
+                pb.followStartDist = distGate
+            elseif (pb.followStartDist - distGate) >= 2.0 then
+                pb.followCheckAt = nowMs
+                pb.followStartDist = distGate
+            elseif (nowMs - pb.followCheckAt) >= 8000 then
+                local isLeader = GetPlayerIsLeader()
+                if isLeader == false then
+                    pb.followStopped = true
+                    if CallPlayerStopFollow() then
+                        pb.moveAt = nil
+                        LogQ3State(ui, g, m, nil, "StopFollow", "BO_THEO_DOI")
                     end
+                else
+                    pb.followStopped = true
                 end
             end
+        else
+            pb.followCheckAt = nil
+            pb.followStartDist = nil
         end
-    elseif not pb.nudge then
+    else
+        pb.followCheckAt = nil
+        pb.followStartDist = nil
+    end
+
+    if pb.nudge then
+        if pb.nudgeAt == nil or nowMs < pb.nudgeAt then pb.nudgeAt = nowMs end
+        local distNudge = ui.Dist and ui.Dist(px, py, 11, 28) or 999
+        local nudgeTimeout = (nowMs - pb.nudgeAt) >= 5000
+        if distNudge <= 2.5 or ((not inPortalZone) and distGate >= 4.5) or nudgeTimeout then
+            pb.nudge = false
+            pb.nudgeAt = nil
+            pb.arriveAt = nil
+            pb.moveAt = nil
+            LogQ3State(ui, g, m, nil, nil, nudgeTimeout and "BUOC_RA_HET_5S_VAO_LAI" or "BUOC_RA_XONG_VAO_LAI")
+        else
+            MoveInQ3(pb, 11, 28, sc, nowMs)
+            return "Q12_Q3_PB_BUOC_RA"
+        end
+    end
+
+    if distGate <= 2.5 or (inPortalZone and distGate <= 3.0) then
+        pcall(ModQ12.ExitConfirmGate)
+        if pb.arriveAt == nil or nowMs < pb.arriveAt then
+            pb.arriveAt = nowMs
+        elseif (nowMs - pb.arriveAt) >= 8000 then
+            pb.fails = (pb.fails or 0) + 1
+            pb.arriveAt = nil
+            if pb.fails >= 3 then
+                return StopQ3Only(st, g, ui, m, "HET_3_LAN_CONG")
+            end
+            pb.nudge = true
+            pb.nudgeAt = nowMs
+            pb.moveAt = nil
+            LogQ3State(ui, g, m, FindExitBox(), nil, "THU_LAI_CONG_" .. tostring(pb.fails) .. "_3")
+        end
+    else
         pb.arriveAt = nil
+        MoveInQ3(pb, 10, 21, sc, nowMs)
     end
 
     return "Q12_Q3_PB_RA"
@@ -947,20 +1783,32 @@ local function StepNhanTra(nowMs)
 
     -- B0. Vị trí: không ở Tô Châu hoặc đang trong phó bản => không làm gì, không bật đánh
     local sc = ui.GetScene()
-    local inToChau = Q.InScene(1)
+    local inQ3 = IsInQ3Map(ui)
+    local inToChau = (not inQ3) and Q.InScene(1)
     if not inToChau then
         st.q = nil st.pending = nil st.activeOp = nil
-        if C.Q3 and st.q3diagScene ~= sc then
-            st.q3diagScene = sc
-            local q3m = FindMissionFor(Q.ReadMissions(), "Q3")
-            local q3st = "KHONG_CO"
-            if q3m then q3st = q3m.done and "XONG" or "DANG_LAM" end
-            Log("Q3 chẩn đoán: scene=" .. tostring(sc) .. ", Q3 trong sổ=" .. q3st)
+        if inQ3 then
+            if C.Q3 and st.q3diagScene ~= sc then
+                st.q3diagScene = sc
+                local q3m = FindMissionFor(Q.ReadMissions(), "Q3")
+                local q3st = MissionState(q3m)
+                local cid, cst = ReadClientMapId()
+                Log("Q3 chẩn đoán: srv=" .. tostring(sc) .. ", cli=" .. tostring(cid or cst) .. ", Q3 trong sổ=" .. q3st)
+            end
+            local r = StepQ3RaPhoBan(st, nowMs)
+            if r then
+                st.nextCheckAt = 0
+                return r
+            end
+            return SetIdleWait(st, "Q12_TRONG_PB_CHO", nowMs)
         end
-        local r = StepQ3RaPhoBan(st, nowMs)
-        if r then
+        if st.q3pb ~= nil or (ModQ12.Gate and ModQ12.Gate.scene ~= nil) then
+            LeaveCleanup(ModQ12.Gate, ui)
+            ClearQ3Persist()
+            LogQ3State(ui, ModQ12.Gate, FindMissionFor(Q.ReadMissions(), "Q3"), nil, nil, "RA_PB_XONG_MAP_KHAC")
+            st.q3pb = nil
+            ModQ12.Gate = {}
             st.nextCheckAt = 0
-            return r
         end
         local known = false
         if KLMapGraph and KLMapGraph.Known then
@@ -975,8 +1823,10 @@ local function StepNhanTra(nowMs)
         return SetIdleWait(st, "Q12_KHONG_O_TO_CHAU_CHO", nowMs)
     end
     st.q3diagScene = nil
-    if st.q3pb ~= nil then
-        Log("Q3 ra phó bản: XONG")
+    if st.q3pb ~= nil or (ModQ12.Gate and ModQ12.Gate.scene ~= nil) then
+        LeaveCleanup(ModQ12.Gate, ui)
+        ClearQ3Persist()
+        LogQ3State(ui, ModQ12.Gate, FindMissionFor(Q.ReadMissions(), "Q3"), nil, nil, "RA_PB_XONG_TO_CHAU")
         st.q3pb = nil
         ModQ12.Gate = {}
         st.nextCheckAt = 0

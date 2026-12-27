@@ -36,6 +36,15 @@ local function Stop(why)
     return "CT_DUNG_" .. why
 end
 
+local function DungeonStopReason(r, prefix)
+    local plen = string.len(prefix)
+    if string.sub(r, 1, plen) ~= prefix then return nil end
+    if string.sub(r, -9) == "_HET_LUOT" or string.sub(r, -14) == "_CHUA_VAO_DUOC" then
+        return string.sub(r, plen + 1)
+    end
+    return nil
+end
+
 function ModChinhTuyen.Reset() ModChinhTuyen.State = {} end
 
 local function Pick(list)
@@ -73,13 +82,23 @@ function ModChinhTuyen.Step(nowMs)
     end
     if id == "KC" and ModKyCuoc then
         local r = tostring(ModKyCuoc.Step(nowMs, true))
-        -- Kỳ Cuộc tự dừng (ra khỏi scene 44 / không vào được): lần sau đọc lại sổ Q
+        local why = DungeonStopReason(r, "KC_DUNG_")
+        if why then return Stop("KC_" .. why) end
+        -- Kỳ Cuộc dừng vì hết lượt / chưa vào được thì dừng hẳn Lv28-40; lý do dừng khác đổi sang KC_XONG_ để lần sau đọc lại sổ Q
         return "CT_" .. string.gsub(r, "^KC_DUNG_", "KC_XONG_")
     end
     if id == "AB" and ModAcTacAcBa then
-        return "CT_" .. tostring(ModAcTacAcBa.Step(nowMs, "AB"))
+        local r = tostring(ModAcTacAcBa.Step(nowMs, "AB"))
+        local why = DungeonStopReason(r, "ATAB_DUNG_AB_")
+        if why then return Stop("AB_" .. why) end
+        return "CT_" .. r
     end
     if Q.ParseAim(m.memo) then return "CT_" .. Q.FollowAim(st, m, C.BanKinh, nowMs, "ct_aim") end
-    if ModAcTacAcBa then return "CT_" .. tostring(ModAcTacAcBa.Step(nowMs, "AT")) end
+    if ModAcTacAcBa then
+        local r = tostring(ModAcTacAcBa.Step(nowMs, "AT"))
+        local why = DungeonStopReason(r, "ATAB_DUNG_AT_")
+        if why then return Stop("AT_" .. why) end
+        return "CT_" .. r
+    end
     return Stop("CHUA_HO_TRO")
 end

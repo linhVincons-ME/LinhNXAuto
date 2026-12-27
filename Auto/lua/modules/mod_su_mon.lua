@@ -42,7 +42,7 @@ ModSuMon.GIVER = {
     [17] = { npc = "Phù Mẫn Nghi",      x = 95,  y = 60 },
     -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
     [435] = { npc = "Mộ Dung Thắng",    x = 69,  y = 125 }, -- Mộ Dung
-    [521] = { npc = "Đường Thanh Thu",  x = 99,  y = 64 },  -- Đường Môn
+    [495] = { npc = "Đường Thanh Thu",  x = 99,  y = 64 },  -- Đường Môn
     -- Mạn Đà Sơn Trang (Vương An Ca 129,106): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
     [720] = { npc = "Tiêu Thanh Yết",   x = 159, y = 78 },  -- Đào Hoa Đảo
     [318] = { npc = "Thất Thúc",        x = 60,  y = 33 },  -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
@@ -74,8 +74,8 @@ ModSuMon.SECT = {
           area = { {39,140,60,160}, {135,142,162,157}, {37,46,59,66}, {135,52,150,64} } },
   -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
   [10] = { sc = 435, script = 229013, mission = 1060, fb = { 69, 109, 0 }, item = 0, sj = { 40004508, 40004509, 40004510 }, area = {} }, -- Mộ Dung
-  [11] = { sc = 521, script = 229014, mission = 1060, fb = { 99, 64, 0 },  item = 0, sj = { 40004680, 40004681, 40004682 }, area = {} }, -- Đường Môn
-  [12] = { sc = -1,  script = 229015, mission = 1060, fb = { 129, 106, 0 }, item = 0, sj = {}, area = {} }, -- Mạn Đà: chưa rõ scene, chờ Sandy xác minh
+  [11] = { sc = 495, script = 229014, mission = 1060, fb = { 99, 64, 0 },  item = 0, sj = { 40004680, 40004681, 40004682 }, area = {} }, -- Đường Môn
+  [12] = { sc = 184, script = 229015, mission = 1060, fb = { 129, 106, 0 }, item = 0, sj = {}, area = {} }, -- Mạn Đà
   [13] = { sc = 720, script = 229016, mission = 1060, fb = { 159, 78, 0 },  item = 0, sj = {}, area = {} }, -- Đào Hoa Đảo
   [14] = { sc = 318, script = 229017, mission = 1060, fb = { 102, 57, 0 }, item = 0, sj = {}, area = {} }, -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
   [15] = { sc = 437, script = 229018, mission = 1060, fb = { 84, 27, 0 },   item = 0, sj = {}, area = {} }, -- Ác Nhân Cốc
@@ -155,9 +155,9 @@ local SRV = {
     [611] = 496, -- Huyền Hải
     [612] = 497, -- Đại Côn Di Hài
     [613] = 498, -- Thủy Nguyệt Động Thiên
-    [495] = 521, -- Đường Gia Bảo (g_SceneID trong event_shimen_tangmen)
+    [495] = 495, -- Đường Gia Bảo (g_SceneID trong event_shimen_tangmen)
     -- [592]: Mạn Đà Sơn Trang: chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
-    [615] = 521, -- Đường Gia Bảo
+    [615] = 495, -- Đường Gia Bảo
     [678] = 197, -- Quỷ Cốc
     [731] = 720, -- Đào Hoa Đảo
     [755] = 4511, -- Biện Kinh
@@ -182,10 +182,10 @@ ModSuMon.SECT_NAME_SCENE["tinh tuc"] = 16
 ModSuMon.SECT_NAME_SCENE["thien son"] = 17
 ModSuMon.SECT_NAME_SCENE["mo dung"] = 435
 ModSuMon.SECT_NAME_SCENE["mo dung son trang"] = 435
-ModSuMon.SECT_NAME_SCENE["duong mon"] = 521
-ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 521
-ModSuMon.SECT_NAME_SCENE["man da"] = nil -- chưa rõ scene, chờ Sandy xác minh
-ModSuMon.SECT_NAME_SCENE["man da son trang"] = nil -- chưa rõ scene, chờ Sandy xác minh
+ModSuMon.SECT_NAME_SCENE["duong mon"] = 495
+ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 495
+ModSuMon.SECT_NAME_SCENE["man da"] = 184
+ModSuMon.SECT_NAME_SCENE["man da son trang"] = 184
 ModSuMon.SECT_NAME_SCENE["dao hoa"] = 720
 ModSuMon.SECT_NAME_SCENE["dao hoa dao"] = 720
 ModSuMon.SECT_NAME_SCENE["van kiem"] = 318
@@ -201,9 +201,6 @@ ModSuMon.SECT_NAME_SCENE["con luan han xuyen"] = 438
 ModSuMon.ACCEPT_KEYS = { { "sư môn" }, { "nhiệm vụ môn phái", "nhiệm vụ phái", "nhiệm vụ sư" }, { "nhiệm vụ" } }
 ModSuMon.FIGHT_KEYS = { "cướp", "đoạt lại", "tiêu diệt", "đánh bại", "trừng trị", "giết", "dạy dỗ", "thu phục", "đánh" }
 ModSuMon.SHOP_OPEN_KEYS = { "mua", "cửa hàng", "buôn bán", "giao dịch", "tạp hóa", "thương điếm", "bán" }
-ModSuMon.VAN_HAM_NHI = { scene = 0, x = 183, y = 155, npc = "Vân Hàm Nhi" }
-ModSuMon.HVD_SCENE = 39 -- Huyền Vũ Đảo client; server 112
-ModSuMon.HVD_PATROL = { { 60, 60 }, { 120, 60 }, { 180, 60 }, { 180, 140 }, { 120, 180 }, { 60, 180 }, { 120, 120 } }
 -- Bảng nhớ mã loại điểm thu thập (d0) cho Q loại 6 (sống qua các Q)
 ModSuMon.GatherType = ModSuMon.GatherType or {}
 ModSuMon.GatherBad = ModSuMon.GatherBad or {}
@@ -251,10 +248,10 @@ ModSuMon.GATHER_GP = {
     [40004508] = { gp = 803, sc = 435 }, -- Khôi Giáp Thất Lạc
     [40004509] = { gp = 804, sc = 435 }, -- Thuẫn Bài Thất Lạc
     [40004510] = { gp = 805, sc = 435 }, -- Binh Khí Thất Lạc
-    -- Đường Môn (sc 521) - GAuto ItemNV
-    [40004680] = { gp = 833, sc = 521 }, -- Vân Trấm Linh
-    [40004681] = { gp = 834, sc = 521 }, -- Thanh Đồng
-    [40004682] = { gp = 835, sc = 521 }, -- Hàn Tuyết Đoàn Thạch
+    -- Đường Môn (sc 495) - GAuto ItemNV
+    [40004680] = { gp = 833, sc = 495 }, -- Vân Trấm Linh
+    [40004681] = { gp = 834, sc = 495 }, -- Thanh Đồng
+    [40004682] = { gp = 835, sc = 495 }, -- Hàn Tuyết Đoàn Thạch
 }
 
 -- Bộ nhớ bền qua lần nạp lại module (coreEvt, byChar)
@@ -424,6 +421,33 @@ end
 
 function ModSuMon.Reset()
     ModSuMon.State = { tries = 0, rounds = 0 }
+end
+
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: wait15Until, wait15TryAt (khung chờ 15 phút là hạn thật của server).
+-- Lưu ý: phó bản phái Sư Môn có thể tự đóng/hết giờ phía server; Auto chỉ bù giới hạn của chính mình.
+function ModSuMon.BuGio(dt, nowMs)
+    local st = ModSuMon.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    Q.ShiftTimers(st, { "fbOutWaitAt", "returnAt", "acceptAt" }, dt, nowMs)
+    local qs = st.qState
+    if type(qs) == "table" then
+        if qs.fbWaitDone ~= nil and Q.IsRealMap then
+            local ui = U()
+            local scNow = (ui and ui.GetScene) and ui.GetScene() or -1
+            if Q.IsRealMap(scNow) == true then
+                qs.fbWaitDone = nil
+                qs.fbFromSc = nil
+            end
+        end
+        Q.ShiftTimers(qs, { "gatherLastIncAt", "fbInAt", "fbAbandonWait", "fbWaitDone", "vpNgoaiAt", "khoAt", "foundItemAt" }, dt, nowMs)
+        if type(qs.gTarget) == "table" then
+            Q.ShiftTimers(qs.gTarget, { "progAt", "moveAt", "startAt", "lostAt", "lastAt" }, dt, nowMs)
+        end
+        if type(qs.gPatrol) == "table" then
+            Q.ShiftTimers(qs.gPatrol, { "at" }, dt, nowMs)
+        end
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -714,14 +738,6 @@ local function PetCountSafe()
     return n
 end
 
-local function PetMaxSafe()
-    if Pet and type(Pet.GetPet_MaxCount) == "function" then
-        local ok, m = pcall(function() return tonumber(Pet:GetPet_MaxCount()) end)
-        if ok and m and m > 0 then return m end
-    end
-    return 10
-end
-
 local function FindPetIndexByName(rawName)
     local want = Trim(rawName or "")
     if want == "" then return -1 end
@@ -761,31 +777,6 @@ local function HasPetNamed(rawName)
         end
     end
     return FindPetIndexByName(rawName) >= 0
-end
-
-local function ListMobsRaw()
-    if type(KL3D_ListMobs) ~= "function" then return nil end
-    local ok, s = pcall(KL3D_ListMobs)
-    if not ok or type(s) ~= "string" or s == "" then return {} end
-    local out = {}
-    local pos, n = 1, string.len(s)
-    while pos <= n do
-        local sep = string.find(s, ";", pos, true)
-        local seg = sep and string.sub(s, pos, sep - 1) or string.sub(s, pos)
-        pos = sep and (sep + 1) or (n + 1)
-        local _, _, sid, sx, sy, shp, sflag, nm = string.find(seg, "^(%-?%d+),([%d%.%-]+),([%d%.%-]+),(%-?%d+),(%-?%d+),(.*)$")
-        if sid and nm ~= "" then
-            table.insert(out, {
-                sid = tonumber(sid),
-                x = tonumber(sx) or 0,
-                y = tonumber(sy) or 0,
-                hp = tonumber(shp) or -1,
-                flag = tonumber(sflag) or 0,
-                name = nm,
-            })
-        end
-    end
-    return out
 end
 
 local function SafeTalk(x, y, scene, nameUtf8OrRaw, raw, nowMs, key, near)
@@ -931,8 +922,27 @@ local function AbandonSM(m, why, nowMs)
     return "SM_HUY_" .. tostring(why)
 end
 
+local SM_LOI_WHY = {
+    TIM_VAT_MUA_HUT = true,
+    KHAI_QUANG_HUT = true,
+    DUA_THU_HUT = true,
+    KHONG_VAO_DUOC_VUNG = true,
+    DUNG_VP_HUT = true,
+    FB_QUA_10_PHUT = true,
+    FB_KHONG_XONG = true,
+    THU_THAP_QUA_20_PHUT = true,
+}
+
 local function AbandonOrStop(m, why, detail, nowMs)
     if C.Huy then
+        if why and SM_LOI_WHY[why] and GAutoAdapter and GAutoAdapter.LogLoi then
+            local sc = U().GetScene()
+            local px, py = U().GetPos()
+            GAutoAdapter.LogLoi("SM_HUY_Q", string.format(
+                "Huy Q: %s, id=%s, map=%d, dung=(%d,%d), Q=",
+                tostring(why), tostring(m and m.id), tonumber(sc) or -1,
+                math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0)) .. tostring((m and m.name) or ""))
+        end
         return AbandonSM(m, why, nowMs)
     end
     if detail and detail ~= "" then Log(detail, "") end
@@ -2285,14 +2295,6 @@ local function AutoMountEnabled()
         or (GAutoAdapter and GAutoAdapter.Config and (tonumber(GAutoAdapter.Config.RideDist) or 0) > 0)
 end
 
-local function RandInt(a, b)
-    a = tonumber(a) or 0
-    b = tonumber(b) or 0
-    if a > b then a, b = b, a end
-    if a == b then return a end
-    return math.random(a, b)
-end
-
 local function BumpGatherSidMiss(qs, sid)
     qs.gSidMiss = qs.gSidMiss or {}
     local n = (qs.gSidMiss[sid] or 0) + 1
@@ -2930,7 +2932,6 @@ GatherItems = function(sect, m, defId, need, nowMs)
     local nPts = table.getn(pts)
     local stuckNow = (GAutoAdapter and GAutoAdapter._mv and (GAutoAdapter._mv.stuckCount or 0) >= 3)
     local needNew = false
-    local arrivedNow = false
     if not qs.gPatrol or stuckNow then
         needNew = true
         if stuckNow and GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
@@ -2938,7 +2939,6 @@ GatherItems = function(sect, m, defId, need, nowMs)
         if nowMs < qs.gPatrol.at then qs.gPatrol.at = nowMs end
         if ui.Dist(px, py, qs.gPatrol.x, qs.gPatrol.y) <= 5 then
             needNew = true
-            arrivedNow = true
             qs.gPatrolSkips = 0
         elseif (nowMs - qs.gPatrol.at) >= 25000 then
             needNew = true
@@ -3220,6 +3220,14 @@ function ModSuMon.Step(nowMs)
 
     local sect = Q.MySectMap()
     if not sect or sect < 0 or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
+        local tNow = tonumber(nowMs) or 0
+        if st.khongRoTu == nil or tNow < st.khongRoTu then
+            st.khongRoTu = tNow
+        end
+        if (tNow - st.khongRoTu) < 10000 then
+            return "SM_CHO_DOC_PHAI"
+        end
+        st.khongRoTu = nil
         local ui = U()
         local mpRaw = -1
         pcall(function() mpRaw = tonumber(Player:GetData("MEMPAI")) or -1 end)
@@ -3248,6 +3256,7 @@ function ModSuMon.Step(nowMs)
         end
         return Stop("KHONG_RO_MAP")
     end
+    st.khongRoTu = nil
     if GAutoAdapter then GAutoAdapter.MySect = sect end
 
     local list = Q.ReadMissions()

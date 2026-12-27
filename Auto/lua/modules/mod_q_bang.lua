@@ -2379,14 +2379,6 @@ function ModQBang._CheckPreBuyMoney(chu, m, want, have, needQty, nowMs)
     })
 end
 
-function ModQBang._CheckMoneyAndBagForBuy(want, have)
-    if ModQBang._IsBagFullForBuy(have) then return "TUI_DAY" end
-    local total = ModQBang._TienCo()
-    if total ~= nil and total <= 0 then return "HET_TIEN" end
-    if ModQBang._HasNoMoneySysMsg() then return "HET_TIEN" end
-    return nil
-end
-
 function ModQBang._HstSeller()
     local h = ModQBang.HA_SINH_TAI
     return { name = U().ToGame(h.name), x = h.x, y = h.y, scene = h.scene }
@@ -3943,6 +3935,16 @@ local function AwayFromDoor(P, x, y, minD)
     return P.x + dx * (minD / d), P.y + dy * (minD / d)
 end
 
+-- QB-19: kiểm tra GAutoAdapter._mv.destKey có khớp đúng đích (cùng scene, lệch mỗi trục <= 1 ô)
+local function DestKeyMatches(dk, sc, tx, ty)
+    if type(dk) ~= "string" or dk == "" then return false end
+    local _, _, dsc, dx, dy = string.find(dk, "^(%-?%d+):(%-?%d+):(%-?%d+)$")
+    local nsc, nx, ny = tonumber(dsc), tonumber(dx), tonumber(dy)
+    if not nsc or not nx or not ny then return false end
+    if nsc ~= sc then return false end
+    return math.abs(nx - tx) <= 1 and math.abs(ny - ty) <= 1
+end
+
 -- QB-15b / B+ / QB-15d: tách tên con thú (sau #R tới #W hoặc "đến gần", hoặc giữa "hộ tống" và "đến gần") và NPC đích (sau "đến gần") cho Q Hộ tống 600009
 function ModQBang._ParseHoTongMemo(memo)
     local raw = tostring(memo or "")
@@ -4583,6 +4585,7 @@ local function InstanceFight(chu, nowMs, m)
         P.hpStallSum = nil
         P.hpStallCnt = nil
         P.sweep = nil
+        P.boLienTiep = 0
         local isStay, nPts = CalcPbStay(P.cfg)
         P.stay = isStay
         if P.cfg and P.cfg.pts then
@@ -4987,9 +4990,17 @@ local function InstanceFight(chu, nowMs, m)
             if P.pi > n then P.pi = 1 end
             local pt = cfg.pts[P.pi]
             tx, ty, rad = pt.x, pt.y, (cfg.rad or 20)
-            if isKT then tx, ty = AwayFromDoor(P, tx, ty, 8) end
+            local biDoi = false
+            if isKT then
+                local ax, ay = AwayFromDoor(P, tx, ty, 8)
+                if U().Dist(tx, ty, ax, ay) > 0.01 then
+                    biDoi = true
+                end
+                tx, ty = ax, ay
+            end
             if U().Dist(px, py, tx, ty) <= rad then
                 P.goSince = nil
+                if isKT then P.boLienTiep = 0 end
                 if not P.atPt or nowMs < P.atPt then P.atPt = nowMs end
                 if not P.lastPx or not P.lastPy or U().Dist(px, py, P.lastPx, P.lastPy) > 0.5 then
                     P.lastPx = px
@@ -5037,10 +5048,39 @@ local function InstanceFight(chu, nowMs, m)
                 P.stillSince = nil
                 if not P.goSince or nowMs < P.goSince then P.goSince = nowMs end
                 local stuckCnt = (GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.stuckCount) or 0
-                if (nowMs - P.goSince) >= 45000 or stuckCnt >= 6 then
+                local stuckHit = (stuckCnt >= 6)
+                if isKT and biDoi and stuckCnt >= 2 then
+                    local dk = GAutoAdapter and GAutoAdapter._mv and GAutoAdapter._mv.destKey
+                    if DestKeyMatches(dk, scene, tx, ty) then
+                        stuckHit = true
+                    end
+                end
+                if (nowMs - P.goSince) >= 45000 or stuckHit then
                     local oldx, oldy = tx, ty
                     P.goSince = nil
-                    if n > 1 then
+                    local stopPatrol = false
+                    if isKT then
+                        P.boLienTiep = (P.boLienTiep or 0) + 1
+                        if P.boLienTiep >= 2 * n then
+                            stopPatrol = true
+                        end
+                    end
+                    if stopPatrol then
+                        Log("Q bang: phó bản Khuếch Trương - bỏ liên tiếp " .. tostring(P.boLienTiep) .. " điểm không tới được, ngừng tuần tra, đánh quanh chỗ vào")
+                        if GAutoAdapter and GAutoAdapter.LogLoi then
+                            local coreTxt = GAutoAdapter.CoreText and GAutoAdapter.CoreText() or "khong_doc"
+                            local scF = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(scene)) or 1
+                            GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                                "Bo lien tiep %d diem khong toi duoc, ngung tuan tra, map=%d, dung=(%d,%d), Core=%s, he_so=%.2f",
+                                tonumber(P.boLienTiep) or 0, tonumber(scene) or -1,
+                                math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0),
+                                tostring(coreTxt), tonumber(scF) or 1))
+                        end
+                        P.cfg = nil
+                        P.cfgDisabled = true
+                        tx, ty, rad = P.x, P.y, 30
+                        tx, ty = AwayFromDoor(P, P.x, P.y, 10)
+                    elseif n > 1 then
                         P.pi = P.pi + 1
                         if P.pi > n then P.pi = 1 end
                         local nx = cfg.pts[P.pi]
@@ -5048,6 +5088,15 @@ local function InstanceFight(chu, nowMs, m)
                         tx, ty = nx.x, nx.y
                     else
                         Log("Q bang: phó bản - bỏ điểm (" .. oldx .. "," .. oldy .. ") không tới được, đánh quanh chỗ vào")
+                        if GAutoAdapter and GAutoAdapter.LogLoi then
+                            local coreTxt = GAutoAdapter.CoreText and GAutoAdapter.CoreText() or "khong_doc"
+                            local scF = (KL3DUI and KL3DUI.SceneScale and KL3DUI.SceneScale(scene)) or 1
+                            GAutoAdapter.LogLoi("QB_KET_PB", string.format(
+                                "Bo diem duy nhat (%d,%d), map=%d, dung=(%d,%d), Core=%s, he_so=%.2f",
+                                math.floor(tonumber(oldx) or 0), math.floor(tonumber(oldy) or 0),
+                                tonumber(scene) or -1, math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0),
+                                tostring(coreTxt), tonumber(scF) or 1))
+                        end
                         P.cfg = nil
                         P.cfgDisabled = true
                         tx, ty, rad = P.x, P.y, 30
@@ -5359,7 +5408,7 @@ local function LeaveInstance(nowMs, m, noStop)
     if P.talkSid ~= best.sid then P.talkSid = best.sid P.talkAt = nowMs end
     P.cur = best.sid
     P.curName = best.name
-    local ok, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
+    local _, why = U().NpcTalk({ sid = best.sid, x = best.x, y = best.y, name = best.name }, nowMs, "qb_pb_exit")
     return "PB_NOI_" .. tostring(why)
 end
 
@@ -5453,11 +5502,7 @@ function ModQBang.Step(nowMs)
             st.ketGateTried = curSc
             st.ketGateMode = true
             st.q = nil
-            if GAutoAdapter then
-                if GAutoAdapter._dt then GAutoAdapter._dt.bad = {} GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1 end
-                if GAutoAdapter._mv then GAutoAdapter._mv.noPathKey = nil end
-                if GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck() end
-            end
+            GAutoAdapter.QuenKet()
             Log("Q bang: KET_LO_TRINH tại map " .. tostring(curSc) .. " - thử về thành bang (VE_GATE / phù) trước khi dừng.")
             local rGate = GoCity(nowMs)
             s = "QB_VE_GATE_" .. tostring(rGate)
@@ -5786,6 +5831,14 @@ StepInner = function(nowMs)
         if (nowMs - st.memoAt) > cutLimit then
             -- QB-16: không dừng cả Q bang và không hủy Q; đánh dấu chữ này kẹt và chuyển chữ khác
             Log("Q bang: kẹt quá " .. (activePbFight and "30" or "15") .. " phút ở " .. chu.ten .. " (id=" .. tostring(m.id) .. ", trạng thái cuối=" .. tostring(st.lastLogStatus or "?") .. ") - chuyển chữ khác, memo: ", Clean(m.memo))
+            if GAutoAdapter and GAutoAdapter.LogLoi then
+                local px, py = U().GetPos()
+                GAutoAdapter.LogLoi("QB_KET_CHU", string.format(
+                    "Ket qua %s phut, chuyen chu khac, id=%s, trang_thai=%s, map=%d, dung=(%d,%d)",
+                    activePbFight and "30" or "15", tostring(m.id),
+                    tostring(st.lastLogStatus or "?"), tonumber(scene) or -1,
+                    math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0)))
+            end
             ModQBang._StopHai()
             st.stuck = st.stuck or {}
             st.stuck[chu.id] = m.memo

@@ -247,23 +247,6 @@ function ModCheDuoc.CaptureLo()
     return __KL3D_OUT
 end
 
-function ModCheDuoc.Start(prescrId, maxCount)
-    ModCheDuoc.Config.PrescrId = tonumber(prescrId) or 0
-    ModCheDuoc.Config.MaxCount = tonumber(maxCount) or 0
-    ModCheDuoc.Reset()
-    ModCheDuoc.Config.Enabled = (ModCheDuoc.Config.PrescrId > 0)
-    __KL3D_OUT = ModCheDuoc.Config.Enabled and ("CD_BAT_" .. tostring(ModCheDuoc.Config.PrescrId)) or "CD_LOI_ID"
-    return __KL3D_OUT
-end
-
-function ModCheDuoc.Stop()
-    ModCheDuoc.Config.Enabled = false
-    ModCheDuoc._st.wasEnabled = false
-    ModCheDuoc._st.waitingResult = false
-    __KL3D_OUT = "CD_TAT"
-    return __KL3D_OUT
-end
-
 function ModCheDuoc.Step(nowMs)
     nowMs = tonumber(nowMs) or 0
     local cfg = ModCheDuoc.Config
@@ -345,7 +328,7 @@ function ModCheDuoc.Step(nowMs)
         end
 
         if curSc ~= tMap or Dist(px, py, tX, tY) > 3 then
-            local okM, mvSt = GAutoAdapter.MoveTo(tX, tY, tMap, nowMs, 2)
+            local _, mvSt = GAutoAdapter.MoveTo(tX, tY, tMap, nowMs, 2)
             if mvSt == "KET_CUNG" or mvSt == "KET_LO_TRINH_KHONG_CO_DUONG" then
                 cfg.Enabled = false
                 st.wasEnabled = false

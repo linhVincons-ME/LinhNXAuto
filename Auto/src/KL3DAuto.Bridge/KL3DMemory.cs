@@ -275,6 +275,7 @@ namespace KL3DAuto.Bridge
             IntPtr remoteMem = VirtualAllocEx(_processHandle, IntPtr.Zero, (uint)pathBytes.Length, 0x3000, 0x04);
             if (remoteMem == IntPtr.Zero) return false;
 
+            bool freeRemote = true;
             try
             {
                 int written;
@@ -287,13 +288,15 @@ namespace KL3DAuto.Bridge
                 IntPtr hThread = CreateRemoteThread(_processHandle, IntPtr.Zero, 0, loadLib, remoteMem, 0, IntPtr.Zero);
                 if (hThread == IntPtr.Zero) return false;
 
-                WaitForSingleObject(hThread, 3000);
+                uint waitRes = WaitForSingleObject(hThread, 3000);
                 CloseHandle(hThread);
+                freeRemote = (waitRes == 0);
             }
             finally
             {
-                // Sửa lỗi rò rỉ bộ nhớ trong tiến trình game (trước đây không giải phóng)
-                VirtualFreeEx(_processHandle, remoteMem, 0, MEM_RELEASE);
+                // Chỉ giải phóng vùng nhớ đường dẫn DLL khi luồng nạp đã xong (WaitForSingleObject == 0).
+                if (freeRemote)
+                    VirtualFreeEx(_processHandle, remoteMem, 0, MEM_RELEASE);
             }
             return IsCoreInjected();
         }
@@ -317,13 +320,6 @@ namespace KL3DAuto.Bridge
             if (!File.Exists(path)) return false;
             byte[] raw = File.ReadAllBytes(path);
             int start = (raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF) ? 3 : 0; // bỏ BOM UTF-8
-            int len = raw.Length - start;
-            if (len <= MAX_CODE_LEN)
-            {
-                byte[] body = new byte[len];
-                Buffer.BlockCopy(raw, start, body, 0, len);
-                return SendLuaBytes(body, false) != null;
-            }
 
             const int CHUNK = 7000; // sau khi escape tối đa ~4 lần => < 32760
             if (SendLuaBytes(Encoding.ASCII.GetBytes("__KL3D_SRC = {}"), false) == null) return false;
@@ -347,10 +343,18 @@ namespace KL3DAuto.Bridge
                 ms.Write(tail, 0, tail.Length);
                 if (SendLuaBytes(ms.ToArray(), false) == null) return false;
             }
-            // Ghi lỗi biên dịch/chạy vào __KL3D_LOADERR để GUI đọc lại và ghi log (trước đây chỉ hiện trong game).
-            string fin = "__KL3D_LOADERR = nil; local f, e = loadstring(table.concat(__KL3D_SRC)); __KL3D_SRC = nil; " +
-                         "if f then local ok, e2 = pcall(f); if not ok then __KL3D_LOADERR = tostring(e2) end else __KL3D_LOADERR = tostring(e) end; ";
-            return SendLuaBytes(Encoding.ASCII.GetBytes(fin), false) != null;
+            // Ghi lỗi biên dịch/chạy vào __KL3D_LOADERR và đọc lại qua __KL3D_OUT để báo lỗi chính xác.
+            string fin = "__KL3D_LOADERR = nil; __KL3D_OUT = nil; local f, e = loadstring(table.concat(__KL3D_SRC)); __KL3D_SRC = nil; " +
+                         "if f then local ok, e2 = pcall(f); if not ok then __KL3D_LOADERR = tostring(e2) end else __KL3D_LOADERR = tostring(e) end; " +
+                         "__KL3D_OUT = __KL3D_LOADERR or ''";
+            byte[] res = SendLuaBytes(Encoding.ASCII.GetBytes(fin), true);
+            if (res == null) return false;
+            if (res.Length > 0)
+            {
+                LastLuaError = LuaEncoding.GetString(res);
+                return false;
+            }
+            return true;
         }
 
         /// <summary>

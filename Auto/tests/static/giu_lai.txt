@@ -1,0 +1,8 @@
+# Tên lua_lint KHÔNG báo thừa. Mỗi dòng phải có lý do sau dấu #.
+KL3DUI.MissionAccept      # Sandy duyệt giữ (CLEAN-01 mục B1): dự phòng gói nhiệm vụ
+KL3DUI.MissionContinue    # như trên
+KL3DUI.MissionSubmit      # như trên
+ModKyNangSong.KD_VER      # số bản, để đọc trong game khi dò lỗi nạp nhầm bản
+ModQBang.QB_VER           # như trên
+ModThuongNhan.TN_VER      # như trên
+KL3D_PreviewOutfitSig     # hàm chẩn đoán thời trang, cần khi sửa R3

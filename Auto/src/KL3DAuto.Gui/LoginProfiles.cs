@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
@@ -241,6 +242,76 @@ namespace KL3DAuto.Gui
                 finally { p.Dispose(); }
             }
             return n;
+        }
+
+        // FIX-27 F2.1: Kiểm tra có Launcher.exe của ĐÚNG thư mục game đang chạy không.
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private static string TryGetProcessImagePath(int pid)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new StringBuilder(1024);
+                int len = sb.Capacity;
+                if (QueryFullProcessImageName(h, 0, sb, ref len) && len > 0)
+                    return sb.ToString(0, len);
+                return null;
+            }
+            finally
+            {
+                CloseHandle(h);
+            }
+        }
+
+        public static bool IsLauncherRunning(string gameDir)
+        {
+            string root = Root(gameDir);
+            if (string.IsNullOrEmpty(root)) return false;
+            string expected = Path.Combine(root, "Launcher.exe");
+            try { expected = Path.GetFullPath(expected); } catch { }
+
+            bool found = false;
+            Process[] procs = null;
+            try
+            {
+                procs = Process.GetProcessesByName("Launcher");
+                for (int i = 0; i < procs.Length; i++)
+                {
+                    if (found) continue;
+                    string img = TryGetProcessImagePath(procs[i].Id);
+                    if (string.IsNullOrEmpty(img))
+                    {
+                        found = true; // không đọc được đường dẫn: coi là đang chạy cho an toàn
+                        continue;
+                    }
+                    try { img = Path.GetFullPath(img); } catch { }
+                    if (string.Equals(img, expected, StringComparison.OrdinalIgnoreCase))
+                        found = true;
+                }
+            }
+            catch { return false; }
+            finally
+            {
+                if (procs != null)
+                {
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        try { procs[i].Dispose(); } catch { }
+                    }
+                }
+            }
+            return found;
         }
     }
 

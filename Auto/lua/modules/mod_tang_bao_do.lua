@@ -26,11 +26,9 @@ ModTangBaoDo.VER = "BTD-6 Sap xep BTD theo cum 3 thanh + mo trai->phai tren->duo
 ModTangBaoDo.ITEM_KEYS = { "tàng bảo đồ", "bảo tàng đồ", "bảo đồ" }
 -- Dữ liệu chuẩn trích từ server gốc (osuzhou_wujie.lua / event_chengxiongdatu.lua / cangbaotu.lua)
 ModTangBaoDo.SCRIPT_TRUNG_HUNG = 229020
-ModTangBaoDo.MISSION_TRUNG_HUNG = 1200
 ModTangBaoDo.SCRIPT_KHO_BAU = 229021
 ModTangBaoDo.NPC_NGO_GIOI = { scene = 1, name = "Ngô Giới", script = 1058, introOpt = 10 }
 ModTangBaoDo.ITEM_TRUNG_AC_LENH = 40004000
-ModTangBaoDo.ITEM_BAO_TANG_DO = 30000000
 ModTangBaoDo.MAP_ITEM_IDS = { [30000000] = true }
 -- FIX-22.5: giới hạn 6 phút không tiến triển (TIM_QUAI_MS) và trần cứng 20 phút từ lúc dùng lệnh (TIM_QUAI_MAX_MS)
 ModTangBaoDo.TIM_QUAI_MS = 360000
@@ -63,6 +61,45 @@ local function Log(msg, raw)
     end
 end
 
+-- FIX-27 F5: Chỉ ghi log chẩn đoán mỗi lần dùng Trừng ác lệnh + câu game báo trong 2s sau đó (không chạm State).
+local function LogCmdUseDiag(ui, pt, vars, lan, cx, cy, okUse, nowMs)
+    local curScene = (ui and type(ui.GetScene) == "function") and ui.GetScene() or -1
+    local qx, qz = tonumber(pt and pt.x) or 0, tonumber(pt and pt.z) or 0
+    local rx, ry = tonumber(cx) or 0, tonumber(cy) or 0
+    local dist = (ui and type(ui.Dist) == "function") and (tonumber(ui.Dist(rx, ry, qx, qz)) or 0) or 0
+    Log(string.format("Trừng ác lệnh [DIAG] lần=%d map=%s/%s Q=(%s,%s) thật=(%.1f,%.1f) cách=%.1f v5=%s okUse=%s",
+        tonumber(lan) or 0, tostring(curScene), tostring(pt and pt.scene),
+        tostring(pt and pt.x), tostring(pt and pt.z),
+        rx, ry, dist, tostring(vars and vars[5]), tostring(okUse == true)))
+    local tSec = 0
+    if os and type(os.time) == "function" then pcall(function() tSec = tonumber(os.time()) or 0 end) end
+    ModTangBaoDo._cmdSysWatch = {
+        lan = tonumber(lan) or 0,
+        atMs = tonumber(nowMs) or 0,
+        atSec = tSec,
+        logged = false,
+    }
+end
+
+local function FlushCmdSysMsgDiag(nowMs)
+    local w = ModTangBaoDo._cmdSysWatch
+    if not w or w.logged then return end
+    local m = KL3DUI and KL3DUI._lastSysMsg
+    if type(m) == "table" and type(m.text) == "string" and m.text ~= "" then
+        local mAt = tonumber(m.at) or 0
+        if mAt >= (w.atSec or 0) and ((w.atSec or 0) == 0 or (mAt - w.atSec) <= 5) then
+            Log("Trừng ác lệnh [DIAG] lần=" .. tostring(w.lan) .. " câu game báo: ", m.text)
+            w.logged = true
+            return
+        end
+    end
+    local tMs = tonumber(nowMs) or 0
+    if tMs < (w.atMs or 0) or (tMs - (w.atMs or 0)) >= 2000 then
+        Log("Trừng ác lệnh [DIAG] lần=" .. tostring(w.lan) .. " câu game báo: không có")
+        w.logged = true
+    end
+end
+
 local function Stop(why)
     local ui = U()
     if ui and ui.SetAutoTrain then ui.SetAutoTrain(false) end
@@ -73,6 +110,28 @@ end
 
 function ModTangBaoDo.Reset()
     ModTangBaoDo.State = NewState()
+end
+
+-- PB-01d: Bù giờ khi bị phó bản chen lượt.
+-- KHÔNG bù: huyAt, huyLastTryAt (chờ 960 s sau khi huỷ Q là hạn thật của server).
+-- Lưu ý: quái do Trừng ác lệnh / đào bản đồ gọi ra có thể bị server tự xoá khi hết giờ;
+-- Auto chỉ bù giới hạn của chính mình, không biết quái còn hay không.
+function ModTangBaoDo.BuGio(dt, nowMs)
+    local st = ModTangBaoDo.State
+    if not st or not Q or not Q.ShiftTimers then return end
+    Q.ShiftTimers(st, {
+        "cmdUsedAt", "cmdLastUseAt", "summonedAt", "doatBaoHpAt",
+        "lastDoatBaoAt", "abandonSince", "poorSince", "huyTalkSince",
+    }, dt, nowMs)
+    if type(st.pendingAccept) == "table" then
+        Q.ShiftTimers(st.pendingAccept, { "at" }, dt, nowMs)
+    end
+    if type(st.pendingReturn) == "table" then
+        Q.ShiftTimers(st.pendingReturn, { "at" }, dt, nowMs)
+    end
+    if type(st.dig) == "table" then
+        Q.ShiftTimers(st.dig, { "usedAt", "noMobSince" }, dt, nowMs)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -192,21 +251,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Túi đồ: bản đồ 30000000 & Trừng ác lệnh 40004000
 -- ---------------------------------------------------------------------------
-local function ItemDesc(act, slot)
-    local d = ""
-    local tries = {
-        function() return act:GetItemDesc() end,
-        function() return act:GetDesc() end,
-        function() return PlayerPackage:GetItemDesc(slot) end,
-        function() return GetItemDesc(slot) end,
-    }
-    for _, f in ipairs(tries) do
-        local ok, r = pcall(f)
-        if ok and r and tostring(r) ~= "" then d = tostring(r) break end
-    end
-    return d
-end
-
 --- Tìm toạ độ trong mô tả: "#{_INFOAIMx,y,scene}" hoặc "<tên bản đồ> ... x,y" / "[x,y]"
 local function ParseDesc(desc)
     local aim = Q.ParseAim(desc)
@@ -241,19 +285,6 @@ local function IsMapItem(ui, act, i)
         end
     end
     return Q.HasKey(ui.BagItemName(act, i), ModTangBaoDo.ITEM_KEYS)
-end
-
-local function FindMapInBag()
-    local ui = U()
-    local mx = 60
-    if ui.BagMax then mx = ui.BagMax() end
-    for i = 0, mx - 1 do
-        local act = ui.BagAction(i)
-        if IsMapItem(ui, act, i) then
-            return i, act, ui.BagItemName(act, i)
-        end
-    end
-    return nil, nil, ""
 end
 
 local function CountMaps()
@@ -853,6 +884,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
     local emptyCode = stopCodeWhenEmpty or "HET_BAN_DO"
     st.mapCache = st.mapCache or {}
     st.badSlots = st.badSlots or {}
+    st.probeFails = st.probeFails or {}
 
     -- -----------------------------------------------------------------------
     -- Pha A: Đang xử lý sau khi chuột phải đào bản đồ (st.dig)
@@ -877,7 +909,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
         -- 2. Nếu bản đồ CHƯA bị tiêu thụ mà hiện khung thoại nhắc toạ độ => cập nhật toạ độ chính xác từ _INFOAIM
         local leftNow = CountMaps()
         if leftNow >= (d.countBefore or 0) and ui.NpcDialogOpen() then
-            local aim, rawTxt = ReadDialogAim(ui)
+            local aim = ReadDialogAim(ui)
             if aim then
                 ui.NpcClose()
                 KL3DUI.SetAutoTrain(false)
@@ -1041,6 +1073,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 countBefore = pr.countBefore,
                 mobsBefore = pr.mobsBefore,
             }
+            st.probeFails[tostring(pr.slot) .. ":" .. tostring(pr.actId)] = nil
             st.probe = nil
             Log("chuột phải dò ô " .. tostring(pr.slot) .. " đúng ngay điểm đào -> chuyển sang xử lý sau đào.")
             return "BTD_CHO_KET_QUA"
@@ -1050,6 +1083,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
             ui.NpcClose()
             if aim then
                 st.mapCache[pr.slot] = { scene = aim.scene, x = aim.x, y = aim.y, actId = pr.actId, src = "dialog" }
+                st.probeFails[tostring(pr.slot) .. ":" .. tostring(pr.actId)] = nil
                 Log("đọc toạ độ ô " .. tostring(pr.slot) .. ": " ..
                     Q.SceneName(aim.scene) .. " [" .. tostring(aim.x) .. "," .. tostring(aim.y) .. "]")
                 st.probe = nil
@@ -1059,10 +1093,14 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
         end
         if (nowMs - pr.sentAt) >= 1800 then
             if ui.NpcDialogOpen() then ui.NpcClose() end
-            pr.tries = (pr.tries or 1)
-            if pr.tries >= 2 then
+            local failKey = tostring(pr.slot) .. ":" .. tostring(pr.actId)
+            local fails = (st.probeFails[failKey] or 0) + 1
+            if fails >= 2 then
                 st.badSlots[pr.slot] = true
+                st.probeFails[failKey] = nil
                 Log("không đọc được toạ độ bản đồ ô " .. tostring(pr.slot) .. " -> bỏ qua.")
+            else
+                st.probeFails[failKey] = fails
             end
             st.probe = nil
             st.probeWaitUntil = nowMs + 300
@@ -1113,6 +1151,7 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 actId = firstItem.actId,
                 src = "raw",
             }
+            st.probeFails[tostring(firstItem.slot) .. ":" .. tostring(firstItem.actId)] = nil
             cached = st.mapCache[firstItem.slot]
         else
             -- Tấm chưa kích hoạt: chuột phải đọc hội thoại _INFOAIM (an toàn, không mất bản đồ)
@@ -1127,7 +1166,6 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 countBefore = cntBefore,
                 mobsBefore = mobsBefore and SnapshotMobSids(mobsBefore) or nil,
                 sentAt = nowMs,
-                tries = 1,
             }
             if not okClick then
                 Log("chưa chuột phải được ô " .. tostring(firstItem.slot) .. " để đọc toạ độ.")
@@ -1168,6 +1206,20 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
     local t = st.target
     if curScene ~= t.scene or ui.Dist(px, py, t.x, t.y) > 2 then
         local _, mv = GAutoAdapter.MoveTo(t.x, t.y, t.scene, nowMs, 1)
+        local mvStr = tostring(mv or "")
+        if string.find(mvStr, "KET_LO_TRINH", 1, true) ~= nil then
+            if not t.ketLoAt or nowMs < t.ketLoAt then
+                t.ketLoAt = nowMs
+            end
+            if (nowMs - t.ketLoAt) >= 60000 then
+                st.badSlots[t.slot] = true
+                st.target = nil
+                Log("kẹt lộ trình quá 60s tới " .. Q.SceneName(t.scene) .. " [" .. tostring(t.x) .. "," .. tostring(t.y) .. "] (" .. mvStr .. ") -> bỏ qua ô " .. tostring(t.slot))
+                return "BTD_BO_QUA_KET"
+            end
+        else
+            t.ketLoAt = nil
+        end
         if mv == "KET_CUNG" then
             t.stuck = (t.stuck or 0) + 1
             if t.stuck >= 3 then
@@ -1177,8 +1229,9 @@ local function StepMoBanDo(nowMs, stopCodeWhenEmpty)
                 return "BTD_BO_QUA_KET"
             end
         end
-        return "BTD_DI_" .. tostring(mv)
+        return "BTD_DI_" .. mvStr
     end
+    t.ketLoAt = nil
     if ui.IsMounted and ui.IsMounted() and GAutoAdapter and GAutoAdapter.Ride then
         if GAutoAdapter.Ride(false, nowMs) == "CASTING" then return "BTD_XUONG_NGUA" end
     end
@@ -1765,6 +1818,16 @@ local function StepQNgoGioi(nowMs)
             local whyLim = (elapsed >= ModTangBaoDo.TIM_QUAI_MAX_MS) and "quá trần 20 phút chưa xong Q" or "quá 6 phút chưa xong Q"
             local detail = whyLim .. " (summoned=" .. tostring(st.summoned == true) ..
                 ", v5=" .. tostring(vars[5]) .. ", lệnh=" .. (cmdSlot and "còn" or "hết") .. ")"
+            if not st.abandonSince and GAutoAdapter and GAutoAdapter.LogLoi then
+                local whyTag = (elapsed >= ModTangBaoDo.TIM_QUAI_MAX_MS) and "qua 20 phut" or "qua 6 phut"
+                GAutoAdapter.LogLoi("BTD_HUY_Q", string.format(
+                    "Huy Q 229020: %s, da_goi_quai=%s, map=%d, Q=(%d,%d), dung=(%.1f,%.1f), so_lan_dung_lenh=%d, sau %d s, v5=%s, lenh=%s",
+                    whyTag, st.summoned and "co" or "khong",
+                    tonumber(pt.scene) or -1, tonumber(pt.x) or 0, tonumber(pt.z) or 0,
+                    tonumber(cx) or 0, tonumber(cy) or 0,
+                    tonumber(st.cmdUseCount) or 0, math.floor((tonumber(elapsed) or 0) / 1000),
+                    tostring(vars[5]), cmdSlot and "con" or "het"))
+            end
             return ModTangBaoDo._StepAbandon(st, ui, nowMs, detail)
         end
 
@@ -1817,6 +1880,7 @@ local function StepQNgoGioi(nowMs)
                 st.cmdLastUseAt = nowMs
                 st.cmdUseCount = (st.cmdUseCount or 0) + 1
                 st.cmdCx, st.cmdCy = ui.GetPos()
+                LogCmdUseDiag(ui, pt, vars, st.cmdUseCount, st.cmdCx, st.cmdCy, okUse, nowMs)
                 if not st.reUseLogAt or nowMs < st.reUseLogAt or (nowMs - st.reUseLogAt) >= 30000 then
                     st.reUseLogAt = nowMs
                     Log("chưa gọi ra quái Q (v5=" .. tostring(vars[5]) .. "), dùng lại Trừng ác lệnh (lần " ..
@@ -1924,7 +1988,7 @@ local function StepQNgoGioi(nowMs)
     end
 
     -- 5. Dùng Trừng ác lệnh (40004000)
-    local slot, act, nm = FindBagItemByDefId(ModTangBaoDo.ITEM_TRUNG_AC_LENH)
+    local slot, act = FindBagItemByDefId(ModTangBaoDo.ITEM_TRUNG_AC_LENH)
     if not slot then
         st.cmdMiss = (st.cmdMiss or 0) + 1
         if st.cmdMiss <= 3 then
@@ -1970,6 +2034,7 @@ local function StepQNgoGioi(nowMs)
     st.cmdLastUseAt = nowMs
     st.cmdUseCount = (st.cmdUseCount or 0) + 1
     st.cmdCx, st.cmdCy = ui.GetPos()
+    LogCmdUseDiag(ui, pt, vars, st.cmdUseCount, st.cmdCx, st.cmdCy, okUse, nowMs)
     st.lastDiagAt = nowMs
     -- FIX-22.5: lưu v5 lúc dùng lệnh lần đầu, bắt đầu trạng thái chưa summoned
     st.v5AtUse = vars[5]
@@ -1991,6 +2056,7 @@ end
 function ModTangBaoDo.Step(nowMs)
     if not C.Enabled then return "BTD_OFF" end
     nowMs = tonumber(nowMs) or 0
+    FlushCmdSysMsgDiag(nowMs)
     local ui = U()
     if HasGuajiQuestion(ui) then
         Log("phát hiện câu hỏi chống treo máy, dừng để người chơi tự trả lời.")

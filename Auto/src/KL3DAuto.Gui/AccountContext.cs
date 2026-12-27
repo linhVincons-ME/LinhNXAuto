@@ -57,6 +57,7 @@ namespace KL3DAuto.Gui
         public string LastModuleCfg = string.Empty;
         public string ObjMgrSourceLogged;
         public string ModuleStatus = string.Empty;
+        public string VeThanhStatus = string.Empty;
         public bool PetWasOut = false;
         public string LastDeathState = string.Empty;
         public string LastLootState = string.Empty;
@@ -81,6 +82,8 @@ namespace KL3DAuto.Gui
         public bool DisconnectAlarmed = false;
         public DateTime NotInGameSince = DateTime.MinValue;
         public DateTime InGameSince = DateTime.MinValue;
+        // FIX-27 F3.3: thời điểm gần nhất thấy kết nối TCP ESTABLISHED của PID này
+        public DateTime LastTcpEstablishedAt = DateTime.MinValue;
         public bool DeathAlarmed = false;
         public DateTime LastAlarmSoundAt = DateTime.MinValue;
         public DateTime IdleExitRequestedAt = DateTime.MinValue;
@@ -126,6 +129,9 @@ namespace KL3DAuto.Gui
         public int SummonY = 0;
         public DateTime SummonUntil = DateTime.MinValue;
         public bool NoGroupKeyLogged = false;
+        // KEY-01: trạng thái Đánh theo Key (đội trưởng)
+        public string KeyStatus = string.Empty;
+        public string KeyTargetName = string.Empty;
 
         // FIX-21b: Danh sách ID công thức Chế Dược đã đọc từ game của nhân vật này
         public readonly HashSet<int> LearnedCraftIds = new HashSet<int>();
@@ -140,6 +146,13 @@ namespace KL3DAuto.Gui
         public bool CoreVerAsked = false;
         public bool CoreCoLastSeh = false;
         public int AutoClosedAt = 0;
+
+        // GHOST-02 (26/12): giả lập "hiện thành quái" từ menu chuột phải
+        public bool GhostTest = false;
+        public DateTime GhostTestStart = DateTime.MinValue;
+        public DateTime GhostTestSceneAt = DateTime.MinValue;
+        public int GhostTestPollAt = 0;
+        public bool GhostTestEnding = false;
 
         public AccountContext(int pid)
         {
@@ -157,6 +170,9 @@ namespace KL3DAuto.Gui
             LastPetSignature = string.Empty;
             FightWasOn = false;
             LootFilterPending = false;
+            VeThanhStatus = string.Empty;
+            KeyStatus = string.Empty;
+            KeyTargetName = string.Empty;
         }
 
         public void Dispose()

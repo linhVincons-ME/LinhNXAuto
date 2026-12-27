@@ -3349,3 +3349,170 @@ Spec: `SUA_LOI/2026-12-26_SPEC_LOG01_GOM_LOG_LOI.md`. Brief: `.ai/briefs/LOG01a_
   - **`../.gitignore`, `LOG_LOI/README.md` (B3):** chặn `Auto/bin/logs/`, `Release/logs/`, `Release.7z`; cập nhật hướng dẫn đóng gói và gom log.
 - Sửa sau review (brief `.ai/briefs/LOG01c_sua_review1.md`): thừa BOM ở 2 file mới, `Gom_Log.ps1` gộp sai lỗi có dấu `|` và dừng khi số lần quá lớn, tên zip luôn theo nhãn máy.
 - Đã kiểm ngoài repo: build Core, Bridge, GUI, bản 1 file; biên dịch Lua 5.0.1; T5 đến T10 đạt. Chưa thử trong game (T1 đến T4, T11 đến T14). `bin` và `Release` chưa build lại.
+
+## GHOST-02 (26/12): Mục "Thử GHOST" trên menu chuột phải
+Spec: `SUA_LOI/2026-12-26_SPEC_GHOST02_THU_GHOST_MENU.md` (dựa trên GHOST-01 / 46w). Không sửa Lua, không sửa Core.
+- **`src/KL3DAuto.Gui/AccountContext.cs`:** thêm cuối class các trường `GhostTest`, `GhostTestStart`, `GhostTestSceneAt`, `GhostTestPollAt`, `GhostTestEnding`.
+- **`src/KL3DAuto.Gui/MainForm.cs`:**
+  - Thêm mục `_miGhostTest` ("Thử GHOST (giả lập hiện thành quái)") kèm `ToolStripSeparator` và tooltip vào cuối `_lvMenu`; hàm `MenuGhostTest` áp cho các dòng đang chọn (bỏ qua và log lý do nếu không trong game / chưa tiêm Core / chưa nạp hồ sơ / đang ghost thật; bấm lại khi đang thử thì hủy thử).
+  - Trong vòng đọc snapshot (khu vực GHOST-01): khi `acc.GhostTest` và tên đọc được khớp `ProfileCharName` thì gán tạm `readName = "GHOST_TEST"` để đi qua đúng nhánh `isGhost` và nhánh hết lỗi của GHOST-01; truyền chuỗi rỗng vào `KL3DAuto.GhostBegin` khi đang thử để Lua không tự kết thúc sớm do `Player:GetName()` vẫn là tên thật; không tăng `GhostCountToday`, không gọi `ReportError`/`RaiseAlarm` sau 3 phút (chỉ log và hủy thử), dùng tiền tố `[GHOST][TEST]`.
+  - Theo dõi `KL3DAuto.Ghost.phase` mỗi ~1 s: thấy `DA_DOI` thì đặt mốc 20 s rồi kết thúc giả lập (để nhánh hết lỗi của GHOST-01 gửi `GhostEnd` và log); thấy `DUNG` thì log và kết thúc thử; hủy thử ngay nếu MySelf rỗng, tên đọc được khác tên thật (nhường luồng thật), hoặc đổi nhân vật (`SwitchProfile`).
+- Chưa build GUI và chưa thử trong game theo yêu cầu.
+
+## 47h. [MP-NPC] Sửa tên/toạ độ NPC dịch chuyển phái mới theo dữ liệu Tiên nhân chỉ lộ (26/12/2026)
+Nguồn: `bin/kl_map_graph_raw.txt` dòng 1961, 2462, 2472, 2494.
+- File đã sửa: `lua/gauto_adapter.lua`, `lua/kl_map_graph.lua`.
+- 4 thay đổi:
+  - `[435]` Mộ Dung: `"Đặng Vân Nhân"` -> `"Đặng Vạn Nhận"` (toạ độ `27, 137` giữ nguyên).
+  - `[318]` Vạn Kiếm Cốc (`Cẩn Hành`): `y = 83` -> `y = 86` (`x = 60` giữ nguyên).
+  - `[437]` Ác Nhân Cốc (`Tôn Tam Bá`): `x = 123` -> `x = 120` (`y = 150` giữ nguyên).
+  - `[438]` Côn Luân (`Lục Song Song`): `x = 93, y = 43` -> `x = 96, y = 44`.
+- Chưa thử trong game.
+
+## 47i. [Q3-01] Q3 Tô Châu: giết Sơn Trại Đại Vương xong tự ra phó bản (27/12/2026)
+Spec: `SUA_LOI/2026-12-27_SPEC_Q3_01_TU_RA_PHO_BAN.md`.
+- File đã sửa: `src/KL3DAuto.Core/dllmain.cpp`, `lua/kl3d_ui_helpers.lua`, `lua/modules/mod_q12_to_chau.lua`, `src/KL3DAuto.Gui/MainForm.cs`.
+- Thay đổi theo từng file:
+  - `src/KL3DAuto.Core/dllmain.cpp`: thêm 2 hàm Core đăng ký sang Lua có bọc `__try/__except`: `KL3D_MobHpRaw(sid)` trả máu thô float không làm tròn và cờ chết (`f == 0.0f`), và `KL3D_ClientMapId()` dò động `GetCurrentSceneName` theo mẫu 27 byte (không khớp tự tắt) để đọc số map client tại `[define+0]`.
+  - `lua/kl3d_ui_helpers.lua`: trong `IsFixedSceneForCorePos` cho map Q3 dùng toạ độ thật từ Core (`KL3D_SelfPos`); thêm `KL3DUI.IsQ3Leaving()` (kèm tự hết hạn và khôi phục `SetAutoTrain`) để tạm ngưng `AutoLoot`, `LootBoxStep`, `FightStep` khi đang ra phó bản; trong `LootBoxStep` khi ở map Q3 gọi `AutoRunToTarget(x, y)` 2 tham số.
+  - `lua/modules/mod_q12_to_chau.lua`: nhận map Q3 chung qua `ModQ12.IsQ3Map` (tên "Dã ngoại trại phỉ" + hiệu chuẩn `KL3D_ClientMapId == 80` tại Tô Châu, lỗi tự lùi về tên); xác nhận "Sơn Trại Đại Vương" chết qua `KL3D_MobHpRaw` đúng 0 liên tục 2 giây (tính giờ chết từ `g.bossZeroSince` để chờ nhặt 5–8 giây đúng từ lúc boss chết thật) hoặc sổ Q3 chuyển `DANG_LAM -> XONG`, lưu/khôi phục trạng thái qua file `kl3d_q3_<tên>.txt`; `ExitConfirmGate` chỉ Duyệt bảng khớp "rời khỏi phụ bản" khi boss đã chết, đang ra và cách cổng `(10,21)` <= 3 ô, còn lại Huỷ (dò hàm Huỷ trong env, fallback ẩn bảng, log hàm env 1 lần); `StepQ3RaPhoBan` chờ nhặt 5 giây / tối đa 8 giây (túi đầy bỏ qua), tạm ngưng đánh/nhặt/theo sau (kèm `Player:StopFollow()` nếu không phải trưởng nhóm và bị giữ chân), đi ra `(10,21)` bằng `AutoRunToTarget(x, y)`, bước ra `(11,28)` rồi vào lại nếu đứng sẵn vùng cổng mà chưa hiện bảng (thử 3 lần cách 8 giây, tối đa 2 phút, hết lượt chỉ dừng riêng Q3 `Q12_Q3_KHONG_RA_DUOC`), xử lý nhân vật chết hồi sinh tính lại giờ và log đầy đủ trạng thái mỗi lần đổi.
+  - `src/KL3DAuto.Gui/MainForm.cs`: không để `goHomeBagFull` chặn bước ra khi đang ở map Q3; xử lý `Q12_Q3_KHONG_RA_DUOC` chỉ bỏ tích riêng Q3 và báo `MODULE_DUNG`; chặn lệnh theo sau khi `KL3DUI.IsQ3Leaving()`; gọi `ModQ12.ExitConfirmGate()` định kỳ độc lập với `Step` và ô "Tự bấm đồng ý chuyển cảnh"; chặn `DoConfirm` trong map Q3.
+- Tình trạng kiểm: code trên bản sao, đã biên dịch Lua 5.0.1 và giả lập 19 tình huống ngoài game, CHƯA thử trong game; chưa kiểm: tên hàm Huỷ thật, chữ đọc từ bảng, số map client `[define+0]`, tự đi khi đang theo đội.
+
+## 47j. [FIX-27] Sửa các lỗi ngày 27/12/2026
+Spec: `SUA_LOI/2026-12-27_SPEC_FIX27_LOI_TRONG_NGAY.md`.
+- File đã sửa: `lua/modules/mod_thuong_nhan.lua`, `lua/modules/mod_tang_bao_do.lua`, `src/KL3DAuto.Gui/LoginProfiles.cs`, `src/KL3DAuto.Gui/GLogin.cs`, `src/KL3DAuto.Gui/AccountContext.cs`, `src/KL3DAuto.Gui/MainForm.cs`.
+- Thay đổi theo từng mục F1–F5:
+  - **F1 (Thương nhân đếm thiếu lượt — `lua/modules/mod_thuong_nhan.lua`):** bọc 1 lần `QuestFrameOptionClicked` để ghi dấu `st.traTay` (gồm thời điểm, tiền phiếu, tổng số hàng trong túi, lưu/nạp cùng file trạng thái nhân vật, tương thích dòng cũ không có `goods`) khi bấm trả phiếu ngoài Auto tại thành mình; trong `Step` gộp logic cộng lượt vào `CompleteTraTay`, chỉ cộng khi phiếu mất liên tiếp >= 1 giây hoặc tiền giảm mà tổng hàng không tăng, giữ trạng thái `TN_CHO_XAC_NHAN_TRA_TAY` tối đa 10 giây (không mua bán/trả, tự thoát nếu đổi map/túi lỗi/tick lùi); khi phiếu mất không có dấu hiệu thì chờ xác nhận 1 giây (`TN_CHO_XAC_NHAN_MAT_PHIEU`) rồi log 1 lần không cộng lượt; `_NhanRoundFail` đủ 3 vòng vì bấm 5 lần không có phiếu và `todayTurns >= 7` thì dừng với `TN_DUNG_CO_THE_HET_LUOT` (không báo lỗi, không tự thoát game).
+  - **F2 (Tự đăng nhập lại khi Launcher đang cập nhật — `src/KL3DAuto.Gui/LoginProfiles.cs`, `src/KL3DAuto.Gui/GLogin.cs`, `src/KL3DAuto.Gui/MainForm.cs`):** thêm `GameFolder.IsLauncherRunning(dir)` kiểm `Launcher.exe` cùng thư mục game qua `QueryFullProcessImageName` (`PROCESS_QUERY_LIMITED_INFORMATION`, không đọc được đường dẫn coi là đang chạy); trong `GLoginManager` chặn các lần tự mở game (`IsAutoLaunch`, bỏ nhánh `Profile.GameDir`, dùng `GetGameDir()`), kiểm mỗi 2 giây, chờ thêm 8 giây sau khi Launcher tắt, giữ nguyên `Relogs`/`PhaseSince`, quá 10 phút thì `Stop` và gọi báo động `OnAlarm`.
+  - **F3 (Báo động nhầm khi người dùng đóng game — `src/KL3DAuto.Gui/AccountContext.cs`, `src/KL3DAuto.Gui/MainForm.cs`):** quét bảng TCP IPv4 (`GetExtendedTcpTable`) mỗi 3 giây một lần cho mọi game để lưu mốc `LastTcpEstablishedAt` theo PID; khi PID mất thì hoãn quyết định trong `PendingGameExit` tới khi có mã thoát (hoặc quá 5 giây / `Dying == null`), chỉ bỏ qua báo động và ghi log "game đã đóng" khi mã thoát = 0, nhân vật chưa mất trước khi thoát và còn kết nối TCP ESTABLISHED trong 10 giây cuối; mọi trường hợp khác báo động `MẤT KẾT NỐI` và ghi lỗi như cũ.
+  - **F4 (Thương nhân mua hụt — `lua/modules/mod_thuong_nhan.lua`):** mỗi lần mua hụt ghi 1 dòng log đủ món, giá, tiền phiếu, số ô túi thương nhân trống, tồn kho đọc được, `buyMiss` và câu game báo (`KL3DUI._lastSysMsg`, đọc trước khi xoá, không đổi mã hai lần); hụt liên tiếp từ lần 3 trở đi đóng cửa hàng và hộp thoại NPC, đặt lại đủ trạng thái như `ReopenShop` (`maxAfford`, `targetLogKey`, `pendingBuy`, `shopReopenAt`), chờ 5/10/20/30 giây (`TN_CHO_MUA_LAI`, không chặn trả phiếu/bán/đổi map, tự hết nếu tick lùi).
+  - **F5 (Tàng Bảo Đồ — `lua/modules/mod_tang_bao_do.lua`):** chỉ thêm log chẩn đoán mỗi lần dùng Trừng ác lệnh (lần thứ, map hiện tại/map Q, toạ độ Q, toạ độ thật 1 chữ số lẻ, khoảng cách, `v5`, `okUse`) và 1 dòng câu game báo trong 2 giây sau đó, không đổi luồng điều khiển hay `State`.
+- Giới hạn & tình trạng kiểm: F1 chỉ nhận ra lần trả phiếu bấm qua hàm hội thoại Lua của game (`QuestFrameOptionClicked`); F3 dựa vào bảng TCP (`GetExtendedTcpTable`, lỗi đọc bảng sẽ quay về báo động như cũ); CHƯA thử trong game.
+
+## 47k. [QB-19] Phó bản Q bang: kẹt đường không còn làm đổi sai hệ số toạ độ (27/12/2026)
+Spec: `SUA_LOI/2026-12-27_SPEC_QB19_KHOA_HE_SO_TOA_DO.md`.
+- Lỗi: 27/12 16:34:35 hệ số map 93 đo đúng 5,00 bị đổi thành 4,41 sau 3 lần kẹt ở (46,44) khi đi tới (53,50); nhân vật đi lạc tới 16:39:04.
+- **A + B (`lua/gauto_adapter.lua`):** thêm `GAutoAdapter.SoViTriCore`. Khi kẹt từ 2 lần hoặc KET_HAN, đối chiếu vị trí đang đọc với `KL3D_SelfPos`: lệch không quá 1,5 ô thì giữ hệ số, coi đích là không tới được; lệch thật thì lấy hệ số từ Core; số đo không rõ thì giữ nguyên. Core không đọc được thì giữ cách cũ. Áp cho cả 3 chỗ học / bỏ hệ số trong `MoveTo`.
+- **C (`lua/modules/mod_q_bang.lua`, chỉ Khuếch Trương):** điểm tuần tra bị `AwayFromDoor` đẩy ra khỏi cửa thì kẹt 2 lần là bỏ, sang điểm kế; bỏ liên tiếp đủ 2 vòng mà không tới được điểm nào thì ngừng tuần tra, đánh quanh chỗ vào.
+- Kiểm: 21 file Lua đúng cú pháp trên LuaPlus của game; giả lập ngoài game và chạy lại giả lập Q3-01 đạt. CHƯA thử trong game. Chưa xác định được (53,50) có đi tới được không vì không đọc được lưới đường đi của map này.
+
+## KEY-01 (27/12/2026): Đánh theo Key = đánh đúng mục tiêu của đội trưởng
+
+Trạng thái: code trên bản sao `.ai/key01/` (nền là bản Auto đang chạy ở `wt_fix27`), đã build và chạy giả lập Lua đạt; **chưa thử trong game, chưa đưa vào Auto đang chạy, chưa commit**.
+
+- Core: `KL3D_KeyTarget` (đọc tổ đội, đội trưởng, mục tiêu, trạng thái ra chiêu) và `KL3D_SelectTarget` (chọn mục tiêu bằng hàm của game). Dò bằng 4 mẫu byte và RTTI, không khớp thì `TAT` và đánh như 1:1.
+- Lua: `KL3DUI.KeyStep` thay khối Key cũ trong `FightStep`. Tắt AutoHit khi theo Key, vì AutoHit tự đổi sang quái gần nhất. Đội trưởng nghỉ quá 5 giây thì chờ; không đánh người chơi; không nhặt khi đang đánh theo.
+- Khuất đội trưởng: acc cùng máy chạy tới, khác máy đứng chờ. Không có đội thì dùng "Đặt làm Key nhóm".
+- GUI: trạng thái "Theo Key", "Chờ Key đánh", "Chạy tới Key", "Key ở xa"; đứng chờ Key không báo động đứng im.
+- Ra đòn dùng `SetMainTargetFromList` (hàm C++ của game đăng ký trong Lua), vì Core gọi lại chỉ lặp cùng một đường.
+- Đặc tả: `2026-12-27_SPEC_KEY01_DANH_THEO_DOI_TRUONG.md`.
+
+## PB-01 (26/12): Phó bản Kỳ Cuộc, Ác Tặc, Ác Bá theo iAuto
+Spec: `SUA_LOI/2026-12-26_SPEC_PB01_PHO_BAN_THEO_IAUTO.md` (Phần A, B, C). Brief: `.ai/briefs/PB01a_nen_chung.md`, `.ai/briefs/PB01b_gio_map_uu_tien.md`, `.ai/briefs/PB01b2_thu_tu_nap.md`, `.ai/briefs/PB01c_tu_choi_boss.md`, `.ai/briefs/PB01c2_lv28_40_tu_choi.md`, `.ai/briefs/PB01d_bu_gio_tuc_cau.md`.
+- **Đợt 1 (nền chung nhận phó bản, toạ độ, danh hiệu quái, log chẩn đoán):**
+  - `src/KL3DAuto.Core/dllmain.cpp`: thêm hàm Lua `KL3D_MobTitles()` trả `"sid,danh hiệu;..."` + trạng thái (dò offset động từ `GetCurTitle` giống `MobHpInitSafe`, kiểm tra chéo offset, sai thì tắt với `TITLE_TAT: ...`, đọc từng đối tượng trong `__try/__except`, giữ nguyên định dạng `KL3D_ListMobs`).
+  - `lua/modules/kl_quest.lua`: thêm `SECT_KEYS` dùng chung, `IsRealMap`, `InstMark`, `InstCheck`, `InstPeek`, `InstLog`, `LogNpcReply`; mở rộng `ListMobs(withTitle)` gắn trường `title` khi truyền `withTitle == true` và Core có `KL3D_MobTitles`.
+  - `lua/kl3d_ui_helpers.lua` & `lua/gauto_adapter.lua`: thêm `SetInstScene` / `ClearInstScene` / `IsInstScene`; trong phó bản đã đăng ký, `GetPos()` ưu tiên `KL3D_SelfPos` (dự phòng chia `320 / bề rộng`), `SceneScaleInfo` trả nguồn `"pho_ban"`, `UsingCorePos` trả `true` để `MoveTo` không tự học hệ số; `IssueRun` dùng `AutoRunToTarget` 2 tham số khi `IsInstScene`.
+  - `lua/modules/mod_ky_cuoc.lua`, `lua/modules/mod_tuc_cau.lua`, `lua/modules/mod_ac_tac_ac_ba.lua`: bỏ nhận phó bản theo số map cố định (`44`, `516`, `48`, `139..147`, `AB_INST`, `LearnedScene`), chuyển sang `InstCheck` / `InstPeek` / `InstMark` / `InstLog` / `LogNpcReply` và dùng `st.instScene`; chuyển `PTS[139..147]` sang `PTS_INST_AB[9..17]` kèm 6 phái mới (Mộ Dung, Đường Môn, Quỷ Cốc, Đào Hoa Đảo, Vạn Kiếm Cốc, Ác Nhân Cốc); đổi `VER` sang `PB-01a (26/12)`.
+- **Đợt 2 (bỏ giờ, chọn map Ác Tặc, 6 phái Ác Bá mới, ưu tiên phó bản):**
+  - `lua/modules/mod_ac_tac_ac_ba.lua`: bỏ xét giờ (`ShouldRunNow`, `Step`, xoá `IsAcTacTime`, `IsAcBaTime`, `LogWaitOnce`, `GetNowHM`, `AC_TAC_HOURS`, `AC_BA_HOURS`, trạng thái `ATAB_*_CHO_GIO`); thêm `C.AtMap` (0 = ngẫu nhiên 3/4/6/7/8, >0 = đi đúng map, đổi map xoá `st.atMap` / điểm ngẫu nhiên / NPC đang nhắm); thêm bảng `ModAcTacAcBa.PTS_PB` cho Kính Hồ `[5]` và 6 phái mới (`435`, `521`, `197`, `720`, `318`, `437`) tách riêng khỏi `PTS` để giữ nguyên hành vi `mod_su_mon.lua`; đổi `VER` thành `PB-01b (26/12)`.
+  - `src/KL3DAuto.Gui/MainForm.cs`: xoá `ATAB_AT_CHO_GIO` / `ATAB_AB_CHO_GIO` khỏi `IdleWhitelistPrefixes`, cập nhật tooltip ghi rõ Auto không xét giờ; thêm `_cboAcTacMap` (`AcTacMapItems`/`AcTacMapIds`/`AcTacMapFromName`) vào cuối `p2.Controls.AddRange` (không lệch khoá `.ini` cũ), chỉnh bố cục hàng 2; thêm `AcTacMap` vào `AccountRuntimeConfig` (đọc cả từ UI và `Settings`) và đẩy `c.AtMap` sang Lua; thêm 6 phái mới vào cuối `AcBaPhaiItems`/`AcBaPhaiMap`; cập nhật `modeText` đưa `AT/AB`, `Kỳ Cuộc`, `Túc Cầu` lên trước `T.Nhân`.
+  - `lua/modules/kl_quest.lua`: thêm tham số `nowMs` cho `KLQuest.InstPeek(st, kind, nowMs)`.
+  - `lua/modules/mod_thuong_nhan.lua`: thêm `ModThuongNhan.DangCamPhieu(nowMs)` bọc `FindNote`, nhớ kết quả 1 s (có xử lý đồng hồ lùi).
+  - `lua/kl3d_auto_main.lua`: thêm `KL3DAuto.PickDungeon(nowMs)` đưa phó bản (AT/AB > Kỳ Cuộc > Túc Cầu; đang trong phó bản nào thì ưu tiên việc đó) lên đầu chuỗi, nhường lượt khi đang ở phó bản việc khác (`IsRealMap == false`, giữ quyết định khi `nil`) hoặc Thương nhân đang cầm ngân phiếu; log 1 lần khi đợi/nhận lượt; cộng bù thời gian chen vào `ModQBang.State.memoAt` khi trả lượt cho Q bang; không tích phó bản nào thì chuỗi cũ chạy y nguyên.
+- **Đợt 2b (sửa lỗi thứ tự nạp Lua `kl_quest.lua` / `mod_ac_tac_ac_ba.lua`):**
+  - **Nguyên nhân:** `MainForm.cs` (`EnsureAutoLuaLoaded`) nạp `modules\mod_ac_tac_ac_ba.lua` trước `modules\kl_quest.lua`. Trong `mod_ac_tac_ac_ba.lua` có `local Q = KLQuest` và `local SECT_KEYS = (Q and Q.SECT_KEYS) or {}` chạy ngay lúc nạp, nên lần nạp đầu `Q = nil` và `SECT_KEYS` rỗng, gây lỗi `attempt to call field 'InstCheck' (a nil value)`. Bản gốc trước PB-01 cũng có lỗi thứ tự nạp này (lỗi với `TalkAt`, `ListMobs`).
+  - **Cách sửa:**
+    - `src/KL3DAuto.Gui/MainForm.cs`: trong `EnsureAutoLuaLoaded`, chuyển `@"modules\kl_quest.lua"` lên ngay sau `"gauto_adapter.lua"` (trước `mod_thuong_nhan.lua`), giữ nguyên thứ tự các file khác, thêm chú thích ngắn.
+    - `lua/modules/mod_ac_tac_ac_ba.lua`: gán lại `Q = KLQuest` ở đầu `ModAcTacAcBa.Step` và `ModAcTacAcBa.ShouldRunNow`, bỏ `local SECT_KEYS` chụp lúc nạp và bỏ `ModAcTacAcBa.SECT_KEYS` (không có chỗ nào ngoài module đọc), tra trực tiếp `Q.SECT_KEYS or {}` trong `CheckSysMsg`; nếu `KLQuest` vẫn nil thì `Step` trả `"ATAB_CHUA_NAP_KLQUEST"` không lỗi (chạy đúng cả với GUI cũ).
+- **Đợt 3 (Phần C — dừng khi NPC từ chối, Kỳ Cuộc nhiều lượt, boss, xuống ngựa, danh sách tin Ác Bá):**
+  - `lua/modules/kl_quest.lua`: `InstMark` lưu thêm tham chiếu `KL3DUI._lastSysMsg`; thêm `KLQuest.InstRefused(st, codes)` so mã từ chối trong hội thoại đang mở và câu hệ thống mới (so chuỗi thô và bản dịch `GetDictionaryString` bỏ mã màu `#...`, bỏ qua rỗng/trùng mã/< 8 ký tự); `ListMobs(true)` lưu trạng thái `KLQuest._mobTitleStatus`.
+  - `lua/kl3d_ui_helpers.lua`: `HookSysMsg` bổ sung hàng `KL3DUI._sysMsgs` (tối đa 30 câu, có `seq` tăng dần), giữ nguyên `_lastSysMsg`.
+  - `lua/modules/mod_ky_cuoc.lua` (`PB-01c (26/12)`): từ chối `FBJR_091019_13` -> `KC_DUNG_HET_LUOT`; dự phòng 5 lần bấm liền cách ≥ 3 s -> `KC_DUNG_CHUA_VAO_DUOC`; ra ngoài không dừng mà ghi "xong lượt N" quay lại NPC đi tiếp (vẫn tương thích `mod_chinh_tuyen.lua`); boss chỉ nhận `"viễn cổ kỳ hồn"` có `hp == 0` (xoá từ dự phòng, `C.BossKeys`, luật 15 ô); ra Tế Thánh mở bảng trước rồi bấm 44000/0 (hoặc `QuestFrameOptionClicked(-1, 44000, 0)` khi bảng đang mở, rồi mới tìm rời/ra/về).
+  - `lua/modules/mod_tuc_cau.lua` (`PB-01c (26/12)`): từ chối `FBJR_091019_13` -> `TC_DUNG_HET_LUOT`; dự phòng 5 lần bấm liền cách ≥ 3 s -> `TC_DUNG_CHUA_VAO_DUOC`.
+  - `lua/modules/mod_ac_tac_ac_ba.lua` (`PB-01c (26/12)`): từ chối `FZXX_170414_2` (AT) / `FBJR_091019_12` (AB) -> `ATAB_DUNG_AT_HET_LUOT` / `ATAB_DUNG_AB_HET_LUOT`; dự phòng 5 NPC khác nhau liền không vào (bỏ `sid` qua `atBad`/`abBad`) -> `ATAB_DUNG_*_CHUA_VAO_DUOC`; tách `StopAt`/`StopAb` không đụng state việc kia và tự tắt `EnabledAcTac`/`EnabledAcBa`; xuống ngựa trước khi `FightStep`; boss AT (`title ~= ""` và `hp == 0`, chờ 12 s) và boss AB (tên `"ác bá"` và `hp == 0`, chờ 15 s) rồi `Ride(true)` đứng yên `ATAB_*_CHO_RA`, 40 s không quái sống xoá cờ boss không tính lại `sid` cũ, Core cũ/`TITLE_TAT` log 1 lần đi tuần như cũ; `CheckSysMsg` đọc hàng `_sysMsgs` lưu danh sách tin phái (hạn 40 phút, mới nhất trước, xong lượt bỏ tin đó, GUI `C.AbPhai > 0` thắng).
+  - `src/KL3DAuto.Gui/MainForm.cs`: thêm nhánh `ATAB_DUNG_AT` và `ATAB_DUNG_AB` gọi `StopQuestBox` đúng ô/cờ và `ReportError` khi `ShouldReportModuleStop`; cập nhật tooltip Kỳ Cuộc, Ác Tặc, Ác Bá.
+- **Đợt 3b (Lv28-40 dừng khi phó bản dừng):**
+  - `lua/modules/mod_chinh_tuyen.lua`: trong `ModChinhTuyen.Step`, khi kết quả từ `ModKyCuoc.Step(nowMs, true)` hoặc `ModAcTacAcBa.Step(nowMs, "AB"/"AT")` là trạng thái dừng (`KC_DUNG_`, `ATAB_DUNG_AB_`, `ATAB_DUNG_AT_`) và kết thúc bằng `_HET_LUOT` hoặc `_CHUA_VAO_DUOC` thì gọi `Stop(...)` trả `CT_DUNG_KC_*` / `CT_DUNG_AB_*` / `CT_DUNG_AT_*` để `MainForm.cs` tự bỏ tích Lv28-40, tránh gọi lặp vô hạn khi NPC từ chối; giữ nguyên các trạng thái khác (kể cả `KC_DUNG_*` lý do khác -> `CT_KC_XONG_*`) và cập nhật chú thích nhánh Kỳ Cuộc.
+- **Đợt 4 (bù giờ cho việc bị phó bản chen, Túc Cầu nhiều lượt):**
+  - `lua/modules/kl_quest.lua`: thêm `KLQuest.ShiftTimers(tbl, keys, dt, nowMs)` cộng bù `dt` (chặn trần `nowMs`) cho từng khoá số trong `keys`, bỏ qua bảng nil / khoá nil.
+  - `lua/kl3d_auto_main.lua`: giữ nguyên cộng bù `ModQBang.State.memoAt`; bổ sung gọi `ModX.BuGio(dt, nowMs)` qua `pcall` (lỗi thì log 1 lần) lúc phó bản trả lượt (`dt > 0`) cho các module đang tích: `ModSuMon`, `ModTangBaoDo`, `ModQ12` (`Q1`/`Q2`/`Q3`), `ModCauPhuc`.
+  - `lua/modules/mod_su_mon.lua`: thêm `ModSuMon.BuGio(dt, nowMs)` bù `State` (`fbOutWaitAt`, `returnAt`, `acceptAt`), `qState` (`gatherLastIncAt`, `fbInAt`, `fbAbandonWait`, `fbWaitDone`, `vpNgoaiAt`, `khoAt`, `foundItemAt`), `qState.gTarget` (`progAt`, `moveAt`, `startAt`, `lostAt`, `lastAt`), `qState.gPatrol` (`at`); khi đang có `qs.fbWaitDone` và `KLQuest.IsRealMap(scene hiện tại) == true` thì xoá `fbWaitDone` và `fbFromSc` (không tăng `fbTries`) để bấm lại từ đầu.
+  - `lua/modules/mod_tang_bao_do.lua`: thêm `ModTangBaoDo.BuGio(dt, nowMs)` bù `State` (`cmdUsedAt`, `cmdLastUseAt`, `summonedAt`, `doatBaoHpAt`, `lastDoatBaoAt`, `abandonSince`, `poorSince`, `huyTalkSince`), `pendingAccept.at`, `pendingReturn.at`, `dig` (`usedAt`, `noMobSince`).
+  - `lua/modules/mod_q12_to_chau.lua`: thêm `ModQ12.BuGio(dt, nowMs)` bù `pending.at`, `q3pb` (`at`, `raAt`, `arriveAt`).
+  - `lua/modules/mod_cau_phuc.lua`: thêm `ModCauPhuc.BuGio(dt, nowMs)` bù `phaseAt`; nếu đang `phase == "CAU"` thì đánh dấu `interrupted = true` để hết vòng không tăng `miss` và xoá dấu khi hết vòng.
+  - **KHÔNG bù** (hạn thật của server / giờ thật): Sư Môn `wait15Until`, `wait15TryAt`; Tàng Bảo Đồ `huyAt`, `huyLastTryAt`; Q12 `wait30pUntil` và mọi mốc `os.time` (`bossDeadAt`, giờ tin hệ thống). **Lưu ý:** quái do Trừng ác lệnh / đào bản đồ gọi ra, quả cầu Cầu Phúc, phó bản phái Sư Môn có thể bị server tự xoá/đóng khi hết giờ — Auto chỉ bù giới hạn của chính mình, không biết quái/quả cầu còn hay không.
+  - `lua/modules/mod_tuc_cau.lua` (`VER = "PB-01d (26/12)"`): đi nhiều lượt giống Kỳ Cuộc — ra khỏi phó bản không dừng mà ghi "xong lượt N", tắt auto-train, `ClearInstScene`, `State = { turns = N }`, trả `TC_XONG_LUOT_N`, nhịp sau quay lại Vu Thiên Thiên đi tiếp; chỉ dừng khi NPC từ chối (`TC_DUNG_HET_LUOT`) hoặc 5 lần liền không vào được (`TC_DUNG_CHUA_VAO_DUOC`).
+  - `src/KL3DAuto.Gui/MainForm.cs`: cập nhật tooltip `_cboxTucCau` phản ánh hành vi đi nhiều lượt và điều kiện dừng mới.
+- Chưa làm: đọc khung chat (C6), tổ đội (phần D).
+- Chưa build lại Core/GUI và chưa thử trong game.
+
+## KT-01 + CLEAN-02 (27/12/2026): Bộ test tự chạy và dọn mã thừa
+- Thêm thư mục `tests/` và `Run_Test.bat`: test Core trên file game thật, Gui/Bridge, 21 file Lua chạy bằng `LuaPlus.dll` của game, so dữ liệu với `TLBB.db` của GAuto, hợp đồng Gui với Lua, kiểm thử đột biến. Không mở game, không đụng game đang chạy.
+- Bỏ hàm, biến, trường không ai dùng trong Lua, Gui, Core theo [SPEC CLEAN-02](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md). Không đổi hành vi: vết hành vi trước và sau giống hệt nhau.
+- Lỗi tìm thấy khi review **chưa sửa**, xem [REVIEW KT-01](2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md).
+- Chưa thử trong game.
+
+## ITEM-01 (28/12/2026): Chặn 4 lỗi dễ làm mất đồ
+Theo [SPEC ITEM-01](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md). agy sửa, Claude duyệt.
+- Thuốc máu, mana nhận theo **mã món** của GAuto, không dò chữ trong tên và mô tả nữa. Sửa dải mã bị lẫn: Ngân Đan Hồ Lô về thuốc máu, Tịnh Bình về thuốc mana, bỏ Ngân Phiếu.
+- Đang mở cửa hàng hoặc thương khố thì không tự dùng thuốc, thức ăn thú và đồ theo giờ. Đồ theo giờ được dùng ngay khi đóng cửa hàng.
+- "Hủy đồ dỏm" chỉ xét trang bị thật; không huỷ cuốc, liềm, cần câu, thời trang, thú cưỡi. "Giữ VK" nhận mọi loại vũ khí theo mã.
+- Lọc nhặt đồ: món chưa đọc được tên thì giữ lại.
+- Test: thêm 84 phép thử; tổng 654 đạt, 0 hỏng. Chưa thử trong game.
+
+## HEAL-01 (28/12/2026): Không uống thuốc khi đang cưỡi ngựa
+Theo [SPEC HEAL-01](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md). agy sửa, Claude duyệt.
+- Nguyên nhân: game không cho uống thuốc khi cưỡi ngựa (Sandy thử tay). Auto cứ thử lại và đổi cách bấm liên tục.
+- Cưỡi ngựa: không dùng thuốc máu, mana, không đổi cách bấm. Xuống ngựa mà máu còn thấp thì uống ngay.
+- Đồ ăn thú không còn làm mất cách bấm thuốc đã tìm được.
+- Nút "Hồi phục" báo rõ khi đang cưỡi ngựa.
+- Test: thêm 11 phép thử; tổng 665 đạt, 0 hỏng. Chưa thử trong game.
+
+## TN-27 (28/12/2026): Gộp TN-26 và map Mạn Đà, Đường Môn
+Theo [SPEC TN-27](2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md). Claude gộp và duyệt, agy xử lý xung đột.
+- TN-26: bán thăm dò 1 món rồi so tiền thực nhận; giá vừa tụt thì dừng và mở lại cửa hàng. Chiều về, túi rỗng, đủ mức tối thiểu thì trả phiếu.
+- Mua hụt 2 lần ở thành nhà khi đủ mức tối thiểu và túi rỗng: ghi log (FIX-27) rồi trả phiếu (TN-26). Trường hợp khác vẫn chờ 5/10/20/30 giây.
+- Sửa thêm: đồng hồ lùi lúc chờ kiểm chứng tiền không còn làm treo Thương nhân; dừng module thì dọn trạng thái cửa hàng.
+- Map: Đường Môn 495 (trước 521), Mạn Đà 184, toạ độ NPC dịch chuyển mới, bỏ cổng giả ở 184. Áp dụng cả cho phó bản Ác Tặc, Ác Bá và giao diện.
+- Test: thêm 21 phép thử Thương nhân, 2 phép thử map; tổng 688 đạt, 0 hỏng. Chưa thử trong game.
+
+## LOG-02 (28/12/2026): File lỗi ghi cả lỗi lặp lại
+Theo [SPEC LOG-02](2026-12-28_SPEC_LOG02_BO_SUNG_FILE_LOI.md).
+- Lỗi kẹt phó bản, mua hụt, huỷ Q Sư Môn, huỷ Q Tàng Bảo Đồ, kẹt chữ Q bang nay vào file `Loi_*` kèm map và toạ độ.
+- Sửa dòng log "Ẩn" in sai số ô.
+
+## KD-4 (28/12/2026): Hái dược ở Nhạn Nam hay đứng kẹt
+Theo [SPEC KD-4](2026-12-28_SPEC_KD4_KET_KHI_HAI_DUOC.md). agy sửa, Claude duyệt.
+- Nguyên nhân: có bụi dược nằm ở chỗ không đi tới được, Auto cố mãi một bụi (có lần 3 phút 32 giây).
+- Kẹt thì bỏ bụi đó sớm và nhớ chỗ kẹt; vòng tuần tra xếp lại cho ngắn.
+- Test: 16 phép thử, code cũ trượt 11.
+
+## LOGIC-01 (28/12/2026): Sửa 17 lỗi logic khi rà toàn bộ Auto
+Theo [SPEC LOGIC-01](2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md). agy sửa, Claude duyệt và sửa L17.
+- Tính năng im lặng không chạy nay đã nối đúng hàm của game: chiêu pet (AOE, Cộng Sinh, Huyết Tế), Theo sau, tự đồng ý chuyển cảnh, đội trưởng duyệt đơn.
+- Đánh theo tên: thấy lại quái thì đánh tiếp; Gom chỉ gom quái đúng tên.
+- "Tự đổi Pet" và "Xuất Pet" không giành nhau; pet phụ có thời gian ra chiêu.
+- Chiêu ra hụt và đồ theo giờ dùng hụt được thử lại.
+- Lưu cấu hình không còn lúc mất file; đọc cấu hình lỗi thì không ghi đè. Bản mới cùng độ dài vẫn được bung. Nạp Lua lỗi thì báo lỗi.
+
+## LOGIC-02 (28/12/2026): Đứng im hoặc lặp vô hạn
+Theo [SPEC LOGIC-02](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md). agy sửa, Claude duyệt và viết lại bộ canh.
+- Kẹt đường 60 giây thì tìm lại đường từ đầu, kẹt thêm 120 giây thì dừng và báo lỗi, áp dụng cho 13 việc. Kỹ năng sống chỉ tìm lại đường.
+- Tàng Bảo Đồ: đọc hỏng 2 lần hoặc không có đường 60 giây thì bỏ tấm đó.
+- Sư Môn: chỉ dừng `KHONG_RO_MAP` khi đọc hụt môn phái 10 giây liền.
+- File mẫu `vang_khongdoi.txt` đổi 2 dòng do vòng tuần tra mới của KD-4.
+- Test: tổng cộng 779 phép thử đạt, 0 hỏng. Chưa thử trong game.
+
+## ITEM-02: nhặt, hủy, bán đồ và về thành (28/12/2026)
+- Nhặt: đọc món trong bọc đang mở, lấy riêng món muốn. Không đọc được thì nhặt hết và không hủy.
+- Hủy, bán, "nhặt hết trừ": phải đúng tên, thêm dấu * để khớp một phần. Có danh sách "Không hủy/bán".
+- Về thành: khi túi đầy, đồ sắp hỏng, hết đồ cần mua hoặc máu thấp thì về thành trị liệu, bán, sửa, mua rồi quay lại bãi. Bước nào không làm được thì bỏ qua và ghi log.
+- Ô mới: Không nhặt trong phó bản, Về thành khi hết đồ, Về sửa, Về trị liệu, Nhận hồi sinh. Mặc định đều tắt.
+- Đã biết N3 (tự sửa) và N11 (trị liệu ở thành) hết lỗi.
+- Đặc tả: `2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md`. Chưa thử trong game.
+
+## KD-4 bổ sung: vòng qua tường ở Nhạn Nam (28/12/2026)
+- Nhân vật còn đang chạy vòng qua tường thì không tính là kẹt sau 16 giây; hạn 45 giây cho mỗi bọc giữ nguyên.
+- Thêm testcase dùng vùng cản thật của map 18. Toàn bộ: 837 phép thử đạt, 0 hỏng, 2 lỗi đã biết (R3, R11). Chưa thử trong game.

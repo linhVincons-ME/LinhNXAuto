@@ -1,0 +1,815 @@
+-- toa do
+0	37.00 41.00 1.000	mac_dinh	true
+9	37.00 41.00 1.000	mac_dinh	true
+48	185.00 205.00 1.000	mac_dinh	false
+44	185.00 205.00 1.000	mac_dinh	false
+100	37.00 41.00 5.000	mac_dinh	false
+295	37.00 41.00 1.660	mac_dinh	true
+435	37.00 41.00 1.660	mac_dinh	true
+139	92.50 102.50 1.000	mac_dinh	false
+0	37.00 41.00 1.000	mac_dinh	true
+9	61.67 68.33 1.000	mac_dinh	true
+48	185.00 205.00 1.000	mac_dinh	false
+44	185.00 205.00 1.000	mac_dinh	false
+100	37.00 41.00 5.000	mac_dinh	false
+295	37.15 41.16 1.660	mac_dinh	true
+435	37.15 41.16 1.660	mac_dinh	true
+139	92.50 102.50 1.000	mac_dinh	false
+-- buoc that
+QB	0	QB_NghienCuu_VE_GATE_DI_MOVING	8,true,true,true,false,true,false,4500	25
+   	Q bang: so Q (Num=0, doc duoc 0): 
+   	Q bang: QB_NghienCuu_VE_GATE_DI_MOVING
+QB	9	QB_NghienCuu_VE_VE_THANH_MOVING>QB_NghienCuu_VE_GATE_DI_MOVING	8,true,true,true,false,true,false,4500	25
+   	Dich tram: phai cua minh = 9 (nguon KLQuest), canh mv co
+   	Q bang: QB_NghienCuu_VE_VE_THANH_MOVING
+   	Q bang: QB_NghienCuu_VE_GATE_DI_MOVING
+QB	48	QB_NghienCuu_PB_CHO_GAME_DUA_RA	8,true,true,true,false,true,false,4500	0
+   	Q bang: scene 48 => ph� b�n, t�n �ang hi�n / t�n theo ID: Th� ph�ng / S�o huy�t �c T�c
+   	Q bang: ph� b�n xong - ch� game ��a ra (t�i �a 30 s)
+   	Q bang: QB_NghienCuu_PB_CHO_GAME_DUA_RA
+QB	44	QB_NghienCuu_PB_CHO_GAME_DUA_RA	8,true,true,true,false,true,false,4500	0
+   	Q bang: scene 44 => ph� b�n, t�n �ang hi�n / t�n theo ID: Th� ph�ng / Tr�n Long K� Cu�c
+   	Q bang: ph� b�n xong - ch� game ��a ra (t�i �a 30 s)
+QB	100	QB_NghienCuu_PB_CHO_GAME_DUA_RA	8,true,true,true,false,true,false,4500	0
+   	Q bang: ph� b�n xong - ch� game ��a ra (t�i �a 30 s)
+QB	295	QB_NghienCuu_VE_VE_THANH_MOVING>QB_NghienCuu_VE_GATE_DI_MOVING	8,true,true,true,false,true,false,4500	25
+   	Q bang: QB_NghienCuu_VE_VE_THANH_MOVING
+   	Q bang: QB_NghienCuu_VE_GATE_DI_MOVING
+QB	435	QB_NghienCuu_VE_VE_THANH_MOVING>QB_NghienCuu_VE_GATE_DI_MOVING	8,true,true,true,false,true,false,4500	25
+   	Q bang: QB_NghienCuu_VE_VE_THANH_MOVING
+   	Q bang: QB_NghienCuu_VE_GATE_DI_MOVING
+QB	139	QB_NghienCuu_PB_CHO_GAME_DUA_RA	8,true,true,true,false,true,false,4500	0
+   	Q bang: scene 139 => ph� b�n, t�n �ang hi�n / t�n theo ID: Th� ph�ng / Thi�u L�m T� M�t Th�t
+   	Q bang: ph� b�n xong - ch� game ��a ra (t�i �a 30 s)
+   	Q bang: QB_NghienCuu_PB_CHO_GAME_DUA_RA
+TN	0	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: kh�i ph�c chi�u V� th�nh m�nh (ch�a c� ng�n phi�u).
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	9	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	48	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	44	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	100	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	295	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	435	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+TN	139	TN_CHUA_PHIEU	0,true,false,false,false,false,true,4500	0
+   	Th߽ng nh�n: ch�a c� ng�n phi�u. B�t "T� nh�n phi�u" ho�c t� nh�n � NPC.
+KNS	0	KNS_MOVING	25,true,true,false,false,false,false,4500	25
+KNS	9	KNS_MOVING>KNS_AT_POINT>KNS_MOVING>KNS_AT_POINT>KNS_MOVING	25,true,true,false,false,false,false,4500	17
+KNS	48	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KNS	44	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KNS	100	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KNS	295	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KNS	435	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KNS	139	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	0	KNS_MOVING	25,true,true,false,false,false,false,4500	25
+KK	9	KNS_MOVING>KNS_AT_POINT>KNS_MOVING>KNS_AT_POINT>KNS_MOVING	25,true,true,false,false,false,false,4500	17
+KK	48	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	44	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	100	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	295	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	435	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+KK	139	KNS_MAP_KHONG_CO_DIEM	25,true,true,false,false,false,false,4500	0
+CD	0	IDLE	25,true,true,false,false,false,false,4500	0
+CD	9	IDLE	25,true,true,false,false,false,false,4500	0
+CD	48	IDLE	25,true,true,false,false,false,false,4500	0
+CD	44	IDLE	25,true,true,false,false,false,false,4500	0
+CD	100	IDLE	25,true,true,false,false,false,false,4500	0
+CD	295	IDLE	25,true,true,false,false,false,false,4500	0
+CD	435	IDLE	25,true,true,false,false,false,false,4500	0
+CD	139	IDLE	25,true,true,false,false,false,false,4500	0
+SM	0	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(153.6,131.2) size=(320,320)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+SM	9	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	17
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(256.0,218.7) size=(192,192)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+SM	48	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+SM	44	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(153.6,131.2) size=(320,320)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+SM	100	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(153.6,131.2) size=(320,320)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+SM	295	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+SM	435	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(153.6,131.2) size=(320,320)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+SM	139	SM_NHAN_DI_MOVING>SM_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+   	S� M�n: KHONG_THAY_NPC giao Q 'Tu� Ph߽ng' tai (96,82) map 9 | pos=(96.0,82.0) raw=(153.6,131.2) size=(320,320)
+   	S� M�n: NPC quanh nhan vat map 9: (trong)
+CT	0	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	9	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	48	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	44	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	100	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	295	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	435	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+CT	139	CT_DUNG_KHONG_CO_Q_LV28_40	25,true,true,false,false,false,false,4500	0
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+   	Lv28-40: kh�ng c� Q ��nh c� / �c t�c / �c b� trong s�. Q �ang c�: 
+   	Lv28-40: D�NG - KHONG_CO_Q_LV28_40
+Q1	0	Q12_KHONG_O_TO_CHAU_CHO	0,true,true,false,false,false,false,4500	0
+Q1	9	Q12_KHONG_O_TO_CHAU_CHO	0,true,true,false,false,false,false,4500	0
+Q1	48	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q1	44	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q1	100	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q1	295	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q1	435	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q1	139	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	0	Q12_KHONG_O_TO_CHAU_CHO	0,true,true,false,false,false,false,4500	0
+Q3	9	Q12_KHONG_O_TO_CHAU_CHO	0,true,true,false,false,false,false,4500	0
+Q3	48	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	44	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	100	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	295	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	435	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+Q3	139	Q12_TRONG_PB_CHO	0,true,true,false,false,false,false,4500	0
+CP	0	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	9	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	48	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	44	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	100	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	295	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	435	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+CP	139	CP_DI_DI_MOVING>CP_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	0	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	9	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	48	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	44	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	100	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	295	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	435	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+LT	139	LT_DI_DI_MOVING>LT_DI_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+BTD	0	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	Q1/Q2/Q3 T� Ch�u: Q3 h�m KL3D_ClientMapId ch�a d�ng ���c (CORE_CU), d�ng t�n map.
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	9	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	48	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	44	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	100	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	295	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	435	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+BTD	139	BTD_NHAN_DI_MOVING>BTD_DUNG_KHONG_THAY_NGO_GIOI	25,true,true,true,false,false,false,4500	5
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+   	T�ng B�o а: D�NG - KHONG_THAY_NGO_GIOI
+TA	0	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	9	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	48	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	44	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	100	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	295	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	435	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+TA	139	TA_NHAN_DI_MOVING>TA_NHAN_KHONG_THAY_NPC	25,true,true,false,false,false,false,4500	5
+-- thu tu uu tien
+QB	QB	S_QB	8,true,true,true,false,true,false,4500
+QB	TN	S_QB	8,true,true,true,false,true,false,4500
+QB	KNS	S_QB	8,true,true,true,false,true,false,4500
+QB	KK	S_QB	8,true,true,true,false,true,false,4500
+QB	CD	S_QB	8,true,true,true,false,true,false,4500
+QB	SM	S_QB	8,true,true,true,false,true,false,4500
+QB	CT	S_QB	8,true,true,true,false,true,false,4500
+QB	Q1	S_QB	8,true,true,true,false,true,false,4500
+QB	Q3	S_QB	8,true,true,true,false,true,false,4500
+QB	CP	S_QB	8,true,true,true,false,true,false,4500
+QB	LT	S_QB	8,true,true,true,false,true,false,4500
+QB	BTD	S_QB	8,true,true,true,false,true,false,4500
+QB	TA	S_QB	8,true,true,true,false,true,false,4500
+TN	TN	S_TN	0,false,false,false,false,false,false,4500
+TN	KNS	S_TN	0,false,false,false,false,false,false,4500
+TN	KK	S_TN	0,false,false,false,false,false,false,4500
+TN	CD	S_TN	0,false,false,false,false,false,false,4500
+TN	SM	S_TN	0,false,false,false,false,false,false,4500
+TN	CT	S_TN	0,false,false,false,false,false,false,4500
+TN	Q1	S_TN	0,false,false,false,false,false,false,4500
+TN	Q3	S_TN	0,false,false,false,false,false,false,4500
+TN	CP	S_TN	0,false,false,false,false,false,false,4500
+TN	LT	S_TN	0,false,false,false,false,false,false,4500
+TN	BTD	S_TN	0,false,false,false,false,false,false,4500
+TN	TA	S_TN	0,false,false,false,false,false,false,4500
+KNS	KNS	S_KK	25,true,true,false,false,false,false,4500
+KNS	KK	S_KK	25,true,true,false,false,false,false,4500
+KNS	CD	S_KK	25,true,true,false,false,false,false,4500
+KNS	SM	S_KK	25,true,true,false,false,false,false,4500
+KNS	CT	S_KK	25,true,true,false,false,false,false,4500
+KNS	Q1	S_KK	25,true,true,false,false,false,false,4500
+KNS	Q3	S_KK	25,true,true,false,false,false,false,4500
+KNS	CP	S_KK	25,true,true,false,false,false,false,4500
+KNS	LT	S_KK	25,true,true,false,false,false,false,4500
+KNS	BTD	S_KK	25,true,true,false,false,false,false,4500
+KNS	TA	S_KK	25,true,true,false,false,false,false,4500
+KK	KK	S_KK	25,true,true,false,false,false,false,4500
+KK	CD	S_KK	25,true,true,false,false,false,false,4500
+KK	SM	S_KK	25,true,true,false,false,false,false,4500
+KK	CT	S_KK	25,true,true,false,false,false,false,4500
+KK	Q1	S_KK	25,true,true,false,false,false,false,4500
+KK	Q3	S_KK	25,true,true,false,false,false,false,4500
+KK	CP	S_KK	25,true,true,false,false,false,false,4500
+KK	LT	S_KK	25,true,true,false,false,false,false,4500
+KK	BTD	S_KK	25,true,true,false,false,false,false,4500
+KK	TA	S_KK	25,true,true,false,false,false,false,4500
+CD	CD	S_CD	25,true,true,false,false,false,false,4500
+CD	SM	S_CD	25,true,true,false,false,false,false,4500
+CD	CT	S_CD	25,true,true,false,false,false,false,4500
+CD	Q1	S_CD	25,true,true,false,false,false,false,4500
+CD	Q3	S_CD	25,true,true,false,false,false,false,4500
+CD	CP	S_CD	25,true,true,false,false,false,false,4500
+CD	LT	S_CD	25,true,true,false,false,false,false,4500
+CD	BTD	S_CD	25,true,true,false,false,false,false,4500
+CD	TA	S_CD	25,true,true,false,false,false,false,4500
+SM	SM	S_SM	25,true,true,false,false,false,false,4500
+SM	CT	S_SM	25,true,true,false,false,false,false,4500
+SM	Q1	S_SM	25,true,true,false,false,false,false,4500
+SM	Q3	S_SM	25,true,true,false,false,false,false,4500
+SM	CP	S_SM	25,true,true,false,false,false,false,4500
+SM	LT	S_SM	25,true,true,false,false,false,false,4500
+SM	BTD	S_SM	25,true,true,false,false,false,false,4500
+SM	TA	S_TA	25,true,true,false,false,false,false,4500
+CT	CT	S_CT	25,true,true,false,false,false,false,4500
+CT	Q1	S_CT	25,true,true,false,false,false,false,4500
+CT	Q3	S_CT	25,true,true,false,false,false,false,4500
+CT	CP	S_CT	25,true,true,false,false,false,false,4500
+CT	LT	S_CT	25,true,true,false,false,false,false,4500
+CT	BTD	S_CT	25,true,true,false,false,false,false,4500
+CT	TA	S_TA	25,true,true,false,false,false,false,4500
+Q1	Q1	S_Q3	25,true,true,false,false,false,false,4500
+Q1	Q3	S_Q3	25,true,true,false,false,false,false,4500
+Q1	CP	S_Q3	25,true,true,false,false,false,false,4500
+Q1	LT	S_Q3	25,true,true,false,false,false,false,4500
+Q1	BTD	S_Q3	25,true,true,false,false,false,false,4500
+Q1	TA	S_TA	25,true,true,false,false,false,false,4500
+Q3	Q3	S_Q3	25,true,true,false,false,false,false,4500
+Q3	CP	S_Q3	25,true,true,false,false,false,false,4500
+Q3	LT	S_Q3	25,true,true,false,false,false,false,4500
+Q3	BTD	S_Q3	25,true,true,false,false,false,false,4500
+Q3	TA	S_TA	25,true,true,false,false,false,false,4500
+CP	CP	S_CP	25,true,true,false,false,false,false,4500
+CP	LT	S_CP	25,true,true,false,false,false,false,4500
+CP	BTD	S_CP	25,true,true,false,false,false,false,4500
+CP	TA	S_TA	25,true,true,false,false,false,false,4500
+LT	LT	S_LT	25,true,true,false,false,false,false,4500
+LT	BTD	S_LT	25,true,true,false,false,false,false,4500
+LT	TA	S_TA	25,true,true,false,false,false,false,4500
+BTD	BTD	S_BTD	25,true,true,true,false,false,false,4500
+BTD	TA	S_TA	25,true,true,false,false,false,false,4500
+TA	TA	S_TA	25,true,true,false,false,false,false,4500
+khong tich gi	IDLE	0,false,false,false,false,false,false,4500
