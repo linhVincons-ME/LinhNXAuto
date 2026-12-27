@@ -40,7 +40,7 @@ C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng
 -- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
 if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
 if C.SellRatio == nil then C.SellRatio = 3.0 end    -- tỷ lệ bán max giá (sellPrice / buyPrice > 3.0, giống iAuto)
-ModThuongNhan.TN_VER = "TN-25b chon mon theo muc gia + cho gia thap + 30s (15/12)"
+ModThuongNhan.TN_VER = "TN-27 gop TN-26 + FIX-27 (28/12)"
 ModThuongNhan.REOPEN_MS = 30000
 
 -- Bảng 3 mức giá (thấp / giữa / cao) đã biết từ iAuto & ảnh game (TN-25).
@@ -210,6 +210,10 @@ function ModThuongNhan.ResetTam()
     st.shopDiagScene = nil
     st.sellStoppedScene = nil
     st.sellStoppedFriend = nil
+    st.shopOpenedAt = nil
+    st.sellProbe = nil
+    st.sellVerifiedAt = nil
+    st.sellFreshChecked = nil
     st.tra = nil
     st.traFailStop = nil
     st.nhanPending = nil
@@ -1108,6 +1112,7 @@ local function SellGoods(here, other, nowMs)
     end
     local ratioNeed = C.SellRatio or 3.0
     local waitItemName = nil
+    local needProbe = (st.sellProbeCash ~= nil and st.sellVerifiedAt ~= st.shopOpenedAt)
     for _, g in ipairs(bagGoods) do
         local _, buyP, sellP = BagItemParam(g.slot)
         if buyP and buyP > 0 and sellP and sellP > 0 then
@@ -1118,6 +1123,17 @@ local function SellGoods(here, other, nowMs)
                 if res == "STUCK" then return 0, false end
                 st.mainSoldHere = true
                 sold = sold + 1
+                -- TN-26 Lớp 2: bán thăm dò 1 món đầu tiên rồi kiểm tra tiền thực nhận ở nhịp sau để phát hiện server vừa refresh tụt giá
+                if needProbe then
+                    st.sellProbe = {
+                        cashBefore = st.sellProbeCash,
+                        buyP = buyP,
+                        sellP = sellP,
+                        name = g.name,
+                        at = nowMs or 0,
+                    }
+                    break
+                end
             elseif sellP > buyP then
                 waiting = true
                 if not waitItemName then waitItemName = g.name end
@@ -1886,23 +1902,33 @@ function ModThuongNhan.Step(nowMs)
     end
 
     -- 3. Đọc tiền trên Ngân phiếu (cash, fullNeed theo cấp, minNeed tối thiểu)
-    -- TN-24 F.1 / F+.7: chỉ trả phiếu khi GoodsInBag() rỗng (cả canSubmitFull và canSubmitFallback).
-    -- Còn hàng trong túi => phải mở shop bán hết (hoặc chờ giá / mang đi thành bạn bán nếu là hàng thành mình).
+    -- TN-24 F.1 / F+.7: chỉ trả phiếu khi GoodsInBag() rỗng.
+    -- TN-26 (Kiểu 1 theo iAuto): khi đã bán sạch túi tại thành nhà (Chiều VỀ) mà cash >= minNeed -> trả phiếu luôn (tránh treo khi refresh giá làm thiếu ít so với fullNeed).
     local cash, fullNeed, minNeed = NoteMoney(noteSlot, noteAct)
     local goodsInBag = GoodsInBag()
     local bagEmpty = (table.getn(goodsInBag) == 0)
     local canSubmitFull = (scene == home and bagEmpty and cash and fullNeed and cash >= fullNeed)
-    local canSubmitFallback = (scene == home and st.mode == "BACK" and st.forceSubmit and bagEmpty and cash and minNeed and cash >= minNeed)
+    local canSubmitMin = (scene == home and st.mode == "BACK" and bagEmpty and cash and minNeed and cash >= minNeed)
+    local canSubmitFallback = (scene == home and st.forceSubmit and bagEmpty and cash and minNeed and cash >= minNeed)
 
-    if canSubmitFull or canSubmitFallback then
+    if canSubmitFull or canSubmitMin or canSubmitFallback then
         if ShopOpen() and U().ShopClose then U().ShopClose() end
+        st.shopOpenedAt = nil
+        st.sellProbe = nil
+        st.sellVerifiedAt = nil
+        st.sellFreshChecked = nil
         local whyTag = st.soldHomeVisit and "sau_ban" or "tui_rong"
-        if canSubmitFull and not st.tra and st.traLogKey ~= whyTag then
+        if not st.tra and st.traLogKey ~= whyTag then
             st.traLogKey = whyTag
-            if st.soldHomeVisit then
-                Log(string.format("TN-23 tra phieu day sau ban cash=%d full=%d", cash, fullNeed))
+            if canSubmitFull then
+                if st.soldHomeVisit then
+                    Log(string.format("TN-23 tra phieu day sau ban cash=%d full=%d", cash, fullNeed))
+                else
+                    Log(string.format("TN-24 tra phieu day (tui rong) cash=%d full=%d", cash, fullNeed))
+                end
             else
-                Log(string.format("TN-24 tra phieu day (tui rong) cash=%d full=%d", cash, fullNeed))
+                Log(string.format("TN-26 tra phieu du muc toi thieu (%s) cash=%d min=%d full=%s",
+                    whyTag, cash, minNeed, tostring(fullNeed)))
             end
         end
         return TraPhieu(nowMs, cash, fullNeed or minNeed, canSubmitFull and whyTag or "min")
@@ -1929,6 +1955,9 @@ function ModThuongNhan.Step(nowMs)
         end
     end
     if not ShopOpen() then
+        st.shopOpenedAt = nil
+        st.sellProbe = nil
+        st.sellVerifiedAt = nil
         st.strangePriceLogged = nil
         if Every("shop", nowMs, 4000) then
             local okClick = TalkOption(OPTS_SHOP, KEY_SHOP, nowMs)
@@ -1977,6 +2006,9 @@ function ModThuongNhan.Step(nowMs)
     st.shopFailRounds = 0
     st.shopStoppedScene = nil
     st.shopDiagScene = nil
+    if not st.shopOpenedAt or nowMs < st.shopOpenedAt then
+        st.shopOpenedAt = nowMs
+    end
     local other = (scene == home) and friend or home
     -- T2 helper: đóng cửa hàng + nói chuyện lại NPC + mở lại cửa hàng (tối đa 10 lần liên tiếp, cách >= 1s)
     local function ReopenShop(whyTag)
@@ -1993,6 +2025,9 @@ function ModThuongNhan.Step(nowMs)
         if U().NpcClose then U().NpcClose() end
         if KL3DUI and KL3DUI._lastSysMsg then KL3DUI._lastSysMsg.text = "" end
         st.pendingBuy = nil
+        st.shopOpenedAt = nil
+        st.sellProbe = nil
+        st.sellVerifiedAt = nil
         st.shopWait = 0
         st.shopClickAt = nil
         st.maxAfford = nil
@@ -2013,12 +2048,42 @@ function ModThuongNhan.Step(nowMs)
     end
 
     if Every("trade", nowMs, 600) then
+        -- TN-26 Lớp 2: kiểm chứng tiền phiếu thực nhận sau món bán thăm dò đầu tiên
+        if st.sellProbe then
+            local sp = st.sellProbe
+            local cCheck = NoteMoney(noteSlot, noteAct)
+            if cCheck and sp.cashBefore and cCheck > sp.cashBefore then
+                local delta = cCheck - sp.cashBefore
+                local minExp = math.floor((sp.buyP or 0) * (C.SellRatio or 3.0))
+                st.sellProbe = nil
+                if minExp > 0 and delta < minExp then
+                    st.sellVerifiedAt = nil
+                    st.sellFreshChecked = nil
+                    Log(string.format("TN-26 phát hiện giá vừa refresh tụt khi bán %s (thực nhận %d < kỳ vọng %d, RAM cũ %d) -> dừng bán, mở lại Hiệu buôn cập nhật giá!",
+                        tostring(sp.name or ""), delta, minExp, tonumber(sp.sellP) or 0))
+                    if ReopenShop("giá vừa refresh tụt") then return "TN_MO_LAI_SHOP" end
+                else
+                    st.sellVerifiedAt = st.shopOpenedAt
+                end
+            elseif nowMs < sp.at or (nowMs - sp.at) >= 1800 then
+                st.sellProbe = nil
+            else
+                return "TN_BAN_KIEM_CHUNG"
+            end
+        end
+
         -- Bước A: Bán hết hàng mang từ thành kia với GIÁ MAX (sellPrice / buyPrice > 3.0)
-        -- Chưa đạt max giá => đứng chờ vô thời hạn; mỗi 30s (ModThuongNhan.REOPEN_MS) đóng/mở lại Hiệu buôn 1 lần để cập nhật chu kỳ giá mới.
+        -- TN-26 Lớp 1 (theo iAuto): nếu Hiệu buôn đã mở > 12s trước khi bắt đầu bán -> làm mới shop 1 lần để chắc chắn sellP mới nhất
         st.sellRounds = st.sellRounds or 0
         st.sellNeedReopen = nil
         if not st.sellStuck and st.sellRounds < 25 then
+            if HasMaxPriceGoods() and st.shopOpenedAt and (nowMs - st.shopOpenedAt) >= 12000 and not st.sellFreshChecked and st.sellVerifiedAt ~= st.shopOpenedAt then
+                st.sellFreshChecked = true
+                if ReopenShop("làm mới giá trước khi bán") then return "TN_MO_LAI_SHOP" end
+            end
+            st.sellProbeCash = NoteMoney(noteSlot, noteAct)
             local sold, waiting = SellGoods(scene, other, nowMs)
+            st.sellProbeCash = nil
             if st.sellNeedReopen then
                 st.sellNeedReopen = nil
                 if ReopenShop("bán hụt") then return "TN_MO_LAI_SHOP" end
@@ -2031,6 +2096,7 @@ function ModThuongNhan.Step(nowMs)
                 return "TN_BAN"
             end
             if not st.sellStuck and waiting then
+                st.sellFreshChecked = nil
                 if not st.waitPriceSince then st.waitPriceSince = nowMs end
                 if nowMs < st.waitPriceSince then st.waitPriceSince = nowMs end
                 if scene == home and cash and fullNeed and cash >= fullNeed and Every("waitPriceFull", nowMs, 300000) then
@@ -2052,18 +2118,26 @@ function ModThuongNhan.Step(nowMs)
             return "TN_DUNG_KHONG_BAN_DUOC"
         end
 
-        -- Đã bán xong tại thành mình: kiểm tra tiền phiếu & hàng còn lại trong túi (TN-24 F.1 / F.4 / F+.1)
+        -- Đã bán xong tại thành mình: kiểm tra tiền phiếu & hàng còn lại trong túi (TN-24 F.1 / F.4 / TN-26 Kiểu 1)
         if scene == home then
-            local cNow, fNow = NoteMoney(noteSlot, noteAct)
-            if cNow and fNow and cNow >= fNow then
-                local remGoods = GoodsInBag()
-                if table.getn(remGoods) == 0 then
-                    st.waitPriceSince = nil
-                    if U().ShopClose then U().ShopClose() end
-                    ResetSellState(st)
+            local cNow, fNow, mNow = NoteMoney(noteSlot, noteAct)
+            local remGoods = GoodsInBag()
+            if table.getn(remGoods) == 0 and cNow and ((fNow and cNow >= fNow) or (st.mode == "BACK" and mNow and cNow >= mNow)) then
+                st.waitPriceSince = nil
+                if U().ShopClose then U().ShopClose() end
+                st.shopOpenedAt = nil
+                st.sellProbe = nil
+                st.sellVerifiedAt = nil
+                st.sellFreshChecked = nil
+                ResetSellState(st)
+                if fNow and cNow >= fNow then
                     Log(string.format("TN-23 tra phieu day sau ban cash=%d full=%d", cNow, fNow))
                     return TraPhieu(nowMs, cNow, fNow, "sau_ban")
                 end
+                Log(string.format("TN-26 tra phieu du muc toi thieu sau ban cash=%d min=%d full=%s", cNow, mNow, tostring(fNow)))
+                return TraPhieu(nowMs, cNow, fNow or mNow, "min")
+            end
+            if cNow and fNow and cNow >= fNow then
                 -- Còn hàng khi phiếu đã đầy: phân loại theo nơi mua (st.origin -> st.cityGoods)
                 local firstFriendName = nil
                 for _, g in ipairs(remGoods) do
@@ -2187,6 +2261,16 @@ function ModThuongNhan.Step(nowMs)
                 local missLine = head .. tail
                 GAutoAdapter.Log(missLine)
                 ModThuongNhan.State.msg = missLine
+                -- TN-26 phá deadlock: tại thành nhà, túi rỗng, cash >= minNeed mà mua hụt >= 2 lần (game chặn mua khi phiếu gần đầy) -> trả phiếu ngay!
+                if scene == home and goodsNow == 0 and cash and minNeed and cash >= minNeed and st.buyMiss >= 2 then
+                    if U().ShopClose then U().ShopClose() end
+                    st.forceSubmit = true
+                    st.buyMiss = 0
+                    ResetSellState(st)
+                    Log(string.format("TN-26 mua hụt %d lần tại thành nhà khi cash=%d >= min=%d (game chặn mua) -> hoàn trả ngân phiếu ngay.",
+                        2, cash, minNeed))
+                    return "TN_TRA_PHIEU_MIN"
+                end
                 local canAfford = (cash == nil) or (pb.price == nil) or (cash >= pb.price)
                 if canAfford then
                     if st.buyMiss >= 3 then

@@ -155,8 +155,8 @@ GAutoAdapter.MON_PHAI = {
     [17] = { x = 90,  y = 120, name = "Ô Lão Đại",         short = "Thiên Sơn", dtOpt = 3 },
     -- Phái mới Kiếm Long 3D (mã dtOpt script 990010 từ log dịch trạm 12:27; NPC/toạ độ từ Config.axp event/shimen)
     [435] = { x = 27,  y = 137, name = "Đặng Vạn Nhận",    short = "Mộ Dung",      dtOpt = 11 },
-    [521] = { x = 126, y = 68,  name = "Đường Dư Thành",   short = "Đường Môn",    dtOpt = 10 },
-    -- Mạn Đà (dtOpt = 9, NPC U Thảo): chưa rõ scene (184 là Lôi đài theo SoDoMap), chờ Sandy xác minh
+    [495] = { x = 126, y = 68,  name = "Đường Dư Thành",   short = "Đường Môn",    dtOpt = 10 },
+    [184] = { x = 143, y = 159, name = "U Thảo",           short = "Mạn Đà",       dtOpt = 9 },
     [720] = { x = 256, y = 169, name = "Đào Ân",           short = "Đào Hoa" },
     [318] = { x = 60,  y = 86,  name = "Cẩn Hành",         short = "Vạn Kiếm Cốc", dtOpt = 14 },
     [437] = { x = 120, y = 150, name = "Tôn Tam Bá",       short = "Ác Nhân Cốc",  dtOpt = 15 },

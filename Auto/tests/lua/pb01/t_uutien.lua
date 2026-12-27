@@ -10,10 +10,10 @@ Goto(0, "Lạc Dương", 100, 100) W.noTravel = true
 for _, id in ipairs({ 6, 5, 7, 4, 3, 8 }) do Off() M.Config.EnabledAcTac = true M.Config.AtMap = id local d = Dest() T("3h40, Ac Tac map " .. id .. ": di ngay", d == id, d) end
 local seen5 = false for i = 1, 60 do Off() M.Config.EnabledAcTac = true if Dest(1) == 5 then seen5 = true end end T("Ngau nhien khong boc Kinh Ho", not seen5)
 Off() M.Config.EnabledAcTac = true M.Config.AtMap = 7 Main(2) M.Config.AtMap = 5 W.moves = {} T("Doi map giua chung", Dest() == 5, W.moves[1] and W.moves[1].scene)
-for _, id in ipairs({ 435, 521, 197, 720, 318, 437, 9 }) do Off() M.Config.EnabledAcBa = true M.Config.AbPhai = id local d = Dest() T("3h40, Ac Ba phai " .. id, d == id, d) end
+for _, id in ipairs({ 435, 495, 197, 720, 318, 437, 9 }) do Off() M.Config.EnabledAcBa = true M.Config.AbPhai = id local d = Dest() T("3h40, Ac Ba phai " .. id, d == id, d) end
 -- điểm đi trong map phái mới / Kính Hồ
-for _, id in ipairs({ 5, 435, 521, 197, 720, 318, 437 }) do local p = M.PTS_PB and M.PTS_PB[id] T("Co diem ngoai map " .. id, p and table.getn(p) > 0) T("PTS cu khong co " .. id, M.PTS[id] == nil) end
-for _, id in ipairs({ 435, 521, 197, 720, 318, 437, 9, 17 }) do local p = M.PTS_INST_AB and M.PTS_INST_AB[id] T("Co diem trong pho ban phai " .. id, p and table.getn(p) > 0) end
+for _, id in ipairs({ 5, 435, 495, 197, 720, 318, 437 }) do local p = M.PTS_PB and M.PTS_PB[id] T("Co diem ngoai map " .. id, p and table.getn(p) > 0) T("PTS cu khong co " .. id, M.PTS[id] == nil) end
+for _, id in ipairs({ 435, 495, 197, 720, 318, 437, 9, 17 }) do local p = M.PTS_INST_AB and M.PTS_INST_AB[id] T("Co diem trong pho ban phai " .. id, p and table.getn(p) > 0) end
 W.noTravel = false
 -- ưu tiên
 Goto(0, "Lạc Dương", 100, 100)

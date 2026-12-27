@@ -62,6 +62,17 @@ def main():
         eq("%s dai ma thuoc %s phu het %d mon cua GAuto" % (ma, ten, len(ids)), all(any(d[i] <= x <= d[i + 1] for i in range(0, len(d), 2)) for x in ids), "co ma ngoai dai")
     biet("R11 bang thuoc HPItems/MPItems/Maps cua GAuto da duoc xuat sang Lua", all(("GAutoSpecs." + t) in s for t in ("HPItems", "MPItems", "Maps")), "file du lieu thieu 3 bang nen AutoEat phai do theo chu")
     # đồ thị map: tuyến trỏ tới map có thật
+    # TN-27: Đường Môn = 495, Mạn Đà = 184 ở mọi bảng tự viết (gauto_specs_data là dữ liệu GAuto, không tính).
+    sai = []
+    for d, _, fs in os.walk(root + "/lua"):
+        for f in fs:
+            if not f.endswith(".lua") or f == "gauto_specs_data.lua": continue
+            for i, ln in enumerate(open(os.path.join(d, f), encoding="utf-8-sig", errors="replace"), 1):
+                if re.search(r"\b521\b", ln.split("--")[0]) and "KL_SECT[521] = nil" not in ln: sai.append("%s:%d" % (f, i))
+    if re.search(r"\b521\b", open(root + "/src/KL3DAuto.Gui/MainForm.cs", encoding="utf-8-sig").read()): sai.append("MainForm.cs")
+    eq("LUA-MAP-01 khong con map 521", not sai, ", ".join(sai))
+    kq = open(root + "/lua/modules/kl_quest.lua", encoding="utf-8-sig").read()
+    eq("LUA-MAP-02 bang phai: Duong Mon 495, Man Da 184", "[11] = 495, [12] = 184" in kq and re.search(r"map = 495, .*Đường Môn", kq) and re.search(r"map = 184, .*Mạn Đà", kq), "")
     eq("DL-08 toa do cong khong am", all(int(float(d["gateposx"])) >= 0 and int(float(d["gateposy"])) >= 0 for d in khoi(s, "GAutoSpecs.AutoPaths")), "")
     print("TONG dat %d hong %d da_biet %d" % (ok, bad, kd))
     return 1 if bad else 0

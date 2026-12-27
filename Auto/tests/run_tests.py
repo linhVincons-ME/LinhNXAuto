@@ -99,7 +99,7 @@ def main():
         def them_lua(ten, files, it_nhat, rc_ok=True): viec.append((ten, [T("LuaHost.exe"), dll, "run"] + files, it_nhat, rc_ok))
         py = lambda f, *x: [sys.executable, "-I", os.path.join(HERE, "static", f)] + list(x)
         viec.append(("STATIC hop dong GUI-Lua", py("hop_dong.py", ROOT), 6, True))
-        viec.append(("STATIC du lieu = GAuto", py("du_lieu.py", ROOT), 8, True))
+        viec.append(("STATIC du lieu = GAuto", py("du_lieu.py", ROOT), 10, True))
         viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
@@ -109,6 +109,7 @@ def main():
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
             them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 182)
+            them_lua("LUA Thuong nhan", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_adapter.lua"), os.path.join(lua, "modules", "mod_thuong_nhan.lua"), L("unit", "t_thuong_nhan.lua")], 21)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
             it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}

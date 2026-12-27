@@ -42,7 +42,7 @@ ModSuMon.GIVER = {
     [17] = { npc = "Phù Mẫn Nghi",      x = 95,  y = 60 },
     -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
     [435] = { npc = "Mộ Dung Thắng",    x = 69,  y = 125 }, -- Mộ Dung
-    [521] = { npc = "Đường Thanh Thu",  x = 99,  y = 64 },  -- Đường Môn
+    [495] = { npc = "Đường Thanh Thu",  x = 99,  y = 64 },  -- Đường Môn
     -- Mạn Đà Sơn Trang (Vương An Ca 129,106): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
     [720] = { npc = "Tiêu Thanh Yết",   x = 159, y = 78 },  -- Đào Hoa Đảo
     [318] = { npc = "Thất Thúc",        x = 60,  y = 33 },  -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
@@ -74,8 +74,8 @@ ModSuMon.SECT = {
           area = { {39,140,60,160}, {135,142,162,157}, {37,46,59,66}, {135,52,150,64} } },
   -- Phái mới Kiếm Long 3D (nguồn: Config.axp event/shimen/event_shimen_*.lua)
   [10] = { sc = 435, script = 229013, mission = 1060, fb = { 69, 109, 0 }, item = 0, sj = { 40004508, 40004509, 40004510 }, area = {} }, -- Mộ Dung
-  [11] = { sc = 521, script = 229014, mission = 1060, fb = { 99, 64, 0 },  item = 0, sj = { 40004680, 40004681, 40004682 }, area = {} }, -- Đường Môn
-  [12] = { sc = -1,  script = 229015, mission = 1060, fb = { 129, 106, 0 }, item = 0, sj = {}, area = {} }, -- Mạn Đà: chưa rõ scene, chờ Sandy xác minh
+  [11] = { sc = 495, script = 229014, mission = 1060, fb = { 99, 64, 0 },  item = 0, sj = { 40004680, 40004681, 40004682 }, area = {} }, -- Đường Môn
+  [12] = { sc = 184, script = 229015, mission = 1060, fb = { 129, 106, 0 }, item = 0, sj = {}, area = {} }, -- Mạn Đà
   [13] = { sc = 720, script = 229016, mission = 1060, fb = { 159, 78, 0 },  item = 0, sj = {}, area = {} }, -- Đào Hoa Đảo
   [14] = { sc = 318, script = 229017, mission = 1060, fb = { 102, 57, 0 }, item = 0, sj = {}, area = {} }, -- Vạn Kiếm Cốc (map 128x128, scale 2.5)
   [15] = { sc = 437, script = 229018, mission = 1060, fb = { 84, 27, 0 },   item = 0, sj = {}, area = {} }, -- Ác Nhân Cốc
@@ -155,9 +155,9 @@ local SRV = {
     [611] = 496, -- Huyền Hải
     [612] = 497, -- Đại Côn Di Hài
     [613] = 498, -- Thủy Nguyệt Động Thiên
-    [495] = 521, -- Đường Gia Bảo (g_SceneID trong event_shimen_tangmen)
+    [495] = 495, -- Đường Gia Bảo (g_SceneID trong event_shimen_tangmen)
     -- [592]: Mạn Đà Sơn Trang: chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
-    [615] = 521, -- Đường Gia Bảo
+    [615] = 495, -- Đường Gia Bảo
     [678] = 197, -- Quỷ Cốc
     [731] = 720, -- Đào Hoa Đảo
     [755] = 4511, -- Biện Kinh
@@ -182,10 +182,10 @@ ModSuMon.SECT_NAME_SCENE["tinh tuc"] = 16
 ModSuMon.SECT_NAME_SCENE["thien son"] = 17
 ModSuMon.SECT_NAME_SCENE["mo dung"] = 435
 ModSuMon.SECT_NAME_SCENE["mo dung son trang"] = 435
-ModSuMon.SECT_NAME_SCENE["duong mon"] = 521
-ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 521
-ModSuMon.SECT_NAME_SCENE["man da"] = nil -- chưa rõ scene, chờ Sandy xác minh
-ModSuMon.SECT_NAME_SCENE["man da son trang"] = nil -- chưa rõ scene, chờ Sandy xác minh
+ModSuMon.SECT_NAME_SCENE["duong mon"] = 495
+ModSuMon.SECT_NAME_SCENE["duong gia bao"] = 495
+ModSuMon.SECT_NAME_SCENE["man da"] = 184
+ModSuMon.SECT_NAME_SCENE["man da son trang"] = 184
 ModSuMon.SECT_NAME_SCENE["dao hoa"] = 720
 ModSuMon.SECT_NAME_SCENE["dao hoa dao"] = 720
 ModSuMon.SECT_NAME_SCENE["van kiem"] = 318
@@ -248,10 +248,10 @@ ModSuMon.GATHER_GP = {
     [40004508] = { gp = 803, sc = 435 }, -- Khôi Giáp Thất Lạc
     [40004509] = { gp = 804, sc = 435 }, -- Thuẫn Bài Thất Lạc
     [40004510] = { gp = 805, sc = 435 }, -- Binh Khí Thất Lạc
-    -- Đường Môn (sc 521) - GAuto ItemNV
-    [40004680] = { gp = 833, sc = 521 }, -- Vân Trấm Linh
-    [40004681] = { gp = 834, sc = 521 }, -- Thanh Đồng
-    [40004682] = { gp = 835, sc = 521 }, -- Hàn Tuyết Đoàn Thạch
+    -- Đường Môn (sc 495) - GAuto ItemNV
+    [40004680] = { gp = 833, sc = 495 }, -- Vân Trấm Linh
+    [40004681] = { gp = 834, sc = 495 }, -- Thanh Đồng
+    [40004682] = { gp = 835, sc = 495 }, -- Hàn Tuyết Đoàn Thạch
 }
 
 -- Bộ nhớ bền qua lần nạp lại module (coreEvt, byChar)

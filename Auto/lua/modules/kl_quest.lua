@@ -254,11 +254,11 @@ end
 -- ---------------------------------------------------------------------------
 -- Player:GetData("MEMPAI") -> map phái
 -- TLBB gốc: 0 TL(9), 1 MG(11), 2 CB(10), 3 VĐ(12), 4 NM(15), 5 TT(16), 6 TLong(13), 7 TS(17), 8 TD(14)
--- Phái mới KL3D (Config.axp event/shimen): 10 Mộ Dung(435), 11 Đường Môn(521), 12 Mạn Đà(-1: chưa rõ scene, chờ Sandy xác minh),
+-- Phái mới KL3D (Config.axp event/shimen): 10 Mộ Dung(435), 11 Đường Môn(495), 12 Mạn Đà(184),
 --   13 Đào Hoa Đảo(720), 14 Vạn Kiếm Cốc(318), 15 Ác Nhân Cốc(437), 16 Quỷ Cốc(197), 17 Côn Luân(438)
 KLQuest.MENPAI_MAP = {
     [0] = 9, [1] = 11, [2] = 10, [3] = 12, [4] = 15, [5] = 16, [6] = 13, [7] = 17, [8] = 14,
-    [10] = 435, [11] = 521, [12] = -1, [13] = 720, [14] = 318, [15] = 437, [16] = 197, [17] = 438,
+    [10] = 435, [11] = 495, [12] = 184, [13] = 720, [14] = 318, [15] = 437, [16] = 197, [17] = 438,
 }
 function KLQuest.MySectMap()
     local mp = -1
@@ -303,8 +303,8 @@ KLQuest.SECT_KEYS = {
     { map = 16,  name = "Tinh Túc",     keys = { "tinh túc" } },
     { map = 17,  name = "Thiên Sơn",    keys = { "thiên sơn" } },
     { map = 435, name = "Mộ Dung",      keys = { "mộ dung" } },
-    { map = 521, name = "Đường Môn",    keys = { "đường môn", "đường gia bảo" } },
-    { map = -1,  name = "Mạn Đà",       keys = { "mạn đà" } }, -- chưa rõ scene, chờ Sandy xác minh
+    { map = 495, name = "Đường Môn",    keys = { "đường môn", "đường gia bảo" } },
+    { map = 184, name = "Mạn Đà",       keys = { "mạn đà" } },
     { map = 720, name = "Đào Hoa Đảo",  keys = { "đào hoa đảo" } },
     { map = 318, name = "Vạn Kiếm Cốc", keys = { "vạn kiếm", "tuyệt tình" } },
     { map = 437, name = "Ác Nhân Cốc",  keys = { "ác nhân" } },

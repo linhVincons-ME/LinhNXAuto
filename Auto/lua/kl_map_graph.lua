@@ -63,7 +63,7 @@ KLMapGraph.Scenes = {
     [179] = "Tuyết Lang Hồ",
     [182] = "Hậu hoa viên 3",
     [183] = "Tàng Kinh Các",
-    [184] = "Lôi đài",
+    [184] = "Mạn Đà Sơn Trang",
     [185] = "Tàng Kinh Các",
     [186] = "Lâu Lan",
     [187] = "Lôi đài",
@@ -81,7 +81,7 @@ KLMapGraph.Scenes = {
     [435] = "Mộ Dung Sơn Trang",
     [437] = "Ác Nhân Cốc",
     [438] = "Côn Luân Hàn Xuyên",
-    [521] = "Đường Gia Bảo",
+    [495] = "Đường Gia Bảo",
     [720] = "Đào Hoa Đảo",
 }
 -- Scene có dữ liệu Tiên nhân chỉ lộ: cổng ra của scene này lấy theo bảng dưới, KHÔNG dùng dữ liệu GAuto
@@ -179,7 +179,6 @@ KLMapGraph.Gates = {
     { 169, 233, 236, 123, "Bản đồ: Bảo Tàng Động (tầng 1)" },
     { 182, 96, 158, 9, "Bản đồ: Thiếu Lâm Tự" },
     { 183, 91, 159, 10, "Bản đồ: Cái Bang" },
-    { 184, 98, 159, 11, "Bối cảnh: Quang Minh Điện" },
     { 185, 95, 192, 12, "Bản đồ: Núi Võ Đương" },
     { 186, 96, 142, 13, "Bản đồ: Thiên Long Tự" },
     { 187, 44, 129, 14, "Bản đồ: Lăng Ba Động" },
@@ -222,12 +221,12 @@ KLMapGraph.Npcs = {
     { 28, 187, 43, "Xa Truyền Phúc" },
     { 34, 204, 259, "Xa Truyền Tín" },
     { 112, 82, 30, "Qui Giai" },
-    -- Mạn Đà (U Thảo): chưa rõ scene (184 là Lôi đài), chờ Sandy xác minh
+    { 184, 143, 159, "U Thảo" },
     { 197, 89, 149, "Cửu Nhất Thông" },
     { 318, 60, 86, "Cẩn Hành" },
     { 435, 27, 137, "Đặng Vạn Nhận" },
     { 437, 120, 150, "Tôn Tam Bá" },
     { 438, 96, 44, "Lục Song Song" },
-    { 521, 126, 68, "Đường Dư Thành" },
+    { 495, 126, 68, "Đường Dư Thành" },
     { 720, 256, 169, "Đào Ân" },
 }

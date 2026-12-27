@@ -1160,7 +1160,7 @@ namespace KL3DAuto.Gui
             "Tinh Túc", "Tiêu Diêu", "Thiếu Lâm", "Thiên Sơn", "Thiên Long", "Nga Mi", "Võ Đương", "Minh Giáo", "Cái Bang",
             "Mộ Dung", "Đường Môn", "Quỷ Cốc", "Đào Hoa Đảo", "Vạn Kiếm Cốc", "Ác Nhân Cốc"
         };
-        private static readonly int[] AcBaPhaiMap = { 0, 16, 14, 9, 17, 13, 15, 12, 11, 10, 435, 521, 197, 720, 318, 437 };
+        private static readonly int[] AcBaPhaiMap = { 0, 16, 14, 9, 17, 13, 15, 12, 11, 10, 435, 495, 197, 720, 318, 437 };
 
         private static int AcBaPhaiMapFromName(string s)
         {
@@ -1397,7 +1397,7 @@ namespace KL3DAuto.Gui
                 "19 - Nhạn Bắc", "20 - Thảo Nguyên", "24 - Nhĩ Hải", "25 - Thương Sơn",
                 "26 - Thạch Lâm", "30 - Tây Hồ", "31 - Long Tuyền", "32 - Võ Di",
                 "158 - Thánh Thú Sơn", "188 - Ngân Ngai Tuyết Nguyên", "195 - Mộ Dung Sơn Trang",
-                "423 - Hỏa Diệm Sơn", "424 - Cao Xương", "443 - Phụng Hoàng Bình Nguyên", "521 - Đường Gia Bảo"
+                "423 - Hỏa Diệm Sơn", "424 - Cao Xương", "443 - Phụng Hoàng Bình Nguyên", "495 - Đường Gia Bảo"
             });
             _cboKhoangDuocMaps.SelectedIndex = 0;
             // Bộ lọc dược như GAutoFree (cboLocDuoc): chỉ hái đúng 1 loại dược theo mã bọc.

@@ -117,3 +117,4 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md) | SPEC | CLEAN-02 | Bỏ hàm và biến không còn dùng trong Lua, Gui, Core; không đổi hành vi |
 | [2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md) | SPEC | ITEM-01 | Chặn 4 lỗi dễ mất đồ: ăn thuốc theo mã, không dùng đồ khi mở cửa hàng, chỉ huỷ trang bị thật, chưa đọc được tên thì không vứt |
 | [2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md) | SPEC | HEAL-01 | Cưỡi ngựa thì không bấm thuốc, không đổi cách bấm; xuống ngựa máu còn thấp thì uống ngay |
+| [2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md](2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md) | SPEC | TN-27 | Gộp TN-26 (chống bán hớ, trả phiếu sớm) với FIX-27, map Mạn Đà 184 và Đường Môn 495 |

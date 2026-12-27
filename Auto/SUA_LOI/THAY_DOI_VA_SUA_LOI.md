@@ -3469,3 +3469,11 @@ Theo [SPEC HEAL-01](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md). a
 - Đồ ăn thú không còn làm mất cách bấm thuốc đã tìm được.
 - Nút "Hồi phục" báo rõ khi đang cưỡi ngựa.
 - Test: thêm 11 phép thử; tổng 665 đạt, 0 hỏng. Chưa thử trong game.
+
+## TN-27 (28/12/2026): Gộp TN-26 và map Mạn Đà, Đường Môn
+Theo [SPEC TN-27](2026-12-28_SPEC_TN27_GOP_TN26_VA_MAP_MOI.md). Claude gộp và duyệt, agy xử lý xung đột.
+- TN-26: bán thăm dò 1 món rồi so tiền thực nhận; giá vừa tụt thì dừng và mở lại cửa hàng. Chiều về, túi rỗng, đủ mức tối thiểu thì trả phiếu.
+- Mua hụt 2 lần ở thành nhà khi đủ mức tối thiểu và túi rỗng: ghi log (FIX-27) rồi trả phiếu (TN-26). Trường hợp khác vẫn chờ 5/10/20/30 giây.
+- Sửa thêm: đồng hồ lùi lúc chờ kiểm chứng tiền không còn làm treo Thương nhân; dừng module thì dọn trạng thái cửa hàng.
+- Map: Đường Môn 495 (trước 521), Mạn Đà 184, toạ độ NPC dịch chuyển mới, bỏ cổng giả ở 184. Áp dụng cả cho phó bản Ác Tặc, Ác Bá và giao diện.
+- Test: thêm 21 phép thử Thương nhân, 2 phép thử map; tổng 688 đạt, 0 hỏng. Chưa thử trong game.

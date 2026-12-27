@@ -91,7 +91,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 5 | HD-05 moi file Lua deu duoc nap | DAT |
 | 6 | HD-06 ham KL3D_* Lua goi deu co trong Core (34 ham) | DAT |
 
-## STATIC du lieu = GAuto: DAT (đạt 8, hỏng 0, đã biết 1)
+## STATIC du lieu = GAuto: DAT (đạt 10, hỏng 0, đã biết 1)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -103,7 +103,9 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 6 | DL-06 dai ma thuoc HP phu het 30 mon cua GAuto | DAT |
 | 7 | DL-07 dai ma thuoc MP phu het 30 mon cua GAuto | DAT |
 | 8 | R11 bang thuoc HPItems/MPItems/Maps cua GAuto da duoc xuat sang Lua: file du lieu thieu 3 bang nen AutoEat phai do theo chu | DA_BIET |
-| 9 | DL-08 toa do cong khong am | DAT |
+| 9 | LUA-MAP-01 khong con map 521 | DAT |
+| 10 | LUA-MAP-02 bang phai: Duong Mon 495, Man Da 184 | DAT |
+| 11 | DL-08 toa do cong khong am | DAT |
 
 ## STATIC tu kiem lint: DAT (đạt 9, hỏng 0, đã biết 0)
 
@@ -310,6 +312,32 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 185 | LUA-HEAL-06b hong 3 lan thi do cach khac | DAT |
 | 186 | LUA-HEAL-07a ma ngua 0 la dang cuoi | DAT |
 | 187 | LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong | DAT |
+
+## LUA Thuong nhan: DAT (đạt 21, hỏng 0, đã biết 0)
+
+| # | Testcase | Kết quả |
+|---|---|---|
+| 1 | LUA-TN-01a thanh nha, du toi thieu, mua hut 2 lan thi tra phieu | DAT |
+| 2 | LUA-TN-01b van ghi log mua hut (FIX-27) | DAT |
+| 3 | LUA-TN-01c khong cho 5 giay | DAT |
+| 4 | LUA-TN-01d nhip sau bam tra phieu | DAT |
+| 5 | LUA-TN-02a chua du toi thieu, hut 3 lan thi cho | DAT |
+| 6 | LUA-TN-02b cho dung 5 giay | DAT |
+| 7 | LUA-TN-02c cua hang da dong | DAT |
+| 8 | LUA-TN-03 thanh ban hut 3 lan thi cho, khong tra phieu | DAT |
+| 9 | LUA-TN-04a ban tham do dung 1 mon | DAT |
+| 10 | LUA-TN-04b tien nhan du thi ban het | DAT |
+| 11 | LUA-TN-04c khong mo lai cua hang | DAT |
+| 12 | LUA-TN-07a ban het, du toi thieu thi tra phieu | DAT |
+| 13 | LUA-TN-05a tien nhan thap thi mo lai cua hang | DAT |
+| 14 | LUA-TN-05b giu nguyen hang con lai | DAT |
+| 15 | LUA-TN-05c da dong cua hang | DAT |
+| 16 | LUA-TN-06a dong ho lui khi cho kiem chung: khong treo | DAT |
+| 17 | LUA-TN-06b chua thay tien thi cho | DAT |
+| 18 | LUA-TN-06c qua 1,8 giay thi ban tiep | DAT |
+| 19 | LUA-TN-07b chieu ve, tui rong, du toi thieu thi tra phieu | DAT |
+| 20 | LUA-TN-07c chua du toi thieu thi khong tra | DAT |
+| 21 | LUA-TN-08 dung module thi don trang thai cua hang | DAT |
 
 ## LUA danh theo Key: DAT (đạt 72, hỏng 0, đã biết 0)
 
@@ -540,7 +568,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 7 | Ngau nhien khong boc Kinh Ho | DAT |
 | 8 | Doi map giua chung | DAT |
 | 9 | 3h40, Ac Ba phai 435 | DAT |
-| 10 | 3h40, Ac Ba phai 521 | DAT |
+| 10 | 3h40, Ac Ba phai 495 | DAT |
 | 11 | 3h40, Ac Ba phai 197 | DAT |
 | 12 | 3h40, Ac Ba phai 720 | DAT |
 | 13 | 3h40, Ac Ba phai 318 | DAT |
@@ -550,8 +578,8 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 17 | PTS cu khong co 5 | DAT |
 | 18 | Co diem ngoai map 435 | DAT |
 | 19 | PTS cu khong co 435 | DAT |
-| 20 | Co diem ngoai map 521 | DAT |
-| 21 | PTS cu khong co 521 | DAT |
+| 20 | Co diem ngoai map 495 | DAT |
+| 21 | PTS cu khong co 495 | DAT |
 | 22 | Co diem ngoai map 197 | DAT |
 | 23 | PTS cu khong co 197 | DAT |
 | 24 | Co diem ngoai map 720 | DAT |
@@ -561,7 +589,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 28 | Co diem ngoai map 437 | DAT |
 | 29 | PTS cu khong co 437 | DAT |
 | 30 | Co diem trong pho ban phai 435 | DAT |
-| 31 | Co diem trong pho ban phai 521 | DAT |
+| 31 | Co diem trong pho ban phai 495 | DAT |
 | 32 | Co diem trong pho ban phai 197 | DAT |
 | 33 | Co diem trong pho ban phai 720 | DAT |
 | 34 | Co diem trong pho ban phai 318 | DAT |
