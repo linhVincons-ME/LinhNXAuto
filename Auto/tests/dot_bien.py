@@ -15,6 +15,7 @@ CA = [
     ("mo cua hang van an thuoc", "if KL3DUI.ItemWindowOpen() then", "if false then"),
     ("coi 0 la dang mo", "v == true or v == 1", "v"),
     ("cong cu bi coi la vu khi", "10102012", "10102999"),
+    ("cuoi ngua van doi cach bam", "not KL3DUI.IsMounted() and", "true and"),
     ("ban khi shop dong", 'if not open then __KL3D_OUT = "NOSHOP" return end', ""),
     ("hoi sinh som", "elapsed >= (tonumber(releaseSec) or 20) * 1000", "elapsed >= (tonumber(releaseSec) or 20) * 900"),
     ("nhan loi moi nguoi la", 'if nm ~= "" and allow[nm] then', 'if nm ~= "" then'),

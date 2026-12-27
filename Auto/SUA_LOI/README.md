@@ -116,3 +116,4 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md](2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md) | REVIEW | KT-01 | Review toàn bộ mã: 14 lỗi R1-R13, kết quả test trước và sau khi dọn, độ phủ, thứ tự sửa |
 | [2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md) | SPEC | CLEAN-02 | Bỏ hàm và biến không còn dùng trong Lua, Gui, Core; không đổi hành vi |
 | [2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md) | SPEC | ITEM-01 | Chặn 4 lỗi dễ mất đồ: ăn thuốc theo mã, không dùng đồ khi mở cửa hàng, chỉ huỷ trang bị thật, chưa đọc được tên thì không vứt |
+| [2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md) | SPEC | HEAL-01 | Cưỡi ngựa thì không bấm thuốc, không đổi cách bấm; xuống ngựa máu còn thấp thì uống ngay |

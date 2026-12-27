@@ -989,7 +989,7 @@ function KL3DUI.VerifyUse(nowMs)
                     KL3DUI._useMethod = p.m
                     table.insert(msgs, ToGame("Đã tìm được cách dùng thuốc có tác dụng: ") .. USE_METHODS[p.m])
                 end
-            elseif p.m == KL3DUI._useMethod then
+            elseif p.m == KL3DUI._useMethod and not KL3DUI.IsMounted() and not (kind == "pet" and KL3DUI._useConfirmed) then
                 KL3DUI._useFails = KL3DUI._useFails + 1
                 -- Cách đã xác nhận mà 3 lần liền không tác dụng thì dò lại (có thể thuốc đang hồi chiêu)
                 if not KL3DUI._useConfirmed or KL3DUI._useFails >= 3 then
@@ -1184,10 +1184,10 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
     local verifyMsg = KL3DUI.VerifyUse(nowMs)
     if verifyMsg ~= "" then table.insert(out, verifyMsg) end
     local hpPct, mpPct = KL3DUI.HpPct(), KL3DUI.MpPct()
+    local needHp = (hpThresh > 0 and hpPct > 0 and hpPct < hpThresh)
+    local needMp = (mpThresh > 0 and mpPct > 0 and mpPct < mpThresh)
 
     if KL3DUI.ItemWindowOpen() then
-        local needHp = (hpThresh > 0 and hpPct > 0 and hpPct < hpThresh)
-        local needMp = (mpThresh > 0 and mpPct > 0 and mpPct < mpThresh)
         if (needHp or needMp) and Ready("eatshop", nowMs, 60000) then
             Mark("eatshop", nowMs)
             if GAutoAdapter and GAutoAdapter.Log then
@@ -1198,19 +1198,29 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
         return
     end
 
-    if hpThresh > 0 and hpPct > 0 and hpPct < hpThresh and (force or Ready("hp", nowMs, 2500)) then
-        local ok, itemName = TryUseBagMedicine(HP_KEYS, specs.HPItems, { 30001001, 30001999, 30003000, 30003999, 31000000, 31000001, 31000004, 31000006 }, false, "hp", nowMs)
-        if ok then
-            Mark("hp", nowMs)
-            table.insert(out, "HP:" .. SafeStr(itemName))
+    local mounted = KL3DUI.IsMounted()
+    if mounted then
+        if (needHp or needMp) and Ready("eatmount", nowMs, 300000) then
+            Mark("eatmount", nowMs)
+            if GAutoAdapter and GAutoAdapter.Log then
+                GAutoAdapter.Log("Đang cưỡi ngựa: chờ xuống ngựa mới uống thuốc")
+            end
         end
-    end
+    else
+        if needHp and (force or Ready("hp", nowMs, 2500)) then
+            local ok, itemName = TryUseBagMedicine(HP_KEYS, specs.HPItems, { 30001001, 30001999, 30003000, 30003999, 31000000, 31000001, 31000004, 31000006 }, false, "hp", nowMs)
+            if ok then
+                Mark("hp", nowMs)
+                table.insert(out, "HP:" .. SafeStr(itemName))
+            end
+        end
 
-    if mpThresh > 0 and mpPct > 0 and mpPct < mpThresh and (force or Ready("mp", nowMs, 2500)) then
-        local ok, itemName = TryUseBagMedicine(MP_KEYS, specs.MPItems, { 30002000, 30002999, 30004000, 30004999, 31000002, 31000003, 31000007, 31000008 }, false, "mp", nowMs)
-        if ok then
-            Mark("mp", nowMs)
-            table.insert(out, "MP:" .. SafeStr(itemName))
+        if needMp and (force or Ready("mp", nowMs, 2500)) then
+            local ok, itemName = TryUseBagMedicine(MP_KEYS, specs.MPItems, { 30002000, 30002999, 30004000, 30004999, 31000002, 31000003, 31000007, 31000008 }, false, "mp", nowMs)
+            if ok then
+                Mark("mp", nowMs)
+                table.insert(out, "MP:" .. SafeStr(itemName))
+            end
         end
     end
 
@@ -1232,7 +1242,11 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
         end
     end
 
-    __KL3D_OUT = table.concat(out, ";")
+    if force and mounted and (needHp or needMp) and table.getn(out) == 0 then
+        __KL3D_OUT = "MOUNTED"
+    else
+        __KL3D_OUT = table.concat(out, ";")
+    end
 end
 
 -- ---------------------------------------------------------------------------

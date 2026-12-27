@@ -3461,3 +3461,11 @@ Theo [SPEC ITEM-01](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md). agy sửa, Claude du
 - "Hủy đồ dỏm" chỉ xét trang bị thật; không huỷ cuốc, liềm, cần câu, thời trang, thú cưỡi. "Giữ VK" nhận mọi loại vũ khí theo mã.
 - Lọc nhặt đồ: món chưa đọc được tên thì giữ lại.
 - Test: thêm 84 phép thử; tổng 654 đạt, 0 hỏng. Chưa thử trong game.
+
+## HEAL-01 (28/12/2026): Không uống thuốc khi đang cưỡi ngựa
+Theo [SPEC HEAL-01](2026-12-28_SPEC_HEAL01_KHONG_UONG_THUOC_KHI_CUOI_NGUA.md). agy sửa, Claude duyệt.
+- Nguyên nhân: game không cho uống thuốc khi cưỡi ngựa (Sandy thử tay). Auto cứ thử lại và đổi cách bấm liên tục.
+- Cưỡi ngựa: không dùng thuốc máu, mana, không đổi cách bấm. Xuống ngựa mà máu còn thấp thì uống ngay.
+- Đồ ăn thú không còn làm mất cách bấm thuốc đã tìm được.
+- Nút "Hồi phục" báo rõ khi đang cưỡi ngựa.
+- Test: thêm 11 phép thử; tổng 665 đạt, 0 hỏng. Chưa thử trong game.

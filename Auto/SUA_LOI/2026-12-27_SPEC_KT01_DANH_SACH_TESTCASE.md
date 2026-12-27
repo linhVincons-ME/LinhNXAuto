@@ -119,7 +119,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 8 | lint bat: ham khong ai goi | DAT |
 | 9 | lint bat: goi ham Core khong dang ky | DAT |
 
-## LUA don vi ui_helpers: DAT (đạt 172, hỏng 0, đã biết 5)
+## LUA don vi ui_helpers: DAT (đạt 182, hỏng 0, đã biết 5)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -300,6 +300,16 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 175 | LUA-ITEM-07c khong tich giu thi huy 10436000 | DAT |
 | 176 | LUA-ITEM-07d pham chat khac 0 khong huy | DAT |
 | 177 | LUA-ITEM-08b nhat het tru DS, chua co ten: khong vut | DAT |
+| 178 | LUA-HEAL-01 cuoi ngua khong uong | DAT |
+| 179 | LUA-HEAL-02 xuong ngua uong ngay | DAT |
+| 180 | LUA-HEAL-03 nut Hoi phuc khi cuoi ngua | DAT |
+| 181 | LUA-HEAL-03b mau day thi khong bao cuoi ngua | DAT |
+| 182 | LUA-HEAL-04 dang cuoi ngua khong doi cach bam | DAT |
+| 183 | LUA-HEAL-05 do an thu khong lam doi cach bam | DAT |
+| 184 | LUA-HEAL-06a hong 2 lan van giu | DAT |
+| 185 | LUA-HEAL-06b hong 3 lan thi do cach khac | DAT |
+| 186 | LUA-HEAL-07a ma ngua 0 la dang cuoi | DAT |
+| 187 | LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong | DAT |
 
 ## LUA danh theo Key: DAT (đạt 72, hỏng 0, đã biết 0)
 
@@ -754,7 +764,7 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 ## STATIC lint + ma thua Lua: DAT (đạt 1, hỏng 0, đã biết 0)
 
 
-## DOT BIEN ui_helpers: DAT (đạt 19, hỏng 0, đã biết 0)
+## DOT BIEN ui_helpers: DAT (đạt 20, hỏng 0, đã biết 0)
 
 | # | Testcase | Kết quả |
 |---|---|---|
@@ -769,11 +779,12 @@ File này do `tests/run_tests.py --ra` sinh ra, không sửa tay. Kết quả: D
 | 9 | test bat duoc: mo cua hang van an thuoc | DAT |
 | 10 | test bat duoc: coi 0 la dang mo | DAT |
 | 11 | test bat duoc: cong cu bi coi la vu khi | DAT |
-| 12 | test bat duoc: ban khi shop dong | DAT |
-| 13 | test bat duoc: hoi sinh som | DAT |
-| 14 | test bat duoc: nhan loi moi nguoi la | DAT |
-| 15 | test bat duoc: ban kinh > thanh >= | DAT |
-| 16 | test bat duoc: uu tien nguoc thu tu | DAT |
-| 17 | test bat duoc: danh xac chet | DAT |
-| 18 | test bat duoc: cong nham diem | DAT |
-| 19 | test bat duoc: xep tui khong cho 60 giay | DAT |
+| 12 | test bat duoc: cuoi ngua van doi cach bam | DAT |
+| 13 | test bat duoc: ban khi shop dong | DAT |
+| 14 | test bat duoc: hoi sinh som | DAT |
+| 15 | test bat duoc: nhan loi moi nguoi la | DAT |
+| 16 | test bat duoc: ban kinh > thanh >= | DAT |
+| 17 | test bat duoc: uu tien nguoc thu tu | DAT |
+| 18 | test bat duoc: danh xac chet | DAT |
+| 19 | test bat duoc: cong nham diem | DAT |
+| 20 | test bat duoc: xep tui khong cho 60 giay | DAT |

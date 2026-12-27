@@ -3801,7 +3801,10 @@ namespace KL3DAuto.Gui
             int mpT = _numMP.Value > 0 ? (int)_numMP.Value : 99;
             int petT = _numPetHP.Value > 0 ? (int)_numPetHP.Value : 99;
             string used = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.AutoEat then pcall(KL3DUI.AutoEat, {0}, {1}, {2}, {3}, true) end", hpT, mpT, petT, NowMs()));
-            AppendLog(string.IsNullOrEmpty(used) ? "Chưa thấy thuốc hồi phục phù hợp." : "Đã dùng hồi phục: " + used);
+            if (used == "MOUNTED")
+                AppendLog("Đang cưỡi ngựa, xuống ngựa rồi mới uống được thuốc.");
+            else
+                AppendLog(string.IsNullOrEmpty(used) ? "Chưa thấy thuốc hồi phục phù hợp." : "Đã dùng hồi phục: " + used);
         }
 
         private void EditItemListDialog(string title, ref string currentCsv, string listKey)

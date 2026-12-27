@@ -118,4 +118,21 @@ for _, d in ipairs({ 10100000, 10108000, 10404001, 10430000, 10436000 }) do
   Fresh() Item(0, 2, d, "Bạch Vũ", 1, 0) EQ("LUA-ITEM-07b giu vu khi theo ma " .. d, U.DiscardItems("", true, true), 0) EQ("LUA-ITEM-07c khong tich giu thi huy " .. d, U.DiscardItems("", true, false), 1) end
 Fresh() Item(0, 2, 10113000, "Áo", 1, 1) EQ("LUA-ITEM-07d pham chat khac 0 khong huy", U.DiscardItems("", true, false), 0)
 Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() EQ("LUA-ITEM-08b nhat het tru DS, chua co ten: khong vut", table.concat(G.dropped, ","), "")
+-- ===== HEAL-01: không uống thuốc khi cưỡi ngựa =====
+local mount = -1
+GetMountID = function() return mount end
+local function Hai() Fresh() G.hp = 100 G.mp = 10 Item(0, 11, 31000005, "K", 5) Item(1, 12, 31000007, "N", 5) end
+Hai() mount = 7 U.AutoEat(50, 50, 0, NOW) EQ("LUA-HEAL-01 cuoi ngua khong uong", Used(), "")
+mount = -1 U.AutoEat(50, 50, 0, NOW + 100) EQ("LUA-HEAL-02 xuong ngua uong ngay", Used(), "K;N")
+Hai() mount = 7 U.AutoEat(50, 50, 0, NOW, true) EQ("LUA-HEAL-03 nut Hoi phuc khi cuoi ngua", Used() .. "|" .. tostring(__KL3D_OUT), "|MOUNTED")
+Hai() G.hp = 1000 G.mp = 500 mount = 7 U.AutoEat(50, 50, 0, NOW, true) EQ("LUA-HEAL-03b mau day thi khong bao cuoi ngua", __KL3D_OUT, "")
+local m0 = U._useMethod
+local function Hong(kind, n)
+  for k = 1, n do U._pendingUse = { [kind] = { slot = 0, itemId = 11, num = 5, hp = 10, mp = 2, t = NOW, m = U._useMethod, name = "K" } } NOW = NOW + 1600 U.VerifyUse(NOW) end end
+Hai() mount = 7 U._useConfirmed = true U._useFails = 0 Hong("hp", 5) EQ("LUA-HEAL-04 dang cuoi ngua khong doi cach bam", U._useMethod .. tostring(U._useConfirmed), m0 .. "true")
+Hai() mount = -1 U._useConfirmed = true U._useFails = 0 Hong("pet", 5) EQ("LUA-HEAL-05 do an thu khong lam doi cach bam", U._useMethod .. tostring(U._useConfirmed), m0 .. "true")
+Hai() U._useConfirmed = true U._useFails = 0 Hong("hp", 2) EQ("LUA-HEAL-06a hong 2 lan van giu", U._useMethod, m0) Hong("hp", 1) EQ("LUA-HEAL-06b hong 3 lan thi do cach khac", U._useMethod, math.mod(m0, 5) + 1)
+U._useMethod = m0 U._useConfirmed = true U._useFails = 0
+Hai() mount = 0 U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07a ma ngua 0 la dang cuoi", Used(), "")
+Hai() GetMountID = nil U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong", Used(), "K")
 print("TONG dat " .. OKN .. " hong " .. BADN .. " da_biet " .. KDN)
