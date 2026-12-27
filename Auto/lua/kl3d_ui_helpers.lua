@@ -1031,12 +1031,18 @@ local function TryUseBagMedicine(keywords, specTbl, ranges, nameOnly, kind, nowM
             end
             local name = ""
             if not matched then
-                name = BagItemName(act, i)
-                local desc = ""
-                if not nameOnly and type(GetItemDesc) == "function" then
-                    pcall(function() desc = tostring(GetItemDesc(i) or "") end)
+                if nameOnly then
+                    name = BagItemName(act, i)
+                    matched = MatchAny(GL(name), keywords)
+                elseif defId <= 0 then
+                    name = BagItemName(act, i)
+                    local nameLow = GL(name)
+                    if nameLow ~= "" then
+                        for _, k in ipairs(keywords) do
+                            if nameLow == k then matched = true break end
+                        end
+                    end
                 end
-                matched = MatchAny(GL(name .. " " .. desc), keywords)
             end
             if matched then
                 if name == "" then name = BagItemName(act, i) end
@@ -1052,9 +1058,9 @@ local function TryUseBagMedicine(keywords, specTbl, ranges, nameOnly, kind, nowM
     return false, ""
 end
 
--- Từ khóa giữ nguyên bản tự chế (cả dạng TCVN3 đã quan sát trong game và dạng không dấu)
-local HP_KEYS  = K{ "kim đan", "hồ lô", "huyết", "kim sang", "hoàn hồn", "sinh lực", "cam lộ", "kim dan", "huyet", "hoan hon", "sinh luc", "cam lo" }
-local MP_KEYS  = K{ "ngọc dịch", "bảo bình", "nội lực", "linh khí", "ngọc lộ", "ngoc dich", "noi luc", "linh khi", "ngoc lo", "mana" }
+-- Tên đầy đủ, chỉ dùng khi không đọc được mã món (ITEM-01)
+local HP_KEYS  = K{ "kim đan hồ lô", "ngân đan hồ lô", "thiên đan hồ lô", "hành huyết tán", "hoạt huyết tán", "kim sáng dược", "kim sang dược" }
+local MP_KEYS  = K{ "ngọc dịch bảo bình", "ngọc dịch tịnh bình", "tiên lộ tịnh bình", "hành khí tán", "hoàn linh đan" }
 -- Thuốc pet: chỉ so theo TÊN (không so mô tả) và bỏ từ "thu" quá chung chung
 -- để tránh ăn nhầm vật phẩm không phải thức ăn pet. Vẫn ưu tiên khớp theo ID 30601000-30609999.
 local PET_KEYS = K{ "tư bổ đan", "tu bo dan", "trách mãnh", "linh thú", "nhục", "khẩu lương", "thức ăn", "linh thu", "nhuc", "khau luong", "pet" }
@@ -1149,6 +1155,23 @@ end
 -- Tự ăn máu / mana / máu pet (GAutoFree: SELF_HEALING / PET_HEALING)
 -- force = true: bỏ qua cooldown (nút "Hồi phục" bấm tay)
 -- ---------------------------------------------------------------------------
+local ITEM_WINDOW_ENVS = { "NpcShop_Env", "Shop_Env", "CityShop_Env", "Bank_Env" }
+function KL3DUI.ItemWindowOpen()
+    local isOpenFn = KL3DUI.Fn("IsNpcShopOpen")
+    if isOpenFn then
+        local ok, v = pcall(isOpenFn)
+        if ok and (v == true or v == 1) then return true end
+    end
+    for _, envName in ipairs(ITEM_WINDOW_ENVS) do
+        local env = _G[envName]
+        if type(env) == "table" and env.this then
+            local ok, v = pcall(function() return env.this:IsVisible() end)
+            if ok and (v == true or v == 1) then return true end
+        end
+    end
+    return false
+end
+
 function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
     local out = {}
     nowMs = tonumber(nowMs) or 0
@@ -1162,8 +1185,21 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
     if verifyMsg ~= "" then table.insert(out, verifyMsg) end
     local hpPct, mpPct = KL3DUI.HpPct(), KL3DUI.MpPct()
 
+    if KL3DUI.ItemWindowOpen() then
+        local needHp = (hpThresh > 0 and hpPct > 0 and hpPct < hpThresh)
+        local needMp = (mpThresh > 0 and mpPct > 0 and mpPct < mpThresh)
+        if (needHp or needMp) and Ready("eatshop", nowMs, 60000) then
+            Mark("eatshop", nowMs)
+            if GAutoAdapter and GAutoAdapter.Log then
+                GAutoAdapter.Log("Cửa hàng hoặc thương khố đang mở: tạm không dùng thuốc để tránh bán nhầm")
+            end
+        end
+        __KL3D_OUT = table.concat(out, ";")
+        return
+    end
+
     if hpThresh > 0 and hpPct > 0 and hpPct < hpThresh and (force or Ready("hp", nowMs, 2500)) then
-        local ok, itemName = TryUseBagMedicine(HP_KEYS, specs.HPItems, { 30001000, 30001999, 30003000, 30003999, 31000001, 31000005 }, false, "hp", nowMs)
+        local ok, itemName = TryUseBagMedicine(HP_KEYS, specs.HPItems, { 30001001, 30001999, 30003000, 30003999, 31000000, 31000001, 31000004, 31000006 }, false, "hp", nowMs)
         if ok then
             Mark("hp", nowMs)
             table.insert(out, "HP:" .. SafeStr(itemName))
@@ -1171,7 +1207,7 @@ function KL3DUI.AutoEat(hpThresh, mpThresh, petHpThresh, nowMs, force)
     end
 
     if mpThresh > 0 and mpPct > 0 and mpPct < mpThresh and (force or Ready("mp", nowMs, 2500)) then
-        local ok, itemName = TryUseBagMedicine(MP_KEYS, specs.MPItems, { 30002000, 30002999, 30004000, 30004999, 31000006, 31000010 }, false, "mp", nowMs)
+        local ok, itemName = TryUseBagMedicine(MP_KEYS, specs.MPItems, { 30002000, 30002999, 30004000, 30004999, 31000002, 31000003, 31000007, 31000008 }, false, "mp", nowMs)
         if ok then
             Mark("mp", nowMs)
             table.insert(out, "MP:" .. SafeStr(itemName))
@@ -2237,7 +2273,9 @@ function KL3DUI.ApplyLootFilter()
         if ActionId(act) > 0 then
             local nm = GL(BagItemName(act, i))
             local keep
-            if f.mode == 1 then keep = MatchAny(nm, f.inc) else keep = not MatchAny(nm, f.exc) end
+            if nm == "" then keep = true
+            elseif f.mode == 1 then keep = MatchAny(nm, f.inc)
+            else keep = not MatchAny(nm, f.exc) end
             if not keep and KL3DUI.DiscardSlot(i) then table.insert(removed, SafeStr(nm)) end
         end
     end
@@ -2255,6 +2293,19 @@ end
 
 -- Hủy vật phẩm theo danh sách + hủy trang bị dỏm (giữ vũ khí)
 local WEAPON_KEYS = K{ "kiếm", "đao", "cung", "thương", "kiem", "dao" }
+local LIFE_TOOLS = { [10100031] = true, [10100032] = true, [10102012] = true, [10102013] = true }
+local function EquipKind(def)
+    def = tonumber(def) or 0
+    if def < 10000000 or def > 10999999 then return nil end
+    if LIFE_TOOLS[def] then return nil end
+    local sub = math.mod(math.floor(def / 1000), 100)
+    if (sub >= 0 and sub <= 8) or (sub >= 30 and sub <= 36) then return "VK" end
+    if (sub >= 10 and sub <= 15) or (sub >= 20 and sub <= 23) or sub == 40
+        or (sub >= 42 and sub <= 45) or (sub >= 50 and sub <= 53) or (sub >= 70 and sub <= 73) then
+        return "TB"
+    end
+    return nil
+end
 function KL3DUI.DiscardItems(listCsv, discardJunk, keepWeapon)
     local tokens = CsvTokens(listCsv)
     local maxSlot = BagMax()
@@ -2265,13 +2316,16 @@ function KL3DUI.DiscardItems(listCsv, discardJunk, keepWeapon)
             local nameLower = GL(BagItemName(act, i))
             local shouldDiscard = MatchAny(nameLower, tokens)
             if not shouldDiscard and discardJunk then
-                local qual = -1
-                pcall(function()
-                    if type(GetItemQuality) == "function" then qual = tonumber(GetItemQuality(i)) or -1 end
-                end)
-                if qual == 0 then
-                    local isWeapon = MatchAny(nameLower, WEAPON_KEYS)
-                    if not (keepWeapon and isWeapon) then shouldDiscard = true end
+                local kind = EquipKind(BagItemDefId(act, i))
+                if kind ~= nil and nameLower ~= "" then
+                    local qual = -1
+                    pcall(function()
+                        if type(GetItemQuality) == "function" then qual = tonumber(GetItemQuality(i)) or -1 end
+                    end)
+                    if qual == 0 then
+                        local isWeapon = (kind == "VK") or MatchAny(nameLower, WEAPON_KEYS)
+                        if not (keepWeapon and isWeapon) then shouldDiscard = true end
+                    end
                 end
             end
             if shouldDiscard and KL3DUI.DiscardSlot(i) then count = count + 1 end
@@ -3338,6 +3392,7 @@ function KL3DUI.UseItemByName(itemName)
     if KL3DUI.IsDead() then __KL3D_OUT = "DEAD" return "DEAD" end
     local want = GL(tostring(itemName or ""))
     if want == "" then __KL3D_OUT = "EMPTY" return "EMPTY" end
+    if KL3DUI.ItemWindowOpen() then __KL3D_OUT = "SHOP_OPEN" return "SHOP_OPEN" end
     local mx = BagMax()
     for slot = 0, mx - 1 do
         local act = BagAction(slot)

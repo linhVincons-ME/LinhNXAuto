@@ -7315,6 +7315,7 @@ namespace KL3DAuto.Gui
                 {
                     acc.TimedItemLastUse[itemName] = nowMs;
                     string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.UseItemByName then KL3DUI.UseItemByName({0}) end", LuaStr(itemName)));
+                    if (r == "SHOP_OPEN") acc.TimedItemLastUse.Remove(itemName);
                     if (r == "OK") AppendLog(string.Format("[{0}] Đã tự dùng vật phẩm: {1} (chu kỳ {2} phút).", acc.CharName, itemName, mins));
                     return;
                 }

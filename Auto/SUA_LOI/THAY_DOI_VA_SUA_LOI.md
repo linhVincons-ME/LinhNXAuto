@@ -3453,3 +3453,11 @@ Spec: `SUA_LOI/2026-12-26_SPEC_PB01_PHO_BAN_THEO_IAUTO.md` (Phần A, B, C). Bri
 - Bỏ hàm, biến, trường không ai dùng trong Lua, Gui, Core theo [SPEC CLEAN-02](2026-12-27_SPEC_CLEAN02_BO_CODE_THUA.md). Không đổi hành vi: vết hành vi trước và sau giống hệt nhau.
 - Lỗi tìm thấy khi review **chưa sửa**, xem [REVIEW KT-01](2026-12-27_REVIEW_KT01_TOAN_BO_AUTO.md).
 - Chưa thử trong game.
+
+## ITEM-01 (28/12/2026): Chặn 4 lỗi dễ làm mất đồ
+Theo [SPEC ITEM-01](2026-12-28_SPEC_ITEM01_CHAN_MAT_DO.md). agy sửa, Claude duyệt.
+- Thuốc máu, mana nhận theo **mã món** của GAuto, không dò chữ trong tên và mô tả nữa. Sửa dải mã bị lẫn: Ngân Đan Hồ Lô về thuốc máu, Tịnh Bình về thuốc mana, bỏ Ngân Phiếu.
+- Đang mở cửa hàng hoặc thương khố thì không tự dùng thuốc, thức ăn thú và đồ theo giờ. Đồ theo giờ được dùng ngay khi đóng cửa hàng.
+- "Hủy đồ dỏm" chỉ xét trang bị thật; không huỷ cuốc, liềm, cần câu, thời trang, thú cưỡi. "Giữ VK" nhận mọi loại vũ khí theo mã.
+- Lọc nhặt đồ: món chưa đọc được tên thì giữ lại.
+- Test: thêm 84 phép thử; tổng 654 đạt, 0 hỏng. Chưa thử trong game.

@@ -108,7 +108,7 @@ def main():
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
-            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 87)
+            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 172)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
             it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}

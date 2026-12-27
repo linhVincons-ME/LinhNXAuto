@@ -22,12 +22,12 @@ Fresh() G.hp = 0 Item(3, 11, 30001001, "X", 5) U.AutoEat(50, 50, 0, NOW) EQ("LUA
 Fresh() G.hp = 0 G.mp = 1 Item(4, 12, 30002001, "M", 5) U.AutoEat(50, 50, 0, NOW) EQ("LUA-HP-09 chet khong an mana", Used(), "")
 Fresh() G.hp = 100 Item(3, 11, 30001001, "X", 5) U.AutoEat(0, 0, 0, NOW) EQ("LUA-HP-06 nguong 0 = tat", Used(), "")
 Fresh() G.mp = 100 Item(3, 11, 30001001, "Mau", 5) Item(4, 12, 30002001, "Mana2", 5) U.AutoEat(0, 50, 0, NOW) EQ("LUA-MP-01 thieu mana chi an mana", Used(), "Mana2")
-for _, d in ipairs({ 30001000, 30001999, 30003000, 30003999, 31000001, 31000005 }) do
+for _, d in ipairs({ 30001001, 30001999, 30003000, 30003999, 31000000, 31000001, 31000004, 31000005, 31000006 }) do
   Fresh() G.hp = 100 Item(0, 11, d, "Z", 5) U.AutoEat(50, 0, 0, NOW) EQ("LUA-HP-07 bien dai ma " .. d, Used(), "Z") end
-for _, d in ipairs({ 30000999, 30004000, 31000006 }) do
+for _, d in ipairs({ 30000999, 30001000, 30002001, 30004000, 31000002, 31000003, 31000007 }) do
   Fresh() G.hp = 100 Item(0, 11, d, "Z", 5) U.AutoEat(50, 0, 0, NOW) EQ("LUA-HP-08 ngoai dai ma " .. d, Used(), "") end
-Fresh() G.hp = 100 Item(0, 11, 20109999, "Huyết Ngọc", 1) Item(1, 12, 30001001, "Z", 5) U.AutoEat(50, 0, 0, NOW) KD("A5 nguyen lieu ten co chu huyet khong phai thuoc", Used(), "Z")
-Fresh() G.hp = 100 Item(0, 11, 30001001, "Z", 5) IsNpcShopOpen = function() return true end U._fnMiss = {} U.AutoEat(50, 0, 0, NOW) KD("A4 dang mo cua hang khong tu an (tranh ban nham)", Used(), "") IsNpcShopOpen = nil
+Fresh() G.hp = 100 Item(0, 11, 20109999, "Huyết Ngọc", 1) Item(1, 12, 30001001, "Z", 5) U.AutoEat(50, 0, 0, NOW) EQ("LUA-HP-10 (A5) nguyen lieu ten co chu huyet khong phai thuoc", Used(), "Z")
+Fresh() G.hp = 100 Item(0, 11, 30001001, "Z", 5) IsNpcShopOpen = function() return true end U._fnMiss = {} U.AutoEat(50, 0, 0, NOW) EQ("LUA-HP-11 (A4) dang mo cua hang khong tu an", Used(), "") IsNpcShopOpen = nil
 -- ===== Nhặt đồ (GAuto: LOOT) =====
 Fresh() G.box = "5,I,101,100,0;" U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-01 boc canh nguoi: mo", G.opened, "5") EQ("LUA-LOOT-02 dang nhat thi tam dung danh", U._lootBusyUntil, NOW + 4000)
 Fresh() G.box = "5,I,110,100,0;" U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-03 boc xa: chay toi", G.run, "110,100,0") EQ("LUA-LOOT-04 trang thai", __KL3D_OUT, "NHAT_DI")
@@ -38,12 +38,12 @@ Fresh() G.hp = 0 U.AutoLoot(0, "", "", 30, NOW) EQ("LUA-LOOT-08 chet khong nhat"
 Fresh() Item(0, 1, 9, "Cu", 1) U.AutoLoot(1, VN("ngọc"), "", 0, NOW) Item(1, 2, 9, "Ngọc Đỏ") Item(2, 3, 9, "Rác") U.ApplyLootFilter() EQ("LUA-LOOT-09 chi nhat theo DS: vut do la", table.concat(G.dropped, ","), "2")
 Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) Item(1, 2, 9, "Ngọc Đỏ") Item(2, 3, 9, "Rác") U.ApplyLootFilter() EQ("LUA-LOOT-10 nhat het tru DS", table.concat(G.dropped, ","), "2")
 Fresh() Item(0, 1, 9, "Rác") U.AutoLoot(2, "", VN("rác"), 0, NOW) U.ApplyLootFilter() EQ("LUA-LOOT-11 khong dung do co san", table.concat(G.dropped, ","), "")
-Fresh() U.AutoLoot(1, VN("ngọc"), "", 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() KD("R8 chua doc duoc ten thi khong vut", table.concat(G.dropped, ","), "")
+Fresh() U.AutoLoot(1, VN("ngọc"), "", 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() EQ("LUA-ITEM-08 (R8) nhat theo DS, chua doc duoc ten thi khong vut", table.concat(G.dropped, ","), "")
 -- ===== Hủy, bán =====
-Fresh() Item(0, 1, 9, "Cỏ Khô") Item(1, 2, 9, "Kiếm Sắt", 1, 0) Item(2, 3, 9, "Áo Vải", 1, 0) EQ("LUA-DEL-01 theo ten + do dom, giu vu khi", U.DiscardItems(VN("cỏ khô"), true, true), 2) EQ("LUA-DEL-02 vu khi con", G.bag[1] ~= nil, true)
-Fresh() Item(1, 2, 9, "Kiếm Sắt", 1, 0) EQ("LUA-DEL-03 khong giu vu khi", U.DiscardItems("", true, false), 1)
-Fresh() Item(1, 2, 9, "Áo", 1, 0) EQ("LUA-DEL-04 danh sach rong khong huy", U.DiscardItems("", false, false), 0)
-Fresh() Item(1, 2, 9, "Nguyên Liệu Quý", 1, 0) KD("A2 do pham chat 0 khong phai trang bi thi khong huy", U.DiscardItems("", true, false), 0)
+Fresh() Item(0, 1, 9, "Cỏ Khô") Item(1, 2, 10102000, "Kiếm Sắt", 1, 0) Item(2, 3, 10113000, "Áo Vải", 1, 0) EQ("LUA-DEL-01 theo ten + do dom, giu vu khi", U.DiscardItems(VN("cỏ khô"), true, true), 2) EQ("LUA-DEL-02 vu khi con", G.bag[1] ~= nil, true)
+Fresh() Item(1, 2, 10102000, "Kiếm Sắt", 1, 0) EQ("LUA-DEL-03 khong giu vu khi", U.DiscardItems("", true, false), 1)
+Fresh() Item(1, 2, 10113000, "Áo", 1, 0) EQ("LUA-DEL-04 danh sach rong khong huy", U.DiscardItems("", false, false), 0)
+Fresh() Item(1, 2, 20109999, "Nguyên Liệu Quý", 1, 0) EQ("LUA-DEL-05 (A2) pham chat 0 khong phai trang bi thi khong huy", U.DiscardItems("", true, false), 0)
 Fresh() Item(1, 2, 9, "Cỏ Khô") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-01 shop dong khong ban", __KL3D_OUT .. Used(), "NOSHOP")
 DataPool.IsNpcShopOpen = function() return true end U._fnMiss = {}
 Fresh() Item(1, 2, 9, "Cỏ Khô") Item(2, 3, 9, "Ngọc") U.SellItems(VN("cỏ khô")) EQ("LUA-SELL-02 shop mo: chi ban do trong DS", __KL3D_OUT .. Used(), "1" .. VN("Cỏ Khô"))
@@ -90,4 +90,32 @@ Fresh() U._lastPackUpAt = 0 EQ("LUA-BAG-01 xep tui", U.PackUpBag(false, NOW), "O
 Fresh() Item(0, 1, 9, "A") Item(59, 2, 9, "B") local u, m = U.BagUsage() EQ("LUA-BAG-05 dem o", u .. "/" .. m, "2/60")
 Fresh() EQ("LUA-CITY-01 du mau", U.HealAndRepairAtCity(100, 100, NOW), "FULL") EQ("LUA-CITY-02 ngoai thanh", (function() G.sc = 30 return U.HealAndRepairAtCity(10, 10, NOW) end)(), "NOT_CITY") G.sc = 0 EQ("LUA-CITY-03 thieu mau: di tri lieu", U.HealAndRepairAtCity(64, 100, NOW), "DI_HEAL")
 Fresh() KD("N11 mau 80% van tri lieu khi ve thanh", U.HealAndRepairAtCity(80, 100, NOW), "DI_HEAL")
+-- ===== ITEM-01: chặn mất đồ =====
+for _, v in ipairs({ { 20109999, "Huyết Ngọc" }, { 30504141, "Bát Quái Kim Đan - Thiên" }, { 30001000, "Ngân Phiếu" }, { 30402045, "Bí Kíp Huyết Tế" } }) do
+  Fresh() G.hp = 100 G.mp = 10 Item(0, 11, v[1], v[2]) U.AutoEat(50, 50, 0, NOW) EQ("LUA-ITEM-01 khong an ma " .. v[1], Used(), "") end
+for _, v in ipairs({ { 31000005, "hp" }, { 31000006, "hp" }, { 31000007, "mp" }, { 31000002, "mp" } }) do
+  Fresh() G[v[2]] = 10 Item(0, 11, v[1], "Z") U.AutoEat(50, 50, 0, NOW) EQ("LUA-ITEM-02 thieu " .. v[2] .. " thi an " .. v[1], Used(), "Z")
+  Fresh() G[v[2] == "hp" and "mp" or "hp"] = 10 Item(0, 11, v[1], "Z") U.AutoEat(50, 50, 0, NOW) EQ("LUA-ITEM-03 khong thieu " .. v[2] .. " thi khong an " .. v[1], Used(), "") end
+Fresh() G.hp = 100 Item(0, 11, 0, "Kim Đan Hồ Lô") U.AutoEat(50, 0, 0, NOW) EQ("LUA-ITEM-04a khong doc duoc ma: dung ten day du thi an", Used(), VN("Kim Đan Hồ Lô"))
+Fresh() G.hp = 100 Item(0, 11, 0, "Bát Quái Kim Đan") U.AutoEat(50, 0, 0, NOW) EQ("LUA-ITEM-04b khong doc duoc ma: ten gan giong thi khong an", Used(), "")
+GetItemDesc = function() return VN("Kim Đan Hồ Lô, hồi huyết") end
+Fresh() G.hp = 100 Item(0, 11, 0, "Đá") U.AutoEat(50, 0, 0, NOW) EQ("LUA-ITEM-04c khong xet mo ta", Used(), "") GetItemDesc = nil
+for _, w in ipairs({ "NpcShop_Env", "Shop_Env", "CityShop_Env", "Bank_Env" }) do
+  for _, v in ipairs({ true, 1 }) do
+    Fresh() G.hp = 100 G.mp = 10 Item(0, 11, 31000005, "K", 5) Item(1, 12, 31000007, "N", 5) _G[w] = { this = { IsVisible = function() return v end } }
+    U.AutoEat(50, 50, 0, NOW) U.AutoEat(50, 50, 0, NOW, true) EQ("LUA-ITEM-05a " .. w .. " mo (" .. tostring(v) .. "): khong an", Used(), "")
+    EQ("LUA-ITEM-05b " .. w .. " mo: khong dung do theo gio", U.UseItemByName("K") .. Used(), "SHOP_OPEN") end
+  for _, v in ipairs({ false, 0 }) do
+    Fresh() G.hp = 100 Item(0, 11, 31000005, "K", 5) _G[w] = { this = { IsVisible = function() return v end } }
+    U.AutoEat(50, 0, 0, NOW) EQ("LUA-ITEM-05c " .. w .. " dong (" .. tostring(v) .. "): an binh thuong", Used(), "K") end
+  _G[w] = nil end
+Fresh() Item(0, 11, 9, "K", 5) EQ("LUA-ITEM-05d khong mo gi: do theo gio dung duoc", U.UseItemByName("K"), "OK")
+for _, v in ipairs({ { 31000005, "Kim Đan Hồ Lô" }, { 10102012, "Cuốc Khai Khoáng" }, { 10102013, "Liềm Hái Thuốc" }, { 10100031, "Cần Câu Cá" }, { 10100032, "Thái Công Điếu" }, { 10124001, "Thời Trang" }, { 10141001, "Ngựa" }, { 10155001, "Ám Khí" }, { 0, "Chưa Biết" }, { 10113000, "" }, { 70500001, "Bạch Trang Trảo" } }) do
+  Fresh() Item(0, 2, v[1], v[2], 1, 0) EQ("LUA-ITEM-06 pham chat 0 khong huy: ma " .. v[1] .. (v[2] == "" and " (chua co ten)" or ""), U.DiscardItems("", true, false), 0) end
+for _, d in ipairs({ 10110000, 10115000, 10120000, 10123000, 10440000, 10445000, 10450000, 10453000, 10570000, 10573000 }) do
+  Fresh() Item(0, 2, d, "Z", 1, 0) EQ("LUA-ITEM-07a trang bi dom thi huy: ma " .. d, U.DiscardItems("", true, true), 1) end
+for _, d in ipairs({ 10100000, 10108000, 10404001, 10430000, 10436000 }) do
+  Fresh() Item(0, 2, d, "Bạch Vũ", 1, 0) EQ("LUA-ITEM-07b giu vu khi theo ma " .. d, U.DiscardItems("", true, true), 0) EQ("LUA-ITEM-07c khong tich giu thi huy " .. d, U.DiscardItems("", true, false), 1) end
+Fresh() Item(0, 2, 10113000, "Áo", 1, 1) EQ("LUA-ITEM-07d pham chat khac 0 khong huy", U.DiscardItems("", true, false), 0)
+Fresh() U.AutoLoot(2, "", VN("rác"), 0, NOW) Item(1, 2, 9, "") U.ApplyLootFilter() EQ("LUA-ITEM-08b nhat het tru DS, chua co ten: khong vut", table.concat(G.dropped, ","), "")
 print("TONG dat " .. OKN .. " hong " .. BADN .. " da_biet " .. KDN)
