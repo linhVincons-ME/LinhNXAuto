@@ -108,7 +108,7 @@ def main():
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
-            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 206)
+            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 209)
             them_lua("LUA Thuong nhan", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_adapter.lua"), os.path.join(lua, "modules", "mod_thuong_nhan.lua"), L("unit", "t_thuong_nhan.lua")], 21)
             nen = [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_specs_data.lua"), os.path.join(lua, "gauto_adapter.lua")]
             them_lua("LUA hai duoc, khai khoang", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_ky_nang_song.lua")], 15)
@@ -136,7 +136,7 @@ def main():
                     with open(T("co_%s.lua" % c), "w") as h: h.write("CFG_BAT = %s\n" % ("true" if c == "bat" else "false"))
                     them_lua("GUI->LUA cau hinh %s" % c, mb + [f, T("co_%s.lua" % c), L("unit", "t_cau_hinh.lua")], 3)
             viec.append(("LUA vang", [T("LuaHost.exe"), dll, "run"] + mb + [L("pb01", "t_khongdoi.lua")], -1, True, None))
-            if vc and rb["core"][0] == 0: viec.append(("CORE mau do tren KL3DClient.exe", [T("core_sig.exe"), os.path.join(dll, "KL3DClient.exe")], 17, True, None))
+            if vc and rb["core"][0] == 0: viec.append(("CORE mau do tren KL3DClient.exe", [T("core_sig.exe"), os.path.join(dll, "KL3DClient.exe")], 22, True, None))
         else:
             kq.append(("LUA + CORE", "BO_QUA: khong thay thu muc game (--game)", 0, 0, 0, 0, ""))
 

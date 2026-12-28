@@ -1792,9 +1792,9 @@ namespace KL3DAuto.Gui
             var btnClose = new Button { Text = "Đóng", Location = new Point(328, 44), Size = new Size(80, 26), BackColor = Color.MistyRose, FlatStyle = FlatStyle.Flat };
 
             var lst = new ListBox { Location = new Point(8, 76), Size = new Size(400, 212) };
-            var btnCaptureOne = new Button { Text = "Chụp 1 bộ (Nam + Nữ)", Location = new Point(8, 294), Size = new Size(165, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
-            var btnCaptureAll = new Button { Text = "Chụp tất cả (hàng loạt)", Location = new Point(178, 294), Size = new Size(165, 28), BackColor = Color.FromArgb(255, 243, 224), FlatStyle = FlatStyle.Flat };
-            var lblCount = new Label { Text = "0 bộ", Location = new Point(348, 301), AutoSize = true };
+            var btnCaptureOne = new Button { Text = "Chụp 1 bộ (Nam + Nữ)", Location = new Point(8, 294), Size = new Size(140, 28), BackColor = Color.FromArgb(225, 245, 254), FlatStyle = FlatStyle.Flat };
+            var btnCaptureAll = new Button { Text = "Chụp tất cả (hàng loạt)", Location = new Point(152, 294), Size = new Size(144, 28), BackColor = Color.FromArgb(255, 243, 224), FlatStyle = FlatStyle.Flat };
+            var lblCount = new Label { Text = "0 bộ", Location = new Point(300, 301), AutoSize = true };
 
             var allItems = new List<string[]>();
             string listPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_list.txt");
@@ -1812,23 +1812,151 @@ namespace KL3DAuto.Gui
                 }
             }
 
+            // 46e: game vẽ thời trang theo Visual ID (cột 3 của fashion_list.txt), không theo mã vật phẩm.
+            // FIT-08: visInfo (null = chưa biết) lưu mã 0/4..7 từ bảng 0x13D/0x12D của game.
+            Dictionary<int, int> visInfo = null;
+            bool visInfoWarned = false;
+            int lastWithModel = 0;
+
+            Func<string[], int> visOf = (fx) => { int vv; return (fx.Length > 2 && int.TryParse(fx[2].Trim(), out vv)) ? vv : 0; };
+            Func<int, int> getVisCode = (v) =>
+            {
+                if (visInfo == null) return -1;
+                int c;
+                return visInfo.TryGetValue(v, out c) ? c : 0;
+            };
+            Func<int, int, bool> hasModel = (code, race) =>
+            {
+                if (code < 0) return true;
+                if (race == 0) return code == 5 || code == 7;
+                if (race == 1) return code == 6 || code == 7;
+                return code == 5 || code == 6 || code == 7;
+            };
+            Action updateCountLabel = () =>
+            {
+                lblCount.Text = visInfo != null
+                    ? string.Format("{0} bộ ({1} có hình)", lst.Items.Count, lastWithModel)
+                    : (lst.Items.Count + " bộ");
+            };
+
             Action refreshList = () =>
             {
+                string selId = null;
+                if (lst.SelectedIndex >= 0 && lst.SelectedItem != null)
+                    selId = lst.SelectedItem.ToString().Split('|')[0].Trim();
                 string q = (txtSearch.Text ?? "").Trim().ToLowerInvariant();
-                lst.BeginUpdate();
-                lst.Items.Clear();
+                var normal = new List<string>();
+                var no3d = new List<string>();
+                int withModel = 0;
                 foreach (var it in allItems)
                 {
+                    int code = getVisCode(visOf(it));
                     string disp = string.Format("{0} | {1} (Vis:{2})", it[0], it[1], it[2]);
+                    if (code == 0 || code == 4) disp += " [không có 3D]";
+                    else if (code == 5) disp += " [chỉ Nữ]";
+                    else if (code == 6) disp += " [chỉ Nam]";
                     if (q.Length == 0 || disp.ToLowerInvariant().Contains(q))
-                        lst.Items.Add(disp);
+                    {
+                        if (code == 0 || code == 4) no3d.Add(disp);
+                        else
+                        {
+                            normal.Add(disp);
+                            if (code >= 0) withModel++;
+                        }
+                    }
                 }
-                lst.EndUpdate();
-                lblCount.Text = lst.Items.Count + " bộ";
+                lst.BeginUpdate();
+                lst.Items.Clear();
+                foreach (string s in normal) lst.Items.Add(s);
+                foreach (string s in no3d) lst.Items.Add(s);
+                if (selId != null)
+                {
+                    int keep = -1;
+                    for (int i = 0; i < lst.Items.Count; i++)
+                    {
+                        if (lst.Items[i].ToString().Split('|')[0].Trim() == selId) { keep = i; break; }
+                    }
+                    if (keep >= 0) lst.SelectedIndex = keep;
+                }
                 if (lst.Items.Count > 0 && lst.SelectedIndex < 0) lst.SelectedIndex = 0;
+                lst.EndUpdate();
+                lastWithModel = withModel;
+                updateCountLabel();
             };
             txtSearch.TextChanged += (s, e) => refreshList();
             refreshList();
+
+            Action<AccountContext> loadVisInfo = (acc) =>
+            {
+                if (visInfo != null) return;
+                if (acc == null || !acc.Mem.IsCoreInjected() || !EnsureUiHelpersLoaded(acc)) return;
+                var uniqVis = new List<int>();
+                var seen = new HashSet<int>();
+                foreach (var it in allItems)
+                {
+                    int v = visOf(it);
+                    if (seen.Add(v)) uniqVis.Add(v);
+                }
+                var map = new Dictionary<int, int>();
+                bool okAll = true;
+                string errText = "";
+                for (int off = 0; off < uniqVis.Count && okAll; off += 1000)
+                {
+                    int len = Math.Min(1000, uniqVis.Count - off);
+                    var parts = new string[len];
+                    for (int k = 0; k < len; k++)
+                        parts[k] = uniqVis[off + k].ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string csv = string.Join(",", parts);
+                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.FitVisInfo then KL3DUI.FitVisInfo('{0}') end", csv));
+                    if (r != null && r.StartsWith("OK:"))
+                    {
+                        string bits = r.Substring(3);
+                        if (bits.Length == len)
+                        {
+                            for (int k = 0; k < len; k++)
+                            {
+                                char ch = bits[k];
+                                if (ch != '0' && (ch < '4' || ch > '7'))
+                                {
+                                    okAll = false;
+                                    errText = "BAD_DATA";
+                                    break;
+                                }
+                                map[uniqVis[off + k]] = ch - '0';
+                            }
+                        }
+                        else
+                        {
+                            okAll = false;
+                            errText = "LEN_SAI";
+                        }
+                    }
+                    else
+                    {
+                        okAll = false;
+                        errText = string.IsNullOrEmpty(r) ? acc.Mem.LastLuaError : r;
+                    }
+                }
+                if (okAll)
+                {
+                    visInfo = map;
+                    refreshList();
+                }
+                else if (!visInfoWarned)
+                {
+                    visInfoWarned = true;
+                    AppendLog("Không đọc được bảng thời trang 3D từ game (" + errText + "), hiển thị danh sách như cũ.");
+                }
+            };
+
+            _tabMain.SelectedIndexChanged += (s, e) =>
+            {
+                if (_tabMain.SelectedTab == tab)
+                {
+                    var acc = ActiveAccount;
+                    if (acc != null && acc.Mem.IsCoreInjected()) loadVisInfo(acc);
+                }
+            };
 
             Func<int> getRace = () => rdNu.Checked ? 0 : (rdNam.Checked ? 1 : -1);
             Func<string[]> getSelected = () =>
@@ -1840,13 +1968,21 @@ namespace KL3DAuto.Gui
                 return null;
             };
 
-            // 46e: game vẽ thời trang theo Visual ID (cột 3 của fashion_list.txt), không theo mã vật phẩm.
-            Func<string[], int> visOf = (fx) => { int vv; return (fx.Length > 2 && int.TryParse(fx[2].Trim(), out vv)) ? vv : 0; };
             Action<string[]> doPreview = (it) =>
             {
                 var acc = ActiveAccount;
                 if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
-                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], getRace(), visOf(it)));
+                loadVisInfo(acc);
+                int race = getRace();
+                int vis = visOf(it);
+                int code = getVisCode(vis);
+                if (!hasModel(code, race))
+                {
+                    string raceText = race == 0 ? "Nữ" : (race == 1 ? "Nam" : "Nam/Nữ");
+                    AppendLog(string.Format("Bộ {0} (Vis:{1}) không có hình 3D cho {2} trong game, mặc thử sẽ chỉ ra đồ gốc.", it[1], vis, raceText));
+                    return;
+                }
+                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], race, vis));
                 if (r == "CORE_CU") AppendLog("Core.dll cũ chưa có KL3D_PreviewOutfit: tắt game & Auto, chạy Build_Auto.bat rồi mở lại.");
                 else if (r.StartsWith("SIG_SAI")) AppendLog("Mặc thử 3D tự tắt: địa chỉ hàm Thời trang trong game không khớp (" + r + "), có thể game vừa cập nhật bản mới.");
                 else if (r != "OK") AppendLog("Mặc thử 3D lỗi: " + (r == "" ? acc.Mem.LastLuaError : r));
@@ -1885,16 +2021,25 @@ namespace KL3DAuto.Gui
                 var it = getSelected();
                 var acc = ActiveAccount;
                 if (it == null || acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chọn 1 bộ và gắn vào game trước."); return; }
+                loadVisInfo(acc);
+                int vis = visOf(it);
+                int code = getVisCode(vis);
                 string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
+                int taken = 0, skipped = 0;
                 foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
                 {
-                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, visOf(it)));
+                    if (!hasModel(code, pair.Item1)) { skipped++; continue; }
+                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, vis));
                     if (r != "OK") { AppendLog("Lỗi mặc thử (" + pair.Item2 + "): " + (r == "" ? acc.Mem.LastLuaError : r)); return; }
                     System.Threading.Thread.Sleep(350);
                     string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
                     captureWindowTo(acc, it[0], p);
+                    taken++;
                 }
-                AppendLog("Đã chụp 3D Nam & Nữ: " + it[1] + " -> fashion_3d/");
+                if (skipped > 0)
+                    AppendLog(string.Format("Đã chụp 3D ({0} lượt, bỏ qua {1} lượt không có hình): {2} -> fashion_3d/", taken, skipped, it[1]));
+                else
+                    AppendLog("Đã chụp 3D Nam & Nữ: " + it[1] + " -> fashion_3d/");
             };
 
             bool batchCancel = false;
@@ -1903,6 +2048,8 @@ namespace KL3DAuto.Gui
                 if (btnCaptureAll.Text == "Dừng chụp") { batchCancel = true; return; }
                 var acc = ActiveAccount;
                 if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
+                loadVisInfo(acc);
+                var visSnap = visInfo;
                 batchCancel = false;
                 btnCaptureAll.Text = "Dừng chụp";
                 string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
@@ -1911,16 +2058,24 @@ namespace KL3DAuto.Gui
                 System.Threading.Tasks.Task.Factory.StartNew(() =>
                 {
                     int done = 0;
+                    int skipped = 0;
                     string err = null;
                     try
                     {
                         foreach (var it in allItems)
                         {
                             if (batchCancel) break;
+                            int vis = visOf(it);
+                            int code = -1;
+                            if (visSnap != null)
+                            {
+                                if (!visSnap.TryGetValue(vis, out code)) code = 0;
+                            }
                             foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
                             {
                                 if (batchCancel) break;
-                                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, visOf(it)));
+                                if (!hasModel(code, pair.Item1)) { skipped++; continue; }
+                                string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, vis));
                                 if (r != "OK") { err = "Dừng chụp do lỗi: " + (r == "" ? acc.Mem.LastLuaError : r); batchCancel = true; break; }
                                 System.Threading.Thread.Sleep(350);
                                 string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
@@ -1935,6 +2090,7 @@ namespace KL3DAuto.Gui
                     finally
                     {
                         int total = done;
+                        int skipTotal = skipped;
                         string e2 = err;
                         try
                         {
@@ -1942,8 +2098,11 @@ namespace KL3DAuto.Gui
                             {
                                 if (e2 != null) AppendLog(e2);
                                 btnCaptureAll.Text = "Chụp tất cả (hàng loạt)";
-                                lblCount.Text = lst.Items.Count + " bộ";
-                                AppendLog("Hoàn tất chụp 3D: " + total + " bộ -> fashion_3d/");
+                                updateCountLabel();
+                                if (skipTotal > 0)
+                                    AppendLog(string.Format("Hoàn tất chụp 3D: {0} bộ (bỏ qua {1} lượt không có hình) -> fashion_3d/", total, skipTotal));
+                                else
+                                    AppendLog("Hoàn tất chụp 3D: " + total + " bộ -> fashion_3d/");
                             }));
                         }
                         catch { } // form đã đóng

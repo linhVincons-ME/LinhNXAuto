@@ -92,10 +92,47 @@ int main(int argc, char** argv)
         Check(id, g_misSlots[i].init == 1, g_misSlots[i].status);
     }
     int fit = FitCheck((DWORD)g_fakeExe) ? 1 : 0;
-    // R3 (REVIEW KT-01): 4 địa chỉ thời trang ghi cứng đã lệch ở bản game 27/12/2026; tính năng tự tắt, không gọi bừa.
-    // Khi đã dò bằng mẫu byte và khớp lại thì đổi nhánh này thành Check.
-    if (fit) Check("CORE-SIG-18 R3 loi da biet nay da het, doi thanh Check", 0, g_fitSig);
-    else { g_known++; printf("DA_BIET R3 xem truoc thoi trang: dia chi ghi cung khong khop ban game hien tai [%s]\n", g_fitWhy); }
+    Check("CORE-SIG-18 xem truoc thoi trang (mau byte)", fit, fit ? g_fitSig : g_fitWhy);
+    DWORD pRes = (DWORD)g_fitRestore, pRace = (DWORD)g_fitSetRace,
+          pEquip = (DWORD)g_fitSetEquip, pVis = (DWORD)g_fitSetVisual;
+    int fitPtrs = fit && pRes && pRace && pEquip && pVis
+        && pRes != pRace && pRes != pEquip && pRes != pVis
+        && pRace != pEquip && pRace != pVis && pEquip != pVis
+        && g_fitOffAvatar == 0x654;
+    Check("CORE-SIG-19 4 ham thoi trang hop le va offAvatar=0x654", fitPtrs, g_fitSig);
+    int fitBad = 0;
+    char why20[64] = "";
+    unsigned long syncRva = 0;
+    if (fit && sscanf_s(g_fitSig, "sync=%lx", &syncRva) == 1)
+    {
+        BYTE* syncByte = (BYTE*)((DWORD)g_fakeExe + (DWORD)syncRva);
+        BYTE orig = *syncByte;
+        *syncByte ^= 0xFF;
+        g_fitChk = 0;
+        int fit2 = FitCheck((DWORD)g_fakeExe) ? 1 : 0;
+        strcpy_s(why20, g_fitWhy);
+        fitBad = (!fit2 && strcmp(g_fitWhy, "SIG_SAI:DONG_BO") == 0);
+        *syncByte = orig;
+    }
+    Check("CORE-SIG-20 hong mau ham dong bo -> SIG_SAI:DONG_BO", fitBad, why20);
+    FitDbInit();
+    Check("CORE-SIG-21 bang thoi trang FitDbInit (mau byte)", g_fitDbInit == 1, g_fitDbStatus);
+    int dbBad = 0;
+    char why22[128] = "";
+    if (g_fitDbInit == 1 && g_fitDbHitBRva != 0)
+    {
+        BYTE* bByte = (BYTE*)((DWORD)g_fakeExe + g_fitDbHitBRva);
+        BYTE orig = *bByte;
+        *bByte ^= 0xFF;
+        g_fitDbInit = 0;
+        FitDbInit();
+        strcpy_s(why22, g_fitDbStatus);
+        dbBad = (g_fitDbInit == -1 && strcmp(g_fitDbStatus, "TAT:B_KHONG_THAY") == 0);
+        *bByte = orig;
+        g_fitDbInit = 0;
+        FitDbInit();
+    }
+    Check("CORE-SIG-22 hong 1 byte mau (b) -> TAT:B_KHONG_THAY", dbBad, why22);
     printf("TONG dat %d hong %d da_biet %d\n", g_ok, g_bad, g_known);
     return g_bad ? 1 : 0;
 }
