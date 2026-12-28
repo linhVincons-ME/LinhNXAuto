@@ -13,6 +13,7 @@ class LuaHost
     const string D = "LuaPlus.dll";
     const CallingConvention C = CallingConvention.Cdecl;
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string p);
+    [DllImport("ucrtbase.dll", CallingConvention = C)] static extern IntPtr setlocale(int category, string locale);
     [DllImport(D, CallingConvention = C)] static extern IntPtr lua_open();
     [DllImport(D, CallingConvention = C)] static extern int luaL_loadbuffer(IntPtr l, byte[] b, IntPtr n, string name);
     [DllImport(D, CallingConvention = C)] static extern int lua_pcall(IntPtr l, int a, int r, int e);
@@ -46,6 +47,9 @@ class LuaHost
         var files = new List<string>();
         for (int i = 2; i < a.Length; i++)
             if (a[i].StartsWith("@")) files.AddRange(File.ReadAllLines(a[i].Substring(1))); else files.Add(a[i]);
+        string lc = Environment.GetEnvironmentVariable("KL_LOCALE");
+        if (string.IsNullOrEmpty(lc)) lc = "English_United States.1252";
+        if (setlocale(2, lc) == IntPtr.Zero) { Console.WriteLine("LOI_NAP locale: " + lc); return 98; }
         IntPtr l = lua_open();
         luaopen_base(l); luaopen_string(l); luaopen_table(l); luaopen_math(l); luaopen_io(l); lua_settop(l, 0);
         int bad = 0;
