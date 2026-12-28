@@ -1548,7 +1548,201 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs, checkCd, minMp
 end
 KL3DUI.FindAndCastSkill = FindAndCastSkill
 
---- Liệt kê toàn bộ kỹ năng nhân vật đã học (EnumAction "skill") dạng "defId~ten|..."
+-- ---------------------------------------------------------------------------
+-- BUFF-01: phân loại kỹ năng từ mô tả, đọc phím F, và BuffStep
+-- ---------------------------------------------------------------------------
+local BF_UY_OLD = GL(ToGame("uỷ"))
+local BF_UY_NEW = GL(ToGame("ủy"))
+
+local function BfStripColor(s)
+    s = tostring(s or "")
+    s = string.gsub(s, "#c%x%x%x%x%x%x", "")
+    s = string.gsub(s, "#[GWY]", "")
+    s = string.gsub(s, "#r", string.char(10))
+    return s
+end
+
+local function BfNormVn(s)
+    local r = GL(s or "")
+    if BF_UY_OLD ~= BF_UY_NEW then
+        r = string.gsub(r, BF_UY_OLD, BF_UY_NEW)
+    end
+    return r
+end
+
+local BF_K_BIDONG   = BfNormVn(ToGame("bị động"))
+local BF_K_THE      = BfNormVn(ToGame("không thể tác dụng cùng"))
+local BF_K_VOI      = BfNormVn(ToGame("với"))
+local BF_K_TIEUHAO  = BfNormVn(ToGame("tiêu hao"))
+local BF_K_NOKHI    = BfNormVn(ToGame("nộ khí"))
+local BF_K_DANH     = {
+    BfNormVn(ToGame("cần trang bị vũ khí")),
+    BfNormVn(ToGame("tấn công đơn thể")),
+    BfNormVn(ToGame("công kích đơn")),
+}
+local BF_K_KEODAI   = BfNormVn(ToGame("kéo dài"))
+local BF_K_HOI      = {
+    BfNormVn(ToGame("trị liệu")),
+    BfNormVn(ToGame("hồi sinh")),
+    BfNormVn(ToGame("hồi phục huyết")),
+}
+local BF_K_NEED     = BfNormVn(ToGame("cần trạng thái"))
+local BF_K_BANNO    = BfNormVn(ToGame("bán nộ"))
+local BF_K_DAYNO    = BfNormVn(ToGame("đầy nộ"))
+local BF_K_PHUCHOI  = BfNormVn(ToGame("thời gian phục hồi"))
+local BF_K_HOIPHUC  = BfNormVn(ToGame("thời gian hồi phục"))
+local BF_K_VANKHI   = BfNormVn(ToGame("thời gian vận khí"))
+local BF_K_CULY     = BfNormVn(ToGame("cự ly hiệu quả"))
+local BF_K_PHUT     = BfNormVn(ToGame("phút"))
+local BF_K_GIAY     = BfNormVn(ToGame("giây"))
+local BF_K_TRONG    = BfNormVn(ToGame("trong"))
+
+local function BfMatchAnyNorm(low, list)
+    for _, k in ipairs(list) do
+        if string.find(low, k, 1, true) then return true end
+    end
+    return false
+end
+
+local function BfParseDurAfter(low, key)
+    local best = 0
+    local pos = 1
+    local klen = string.len(key)
+    local tlen = string.len(BF_K_TRONG)
+    local plen = string.len(BF_K_PHUT)
+    local glen = string.len(BF_K_GIAY)
+    while true do
+        local s1, e1 = string.find(low, key, pos, true)
+        if not s1 then break end
+        pos = e1 + 1
+        local sub = string.sub(low, e1 + 1, e1 + 48)
+        sub = string.gsub(sub, "^[:%s]+", "")
+        if string.sub(sub, 1, tlen) == BF_K_TRONG then
+            local afterT = string.sub(sub, tlen + 1, tlen + 1)
+            if afterT == " " or afterT == string.char(9) then
+                sub = string.gsub(string.sub(sub, tlen + 1), "^%s+", "")
+            end
+        end
+        local _, _, numStr, rest = string.find(sub, "^(%d+%.?%d*)%s*(.*)")
+        if numStr then
+            local val = tonumber(numStr) or 0
+            if val > 0 then
+                if string.sub(rest, 1, plen) == BF_K_PHUT then
+                    val = val * 60
+                    if val > best then best = val end
+                elseif string.sub(rest, 1, glen) == BF_K_GIAY then
+                    if val > best then best = val end
+                end
+            end
+        end
+        if klen <= 0 then break end
+    end
+    return best
+end
+
+local function BfExtractPhrase(cleanDesc, low, key, stripVoi)
+    local s1, e1 = string.find(low, key, 1, true)
+    if not s1 then return "" end
+    local raw = string.sub(cleanDesc, e1 + 1)
+    local nl = string.find(raw, "[\n\r%.,;]")
+    if nl then raw = string.sub(raw, 1, nl - 1) end
+    raw = Trim(raw)
+    if stripVoi and raw ~= "" then
+        local rLow = BfNormVn(raw)
+        local vlen = string.len(BF_K_VOI)
+        if string.sub(rLow, 1, vlen) == BF_K_VOI then
+            local nc = string.sub(rLow, vlen + 1, vlen + 1)
+            if nc == " " or nc == string.char(9) then
+                raw = Trim(string.sub(raw, vlen + 1))
+            end
+        end
+    end
+    return raw
+end
+
+local function BfHasNoKhiCost(low)
+    local pos = 1
+    while true do
+        local s1, e1 = string.find(low, BF_K_TIEUHAO, pos, true)
+        if not s1 then return false end
+        local win = string.sub(low, e1 + 1, e1 + 32)
+        if string.find(win, BF_K_NOKHI, 1, true) then return true end
+        pos = e1 + 1
+    end
+end
+
+--- Phân loại kỹ năng từ mô tả thật của game -> kind, sec, other, need, cd
+function KL3DUI.SkillKind(defId, name, desc, xinfa)
+    defId = tonumber(defId) or 0
+    local _ = name
+    local clean = BfStripColor(desc)
+    if Trim(clean) == "" then
+        return "LA", 0, "", "", 0
+    end
+    local low = BfNormVn(clean)
+    local cd1 = BfParseDurAfter(low, BF_K_PHUCHOI)
+    local cd2 = BfParseDurAfter(low, BF_K_HOIPHUC)
+    local cd = (cd2 > cd1) and cd2 or cd1
+    local dur = BfParseDurAfter(low, BF_K_KEODAI)
+
+    local need = BfExtractPhrase(clean, low, BF_K_NEED, false)
+    if need ~= "" then
+        local nLow = BfNormVn(need)
+        if string.find(nLow, BF_K_BANNO, 1, true) or string.find(nLow, BF_K_DAYNO, 1, true) then
+            need = ""
+        end
+    end
+
+    -- 411 Hồi Thiên Thuật bị cấm dùng: xếp vào hồi máu để ẩn khỏi cả hai khung
+    if defId == 411 then return "HOI", 0, "", need, cd end
+    if defId == 447 then
+        return "LA", 0, "", need, cd
+    end
+    if defId == 409 or defId == 413 then
+        local sCd = cd > 0 and math.floor(cd + 0.5) or ((defId == 409) and 60 or 300)
+        return "BUFF", sCd, "", need, cd
+    end
+
+    -- 1. Bị động
+    if string.find(low, BF_K_BIDONG, 1, true) then
+        return "BIDONG", 0, "", need, cd
+    end
+    -- 2. Thế không hạn
+    if string.find(low, BF_K_THE, 1, true) then
+        local other = BfExtractPhrase(clean, low, BF_K_THE, true)
+        return "THE", 0, other, need, cd
+    end
+    -- 3. Chiêu nộ
+    if BfHasNoKhiCost(low) then
+        return "NO", 0, "", need, cd
+    end
+    -- 4. Chiêu chung và tân thủ (xinfa âm), kể cả chiêu tân thủ có tấn công: ẩn. Giữ lại buff từ 60 s (241, 246)
+    local xf = tonumber(xinfa)
+    if xf ~= nil and xf < 0 and dur < 60 then
+        return "CHUNG", 0, "", need, cd
+    end
+    -- 5. Đánh
+    if BfMatchAnyNorm(low, BF_K_DANH) then
+        return "DANH", 0, "", need, cd
+    end
+    -- 6. Hồi máu / hồi sinh (chỉ khi không có buff kéo dài >= 60s như Hàm Tiếu 439)
+    if dur < 60 and BfMatchAnyNorm(low, BF_K_HOI) then
+        return "HOI", 0, "", need, cd
+    end
+    -- 7. Buff có hạn >= 60s
+    if dur >= 60 then
+        return "BUFF", math.floor(dur + 0.5), "", need, cd
+    end
+    -- 8. Chưa rõ
+    return "LA", 0, "", need, cd
+end
+
+local function BfSanitizeField(s)
+    local r = string.gsub(tostring(s or ""), "[|~" .. string.char(10) .. string.char(13) .. "]", " ")
+    return Trim(r)
+end
+
+--- Liệt kê toàn bộ kỹ năng nhân vật đã học (EnumAction "skill") dạng "defId~ten~kind~sec~need~other|..."
 function KL3DUI.ListSkills()
     if type(EnumAction) ~= "function" then __KL3D_OUT = "" return "" end
     local maxN = 60
@@ -1561,15 +1755,20 @@ function KL3DUI.ListSkills()
     for i = 0, maxN - 1 do
         local ok, act = pcall(EnumAction, i, "skill")
         if ok and act and ActionId(act) > 0 then
-            local defId, nm = 0, ""
+            local defId, nm, desc, xf = 0, "", "", nil
             pcall(function()
                 if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
                 if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+                if type(act.GetDesc) == "function" then desc = tostring(act:GetDesc() or "") end
+                if type(act.GetOwnerXinfa) == "function" then xf = tonumber(act:GetOwnerXinfa()) end
             end)
             if defId > 0 and nm ~= "" and not seen[defId] then
                 seen[defId] = true
-                nm = string.gsub(nm, "[|~" .. string.char(10) .. string.char(13) .. "]", " ")
-                table.insert(out, tostring(defId) .. "~" .. nm)
+                local kind, sec, other, need = KL3DUI.SkillKind(defId, nm, desc, xf)
+                nm = BfSanitizeField(nm)
+                other = BfSanitizeField(other)
+                need = BfSanitizeField(need)
+                table.insert(out, tostring(defId) .. "~" .. nm .. "~" .. kind .. "~" .. tostring(sec or 0) .. "~" .. need .. "~" .. other)
             end
         end
     end
@@ -1577,9 +1776,57 @@ function KL3DUI.ListSkills()
     return __KL3D_OUT
 end
 
+--- Đọc tên kỹ năng đang gắn trên thanh phím F1..F10 -> "1~tên|2~|..."
+function KL3DUI.ListFSlots()
+    local res = ""
+    pcall(function()
+        local idToName = {}
+        if type(EnumAction) == "function" then
+            local maxN = 60
+            if type(GetActionNum) == "function" then
+                local okN, n = pcall(GetActionNum, "skill")
+                if okN and tonumber(n) and tonumber(n) > 0 then maxN = tonumber(n) end
+            end
+            if maxN > 120 then maxN = 120 end
+            for k = 0, maxN - 1 do
+                local ok, act = pcall(EnumAction, k, "skill")
+                if ok and act then
+                    local aid = ActionId(act)
+                    if aid > 0 then
+                        local nm = ""
+                        pcall(function()
+                            if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+                        end)
+                        if nm ~= "" then idToName[aid] = BfSanitizeField(nm) end
+                    end
+                end
+            end
+        end
+        local env = _G["MainMenuBar_Env"]
+        local out = {}
+        for i = 1, 10 do
+            local nm = ""
+            if type(env) == "table" then
+                local btn = env["Button_Action" .. tostring(i)]
+                if btn and type(btn.GetActionItem) == "function" then
+                    local okId, aid = pcall(function() return tonumber(btn:GetActionItem()) end)
+                    if okId and aid and aid > 0 and idToName[aid] then
+                        nm = idToName[aid]
+                    end
+                end
+            end
+            table.insert(out, tostring(i) .. "~" .. nm)
+        end
+        res = table.concat(out, "|")
+    end)
+    __KL3D_OUT = res
+    return res
+end
+
 --- Tung kỹ năng theo mã: "F:1".."F:10" (thanh phím) hoặc "S:<defId>" (gọi thẳng theo DefineID)
-function KL3DUI.CastSkillKey(key)
+function KL3DUI.CastSkillKey(key, nowMs)
     if KL3DUI.IsDead() then __KL3D_OUT = "HUT" return false end
+    if KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then __KL3D_OUT = "HUT" return false end
     key = tostring(key or "")
     if string.sub(key, 1, 2) == "F:" then
         local slot = tonumber(string.sub(key, 3)) or 0
@@ -1605,7 +1852,7 @@ function KL3DUI.CastSkillKey(key)
 end
 
 --- Tung kỹ năng Buff hỗ trợ định kỳ: bỏ qua khi đang chết, mở hội thoại NPC hoặc mở Hiệu buôn
-function KL3DUI.CastBuffKey(key)
+function KL3DUI.CastBuffKey(key, nowMs)
     if KL3DUI.IsDead() then return false end
     if KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen() then return false end
     local env = _G["CityShop_Env"]
@@ -1614,7 +1861,7 @@ function KL3DUI.CastBuffKey(key)
         pcall(function() vis = (env.this:IsVisible() == true or env.this:IsVisible() == 1) end)
         if vis then return false end
     end
-    return KL3DUI.CastSkillKey(key)
+    return KL3DUI.CastSkillKey(key, nowMs)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1839,6 +2086,243 @@ local NM_PQ_KEYS = K{ "phật quang", "phat quang" }
 local NM_REVIVE_KEYS = K{ "khởi tử", "khoi tu", "hồi sinh", "hoi sinh" }
 
 KL3DUI._nmCastUntil = KL3DUI._nmCastUntil or 0
+KL3DUI._nm = KL3DUI._nm or {}
+KL3DUI._nmNeedAt = KL3DUI._nmNeedAt or 0
+KL3DUI._nmLastNow = KL3DUI._nmLastNow or 0
+
+local function NmReadAct()
+    if type(KL3D_ActionState) ~= "function" then return -1 end
+    local ok, v = pcall(KL3D_ActionState)
+    if not ok then return -1 end
+    local n = tonumber(v)
+    if n == nil then return -1 end
+    return n
+end
+
+local function NmReadMainTargetSid()
+    if type(KL3D_MainTargetNpc) ~= "function" then return nil end
+    local ok, raw = pcall(KL3D_MainTargetNpc)
+    if not ok or type(raw) ~= "string" or raw == "" then return nil end
+    local sep = string.find(raw, "|", 1, true)
+    local s = sep and string.sub(raw, 1, sep - 1) or raw
+    local sid = tonumber(s)
+    if sid and sid > 0 then return sid end
+    return nil
+end
+
+local function NmRestoreTarget()
+    local nm = KL3DUI._nm
+    if not nm or not nm.restoreSid then return end
+    local sid = nm.restoreSid
+    nm.restoreSid = nil
+    if type(KL3D_SelectTarget) == "function" then
+        pcall(KL3D_SelectTarget, tostring(sid))
+    end
+end
+
+local function NmReadMemberHp(idx)
+    if idx == nil or not DataPool or type(DataPool.GetTeamMemberInfo) ~= "function" then return nil, false end
+    local hpVal, hpMax, isDead = nil, nil, 0
+    local ok = pcall(function()
+        local _, _, h1, h2, _, _, _, _, _, _, dd = DataPool:GetTeamMemberInfo(idx)
+        hpVal = tonumber(h1)
+        hpMax = tonumber(h2)
+        isDead = tonumber(dd) or 0
+    end)
+    if not ok then return nil, false end
+    if isDead == 1 then return 0, true end
+    if hpMax and hpMax > 0 and hpVal ~= nil then
+        return (hpVal / hpMax) * 100, false
+    elseif hpVal ~= nil then
+        return (hpVal <= 1.0) and (hpVal * 100) or hpVal, false
+    end
+    return nil, false
+end
+
+local function NmSkillOnCooldown(skillId)
+    local id = tonumber(skillId) or 0
+    if id <= 0 or type(EnumAction) ~= "function" then return false end
+    local maxN = 59
+    if type(GetActionNum) == "function" then
+        local okN, n = pcall(GetActionNum, "skill")
+        if okN and tonumber(n) and tonumber(n) > maxN then maxN = tonumber(n) end
+    end
+    if maxN > 120 then maxN = 120 end
+    for i = 0, maxN do
+        local ok, act = pcall(EnumAction, i, "skill")
+        if ok and act and ActionId(act) > 0 then
+            local defId = 0
+            pcall(function()
+                if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
+            end)
+            if defId == id then
+                if type(act.GetCoolDown) == "function" then
+                    local okCd, cd = pcall(function() return tonumber(act:GetCoolDown()) end)
+                    if okCd and cd and cd > 0 then return true end
+                end
+                return false
+            end
+        end
+    end
+    return false
+end
+
+local function NmInRest(nowMs)
+    local nm = KL3DUI._nm
+    if not nm or not nm.restUntil or nm.restUntil == 0 then return false end
+    if nowMs < nm.restUntil and (nm.restUntil - nowMs) <= 20000 then
+        return true
+    end
+    nm.restUntil = 0
+    return false
+end
+
+local function NmTargetHpImproved(nm)
+    local tk = nm.targetKind
+    local oldHp = tonumber(nm.targetHp) or 0
+    if tk == "self" then
+        return KL3DUI.HpPct() > oldHp + 0.1
+    elseif tk == "pet" then
+        local pi = ActivePetIndex()
+        if pi >= 0 then
+            return PetHpPct(pi) > oldHp + 0.1
+        end
+        return false
+    elseif tk == "member" then
+        local curHp = NmReadMemberHp(nm.targetIdx)
+        return curHp ~= nil and curHp > oldHp + 0.1
+    elseif tk == "pq" then
+        if nm.targetIdx ~= nil then
+            local curHp = NmReadMemberHp(nm.targetIdx)
+            if curHp ~= nil and curHp > oldHp + 0.1 then return true end
+        else
+            if KL3DUI.HpPct() > oldHp + 0.1 then return true end
+        end
+        return false
+    elseif tk == "revive" then
+        local curHp, dead = NmReadMemberHp(nm.targetIdx)
+        return curHp ~= nil and (not dead) and curHp > 0
+    end
+    return false
+end
+
+function KL3DUI.NmGate(nowMs)
+    KL3DUI._nm = KL3DUI._nm or {}
+    local nm = KL3DUI._nm
+    if nowMs == nil then
+        nowMs = KL3DUI._nmLastNow or 0
+        if nowMs <= 0 then return false end
+    else
+        nowMs = tonumber(nowMs) or 0
+        if nowMs > 0 then KL3DUI._nmLastNow = nowMs end
+    end
+    if nm.phase ~= "BUFF" and NmInRest(nowMs) then
+        KL3DUI._nmCastUntil = 0
+        nm.phase = nil
+        NmRestoreTarget()
+        return false
+    end
+    local untilMs = tonumber(KL3DUI._nmCastUntil) or 0
+    if untilMs <= 0 then
+        return false
+    end
+    -- Chặn đồng hồ lùi hoặc quá hạn tối đa 12000 ms
+    if (untilMs - nowMs) > 12000 or (nm.castAt and nm.castAt > 0 and nowMs < nm.castAt) then
+        KL3DUI._nmCastUntil = 0
+        nm.phase = nil
+        NmRestoreTarget()
+        return false
+    end
+    if nm.phase == "CAST" then
+        local act = NmReadAct()
+        if act == 5 then
+            nm.seen = true
+        elseif nm.seen and act >= 0 then
+            KL3DUI._nmCastUntil = 0
+            nm.phase = nil
+            nm.fails = 0
+            NmRestoreTarget()
+            return false
+        elseif act >= 0 and nm.castAt and (nowMs - nm.castAt) < 1000 then
+            if (nowMs - nm.castAt) >= 300 then nm.sampled = true end
+        elseif act >= 0 and nm.castAt then
+            -- Chiêu niệm ngắn (Thanh Tâm 1 s): nếu chưa đọc được trạng thái lần nào giữa lúc niệm thì không biết
+            -- hụt hay không (đang bị đánh nên HP không tăng), không tính hụt.
+            local ngan = (untilMs - nm.castAt) < 2000
+            if (nm.sampled or not ngan) and not NmTargetHpImproved(nm) and not NmSkillOnCooldown(nm.skillId) then
+                KL3DUI._nmCastUntil = 0
+                nm.phase = nil
+                nm.fails = (nm.fails or 0) + 1
+                if nm.kind == "pq" then KL3DUI._last["nmpq"] = nil end
+                if nm.kind == "revive" then KL3DUI._last["nmrevive"] = nil end
+                if Ready("nmmisscast", nowMs, 60000) then
+                    Mark("nmmisscast", nowMs)
+                    local mBit = (KL3DUI.IsMounted and KL3DUI.IsMounted()) and "1" or "0"
+                    Notify(ToGame("Buff Nga My: " .. tostring(nm.skillName or "chiêu") .. " không lên (act=" .. tostring(act) .. ", cưỡi=" .. mBit .. ")"))
+                end
+                if nm.fails >= 3 then
+                    nm.fails = 0
+                    nm.restUntil = nowMs + 15000
+                end
+                NmRestoreTarget()
+                return false
+            end
+        end
+    end
+    if nowMs < untilMs then
+        return true
+    end
+    if nm.phase == "CAST" then
+        nm.fails = 0
+    end
+    KL3DUI._nmCastUntil = 0
+    nm.phase = nil
+    NmRestoreTarget()
+    return false
+end
+
+function KL3DUI.NmWantHeal(nowMs)
+    KL3DUI._nm = KL3DUI._nm or {}
+    local nm = KL3DUI._nm
+    nowMs = tonumber(nowMs) or 0
+    if NmInRest(nowMs) then
+        nm.wantSince = nil
+        return false
+    end
+    if nm.wantOffUntil and nm.wantOffUntil > 0 then
+        if nowMs < nm.wantOffUntil and (nm.wantOffUntil - nowMs) <= 35000 then
+            return false
+        end
+        nm.wantOffUntil = 0
+    end
+    local needAt = tonumber(KL3DUI._nmNeedAt) or 0
+    if needAt <= 0 or nowMs < needAt or (nowMs - needAt) > 1500 then
+        nm.wantSince = nil
+        return false
+    end
+    if not nm.wantSince or nowMs < nm.wantSince then
+        nm.wantSince = nowMs
+    end
+    if (nowMs - nm.wantSince) >= 15000 then
+        nm.wantSince = nil
+        nm.wantOffUntil = nowMs + 30000
+        return false
+    end
+    return true
+end
+
+local function NmIsBusy(act)
+    if act == 8 then return true end
+    if KL3DUI.LootOpen and KL3DUI.LootOpen() then return true end
+    if KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen() then return true end
+    if KL3DUI.NpcShopOpen and KL3DUI.NpcShopOpen() then return true end
+    if KL3DUI.EnvVisible then
+        if KL3DUI.EnvVisible("CityShop_Env") == true then return true end
+        if KL3DUI.EnvVisible("Shop_Env") == true then return true end
+        if KL3DUI.EnvVisible("NpcShop_Env") == true then return true end
+    end
+    return false
+end
 
 local function NmSelectSelf()
     if Player and type(Player.SelectMyselfAsTarget) == "function" then
@@ -1850,6 +2334,382 @@ local function NmSelectSelf()
         return true
     end
     return false
+end
+
+-- ---------------------------------------------------------------------------
+-- BUFF-01: Tự buff theo thời gian chiêu và giữ thế không hạn (phương án A)
+-- ---------------------------------------------------------------------------
+KL3DUI._bf = KL3DUI._bf or {}
+
+local function BfRefreshMeta(st, nowMs)
+    if st.meta and st.metaAt and nowMs >= st.metaAt and (nowMs - st.metaAt) < 60000 then
+        return st.meta
+    end
+    local meta = {}
+    if type(EnumAction) == "function" then
+        local maxN = 60
+        if type(GetActionNum) == "function" then
+            local okN, n = pcall(GetActionNum, "skill")
+            if okN and tonumber(n) and tonumber(n) > 0 then maxN = tonumber(n) end
+        end
+        if maxN > 120 then maxN = 120 end
+        for i = 0, maxN - 1 do
+            local ok, act = pcall(EnumAction, i, "skill")
+            if ok and act and ActionId(act) > 0 then
+                local defId, nm, desc, xf = 0, "", "", nil
+                pcall(function()
+                    if type(act.GetDefineID) == "function" then defId = tonumber(act:GetDefineID()) or 0 end
+                    if type(act.GetName) == "function" then nm = tostring(act:GetName() or "") end
+                    if type(act.GetDesc) == "function" then desc = tostring(act:GetDesc() or "") end
+                    if type(act.GetOwnerXinfa) == "function" then xf = tonumber(act:GetOwnerXinfa()) end
+                end)
+                if defId > 0 and nm ~= "" and not meta[defId] then
+                    local kind, sec, other, need, cd = KL3DUI.SkillKind(defId, nm, desc, xf)
+                    local low = BfNormVn(BfStripColor(desc))
+                    local vkSec = BfParseDurAfter(low, BF_K_VANKHI)
+                    local castMs = 800
+                    if kind == "THE" then
+                        castMs = 5300
+                    elseif vkSec > 0 then
+                        castMs = math.floor(vkSec * 1000 + 300)
+                    end
+                    local needSelf = (string.find(low, BF_K_CULY, 1, true) ~= nil)
+                    meta[defId] = {
+                        defId = defId,
+                        name = nm,
+                        nameNorm = BfNormVn(nm),
+                        kind = kind,
+                        sec = sec or 0,
+                        other = other or "",
+                        otherNorm = BfNormVn(other or ""),
+                        need = need or "",
+                        needNorm = BfNormVn(need or ""),
+                        cd = cd or 0,
+                        castMs = castMs,
+                        needSelf = needSelf,
+                    }
+                end
+            end
+        end
+    end
+    -- Đang tải map / chưa đọc được chiêu nào: không lưu, để lần sau đọc lại ngay
+    if next(meta) == nil then return nil end
+    st.meta = meta
+    st.metaAt = nowMs
+    return meta
+end
+
+local function BfReadBuffs()
+    if GAutoAdapter and type(GAutoAdapter.BuffList) == "function" then
+        local ok, list = pcall(GAutoAdapter.BuffList)
+        if ok and type(list) == "table" and (table.getn(list) > 0 or list.ok) then
+            return list, true, table.getn(list) == 0
+        end
+    end
+    return nil, false, false
+end
+
+local function BfFindBuff(buffs, nameNorm)
+    if not buffs or not nameNorm or nameNorm == "" then return nil end
+    local nlen = string.len(nameNorm)
+    for _, b in ipairs(buffs) do
+        local tip = Trim(BfNormVn(BfStripColor(b.tip or "")))
+        if string.sub(tip, 1, nlen) == nameNorm then
+            local nc = string.sub(tip, nlen + 1, nlen + 1)
+            if nc == "" or nc == ":" then
+                return b
+            end
+        end
+    end
+    return nil
+end
+
+local function BfCityShopVisible()
+    local env = _G["CityShop_Env"]
+    if type(env) == "table" and env.this then
+        local vis = false
+        pcall(function() vis = (env.this:IsVisible() == true or env.this:IsVisible() == 1) end)
+        if vis then return true end
+    end
+    return false
+end
+
+local function BfHoldNmGate(nowMs, holdMs, restoreSid)
+    KL3DUI._nm = KL3DUI._nm or {}
+    local nm = KL3DUI._nm
+    nm.phase = "BUFF"
+    nm.castAt = nowMs
+    nm.restoreSid = restoreSid
+    KL3DUI._nmCastUntil = nowMs + holdMs
+end
+
+local function BfRecordMiss(skSt, name, kind, nowMs)
+    skSt.fails = (skSt.fails or 0) + 1
+    if skSt.fails >= 3 then
+        skSt.fails = 0
+        skSt.retryAt = nowMs + 60000
+        return ToGame("Buff: ") .. tostring(name or "") .. ToGame(" không lên (3 lần)")
+    end
+    skSt.retryAt = nowMs + ((kind == "THE") and 31000 or 5000)
+    return ""
+end
+
+function KL3DUI.BuffStep(csv, nowMs)
+    local okRun, res = pcall(function()
+        nowMs = tonumber(nowMs) or 0
+        KL3DUI._bf = KL3DUI._bf or {}
+        local st = KL3DUI._bf
+        st.sk = st.sk or {}
+        st.unlearnedLogged = st.unlearnedLogged or {}
+        st.theConflictLogged = st.theConflictLogged or {}
+
+        -- Chết hoặc đồng hồ lùi: xóa trạng thái giờ của mọi chiêu
+        local dead = KL3DUI.IsDead()
+        if dead or (st.lastNow ~= nil and nowMs < st.lastNow) then
+            st.sk = {}
+            st.lastTheAt = nil
+            st.pend = nil
+            st.metaAt = nil
+        end
+        st.lastNow = nowMs
+        if dead then return "" end
+
+        -- Đang giữ lượt (Nga My hoặc buff trước): hoãn
+        if KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then return "" end
+
+        -- Kiểm tra kết quả lần bấm trước sau khi hết giữ lượt
+        if st.pend then
+            local p = st.pend
+            local skSt = st.sk[p.key] or {}
+            st.sk[p.key] = skSt
+            if p.isNoTip then
+                skSt.lastOk = nowMs
+                skSt.fails = 0
+                skSt.missAt = nil
+                st.pend = nil
+                return ToGame("Buff: ") .. tostring(p.name or "")
+            end
+            local buffs, canRead = BfReadBuffs()
+            if not canRead then
+                skSt.lastOk = nowMs
+                skSt.fails = 0
+                skSt.missAt = nil
+                st.pend = nil
+                return ToGame("Buff: ") .. tostring(p.name or "")
+            end
+            local bNow = BfFindBuff(buffs, p.nameNorm)
+            -- Buff lại vì sắp hết giờ: buff cũ vẫn còn đó nên phải thấy thời gian tăng lên mới là đã ra
+            if bNow and p.leftBefore then
+                local ln = tonumber(bNow.left) or 0
+                if ln <= p.leftBefore then
+                    bNow = nil
+                elseif ln <= p.thresh then
+                    st.leftBad = true
+                end
+            elseif bNow and p.thresh and (tonumber(bNow.left) or 0) > 0 and bNow.left <= p.thresh then
+                -- Vừa buff xong mà số đã dưới ngưỡng: game không trả giây, từ nay chỉ xét còn/mất buff
+                st.leftBad = true
+            end
+            if bNow then
+                skSt.lastOk = nowMs
+                skSt.fails = 0
+                skSt.missAt = nil
+                st.pend = nil
+                return ToGame("Buff: ") .. tostring(p.name or "")
+            end
+            if (nowMs - p.holdUntil) < 3000 then
+                return ""
+            end
+            st.pend = nil
+            return BfRecordMiss(skSt, p.name, p.kind, nowMs)
+        end
+
+        csv = tostring(csv or "")
+        if csv == "" then return "" end
+
+        -- Hoãn, không đổi trạng thái: hội thoại NPC / CityShop / cưỡi / NmWantHeal / act 2, 5, 8
+        if KL3DUI.NpcDialogOpen and KL3DUI.NpcDialogOpen() then return "" end
+        if BfCityShopVisible() then return "" end
+        if KL3DUI.IsMounted and KL3DUI.IsMounted() then return "" end
+        if KL3DUI.NmWantHeal and KL3DUI.NmWantHeal(nowMs) then return "" end
+        local act = NmReadAct()
+        if act == 2 or act == 5 or act == 8 then return "" end
+
+        local meta = BfRefreshMeta(st, nowMs)
+        if not meta then return "" end
+        local buffs, canRead, noBuff = BfReadBuffs()
+        local chosenThe = {}
+        local pendingLog = ""
+
+        for entry in string.gfind(csv, "[^|]+") do
+            local sep = string.find(entry, "~", 1, true)
+            local key = sep and string.sub(entry, 1, sep - 1) or entry
+            local userSec = sep and (tonumber(string.sub(entry, sep + 1)) or 0) or 0
+            key = Trim(key)
+            if key ~= "" then
+                local skSt = st.sk[key] or {}
+                st.sk[key] = skSt
+                local inRetryWait = (skSt.retryAt ~= nil and nowMs < skSt.retryAt)
+                if not inRetryWait then
+                    if string.sub(key, 1, 2) == "F:" then
+                        local slot = tonumber(string.sub(key, 3)) or 0
+                        if slot >= 1 and slot <= 10 then
+                            local sec = (userSec > 0) and math.max(5, userSec) or 300
+                            if skSt.lastOk == nil or (nowMs - skSt.lastOk) >= (sec * 1000) then
+                                KL3DUI.CastSlot(slot)
+                                skSt.lastOk = nowMs
+                                BfHoldNmGate(nowMs, 800, nil)
+                                return ToGame("Buff: Phím F") .. tostring(slot)
+                            end
+                        end
+                    elseif string.sub(key, 1, 2) == "S:" then
+                        local defId = tonumber(string.sub(key, 3)) or 0
+                        local m = (defId > 0) and meta[defId] or nil
+                        if not m then
+                            if defId > 0 and not st.unlearnedLogged[defId] then
+                                st.unlearnedLogged[defId] = true
+                                if pendingLog == "" then
+                                    pendingLog = ToGame("Buff: chưa học chiêu #") .. tostring(defId)
+                                end
+                            end
+                        else
+                            -- Kiểm tra 2 thế loại trừ nhau trong csv: chỉ dùng thế đứng trước, log 1 lần
+                            local skipTheConflict = false
+                            if m.kind == "THE" then
+                                for _, prev in ipairs(chosenThe) do
+                                    if (prev.otherNorm ~= "" and prev.otherNorm == m.nameNorm)
+                                       or (m.otherNorm ~= "" and m.otherNorm == prev.nameNorm) then
+                                        skipTheConflict = true
+                                        local cKey = tostring(prev.defId) .. "_" .. tostring(m.defId)
+                                        if not st.theConflictLogged[cKey] then
+                                            st.theConflictLogged[cKey] = true
+                                            if pendingLog == "" then
+                                                pendingLog = ToGame("Buff: xung đột hai thế ") .. prev.name .. ToGame(" và ") .. m.name .. ToGame(", chỉ giữ ") .. prev.name
+                                            end
+                                        end
+                                        break
+                                    end
+                                end
+                                if not skipTheConflict then
+                                    table.insert(chosenThe, m)
+                                end
+                            end
+
+                            -- Kiểm tra điều kiện thế (need)
+                            local needOk = true
+                            if m.needNorm ~= "" then
+                                if not canRead or not BfFindBuff(buffs, m.needNorm) then
+                                    needOk = false
+                                end
+                            end
+
+                            if not skipTheConflict and needOk then
+                                local shouldCast = false
+                                local leftBefore, thresh = nil, nil
+                                local isNoTip = (defId == 409 or defId == 413)
+
+                                if m.kind == "THE" then
+                                    if canRead then
+                                        if BfFindBuff(buffs, m.nameNorm) then
+                                            skSt.missAt = nil
+                                            skSt.fails = 0
+                                        else
+                                            if skSt.missAt == nil then
+                                                skSt.missAt = nowMs
+                                            elseif (nowMs - skSt.missAt) >= (noBuff and 6000 or 2000) then
+                                                local cdOk = (st.lastTheAt == nil or (nowMs - st.lastTheAt) >= 31000)
+                                                local fightOk = (act ~= 7) or ((nowMs - skSt.missAt) >= 20000)
+                                                if cdOk and fightOk then
+                                                    shouldCast = true
+                                                end
+                                            end
+                                        end
+                                    else
+                                        skSt.missAt = nil
+                                    end
+                                elseif isNoTip then
+                                    local baseSec = (userSec > 0) and userSec or ((m.sec > 0) and m.sec or ((defId == 409) and 60 or 300))
+                                    if skSt.lastOk == nil or (nowMs - skSt.lastOk) >= (baseSec * 1000) then
+                                        shouldCast = true
+                                    end
+                                else
+                                    local baseSec = (m.sec > 0) and m.sec or 300
+                                    if m.sec > 0 then thresh = math.max(10, baseSec * 0.1) end
+                                    if canRead then
+                                        local b = BfFindBuff(buffs, m.nameNorm)
+                                        if not b then
+                                            if skSt.missAt == nil then
+                                                skSt.missAt = nowMs
+                                            elseif (nowMs - skSt.missAt) >= 1000 then
+                                                shouldCast = true
+                                            end
+                                        else
+                                            skSt.missAt = nil
+                                            if thresh and not st.leftBad and b.left ~= nil and b.left > 0 and b.left <= thresh then
+                                                shouldCast = true
+                                                leftBefore = b.left
+                                            elseif userSec > 0 and (skSt.lastOk == nil or (nowMs - skSt.lastOk) >= (userSec * 1000)) then
+                                                shouldCast = true
+                                            end
+                                        end
+                                    else
+                                        local periodMs = (userSec > 0) and (userSec * 1000) or math.floor(baseSec * 0.9 * 1000)
+                                        if skSt.lastOk == nil or (nowMs - skSt.lastOk) >= periodMs then
+                                            shouldCast = true
+                                        end
+                                    end
+                                end
+
+                                if shouldCast then
+                                    local restoreSid = nil
+                                    if m.needSelf then
+                                        restoreSid = NmReadMainTargetSid()
+                                        NmSelectSelf()
+                                    end
+                                    local okCast = FindAndCastSkill(nil, defId, nil, nowMs)
+                                    if okCast then
+                                        if m.kind == "THE" then st.lastTheAt = nowMs end
+                                        local holdMs = m.castMs or 800
+                                        BfHoldNmGate(nowMs, holdMs, restoreSid)
+                                        st.pend = {
+                                            key = key,
+                                            defId = defId,
+                                            name = m.name,
+                                            nameNorm = m.nameNorm,
+                                            kind = m.kind,
+                                            isNoTip = isNoTip,
+                                            leftBefore = leftBefore,
+                                            thresh = thresh,
+                                            castAt = nowMs,
+                                            holdUntil = nowMs + holdMs,
+                                        }
+                                        return pendingLog
+                                    else
+                                        if restoreSid then
+                                            KL3DUI._nm = KL3DUI._nm or {}
+                                            KL3DUI._nm.restoreSid = restoreSid
+                                            NmRestoreTarget()
+                                        end
+                                        if m.kind == "THE" then st.lastTheAt = nowMs end
+                                        local missLog = BfRecordMiss(skSt, m.name, m.kind, nowMs)
+                                        return (missLog ~= "") and missLog or pendingLog
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return pendingLog
+    end)
+    local out = okRun and tostring(res or "") or ("BUFF_LOI|" .. SafeStr(res))
+    if not okRun then
+        local tErr = tonumber(nowMs) or 0
+        if Ready("bfloi", tErr, 60000) then Mark("bfloi", tErr) else out = "" end
+    end
+    __KL3D_OUT = out
+    return out
 end
 
 local function NmSelectPet()
@@ -1878,15 +2738,14 @@ end
 
 local function CastNmHeal(skillId, nowMs)
     local id = tonumber(skillId) or 0
-    -- Loại trừ hẳn Hồi Thiên Thuật (411) kể cả khi chọn tay
-    if id > 0 and id ~= 411 then
+    -- Loại trừ hẳn Hồi Thiên Thuật (411) kể cả khi chọn tay; chọn tay 407 xử lý như Tự động (424 trước, 407 sau)
+    if id > 0 and id ~= 411 and id ~= 407 then
         local okC, viaC = FindAndCastSkill(nil, id, true, nowMs, true, 21)
         if okC then
-            local cMs = (id == 407) and 4200 or 1300
-            return true, "chiêu #" .. tostring(id) .. " [" .. tostring(viaC or "?") .. "]", cMs
+            return true, "chiêu #" .. tostring(id) .. " [" .. tostring(viaC or "?") .. "]", 1300, id
         end
         if viaC == "DANG_HOI" or viaC == "HET_MP" then
-            return false, viaC, 0
+            return false, viaC, 0, id
         end
         if Ready("nmselmiss", tonumber(nowMs) or 0, 60000) then
             Mark("nmselmiss", tonumber(nowMs) or 0)
@@ -1895,15 +2754,15 @@ local function CastNmHeal(skillId, nowMs)
     end
     -- Luôn ưu tiên Thanh Tâm Phổ Thiện Chú (424) nếu đã học
     local ok1, via1 = FindAndCastSkill(NM_HEAL_KEYS, 424, true, nowMs, true, 21)
-    if ok1 then return true, "Thanh Tâm Phổ Thiện Chú [" .. tostring(via1 or "?") .. "]", 1300 end
+    if ok1 then return true, "Thanh Tâm Phổ Thiện Chú [" .. tostring(via1 or "?") .. "]", 1300, 424 end
     -- Nếu đã có Thanh Tâm (424) nhưng đang hồi chiêu 1.3s hoặc hết MP -> KHÔNG rơi sang Xung Hư 4s!
     if via1 == "DANG_HOI" or via1 == "HET_MP" then
-        return false, via1, 0
+        return false, via1, 0, 424
     end
     -- Chưa học Thanh Tâm (424) -> mới dùng Xung Hư Dưỡng Khí (407)
     local ok2, via2 = FindAndCastSkill(NM_XHDK_KEYS, 407, true, nowMs, true, 24)
-    if ok2 then return true, "Xung Hư Dưỡng Khí [" .. tostring(via2 or "?") .. "]", 4200 end
-    return false, via2 or "", 0
+    if ok2 then return true, "Xung Hư Dưỡng Khí [" .. tostring(via2 or "?") .. "]", 4200, 407 end
+    return false, via2 or "", 0, 407
 end
 
 local function LogNmHeal(nowMs, skillName, targetUtf8, targetGame, hpPct)
@@ -2040,24 +2899,81 @@ local function NmStepCloser(x, y, nowMs, tag)
         end
     end
     -- Giữ tạm dừng đánh 0.9s để bước lại gần mục tiêu mà không bị auto đánh kéo ngược lại
+    KL3DUI._nm = KL3DUI._nm or {}
+    KL3DUI._nm.phase = "MOVE"
+    KL3DUI._nm.castAt = nowMs
     KL3DUI._nmCastUntil = nowMs + 900
 end
 
+local function NmStartCast(nowMs, castMs, kind, skillId, skillName, targetKind, targetIdx, targetHp, restoreSid)
+    local nm = KL3DUI._nm
+    nm.phase = "CAST"
+    nm.castAt = nowMs
+    nm.kind = kind
+    nm.skillId = skillId
+    nm.skillName = skillName
+    nm.seen = false
+    nm.sampled = false
+    nm.targetKind = targetKind
+    nm.targetIdx = targetIdx
+    nm.targetHp = targetHp
+    nm.restoreSid = restoreSid
+    nm.stopTries = 0
+    KL3DUI._nmCastUntil = nowMs + castMs
+end
+
+local function NmChaseSkipActive(nm, key, nowMs)
+    if not nm.chaseSkip or not key then return false end
+    local untilMs = nm.chaseSkip[key]
+    if not untilMs then return false end
+    if nowMs < untilMs and (untilMs - nowMs) <= 65000 then
+        return true
+    end
+    nm.chaseSkip[key] = nil
+    return false
+end
+
 function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, petOn, petPct, pqOn, pqSec, nowMs,
-                             listOn, listCsv, customOn, customCsv, uuTienBoc, reviveOn, skillId)
+                             listOn, listCsv, customOn, customCsv, uuTienBoc, reviveOn, skillId, dismountOn)
     if KL3DAuto and KL3DAuto.Ghost and KL3DAuto.Ghost.on then return end
     if not Player or KL3DUI.IsDead() then return end
     nowMs = tonumber(nowMs) or 0
-    -- Đang trong thời gian niệm chiêu Nga My trước đó -> chờ niệm xong, không spam cắt ngang
-    if KL3DUI._nmCastUntil and nowMs < KL3DUI._nmCastUntil and (KL3DUI._nmCastUntil - nowMs) <= 12000 then
+    if nowMs > 0 then KL3DUI._nmLastNow = nowMs end
+    KL3DUI._nm = KL3DUI._nm or {}
+    local nm = KL3DUI._nm
+
+    -- Theo dõi đổi map để tránh 424 ảo trong 2500 ms sau chuyển cảnh
+    local curSc = KL3DUI.GetScene()
+    if nm.sceneSeen == nil then
+        nm.sceneSeen = curSc
+        nm.sceneAt = 0
+    elseif nm.sceneSeen ~= curSc then
+        nm.sceneSeen = curSc
+        nm.sceneAt = nowMs
+    elseif nm.sceneAt and nowMs < nm.sceneAt then
+        nm.sceneAt = 0
+    end
+
+    local act = NmReadAct()
+    -- Nếu đang chờ dừng chạy (STOP) hoặc xuống ngựa (DISMOUNT) mà đã xong thì mở khoá ngay để ra chiêu
+    if nm.phase == "STOP" and act >= 0 and act ~= 2 then
+        KL3DUI._nmCastUntil = 0
+        nm.phase = nil
+        nm.stopTries = 0
+    elseif nm.phase == "DISMOUNT" and not KL3DUI.IsMounted() then
+        KL3DUI._nmCastUntil = 0
+        nm.phase = nil
+        nm.dmSince = nil
+    end
+
+    -- Đang giữ lượt (niệm chiêu / dừng chạy / xuống ngựa / lại gần)
+    if KL3DUI.NmGate(nowMs) then
         KL3DUI.SetAutoTrain(false)
         return
     end
+    if NmInRest(nowMs) then return end
     -- Đang niệm phép trong game (act == 5) -> không cắt ngang
-    if type(KL3D_ActionState) == "function" then
-        local okA, act = pcall(KL3D_ActionState)
-        if okA and tonumber(act) == 5 then return end
-    end
+    if act == 5 then return end
     if not Ready("nmheal", nowMs, 900) then return end
 
     local maxR = tonumber(range) or 25
@@ -2070,146 +2986,110 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
     local listTok = listOn and CsvTokens(listCsv) or {}
     local customTok = customOn and CsvTokens(customCsv) or {}
     local restrict = listOn and table.getn(listTok) > 0
+    if listOn and table.getn(listTok) == 0 and Ready("nmdsempty", nowMs, 600000) then
+        Mark("nmdsempty", nowMs)
+        Notify(ToGame("Buff Nga My: đã tích D.sách nhưng danh sách trống, đang buff tất cả"))
+    end
     local members = ReadTeamMembersForNm(px, py, math.max(maxR, 15))
 
-    -- Đếm xem có ít nhất 1 người trong tổ đội (hoặc bản thân) tụt máu dưới ngưỡng Party không (cho P.Quang)
-    local anyHurtForPq = (myHpPct > 0 and myHpPct < sPct)
-    if not anyHurtForPq then
-        for _, m in ipairs(members) do
-            if not m.dead and m.dist <= maxR and m.hpPct < pPct then
-                anyHurtForPq = true
-                break
-            end
-        end
-    end
+    local modAt = KL3DAuto and KL3DAuto._nmModAt
+    local modRunning = (modAt ~= nil and nowMs >= modAt and (nowMs - modAt) <= 2000)
+    local healMaxR = modRunning and math.min(maxR, 14) or maxR
 
-    -- 1. Phật Quang Phổ Chiếu (406): chỉ niệm khi có >= 1 người tụt máu dưới ngưỡng và không đang cưỡi ngựa
-    if pqOn and anyHurtForPq and not KL3DUI.IsMounted() then
+    -- Tính xem có ai cần trước, KHÔNG gọi SetAutoTrain(false) khi chưa chắc ra chiêu
+    local plan = nil
+
+    -- 1. Phật Quang Phổ Chiếu (406): đồng đội chỉ tính trong phạm vi 7 ô
+    if pqOn then
         local pqMs = math.max(2, tonumber(pqSec) or 80) * 1000
         if Ready("nmpq", nowMs, pqMs) then
-            KL3DUI.SetAutoTrain(false)
-            local okPq, viaPq = FindAndCastSkill(NM_PQ_KEYS, 406, true, nowMs, true, 24)
-            if okPq then
-                Mark("nmpq", nowMs)
-                Mark("nmheal", nowMs)
-                KL3DUI._nmCastUntil = nowMs + 3200
-                Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu [" .. tostring(viaPq or "?") .. "]"))
-                return
-            elseif viaPq ~= "DANG_HOI" and Ready("nmpqmiss", nowMs, 60000) then
-                Mark("nmpqmiss", nowMs)
-                Notify(ToGame("Buff Nga My: đã tích P.Quang nhưng không dùng được Phật Quang Phổ Chiếu (406)"))
+            local pqHurt = false
+            local pqTargetIdx = nil
+            local pqTargetHp = myHpPct
+            if myHpPct > 0 and myHpPct < sPct then
+                pqHurt = true
+            else
+                for _, m in ipairs(members) do
+                    if not m.dead and m.dist <= 7 and m.dist <= maxR and m.hpPct < pPct then
+                        pqHurt = true
+                        pqTargetIdx = m.idx
+                        pqTargetHp = m.hpPct
+                        break
+                    end
+                end
+            end
+            if pqHurt then
+                plan = { kind = "pq", targetKind = "pq", targetIdx = pqTargetIdx, hpPct = pqTargetHp }
             end
         end
     end
 
     -- 2. Bản thân ưu tiên (khi tích "Ư.tiên b.thân")
-    if selfOn and myHpPct > 0 and myHpPct < sPct then
-        KL3DUI.SetAutoTrain(false)
-        NmSelectSelf()
-        local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
-        if okHeal then
-            Mark("nmheal", nowMs)
-            KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
-            LogNmHeal(nowMs, skName, "bản thân", nil, myHpPct)
-            return
-        end
-        LogNmMiss(nowMs, myHpPct, skName)
-        return
+    if not plan and selfOn and myHpPct > 0 and myHpPct < sPct then
+        plan = { kind = "heal", targetKind = "self", hpPct = myHpPct }
     end
 
     -- 3. Tổ đội: Pass 1 = Acc cùng máy / DS ưu tiên; Pass 2 = Tổ đội còn lại (+ bản thân nếu bỏ tích "Ư.tiên b.thân")
-    local chosen = nil
-    for pass = 1, 2 do
-        local best = nil
-        for _, m in ipairs(members) do
-            local inCustom = table.getn(customTok) > 0 and MatchAny(m.low, customTok)
-            local allowed = (not restrict) or MatchAny(m.low, listTok) or inCustom
-            if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
-                if not m.dead and m.dist <= maxR and m.hpPct < pPct then
-                    if uuTienBoc then
-                        if not best or m.hpPct < best.hpPct then best = m end
-                    else
-                        best = m
-                        break
+    if not plan then
+        local chosen = nil
+        for pass = 1, 2 do
+            local best = nil
+            for _, m in ipairs(members) do
+                local mKey = (m.low ~= "" and m.low) or tostring(m.idx)
+                local inCustom = table.getn(customTok) > 0 and MatchAny(m.low, customTok)
+                local allowed = (not restrict) or MatchAny(m.low, listTok) or inCustom
+                if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
+                    if not m.dead and m.dist <= healMaxR and m.hpPct < pPct and not NmChaseSkipActive(nm, mKey, nowMs) then
+                        if uuTienBoc then
+                            if not best or m.hpPct < best.hpPct then best = m end
+                        else
+                            best = m
+                            break
+                        end
                     end
                 end
             end
-        end
-        -- Nếu bỏ tích "Ư.tiên b.thân": vẫn tự buff bản thân ở Pass 2 (cạnh tranh theo %HP thấp nhất nếu tích Ư.tiên bọc, hoặc sau tổ đội)
-        if pass == 2 and (not selfOn) and myHpPct > 0 and myHpPct < sPct then
-            if (not best) or (uuTienBoc and myHpPct < best.hpPct) then
-                best = { isSelf = true, hpPct = myHpPct, dist = 0 }
+            if pass == 2 and (not selfOn) and myHpPct > 0 and myHpPct < sPct then
+                if (not best) or (uuTienBoc and myHpPct < best.hpPct) then
+                    best = { isSelf = true, hpPct = myHpPct, dist = 0 }
+                end
+            end
+            if best then
+                chosen = best
+                break
             end
         end
-        if best then
-            chosen = best
-            break
-        end
-    end
-
-    if chosen then
-        if chosen.isSelf then
-            KL3DUI.SetAutoTrain(false)
-            NmSelectSelf()
-            local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
-            if okHeal then
-                Mark("nmheal", nowMs)
-                KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
-                LogNmHeal(nowMs, skName, "bản thân", nil, chosen.hpPct)
-                return
+        if chosen then
+            if chosen.isSelf then
+                plan = { kind = "heal", targetKind = "self", hpPct = chosen.hpPct }
+            else
+                plan = { kind = "heal", targetKind = "member", member = chosen, hpPct = chosen.hpPct }
             end
-            LogNmMiss(nowMs, chosen.hpPct, skName)
-            return
         end
-        -- Đồng đội trong Phạm vi (25m) nhưng ngoài tầm Thanh Tâm (15m) -> tự bước lại gần <= 14m
-        if chosen.hasPos and chosen.dist > 14 then
-            NmStepCloser(chosen.x, chosen.y, nowMs, "heal")
-            return
-        end
-        KL3DUI.SetAutoTrain(false)
-        if selectTarget then NmSelectTeamMember(chosen.idx) end
-        local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
-        if okHeal then
-            Mark("nmheal", nowMs)
-            KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
-            LogNmHeal(nowMs, skName, "tổ đội: ", chosen.name, chosen.hpPct)
-            return
-        end
-        LogNmMiss(nowMs, chosen.hpPct, skName)
-        return
     end
 
     -- 4. Pet (sau tổ đội theo thứ tự ưu tiên chuẩn)
-    if petOn then
-        local i = ActivePetIndex()
-        if i >= 0 then
-            local phpPct = PetHpPct(i)
+    if not plan and petOn then
+        local pi = ActivePetIndex()
+        if pi >= 0 then
+            local phpPct = PetHpPct(pi)
             if phpPct > 0 and phpPct < (tonumber(petPct) or 65) then
-                KL3DUI.SetAutoTrain(false)
-                if selectTarget then NmSelectPet() end
-                local okHeal, skName, castMs = CastNmHeal(skillId, nowMs)
-                if okHeal then
-                    Mark("nmheal", nowMs)
-                    KL3DUI._nmCastUntil = nowMs + (castMs or 1300)
-                    LogNmHeal(nowMs, skName, "pet", nil, phpPct)
-                    return
-                end
-                LogNmMiss(nowMs, phpPct, skName)
-                return
+                plan = { kind = "heal", targetKind = "pet", petIdx = pi, hpPct = phpPct }
             end
         end
     end
 
-    -- 5. Tự hồi sinh đồng đội chết (408: tầm tìm = max(Phạm vi, 10m), tự chạy sát xác <= 2m vì server khoá MaxRange=2m, niệm 10s)
-    if reviveOn and Ready("nmrevive", nowMs, 11000) then
+    -- 5. Tự hồi sinh đồng đội chết (408: tầm tìm = max(Phạm vi, 10m), vẫn chạy tới dù đang chạy module)
+    if not plan and reviveOn and Ready("nmrevive", nowMs, 11000) then
         local revR = math.max(maxR, 10)
         local deadTarget = nil
         for pass = 1, 2 do
             for _, m in ipairs(members) do
+                local mKey = (m.low ~= "" and m.low) or tostring(m.idx)
                 local inCustom = table.getn(customTok) > 0 and MatchAny(m.low, customTok)
                 local allowed = (not restrict) or MatchAny(m.low, listTok) or inCustom
                 if allowed and ((pass == 1 and inCustom) or (pass == 2 and not inCustom)) then
-                    if m.dead and m.dist <= revR then
+                    if m.dead and m.dist <= revR and not NmChaseSkipActive(nm, mKey, nowMs) then
                         deadTarget = m
                         break
                     end
@@ -2218,21 +3098,205 @@ function KL3DUI.RunNgaMyBuff(selectTarget, range, selfOn, selfPct, partyPct, pet
             if deadTarget then break end
         end
         if deadTarget then
-            if deadTarget.hasPos and deadTarget.dist > 2 then
-                NmStepCloser(deadTarget.x, deadTarget.y, nowMs, "revive")
-                return
-            end
-            KL3DUI.SetAutoTrain(false)
-            if selectTarget then NmSelectTeamMember(deadTarget.idx) end
-            local okRev = FindAndCastSkill(NM_REVIVE_KEYS, 408, true, nowMs, true, 250)
-            if okRev then
-                Mark("nmrevive", nowMs)
-                Mark("nmheal", nowMs)
-                KL3DUI._nmCastUntil = nowMs + 10200
-                Notify(ToGame("Buff Nga My: Khởi Tử Hồi Sinh (408) cho ") .. SafeStr(deadTarget.name))
-                return
-            end
+            plan = { kind = "revive", targetKind = "revive", member = deadTarget, hpPct = 0 }
         end
+    end
+
+    -- Không có ai cần buff -> dọn trạng thái phụ và thoát, không đụng SetAutoTrain
+    if not plan then
+        nm.stopTries = 0
+        nm.dmSince = nil
+        nm.chaseKey = nil
+        nm.chaseSince = nil
+        return
+    end
+
+    -- Xét điều kiện ra chiêu lần lượt (spec 3.2):
+    -- (1) Đổi map chưa quá 2500 ms: bỏ qua lượt này (tránh 424 ảo)
+    if nm.sceneAt and nm.sceneAt > 0 and (nowMs - nm.sceneAt) < 2500 then
+        return
+    end
+
+    -- (2) Act 8, bảng nhặt đồ mở, hội thoại NPC, shop NPC hoặc hiệu buôn mở: không ra chiêu, chỉ đặt _nmNeedAt
+    if NmIsBusy(act) then
+        KL3DUI._nmNeedAt = nowMs
+        return
+    end
+
+    -- (3) Đang cưỡi ngựa
+    if KL3DUI.IsMounted() then
+        if not dismountOn then
+            return
+        end
+        if not (GAutoAdapter and type(GAutoAdapter.Ride) == "function") then
+            return
+        end
+        -- Không xuống ngựa khi thú cưỡi đang được gọi lên
+        local rState = GAutoAdapter._ride
+        if rState and rState.castUntil and rState.castUntil ~= 0 and rState.castWant == true and nowMs < rState.castUntil then
+            return
+        end
+        if nm.dmRestUntil and nm.dmRestUntil > 0 then
+            if nowMs < nm.dmRestUntil and (nm.dmRestUntil - nowMs) <= 65000 then
+                return
+            end
+            nm.dmRestUntil = 0
+        end
+        if not nm.dmSince or nowMs < nm.dmSince then
+            nm.dmSince = nowMs
+        end
+        if (nowMs - nm.dmSince) >= 6000 then
+            nm.dmSince = nil
+            nm.dmRestUntil = nowMs + 60000
+            KL3DUI._nmCastUntil = 0
+            nm.phase = nil
+            return
+        end
+        KL3DUI._nmNeedAt = nowMs
+        GAutoAdapter.Ride(false, nowMs)
+        if KL3DUI.IsMounted() then
+            nm.phase = "DISMOUNT"
+            nm.castAt = nowMs
+            KL3DUI._nmCastUntil = nowMs + 900
+            return
+        end
+        nm.dmSince = nil
+    else
+        nm.dmSince = nil
+    end
+
+    KL3DUI._nmNeedAt = nowMs
+
+    -- Kiểm tra cần chạy lại gần (đồng đội ngoài 14 ô khi không có module, hoặc hồi sinh ngoài 2 ô)
+    local needChase = false
+    if plan.kind == "heal" and plan.targetKind == "member" and plan.member and plan.member.hasPos and plan.member.dist > 14 then
+        needChase = true
+    elseif plan.kind == "revive" and plan.member and plan.member.hasPos and plan.member.dist > 2 then
+        needChase = true
+    end
+    if needChase then
+        local cKey = (plan.member.low ~= "" and plan.member.low) or tostring(plan.member.idx)
+        if nm.chaseKey ~= cKey or not nm.chaseSince or nowMs < nm.chaseSince then
+            nm.chaseKey = cKey
+            nm.chaseSince = nowMs
+        elseif (nowMs - nm.chaseSince) >= 12000 then
+            nm.chaseSkip = nm.chaseSkip or {}
+            nm.chaseSkip[cKey] = nowMs + 60000
+            nm.chaseKey = nil
+            nm.chaseSince = nil
+            KL3DUI._nmCastUntil = 0
+            nm.phase = nil
+            return
+        end
+        NmStepCloser(plan.member.x, plan.member.y, nowMs, plan.kind)
+        return
+    else
+        nm.chaseKey = nil
+        nm.chaseSince = nil
+    end
+
+    -- (4) Act 2 (đang chạy): dừng chạy tại chỗ, giữ lượt 900 ms; tối đa 3 lần rồi ra chiêu luôn
+    if act == 2 and (nm.stopTries or 0) < 3 then
+        nm.stopTries = (nm.stopTries or 0) + 1
+        KL3DUI.SetAutoTrain(false)
+        if type(AutoRunToTarget) == "function" then
+            pcall(AutoRunToTarget, math.floor(px + 0.5), math.floor(py + 0.5), curSc)
+        end
+        nm.phase = "STOP"
+        nm.castAt = nowMs
+        KL3DUI._nmCastUntil = nowMs + 900
+        return
+    end
+    nm.stopTries = 0
+
+    -- (5) Ra chiêu
+    local oldSid = (not selectTarget) and NmReadMainTargetSid() or nil
+
+    if plan.kind == "pq" then
+        KL3DUI.SetAutoTrain(false)
+        local okPq, viaPq = FindAndCastSkill(NM_PQ_KEYS, 406, true, nowMs, true, 24)
+        if okPq then
+            Mark("nmpq", nowMs)
+            Mark("nmheal", nowMs)
+            NmStartCast(nowMs, 3200, "pq", 406, "Phật Quang Phổ Chiếu", "pq", plan.targetIdx, plan.hpPct, nil)
+            Notify(ToGame("Buff Nga My: Phật Quang Phổ Chiếu [" .. tostring(viaPq or "?") .. "]"))
+            return
+        elseif viaPq ~= "DANG_HOI" and Ready("nmpqmiss", nowMs, 60000) then
+            Mark("nmpqmiss", nowMs)
+            Notify(ToGame("Buff Nga My: đã tích P.Quang nhưng không dùng được Phật Quang Phổ Chiếu (406)"))
+        end
+        return
+    end
+
+    if plan.kind == "heal" and plan.targetKind == "self" then
+        KL3DUI.SetAutoTrain(false)
+        NmSelectSelf()
+        local okHeal, skName, castMs, usedId = CastNmHeal(skillId, nowMs)
+        if okHeal then
+            Mark("nmheal", nowMs)
+            NmStartCast(nowMs, castMs or 1300, "heal", usedId, skName, "self", nil, plan.hpPct, oldSid)
+            LogNmHeal(nowMs, skName, "bản thân", nil, plan.hpPct)
+            return
+        end
+        if oldSid and type(KL3D_SelectTarget) == "function" then pcall(KL3D_SelectTarget, tostring(oldSid)) end
+        LogNmMiss(nowMs, plan.hpPct, skName)
+        return
+    end
+
+    if plan.kind == "heal" and plan.targetKind == "member" then
+        if not NmSelectTeamMember(plan.member.idx) then
+            return
+        end
+        KL3DUI.SetAutoTrain(false)
+        local okHeal, skName, castMs, usedId = CastNmHeal(skillId, nowMs)
+        if okHeal then
+            Mark("nmheal", nowMs)
+            NmStartCast(nowMs, castMs or 1300, "heal", usedId, skName, "member", plan.member.idx, plan.hpPct, oldSid)
+            LogNmHeal(nowMs, skName, "tổ đội: ", plan.member.name, plan.hpPct)
+            return
+        end
+        if oldSid and type(KL3D_SelectTarget) == "function" then pcall(KL3D_SelectTarget, tostring(oldSid)) end
+        LogNmMiss(nowMs, plan.hpPct, skName)
+        return
+    end
+
+    if plan.kind == "heal" and plan.targetKind == "pet" then
+        if not NmSelectPet() then
+            return
+        end
+        KL3DUI.SetAutoTrain(false)
+        local okHeal, skName, castMs, usedId = CastNmHeal(skillId, nowMs)
+        if okHeal then
+            Mark("nmheal", nowMs)
+            NmStartCast(nowMs, castMs or 1300, "heal", usedId, skName, "pet", plan.petIdx, plan.hpPct, oldSid)
+            LogNmHeal(nowMs, skName, "pet", nil, plan.hpPct)
+            return
+        end
+        if oldSid and type(KL3D_SelectTarget) == "function" then pcall(KL3D_SelectTarget, tostring(oldSid)) end
+        LogNmMiss(nowMs, plan.hpPct, skName)
+        return
+    end
+
+    if plan.kind == "revive" then
+        if not NmSelectTeamMember(plan.member.idx) then
+            return
+        end
+        KL3DUI.SetAutoTrain(false)
+        local okRev, viaRev = FindAndCastSkill(NM_REVIVE_KEYS, 408, true, nowMs, true, 250)
+        if okRev then
+            Mark("nmrevive", nowMs)
+            Mark("nmheal", nowMs)
+            NmStartCast(nowMs, 10200, "revive", 408, "Khởi Tử Hồi Sinh (408)", "revive", plan.member.idx, 0, oldSid)
+            Notify(ToGame("Buff Nga My: Khởi Tử Hồi Sinh (408) cho ") .. SafeStr(plan.member.name))
+            return
+        end
+        if oldSid and type(KL3D_SelectTarget) == "function" then pcall(KL3D_SelectTarget, tostring(oldSid)) end
+        if Ready("nmrevmiss", nowMs, 60000) then
+            Mark("nmrevmiss", nowMs)
+            local why = (viaRev == "HET_MP" and "hết Khí/MP") or (viaRev == "DANG_HOI" and "đang hồi chiêu") or "không tìm thấy chiêu 408"
+            Notify(ToGame("Buff Nga My: cần hồi sinh nhưng không dùng được Khởi Tử Hồi Sinh (408) (" .. why .. ")"))
+        end
+        return
     end
 end
 
@@ -2398,6 +3462,10 @@ end
 function KL3DUI.AutoLoot(mode, includeCsv, excludeCsv, range, nowMs, protectCsv, noDungeon)
     mode = tonumber(mode) or 0
     nowMs = tonumber(nowMs)
+    if KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then
+        __KL3D_OUT = ""
+        return
+    end
     if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
         __KL3D_OUT = ""
         return
@@ -3103,7 +4171,7 @@ function KL3DUI.FightStep(useRadius, radius, trainMap, trainX, trainY, nowMs, ta
         return
     end
     -- Tạm dừng đánh/chạy khi Nga My đang niệm buff máu / Phật Quang / Hồi Sinh để không cắt ngang chiêu
-    if KL3DUI._nmCastUntil and nowMs > 0 and nowMs < KL3DUI._nmCastUntil and (KL3DUI._nmCastUntil - nowMs) <= 12000 then
+    if nowMs > 0 and KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then
         KL3DUI.SetAutoTrain(false)
         __KL3D_OUT = "NM_DANG_NIEM"
         return
@@ -3339,6 +4407,10 @@ function KL3DUI.FollowStep(mode, name, dangDanh, cungMay, map, x, y, nowMs)
     end
     if type(KL3DUI.IsQ3Leaving) == "function" and KL3DUI.IsQ3Leaving() then
         __KL3D_OUT = "Q3_DANG_RA|"
+        return __KL3D_OUT
+    end
+    if KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then
+        __KL3D_OUT = "NM_DANG_NIEM|"
         return __KL3D_OUT
     end
     if type(KL3D_ActionState) == "function" then

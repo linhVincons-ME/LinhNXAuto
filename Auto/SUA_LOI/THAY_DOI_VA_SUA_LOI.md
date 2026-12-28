@@ -3527,3 +3527,26 @@ Theo [SPEC LOGIC-02](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md). agy sử
 - `Update_LinhNXAuto`: chạy trong thư mục `Auto` không còn lỗi chép file lên chính nó; hết báo lỗi 255 giả; giữ `KL3DAuto.ini`; code đã sửa trùng với bản mới thì dừng và nêu tên file.
 - File mới dùng chung: `tools/Chuyen_File_Trung.ps1`.
 - Thử trên kho git giả, 9 tình huống đều đạt. Bước build được thay bằng bản giả.
+
+## NM-04 (28/12/2026): Buff Nga My không lên khi đào khoáng, hái dược, làm Q
+Theo [SPEC NM-04](2026-12-28_SPEC_NM04_BUFF_NGA_MY_KHI_LAM_VIEC.md).
+- Thêm `KL3DUI.NmGate` / `KL3DUI.NmWantHeal`: phát hiện niệm xong / hụt chiêu (hụt 3 lần nghỉ 15 s), chặn cắt ngang ở `KL3DAuto.Step`, `ModVeThanh.Step`, `FightStep`, `FollowStep`, `CastSkillKey`, `AutoLoot`; `GAutoAdapter.Ride(true)` chờ buff xong tối đa 15 s.
+- `RunNgaMyBuff`: kiểm tra đổi map (< 2,5 s), act 8 / hội thoại / shop / bọc, cưỡi ngựa (thêm ô "Xuống ngựa để buff" mặc định tắt), dừng chạy khi act 2, luôn chọn mục tiêu đồng đội/pet/hồi sinh và trả lại quái cũ khi bỏ tích "Chọn mục tiêu", P.Quang giới hạn 7 ô, chọn tay 407 vẫn ưu tiên 424, không đuổi > 14 ô khi đang chạy module.
+- GUI (`MainForm.cs`): thêm `_cboxNMXuongNgua` vào cuối `grpNM`, sửa `customOn` tắt không trộn `NMCustomBuffList`, cập nhật tooltip.
+- Test: thêm `tests/lua/unit/t_buff_nm.lua` (45 phép thử). Đưa vào `lua/` và build Gui lúc 08:58 ngày 28/12 sau khi Sandy đồng ý; chưa xem kết quả buff trong game.
+- Review: chiêu niệm ngắn không đọc kịp trạng thái thì không tính hụt; `CastSkillKey`/`CastBuffKey` nhận giờ hiện tại để không bị chặn mãi khi tắt buff giữa lúc niệm.
+
+## BUFF-01 (28/12/2026): Tự buff theo thời gian chiêu và giữ thế không hạn (phương án A)
+Theo [SPEC BUFF-01](2026-12-28_SPEC_BUFF01_TU_THEO_THOI_GIAN_VA_THE_KHONG_HAN.md).
+- Lua (`gauto_adapter.lua`, `kl3d_ui_helpers.lua`):
+  - `GAutoAdapter.BuffList()` bổ sung trường `left` (`Player:GetBuffTimeTextByIndex`, bọc pcall trong `BuffGuarded`).
+  - Thêm `KL3DUI.SkillKind` phân loại kỹ năng từ mô tả (`BIDONG`, `THE`, `NO`, `DANH`, `CHUNG`, `HOI`, `BUFF`, `LA`), chuẩn hóa `Thuỷ`/`Thủy`, xử lý 409/413 theo hồi chiêu và 447 luôn là `LA`, 411 luôn là `HOI` (ẩn).
+  - `KL3DUI.ListSkills()` giữ nguyên 2 trường đầu (`id~tên`), thêm `kind~sec~need~other`. Thêm `KL3DUI.ListFSlots()` đọc chiêu gắn trên F1..F10.
+  - Thêm `KL3DUI.BuffStep(csv, nowMs)`: giữ thế không hạn (2 lần kiểm >= 2 s, chờ quái tối đa 20 s khi act 7, giãn 31 s, không bấm khi không đọc được buff), buff có hạn (mất buff 2 lần >= 1 s hoặc còn <= max(10, 10% sec), không đọc được buff thì theo chu kỳ 90% hoặc giây đặt), tự chọn bản thân và trả mục tiêu cho chiêu có "Cự ly hiệu quả", dùng chung `NmGate` với `phase = "BUFF"` (không tính hụt Nga My), hoãn khi chết / hội thoại / CityShop / cưỡi / `NmGate` / `NmWantHeal` / act 2, 5, 8. Giữ `CastBuffKey` cho bản cũ.
+- C# (`MainForm.cs`, `AccountContext.cs`):
+  - Lưu loại chiêu vào khóa mới `list.skillInfo` theo từng nhân vật; tự nạp lại khi vào game (1 lần/phiên) và mỗi 60 s nếu `GetActionNum("skill")` đổi.
+  - Khung buff tự liệt kê mọi chiêu `BUFF` và `THE` (mặc định không tích), đổi cột sang "Thời gian" (`27 phút`, `5 phút`, `Không hạn`, `N s (tự đặt)`), tự bỏ tích thế loại trừ, hạ tối thiểu ô giây xuống 0.
+  - Khung đánh lọc chỉ hiện `DANH`, `NO`, `LA` và phím F kèm tên chiêu đang gắn, thêm ô "Hiện tất cả" (cuối `pnlAtk`), bảo toàn mục ẩn khi lưu và đổi thứ tự; `_cboNMSkill` vẫn lấy toàn bộ danh sách.
+  - `RunPeriodicBuffs` gọi `KL3DUI.BuffStep` (có fallback `CastBuffKey`), giữ nguyên chặn `cfg.TNFullAuto`. Log 1 lần/phiên khi tích buff ở khung đánh hoặc xung đột Kinh Mạch Nghịch Hành với Mộc Độn.
+- Test: thêm `tests/lua/unit/t_buff01.lua` (135 phép thử với `d_mo_ta_chieu.lua`) và 16 phép thử C# trong `tests/gui/GuiTests.cs`. Chưa thử trong game.
+- Review: hết sạch buff (sau khi chết) vẫn bật lại thế sau 6 s; buff lại lúc sắp hết phải thấy thời gian tăng mới tính là ra; game không trả giây thì chỉ xét còn/mất buff; đổi nhân vật hoặc về mặc định thì nạp lại danh sách chiêu; chiêu tân thủ 242 đến 249 và 274 ẩn khỏi khung đánh; chọn nhiều nhân vật thì chỉ chép dấu tích buff cùng có.

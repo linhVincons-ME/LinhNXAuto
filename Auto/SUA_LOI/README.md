@@ -123,3 +123,6 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md](2026-12-28_SPEC_LOGIC01_SUA_LOI_LOGIC.md) | SPEC | LOGIC-01 | 17 lỗi logic khi rà toàn bộ Auto |
 | [2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md) | SPEC | LOGIC-02 | Đứng im hoặc lặp vô hạn khi kẹt đường, bản đồ đọc hỏng |
 | [2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md](2026-12-28_SPEC_ITEM02_NHAT_HUY_BAN_VA_VE_THANH.md) | SPEC | ITEM-02 | Nhặt đúng món, hủy và bán đúng tên, vòng về thành: trị liệu, bán, sửa, mua rồi quay lại bãi |
+| [2026-12-28_SPEC_NM04_BUFF_NGA_MY_KHI_LAM_VIEC.md](2026-12-28_SPEC_NM04_BUFF_NGA_MY_KHI_LAM_VIEC.md) | SPEC | NM-04 | Buff Nga My không lên khi đào khoáng, hái dược, làm Q; rà từng ô |
+| [2026-12-28_PHANTICH_SKILL_DANH_QUAI_VA_SKILL_BUFF.md](2026-12-28_PHANTICH_SKILL_DANH_QUAI_VA_SKILL_BUFF.md) | PHANTICH | chưa có | Skill đánh quái lẫn chiêu tân thủ/buff, buff hỗ trợ không chạy; đối chiếu iAuto, GAuto và đề xuất, chưa code |
+| [2026-12-28_SPEC_BUFF01_TU_THEO_THOI_GIAN_VA_THE_KHONG_HAN.md](2026-12-28_SPEC_BUFF01_TU_THEO_THOI_GIAN_VA_THE_KHONG_HAN.md) | SPEC | chưa có | Buff tự theo thời gian ghi trong mô tả chiêu, giữ thế không hạn (2 chiêu mỗi phái), đã code, chưa thử trong game |

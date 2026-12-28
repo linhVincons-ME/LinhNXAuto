@@ -243,6 +243,11 @@ local function BuffText(i)
     pcall(function() ic = tostring(Player:GetBuffIconNameByIndex(i) or "") end)
     return t, ic
 end
+local function BuffTimeLeft(i)
+    local lt = nil
+    pcall(function() lt = tonumber(Player:GetBuffTimeTextByIndex(i)) end)
+    return lt
+end
 local function BuffCount()
     local n = 0
     pcall(function() n = tonumber(Player:GetBuffNumber()) or 0 end)
@@ -267,15 +272,18 @@ function GAutoAdapter.DispelRide()
 end
 
 --- Đọc danh sách buff hiện tại của nhân vật (chỉ đọc, chạy trong BuffGuarded).
---- Trả về bảng { { tip = ..., icon = ... }, ... } hoặc nil nếu đọc buff bị tắt.
+--- Trả về bảng { { tip = ..., icon = ..., left = ... }, ... } hoặc nil nếu đọc buff bị tắt.
 function GAutoAdapter.BuffList()
     return BuffGuarded(function()
         local list = {}
         local n = BuffCount()
+        -- list.ok = game trả về số lượng thật (kể cả 0): phân biệt "không có buff nào" với "không đọc được"
+        pcall(function() list.ok = (tonumber(Player:GetBuffNumber()) ~= nil) end)
         if n > 64 then n = 64 end
         for i = 0, n - 1 do
             local t, ic = BuffText(i)
-            table.insert(list, { tip = t, icon = ic })
+            local lt = BuffTimeLeft(i)
+            table.insert(list, { tip = t, icon = ic, left = lt })
         end
         return list
     end)
@@ -2566,6 +2574,7 @@ function GAutoAdapter.Ride(want, nowMs)
     end
     if m == want then R.dmStep = 0 return "READY" end
     if want then
+        if (ui.NmGate and ui.NmGate(nowMs)) or (ui.NmWantHeal and ui.NmWantHeal(nowMs)) then return "CASTING" end
         if R.failUntil ~= 0 and nowMs < R.failUntil and nowMs >= R.failUntil - 120000 then return "READY" end
         -- còn auto đánh (vừa đánh xong) thì tắt trước, không thì gọi ngựa bị ngắt
         if KL3DUI.SetAutoTrain then KL3DUI.SetAutoTrain(false) end
