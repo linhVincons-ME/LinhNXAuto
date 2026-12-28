@@ -67,6 +67,11 @@ namespace KL3DAuto.Gui
         public readonly Dictionary<string, int> TimedItemLastUse = new Dictionary<string, int>();
         public int LastBuffTick = 0;
         public bool SkillsAutoLoaded = false;
+        public int LastSkillCount = -1;
+        public int LastSkillCountCheckTick = 0;
+        public bool BuffInAtkWarned = false;
+        public bool KmnhMocDonWarned = false;
+        public readonly Dictionary<int, string> FSlotNames = new Dictionary<int, string>();
 
         // Dự đoán tốc độ train (Tiện ích, 06/12)
         public int ExpNextAt, ExpBaseTick;

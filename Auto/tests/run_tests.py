@@ -115,6 +115,8 @@ def main():
             them_lua("LUA di vong tuong Nhan Nam", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_nhan_nam.lua")], 7)
             them_lua("LUA logic 01", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_q12_to_chau.lua"), L("unit", "t_logic01.lua")], 49)
             them_lua("LUA ve thanh", nen + [os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_ve_thanh.lua")], 30)
+            them_lua("LUA buff Nga My", nen + [os.path.join(lua, "kl3d_auto_main.lua"), os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_buff_nm.lua")], 45)
+            them_lua("LUA buff tu dong BUFF-01", nen + [L("unit", "d_mo_ta_chieu.lua"), L("unit", "t_buff01.lua")], 135)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
             it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_logic02": 21, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}

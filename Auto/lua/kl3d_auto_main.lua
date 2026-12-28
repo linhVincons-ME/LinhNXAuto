@@ -403,6 +403,10 @@ function KL3DAuto.Step(nowMs)
         __KL3D_OUT = KL3DAuto.GhostStep(nowMs)
         return __KL3D_OUT
     end
+    if KL3DUI and KL3DUI.NmGate and KL3DUI.NmGate(nowMs) then
+        __KL3D_OUT = "NM_DANG_NIEM"
+        return __KL3D_OUT
+    end
     -- Ngựa khi chạy xa (dùng chung ô "Ngựa khi xa > N" của Khai khoáng): Q bang + Kỹ năng sống bật, Thương nhân /
     -- Ác Tặc tắt (Thương nhân chủ ý đi bộ - mục 20.2).
     local kc = ModKyNangSong and ModKyNangSong.Config
@@ -478,7 +482,9 @@ function KL3DAuto.Step(nowMs)
         end
     end
 
+    local ranMod = false
     if dg then
+        ranMod = true
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
         GAutoAdapter.Config.UseKLGraph = true
@@ -491,6 +497,7 @@ function KL3DAuto.Step(nowMs)
             status = ModTucCau.Step(nowMs)
         end
     elseif ModQBang and ModQBang.Config.Enabled then
+        ranMod = true
         GAutoAdapter.Config.UseKLGraph = true
         -- Sandy 06/12 22:49 "chạy trả nhiệm vụ thì cứ lên ngựa": Q bang gọi ngựa cho mọi quãng chạy > 8 ô (không chờ
         -- ngưỡng "Ngựa khi xa" của Khai khoáng); chỉ xuống ngựa khi đánh quái
@@ -503,14 +510,17 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         status = ModQBang.Step(nowMs)
     elseif ModThuongNhan and ModThuongNhan.Config.Enabled then
+        ranMod = true
         status = ModThuongNhan.Step(nowMs)
     elseif ModKyNangSong and (ModKyNangSong.Config.Enabled or ModKyNangSong.Config.KhaiKhoang or ModKyNangSong.Config.HaiDuoc or ModKyNangSong.Config.TrongTrot) then
+        ranMod = true
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
         GAutoAdapter.Config.UseKLGraph = true
         GAutoAdapter.Config.UseDichTram = true
         status = ModKyNangSong.Step(nowMs)
     elseif ModCheDuoc and ModCheDuoc.Config and ModCheDuoc.Config.Enabled then
+        ranMod = true
         -- FIX-21b: Chế Dược là module Kỹ năng sống, đặt ngay sau ModKyNangSong (trước các module nhiệm vụ/tuần tra)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -518,6 +528,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModCheDuoc.Step(nowMs)
     elseif ModTrungAc and ModTrungAc.Config.Enabled then
+        ranMod = true
         -- Trừng Ác (06/12, demo): đi liên map theo sơ đồ Tiên nhân chỉ lộ
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -525,6 +536,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModTrungAc.Step(nowMs)
     elseif ModSuMon and ModSuMon.Config.Enabled then
+        ranMod = true
         -- Quest Sư Môn (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -532,6 +544,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModSuMon.Step(nowMs)
     elseif ModChinhTuyen and ModChinhTuyen.Config.Enabled then
+        ranMod = true
         -- Lv28-40 (06/12, demo): theo sổ Q, gọi Kỳ Cuộc / Ác Bá / Ác Tặc
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -539,6 +552,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModChinhTuyen.Step(nowMs)
     elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then
+        ranMod = true
         -- Q1 / Q2 Tô Châu (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -546,6 +560,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModQ12.Step(nowMs)
     elseif ModCauPhuc and ModCauPhuc.Config.Enabled then
+        ranMod = true
         -- Cầu Phúc (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -553,6 +568,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModCauPhuc.Step(nowMs)
     elseif ModLinhThu and ModLinhThu.Config.Enabled then
+        ranMod = true
         -- Linh Thú - Dã Trư ở Nha Môn (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -560,6 +576,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UseDichTram = true
         status = ModLinhThu.Step(nowMs)
     elseif ModTangBaoDo and ModTangBaoDo.Config.Enabled then
+        ranMod = true
         -- Mở Tàng Bảo Đồ (06/12, demo)
         GAutoAdapter.Config.UseRunFast = (KL3DAuto and KL3DAuto.RunFast == true) or false
         GAutoAdapter.Config.RideDist = rideDist
@@ -569,6 +586,7 @@ function KL3DAuto.Step(nowMs)
         GAutoAdapter.Config.UsePhu = (not ModQBang) or (not ModQBang.Config) or (ModQBang.Config.DungPhu ~= false)
         status = ModTangBaoDo.Step(nowMs)
     end
+    if ranMod then KL3DAuto._nmModAt = nowMs end
     status = CanhKetDuong(status, nowMs)
     __KL3D_OUT = tostring(status)
     return __KL3D_OUT

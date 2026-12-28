@@ -70,7 +70,7 @@ namespace KL3DAuto.Gui
         private NumericUpDown _numHP, _numMP, _numPetHP;
         private CheckBox _cboxCongSinh, _cboxHuyetTe, _cboxTuAOE;
         private ComboBox _cboPetCS, _cboPetHT, _cboXuatPet;
-        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMPQuang, _cboxNMUuTienBoc, _cboxNMRevive, _cboxNMCungMay;
+        private CheckBox _cboxNMBuff, _cboxNMChonMucTieu, _cboxNMBanThan, _cboxNMPet, _cboxNMCustomList, _cboxNMDanhSach, _cboxNMPQuang, _cboxNMUuTienBoc, _cboxNMRevive, _cboxNMCungMay, _cboxNMXuongNgua;
         private string _nmBuffList = "";
         private string _nmCustomBuffList = "";
         private NumericUpDown _numNMPhamVi, _numNMBanThan, _numNMParty, _numNMPet, _numNMPQuangSec, _numPetMaxLv;
@@ -81,7 +81,7 @@ namespace KL3DAuto.Gui
         private string _timedItemsList = "", _ptAcceptList = "", _ptAllowList = "", _ptBanList = "";
 
         // Tab Kỹ năng (Khối 1: Đánh quái tự nạp & ưu tiên kiểu iAuto; Khối 2: Buff hỗ trợ định kỳ kiểu GAuto)
-        private CheckBox _cboxSkillOnOff, _cboxBuffHoTro, _cboxAutoPK;
+        private CheckBox _cboxSkillOnOff, _cboxBuffHoTro, _cboxAutoPK, _cboxShowAllSkills;
         private CheckBox[] _cboxFSlots = new CheckBox[10];
         private NumericUpDown _numSkillDelay;
         private ListView _lvAttackSkills, _lvBuffSkills;
@@ -89,14 +89,24 @@ namespace KL3DAuto.Gui
         private ComboBox _cboBuffPick;
         private string _attackSkillsList = "";
         private string _buffSkillsList = "";
+        private string _skillInfoList = "";
         private bool _suppressSkillUi = false;
 
-        private sealed class SkillEntry
+        internal sealed class SkillEntry
         {
             public bool Enabled;
             public string Key = "";
             public int DelaySec;
             public string Name = "";
+        }
+
+        internal sealed class SkillMeta
+        {
+            public int Id;
+            public string Kind = "";
+            public int Sec;
+            public string Need = "";
+            public string Other = "";
         }
 
         // Tab Vật phẩm
@@ -381,6 +391,7 @@ namespace KL3DAuto.Gui
                 CheckOnClick = true,
                 ToolTipText = "Tinh Túc đang ở Thủy Độn: tự dùng Kinh Mạch Nghịch Hành (447) đổi máu lấy khí khi khí < 70% và máu > 70%. Nhân vật không phải Tinh Túc hoặc không ở Thủy Độn: không có tác dụng."
             };
+            _mKMNH.CheckedChanged += (s, e) => CheckBuffSessionWarnings(ActiveAccount);
             _mAutoPackUpBag = new ToolStripMenuItem("Tự sắp xếp tay nải (5 phút/lần)")
             {
                 CheckOnClick = true,
@@ -766,89 +777,92 @@ namespace KL3DAuto.Gui
             pnlFollow.Controls.AddRange(new Control[] { _cboxTheoSau, _rdioTheoDoiTruong, _rdioTheoTen, _txtFollowName });
             tab.Controls.Add(pnlFollow);
 
-            var grpPet = new GroupBox { Text = "Phục Hồi và Chăm sóc Pet", Location = new Point(4, 116), Size = new Size(416, 102) };
-            var lblHP = new Label { Text = "HP", Location = new Point(8, 20), AutoSize = true };
-            _numHP = new NumericUpDown { Location = new Point(32, 17), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
+            var grpPet = new GroupBox { Text = "Phục Hồi và Chăm sóc Pet", Location = new Point(4, 114), Size = new Size(416, 94) };
+            var lblHP = new Label { Text = "HP", Location = new Point(8, 18), AutoSize = true };
+            _numHP = new NumericUpDown { Location = new Point(32, 15), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numHP, "Mốc %HP tự ăn máu (0 = tắt).");
-            _cboxCongSinh = new CheckBox { Text = "C.Sinh", Location = new Point(86, 19), AutoSize = true };
+            _cboxCongSinh = new CheckBox { Text = "C.Sinh", Location = new Point(86, 17), AutoSize = true };
             _toolTip.SetToolTip(_cboxCongSinh, "Tự động dùng kỹ năng Cộng Sinh của Pet CS để hồi máu.");
-            _cboPetCS = new ComboBox { Location = new Point(146, 16), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboPetCS = new ComboBox { Location = new Point(146, 14), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboPetCS.Items.AddRange(new object[] { "Không có" }); _cboPetCS.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboPetCS, "Chọn Pet dùng kỹ năng Cộng Sinh.");
-            var lblXuat = new Label { Text = "Xuất Pet", Location = new Point(248, 20), AutoSize = true };
-            _cboXuatPet = new ComboBox { Location = new Point(306, 16), Width = 102, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            var lblXuat = new Label { Text = "Xuất Pet", Location = new Point(248, 18), AutoSize = true };
+            _cboXuatPet = new ComboBox { Location = new Point(306, 14), Width = 102, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboXuatPet.Items.AddRange(new object[] { "Không xuất" }); _cboXuatPet.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboXuatPet, "Chọn Pet tự động xuất chiến (mặc định: Không xuất).");
 
-            var lblMP = new Label { Text = "MP", Location = new Point(8, 46), AutoSize = true };
-            _numMP = new NumericUpDown { Location = new Point(32, 43), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
+            var lblMP = new Label { Text = "MP", Location = new Point(8, 42), AutoSize = true };
+            _numMP = new NumericUpDown { Location = new Point(32, 39), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numMP, "Mốc %MP tự ăn mana (0 = tắt).");
-            _cboxHuyetTe = new CheckBox { Text = "H. Tế", Location = new Point(86, 45), AutoSize = true };
+            _cboxHuyetTe = new CheckBox { Text = "H. Tế", Location = new Point(86, 41), AutoSize = true };
             _toolTip.SetToolTip(_cboxHuyetTe, "Tự động dùng kỹ năng Huyết Tế của Pet HT để hồi mana.");
-            _cboPetHT = new ComboBox { Location = new Point(146, 42), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboPetHT = new ComboBox { Location = new Point(146, 38), Width = 94, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboPetHT.Items.AddRange(new object[] { "Không có" }); _cboPetHT.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboPetHT, "Chọn Pet dùng kỹ năng Huyết Tế.");
-            var lblPet = new Label { Text = "Pet", Location = new Point(248, 46), AutoSize = true };
-            _numPetHP = new NumericUpDown { Location = new Point(276, 43), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
+            var lblPet = new Label { Text = "Pet", Location = new Point(248, 42), AutoSize = true };
+            _numPetHP = new NumericUpDown { Location = new Point(276, 39), Width = 44, Maximum = 99, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numPetHP, "Mốc %HP tự hồi máu cho Pet (0 = tắt).");
-            _cboxTuAOE = new CheckBox { Text = "Tự AOE", Location = new Point(330, 45), AutoSize = true };
+            _cboxTuAOE = new CheckBox { Text = "Tự AOE", Location = new Point(330, 41), AutoSize = true };
             _toolTip.SetToolTip(_cboxTuAOE, "Tự động kích hoạt kỹ năng AOE / Gầm của Pet khi đánh quái.");
-            var lblPetLv = new Label { Text = "Tự thu Pet khi đạt cấp >=", Location = new Point(8, 74), AutoSize = true };
-            _numPetMaxLv = new NumericUpDown { Location = new Point(156, 71), Width = 48, Minimum = 0, Maximum = 150, Value = 0, BackColor = blueBg };
+            var lblPetLv = new Label { Text = "Tự thu Pet khi đạt cấp >=", Location = new Point(8, 67), AutoSize = true };
+            _numPetMaxLv = new NumericUpDown { Location = new Point(156, 64), Width = 48, Minimum = 0, Maximum = 150, Value = 0, BackColor = blueBg };
             _toolTip.SetToolTip(_numPetMaxLv, "Tự động thu Pet đang xuất nếu đạt từ cấp này trở lên (0 = tắt, tránh lên cấp vượt cấp chủ).");
             grpPet.Controls.AddRange(new Control[] { lblHP, _numHP, _cboxCongSinh, _cboPetCS, lblXuat, _cboXuatPet, lblMP, _numMP, _cboxHuyetTe, _cboPetHT, lblPet, _numPetHP, _cboxTuAOE, lblPetLv, _numPetMaxLv });
             tab.Controls.Add(grpPet);
 
-            var grpNM = new GroupBox { Location = new Point(4, 222), Size = new Size(416, 114) };
-            _cboxNMBuff = new CheckBox { Text = "Buff Nga My", Location = new Point(8, 12), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
+            var grpNM = new GroupBox { Location = new Point(4, 210), Size = new Size(416, 130) };
+            _cboxNMBuff = new CheckBox { Text = "Buff Nga My", Location = new Point(8, 11), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
             _toolTip.SetToolTip(_cboxNMBuff, "Bật/tắt chế độ tự động Buff máu Nga My (Thanh Tâm / Phật Quang).");
-            _cboxNMChonMucTieu = new CheckBox { Text = "Chọn mục tiêu khi Buff", Location = new Point(116, 12), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMChonMucTieu, "Tự chọn mục tiêu đồng đội hoặc Pet trước khi thi triển Thanh Tâm.");
-            var lblPV = new Label { Text = "Phạm vi", Location = new Point(286, 13), AutoSize = true };
-            _numNMPhamVi = new NumericUpDown { Location = new Point(342, 10), Width = 50, Maximum = 100, Value = 25, BackColor = blueBg };
+            _cboxNMChonMucTieu = new CheckBox { Text = "Chọn mục tiêu khi Buff", Location = new Point(116, 11), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMChonMucTieu, "Giữ mục tiêu là đồng đội/Pet sau khi buff. Bỏ tích = buff xong tự chọn lại mục tiêu (quái) cũ.");
+            var lblPV = new Label { Text = "Phạm vi", Location = new Point(286, 12), AutoSize = true };
+            _numNMPhamVi = new NumericUpDown { Location = new Point(342, 9), Width = 50, Maximum = 100, Value = 25, BackColor = blueBg };
             _toolTip.SetToolTip(_numNMPhamVi, "Phạm vi tối đa (mét) để tìm đồng đội cần buff.");
 
-            _cboxNMBanThan = new CheckBox { Text = "Ư.tiên b.thân", Location = new Point(8, 37), AutoSize = true };
+            _cboxNMBanThan = new CheckBox { Text = "Ư.tiên b.thân", Location = new Point(8, 34), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMBanThan, "Tích = ưu tiên buff bản thân trước tổ đội.\nBỏ tích = vẫn tự buff bản thân nhưng xếp sau tổ đội (hoặc theo %HP thấp nhất nếu tích Ư.tiên bọc).");
-            _numNMBanThan = new NumericUpDown { Location = new Point(100, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
-            var lblPty = new Label { Text = "Party", Location = new Point(152, 38), AutoSize = true };
-            _numNMParty = new NumericUpDown { Location = new Point(188, 34), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
+            _numNMBanThan = new NumericUpDown { Location = new Point(100, 32), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
+            var lblPty = new Label { Text = "Party", Location = new Point(152, 35), AutoSize = true };
+            _numNMParty = new NumericUpDown { Location = new Point(188, 32), Width = 44, Maximum = 99, Value = 80, BackColor = blueBg };
             _toolTip.SetToolTip(_numNMParty, "Ngưỡng %HP của thành viên tổ đội cần buff.");
-            _cboxNMPet = new CheckBox { Text = "Pet", Location = new Point(240, 37), AutoSize = true };
+            _cboxNMPet = new CheckBox { Text = "Pet", Location = new Point(240, 34), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMPet, "Tự động buff máu cho Pet khi %HP Pet xuống dưới ngưỡng.");
-            _numNMPet = new NumericUpDown { Location = new Point(282, 34), Width = 44, Maximum = 99, Value = 65, BackColor = blueBg };
-            _cboxNMCustomList = new CheckBox { Text = "", Location = new Point(338, 37), AutoSize = true };
+            _numNMPet = new NumericUpDown { Location = new Point(282, 32), Width = 44, Maximum = 99, Value = 65, BackColor = blueBg };
+            _cboxNMCustomList = new CheckBox { Text = "", Location = new Point(338, 34), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMCustomList, "Bật buff ưu tiên theo danh sách phụ.");
-            var btnNmCustom = new Button { Text = "DS", Location = new Point(360, 34), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
+            var btnNmCustom = new Button { Text = "DS", Location = new Point(360, 32), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
             btnNmCustom.Click += (s, e) => EditItemListDialog("Danh sách phụ Buff Nga My (cách nhau dấu phẩy)", ref _nmCustomBuffList, "list.nmCustom");
             _toolTip.SetToolTip(btnNmCustom, "Cài đặt danh sách nhân vật ưu tiên buff thêm.");
 
-            _cboxNMDanhSach = new CheckBox { Text = "D.sách", Location = new Point(8, 63), AutoSize = true };
+            _cboxNMDanhSach = new CheckBox { Text = "D.sách", Location = new Point(8, 58), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMDanhSach, "Chỉ buff cho các nhân vật trong danh sách riêng.");
-            var btnNmDs = new Button { Text = "DS", Location = new Point(70, 61), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
+            var btnNmDs = new Button { Text = "DS", Location = new Point(70, 56), Size = new Size(32, 20), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 224, 224), Font = new Font("Tahoma", 7f) };
             btnNmDs.Click += (s, e) => EditItemListDialog("Danh sách nhân vật Buff Nga My (cách nhau dấu phẩy)", ref _nmBuffList, "list.nmBuff");
             _toolTip.SetToolTip(btnNmDs, "Mở danh sách nhân vật cần Buff Nga My.");
-            _cboxNMPQuang = new CheckBox { Text = "P.Quang", Location = new Point(116, 63), AutoSize = true };
-            _toolTip.SetToolTip(_cboxNMPQuang, "Tự động thi triển Phật Quang Phổ Chiếu (406) theo chu kỳ giây khi có ít nhất 1 người trong đội tụt máu dưới ngưỡng Party.");
-            _numNMPQuangSec = new NumericUpDown { Location = new Point(182, 60), Width = 44, Maximum = 300, Value = 80, BackColor = blueBg };
-            var lblSec = new Label { Text = "s", Location = new Point(228, 64), AutoSize = true };
-            _cboxNMUuTienBoc = new CheckBox { Text = "Ư.tiên bọc (HP thấp nhất)", Location = new Point(250, 63), AutoSize = true };
+            _cboxNMPQuang = new CheckBox { Text = "P.Quang", Location = new Point(116, 58), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMPQuang, "Tự động thi triển Phật Quang Phổ Chiếu (406) theo chu kỳ giây khi bản thân hoặc đồng đội trong phạm vi 7 ô tụt máu dưới ngưỡng.");
+            _numNMPQuangSec = new NumericUpDown { Location = new Point(182, 56), Width = 44, Maximum = 300, Value = 80, BackColor = blueBg };
+            var lblSec = new Label { Text = "s", Location = new Point(228, 59), AutoSize = true };
+            _cboxNMUuTienBoc = new CheckBox { Text = "Ư.tiên bọc (HP thấp nhất)", Location = new Point(250, 58), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMUuTienBoc, "Quét cả tổ đội và ưu tiên buff người đang có %HP thấp nhất trước.");
 
-            _cboxNMRevive = new CheckBox { Text = "Tự hồi sinh đồng đội", Location = new Point(8, 88), AutoSize = true };
+            _cboxNMRevive = new CheckBox { Text = "Tự hồi sinh đồng đội", Location = new Point(8, 82), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMRevive, "Tìm đồng đội tử vong trong phạm vi (tối thiểu 10m), tự chạy tới sát xác (<= 2m theo tầm chiêu 408 của game) rồi niệm Khởi Tử Hồi Sinh (10s).");
-            _cboxNMCungMay = new CheckBox { Text = "Ưu tiên acc cùng máy", Location = new Point(168, 88), AutoSize = true };
+            _cboxNMCungMay = new CheckBox { Text = "Ưu tiên acc cùng máy", Location = new Point(168, 82), AutoSize = true };
             _toolTip.SetToolTip(_cboxNMCungMay, "Tự động ưu tiên buff máu & hồi sinh cho các nhân vật khác đang chạy trên cùng Auto này.");
-            _cboNMSkill = new ComboBox { Location = new Point(312, 86), Width = 96, DropDownWidth = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
+            _cboNMSkill = new ComboBox { Location = new Point(312, 80), Width = 96, DropDownWidth = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = blueBg };
             _cboNMSkill.Items.Add("Tự động");
             _cboNMSkill.SelectedIndex = 0;
             _toolTip.SetToolTip(_cboNMSkill, "Chiêu dùng để buff máu. Tự động = Thanh Tâm nếu đã học, không thì Xung Hư Dưỡng Khí. Danh sách lấy từ kỹ năng đã học (nút Nạp từ game ở tab Kỹ năng).");
+
+            _cboxNMXuongNgua = new CheckBox { Text = "Xuống ngựa để buff", Location = new Point(8, 106), AutoSize = true };
+            _toolTip.SetToolTip(_cboxNMXuongNgua, "Tự động xuống ngựa khi có người cần buff máu / hồi sinh (mặc định tắt).");
 
             grpNM.Controls.AddRange(new Control[] {
                 _cboxNMBuff, _cboxNMChonMucTieu, lblPV, _numNMPhamVi,
                 _cboxNMBanThan, _numNMBanThan, lblPty, _numNMParty, _cboxNMPet, _numNMPet, _cboxNMCustomList, btnNmCustom,
                 _cboxNMDanhSach, btnNmDs, _cboxNMPQuang, _numNMPQuangSec, lblSec, _cboxNMUuTienBoc,
-                _cboxNMRevive, _cboxNMCungMay, _cboNMSkill
+                _cboxNMRevive, _cboxNMCungMay, _cboNMSkill, _cboxNMXuongNgua
             });
             tab.Controls.Add(grpNM);
 
@@ -923,19 +937,23 @@ namespace KL3DAuto.Gui
                     _numSkillItemDelay.Value = Math.Max(_numSkillItemDelay.Minimum, Math.Min(_numSkillItemDelay.Maximum, ent.DelaySec));
             };
 
-            var lblRowD = new Label { Text = "Delay chiêu chọn (s):", Location = new Point(4, 141), AutoSize = true };
-            _numSkillItemDelay = new NumericUpDown { Location = new Point(122, 138), Width = 48, Minimum = 0, Maximum = 3600, Value = 0 };
-            var btnSetD = new Button { Text = "Đặt", Location = new Point(174, 138), Size = new Size(40, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 245, 254) };
+            var lblRowD = new Label { Text = "Delay (s):", Location = new Point(4, 141), AutoSize = true };
+            _numSkillItemDelay = new NumericUpDown { Location = new Point(62, 138), Width = 46, Minimum = 0, Maximum = 3600, Value = 0 };
+            var btnSetD = new Button { Text = "Đặt", Location = new Point(112, 138), Size = new Size(36, 21), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 245, 254) };
             btnSetD.Click += (s, e) => ApplySelectedSkillDelay();
-            var lblHint = new Label { Text = "0s: xoay vòng | >0s: ưu tiên khi hết hồi", Location = new Point(218, 142), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.25f) };
-            pnlAtk.Controls.AddRange(new Control[] { _lvAttackSkills, lblRowD, _numSkillItemDelay, btnSetD, lblHint });
+            var lblHint = new Label { Text = "0s: xoay | >0s: ưu tiên", Location = new Point(152, 142), AutoSize = true, ForeColor = Color.DimGray, Font = new Font("Tahoma", 7.25f) };
+            _cboxShowAllSkills = new CheckBox { Text = "Hiện tất cả", Checked = false, Location = new Point(326, 140), AutoSize = true, Font = new Font("Tahoma", 7.5f) };
+            _toolTip.SetToolTip(_cboxShowAllSkills, "Hiện cả chiêu bị động, chiêu chung, hồi máu và buff trong khung đánh.");
+            _cboxShowAllSkills.CheckedChanged += (s, e) => RefreshSkillListsUi();
+            pnlAtk.Controls.AddRange(new Control[] { _lvAttackSkills, lblRowD, _numSkillItemDelay, btnSetD, lblHint, _cboxShowAllSkills });
 
             // ---------------- Khối 2: Buff hỗ trợ định kỳ (kiểu GAuto) ----------------
             var pnlHdr2 = new Panel { Location = new Point(4, 198), Size = new Size(416, 24), BackColor = Color.FromArgb(224, 224, 224) };
             _cboxBuffHoTro = new CheckBox { Text = "Buff hỗ trợ", Checked = true, Location = new Point(6, 4), AutoSize = true, Font = new Font("Tahoma", 8.25f, FontStyle.Bold) };
-            _toolTip.SetToolTip(_cboxBuffHoTro, "Tự động buff định kỳ theo chu kỳ (giây) riêng biệt, không lẫn với vòng chiêu đánh quái.");
+            _toolTip.SetToolTip(_cboxBuffHoTro, "Tự động buff định kỳ theo thời gian của chiêu và giữ thế không hạn, không lẫn với vòng chiêu đánh quái.");
             _cboBuffPick = new ComboBox { Location = new Point(98, 2), Width = 172, DropDownStyle = ComboBoxStyle.DropDownList };
-            _numBuffSec = new NumericUpDown { Location = new Point(273, 2), Width = 48, Minimum = 5, Maximum = 3600, Increment = 10, Value = 300 };
+            _numBuffSec = new NumericUpDown { Location = new Point(273, 2), Width = 48, Minimum = 0, Maximum = 3600, Increment = 10, Value = 0 };
+            _toolTip.SetToolTip(_numBuffSec, "0 = tự động theo thời gian của chiêu (buff có hạn tự buff lại khi sắp hết; thế không hạn chỉ bật khi mất). Nhập > 0 để đặt chu kỳ riêng (giây).");
             var lblBs = new Label { Text = "s", Location = new Point(322, 5), AutoSize = true };
             var btnBuffAdd = new Button { Text = "Thêm", Location = new Point(333, 2), Size = new Size(42, 20), BackColor = Color.FromArgb(210, 245, 210), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
             var btnBuffDel = new Button { Text = "Xóa", Location = new Point(377, 2), Size = new Size(36, 20), BackColor = Color.FromArgb(255, 224, 224), FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 7.25f) };
@@ -955,15 +973,18 @@ namespace KL3DAuto.Gui
                 HideSelection = false,
                 MultiSelect = false
             };
-            _lvBuffSkills.Columns.Add("Kỹ năng Buff", 232);
-            _lvBuffSkills.Columns.Add("Chu kỳ (s)", 66);
-            _lvBuffSkills.Columns.Add("Nguồn", 86);
+            _lvBuffSkills.Columns.Add("Kỹ năng Buff", 214);
+            _lvBuffSkills.Columns.Add("Thời gian", 88);
+            _lvBuffSkills.Columns.Add("Nguồn", 82);
             _lvBuffSkills.ItemChecked += (s, e) =>
             {
                 if (_suppressSkillUi || _suppressUiSync || e == null || e.Item == null) return;
                 var ent = e.Item.Tag as SkillEntry;
                 if (ent != null && ent.Enabled == e.Item.Checked) return;
+                if (ent != null && e.Item.Checked)
+                    ApplyTheExclusionOnUi(ent.Key);
                 SaveBuffSkillsFromUi();
+                CheckBuffSessionWarnings(ActiveAccount);
             };
             pnlBuff.Controls.Add(_lvBuffSkills);
 
@@ -2658,7 +2679,7 @@ namespace KL3DAuto.Gui
         private Label _lblEditing;
         private Button _btnCopyCfg;
         private CheckBox _chkTuTheo;
-        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom", "list.attackSkills", "list.buffSkills", "list.timedItems", "list.ptAccept", "list.ptAllow", "list.ptBan", "list.mobPriority", "list.mobIgnore", "list.buy", "list.protect", "list.npcBan", "list.npcSua", "list.npcMua" };
+        private static readonly string[] ListKeys = { "list.lootExclude", "list.lootInclude", "list.discard", "list.sell", "list.nmBuff", "list.nmCustom", "list.attackSkills", "list.buffSkills", "list.skillInfo", "list.timedItems", "list.ptAccept", "list.ptAllow", "list.ptBan", "list.mobPriority", "list.mobIgnore", "list.buy", "list.protect", "list.npcBan", "list.npcSua", "list.npcMua" };
 
         private static bool IsSettingControl(Control c)
         {
@@ -2828,6 +2849,12 @@ namespace KL3DAuto.Gui
             if (keepQ12Dem) acc.Settings.TryGetValue(KeyQ12Dem, out q12Dem);
             acc.Settings.Clear();
             foreach (var kv in _defaults) acc.Settings[kv.Key] = kv.Value;
+            // Danh sách chiêu vừa bị xoá / đổi nhân vật: cho nạp lại từ game
+            acc.SkillsAutoLoaded = false;
+            acc.LastSkillCount = -1;
+            acc.BuffInAtkWarned = false;
+            acc.KmnhMocDonWarned = false;
+            acc.FSlotNames.Clear();
             if (!string.IsNullOrEmpty(q12Dem)) acc.Settings[KeyQ12Dem] = q12Dem;
         }
 
@@ -2842,6 +2869,7 @@ namespace KL3DAuto.Gui
                 case "list.nmBuff": return _nmBuffList;
                 case "list.attackSkills": return _attackSkillsList;
                 case "list.buffSkills": return _buffSkillsList;
+                case "list.skillInfo": return _skillInfoList;
                 case "list.timedItems": return _timedItemsList;
                 case "list.ptAccept": return _ptAcceptList;
                 case "list.ptAllow": return _ptAllowList;
@@ -2868,6 +2896,7 @@ namespace KL3DAuto.Gui
                 case "list.nmBuff": _nmBuffList = v; break;
                 case "list.attackSkills": _attackSkillsList = v; break;
                 case "list.buffSkills": _buffSkillsList = v; break;
+                case "list.skillInfo": _skillInfoList = v; break;
                 case "list.timedItems": _timedItemsList = v; break;
                 case "list.ptAccept": _ptAcceptList = v; break;
                 case "list.ptAllow": _ptAllowList = v; break;
@@ -2930,7 +2959,15 @@ namespace KL3DAuto.Gui
         private void WriteListToTargets(string key)
         {
             string v = GetListField(key);
-            foreach (var a in GetTargetAccounts()) a.Settings[key] = v;
+            foreach (var a in GetTargetAccounts())
+            {
+                // Chọn nhiều nhân vật khác phái: chỉ chép dấu tích và giây của buff mà nhân vật đó có, không đè cả danh sách
+                string own;
+                if (key == "list.buffSkills" && a != ActiveAccount && a.Settings.TryGetValue(key, out own))
+                    a.Settings[key] = SerializeSkillEntries(MergeBuffTicks(ParseSkillEntries(own), ParseSkillEntries(v)));
+                else
+                    a.Settings[key] = v;
+            }
             _settingsDirty = true;
         }
 
@@ -2958,6 +2995,7 @@ namespace KL3DAuto.Gui
                 if (_cboxTrungAc != null) _cboxTrungAc.Checked = false;
                 if (_cboxXayDung != null) _cboxXayDung.Checked = false;
                 if (_cboxTanThu != null) _cboxTanThu.Checked = false;
+                if (_numBuffSec != null) _numBuffSec.Value = 0; // .ini cũ lưu 300: không để nút Thêm đặt nhầm chu kỳ
                 RefreshSkillListsUi();
                 UpdateMobFilterButtonText(acc);
                 // Đảm bảo combo Chế Dược áp đúng công thức & dấu ✓ theo nhân vật (không phụ thuộc thứ tự duyệt _controlKeys)
@@ -4399,7 +4437,7 @@ namespace KL3DAuto.Gui
             public int HpThresh, MpThresh, PetHpThresh;
             public bool CongSinh, HuyetTe, TuAOE;
             public int PetCS, PetHT, XuatPet, PetMaxLv;
-            public bool NMBuff, NMChonMucTieu, NMBanThan, NMPet, NMPQuang, NMDanhSach, NMCustomList, NMUuTienBoc, NMRevive, NMCungMay;
+            public bool NMBuff, NMChonMucTieu, NMBanThan, NMPet, NMPQuang, NMDanhSach, NMCustomList, NMUuTienBoc, NMRevive, NMCungMay, NMXuongNgua;
             public int NMPhamVi, NMBanThanPct, NMPartyPct, NMPetPct, NMPQuangSec, NMSkillId;
             public string NMBuffList = "", NMCustomBuffList = "";
             public bool DungItem, TuSuaDo, AutoStat, PTLvOn, PTTuVao, PTChoVao, PTMoiCungMay, PTAccAuto = true;
@@ -4807,6 +4845,7 @@ namespace KL3DAuto.Gui
                 NMUuTienBoc = GetB(map, _cboxNMUuTienBoc),
                 NMRevive = GetB(map, _cboxNMRevive),
                 NMCungMay = GetB(map, _cboxNMCungMay),
+                NMXuongNgua = GetB(map, _cboxNMXuongNgua),
                 NMBuffList = GetL(map, "list.nmBuff"),
                 NMCustomBuffList = GetL(map, "list.nmCustom"),
                 NMSkillId = ParseMapComboId(GetS(map, _cboNMSkill), 0),
@@ -6264,8 +6303,8 @@ namespace KL3DAuto.Gui
             // 4. Buff Nga My (kèm Tự hồi sinh đồng đội & Ưu tiên acc cùng máy)
             if (cfg.NMBuff && (_tickCount % 4 == 0))
             {
-                string customCsv = cfg.NMCustomBuffList;
                 bool customOn = cfg.NMCustomList;
+                string customCsv = customOn ? cfg.NMCustomBuffList : "";
                 if (cfg.NMCungMay)
                 {
                     string samePc = GetSamePcOtherNames(acc);
@@ -6276,10 +6315,10 @@ namespace KL3DAuto.Gui
                     }
                 }
                 acc.Mem.ExecuteLua(string.Format(
-                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}) end",
+                    "if KL3DUI and KL3DUI.RunNgaMyBuff then pcall(KL3DUI.RunNgaMyBuff, {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}) end",
                     B(cfg.NMChonMucTieu), cfg.NMPhamVi, B(cfg.NMBanThan), cfg.NMBanThanPct, cfg.NMPartyPct,
                     B(cfg.NMPet), cfg.NMPetPct, B(cfg.NMPQuang), cfg.NMPQuangSec, now,
-                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(customOn), LuaStr(customCsv), B(cfg.NMUuTienBoc), B(cfg.NMRevive), cfg.NMSkillId));
+                    B(cfg.NMDanhSach), LuaStr(cfg.NMBuffList), B(customOn), LuaStr(customCsv), B(cfg.NMUuTienBoc), B(cfg.NMRevive), cfg.NMSkillId, B(cfg.NMXuongNgua)));
             }
 
             // 4b. Hỗ trợ tổ đội (Tự đồng ý lời mời, tự duyệt xin vào PT, tự lập đội & mời acc cùng máy)
@@ -6746,13 +6785,28 @@ namespace KL3DAuto.Gui
                 StopFightIfNeeded(acc);
             }
 
-            // 10b. Tự động nạp danh sách kỹ năng 1 lần sau khi gắn vào game (nếu nhân vật chưa có danh sách lưu)
-            if (acc.UiHelperBootstrapped && !acc.SkillsAutoLoaded && !string.IsNullOrEmpty(acc.CharName) && !acc.CharName.StartsWith("("))
+            // 10b. Tự động nạp lại danh sách kỹ năng 1 lần mỗi phiên khi vào game, và nạp lại mỗi 60 s nếu số chiêu đổi
+            if (acc.UiHelperBootstrapped && !string.IsNullOrEmpty(acc.CharName) && !acc.CharName.StartsWith("("))
             {
-                acc.SkillsAutoLoaded = true;
-                string curAtk;
-                if (!acc.Settings.TryGetValue("list.attackSkills", out curAtk) || string.IsNullOrEmpty(curAtk))
+                if (!acc.SkillsAutoLoaded)
+                {
+                    acc.SkillsAutoLoaded = true;
+                    acc.LastSkillCountCheckTick = now;
                     LoadSkillsFromGame(acc, false);
+                }
+                else if (acc.LastSkillCountCheckTick == 0 || unchecked(now - acc.LastSkillCountCheckTick) >= 60000)
+                {
+                    acc.LastSkillCountCheckTick = now;
+                    string cntRaw = acc.Mem.QueryLua("if type(GetActionNum) == \"function\" then __KL3D_OUT = tostring(GetActionNum(\"skill\") or 0) end");
+                    int cnt;
+                    if (!string.IsNullOrEmpty(cntRaw) && int.TryParse(cntRaw.Trim(), out cnt) && cnt > 0)
+                    {
+                        // Lần kiểm đầu (-1) cũng nạp lại: lần nạp đầu phiên có thể rơi vào lúc game còn tải
+                        if (cnt != acc.LastSkillCount)
+                            LoadSkillsFromGame(acc, false);
+                        acc.LastSkillCount = cnt;
+                    }
+                }
             }
 
             // 10c. Buff hỗ trợ định kỳ (kiểu GAuto: tách riêng khỏi vòng đánh quái, dùng chu kỳ giây thật)
@@ -7245,11 +7299,265 @@ namespace KL3DAuto.Gui
             return sb.ToString();
         }
 
+        internal static string NormVnSkillName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Trim().ToLowerInvariant().Replace("uỷ", "ủy");
+        }
+
+        internal static Dictionary<string, SkillMeta> ParseSkillInfo(string raw)
+        {
+            var map = new Dictionary<string, SkillMeta>();
+            if (string.IsNullOrEmpty(raw)) return map;
+            string[] items = raw.Split('|');
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (string.IsNullOrEmpty(items[i])) continue;
+                string[] p = items[i].Split('~');
+                if (p.Length < 2) continue;
+                int id;
+                if (!int.TryParse(p[0], out id) || id <= 0) continue;
+                int sec = 0;
+                if (p.Length >= 3) int.TryParse(p[2], out sec);
+                if (sec < 0) sec = 0;
+                map["S:" + id] = new SkillMeta
+                {
+                    Id = id,
+                    Kind = (p[1] ?? "").Trim(),
+                    Sec = sec,
+                    Need = p.Length >= 4 ? (p[3] ?? "").Trim() : "",
+                    Other = p.Length >= 5 ? (p[4] ?? "").Trim() : ""
+                };
+            }
+            return map;
+        }
+
+        internal static string SerializeSkillInfo(List<SkillMeta> list)
+        {
+            if (list == null || list.Count == 0) return "";
+            var sb = new StringBuilder();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var m = list[i];
+                if (m == null || m.Id <= 0) continue;
+                if (sb.Length > 0) sb.Append('|');
+                string kind = (m.Kind ?? "").Replace("|", " ").Replace("~", " ").Trim();
+                string need = (m.Need ?? "").Replace("|", " ").Replace("~", " ").Trim();
+                string other = (m.Other ?? "").Replace("|", " ").Replace("~", " ").Trim();
+                sb.Append(m.Id).Append('~').Append(kind).Append('~').Append(m.Sec).Append('~').Append(need).Append('~').Append(other);
+            }
+            return sb.ToString();
+        }
+
+        internal static string FormatBuffDuration(SkillEntry e, SkillMeta meta)
+        {
+            if (e != null && e.DelaySec > 0)
+                return e.DelaySec + " s (tự đặt)";
+            if (meta != null)
+            {
+                if (meta.Kind == "THE") return "Không hạn";
+                if (meta.Sec > 0)
+                {
+                    if (meta.Sec >= 60 && meta.Sec % 60 == 0)
+                        return (meta.Sec / 60) + " phút";
+                    return meta.Sec + " s";
+                }
+            }
+            if (e != null && !string.IsNullOrEmpty(e.Key) && e.Key.StartsWith("F:"))
+                return "300 s";
+            return "Tự động";
+        }
+
+        internal static bool ShouldShowInAttackList(SkillEntry e, Dictionary<string, SkillMeta> info, bool showAll)
+        {
+            if (e == null) return false;
+            if (showAll) return true;
+            if (info == null || info.Count == 0) return true;
+            if (e.Enabled) return true;
+            if (!string.IsNullOrEmpty(e.Key) && e.Key.StartsWith("F:")) return true;
+            SkillMeta meta;
+            if (!info.TryGetValue(e.Key ?? "", out meta) || meta == null) return true;
+            return meta.Kind == "DANH" || meta.Kind == "NO" || meta.Kind == "LA";
+        }
+
+        internal static bool ShouldShowInBuffPicker(SkillEntry e, Dictionary<string, SkillMeta> info)
+        {
+            if (e == null || string.IsNullOrEmpty(e.Key)) return false;
+            if (e.Key.StartsWith("F:")) return true;
+            if (info == null || info.Count == 0) return true;
+            SkillMeta meta;
+            if (!info.TryGetValue(e.Key, out meta) || meta == null) return true;
+            return meta.Kind == "BUFF" || meta.Kind == "THE" || meta.Kind == "LA";
+        }
+
+        internal static List<SkillEntry> MergeAttackSkillsWithHidden(List<SkillEntry> allExisting, List<SkillEntry> visibleEdited)
+        {
+            var result = new List<SkillEntry>();
+            if (allExisting == null || allExisting.Count == 0)
+            {
+                if (visibleEdited != null) result.AddRange(visibleEdited);
+                return result;
+            }
+            var visKeys = new HashSet<string>();
+            if (visibleEdited != null)
+            {
+                for (int i = 0; i < visibleEdited.Count; i++)
+                    if (visibleEdited[i] != null && !string.IsNullOrEmpty(visibleEdited[i].Key))
+                        visKeys.Add(visibleEdited[i].Key);
+            }
+            int vi = 0;
+            for (int i = 0; i < allExisting.Count; i++)
+            {
+                var cur = allExisting[i];
+                if (cur != null && visKeys.Contains(cur.Key))
+                {
+                    if (visibleEdited != null && vi < visibleEdited.Count)
+                        result.Add(visibleEdited[vi++]);
+                }
+                else if (cur != null)
+                {
+                    result.Add(cur);
+                }
+            }
+            while (visibleEdited != null && vi < visibleEdited.Count)
+                result.Add(visibleEdited[vi++]);
+            return result;
+        }
+
+        internal static List<SkillEntry> MergeBuffTicks(List<SkillEntry> own, List<SkillEntry> src)
+        {
+            for (int i = 0; i < src.Count; i++)
+            {
+                var hit = own.Find(x => x.Key == src[i].Key);
+                if (hit != null) { hit.Enabled = src[i].Enabled; hit.DelaySec = src[i].DelaySec; }
+                else if (src[i].Key.StartsWith("F:")) own.Add(src[i]);
+            }
+            return own;
+        }
+
+        internal static void ApplyTheExclusion(List<SkillEntry> buffList, string checkedKey, Dictionary<string, SkillMeta> info)
+        {
+            if (buffList == null || string.IsNullOrEmpty(checkedKey) || info == null) return;
+            SkillMeta checkedMeta;
+            if (!info.TryGetValue(checkedKey, out checkedMeta) || checkedMeta == null || checkedMeta.Kind != "THE") return;
+            string checkedOtherNorm = NormVnSkillName(checkedMeta.Other);
+            string checkedNameNorm = "";
+            for (int i = 0; i < buffList.Count; i++)
+            {
+                if (buffList[i].Key == checkedKey)
+                {
+                    checkedNameNorm = NormVnSkillName(buffList[i].Name);
+                    break;
+                }
+            }
+            for (int i = 0; i < buffList.Count; i++)
+            {
+                var e = buffList[i];
+                if (e == null || e.Key == checkedKey || !e.Enabled) continue;
+                SkillMeta m;
+                if (!info.TryGetValue(e.Key ?? "", out m) || m == null || m.Kind != "THE") continue;
+                string eNameNorm = NormVnSkillName(e.Name);
+                string eOtherNorm = NormVnSkillName(m.Other);
+                if ((!string.IsNullOrEmpty(checkedOtherNorm) && checkedOtherNorm == eNameNorm)
+                    || (!string.IsNullOrEmpty(eOtherNorm) && !string.IsNullOrEmpty(checkedNameNorm) && eOtherNorm == checkedNameNorm))
+                {
+                    e.Enabled = false;
+                }
+            }
+        }
+
+        private static string DisplaySkillName(SkillEntry e, Dictionary<int, string> fSlotNames)
+        {
+            if (e == null) return "";
+            if (!string.IsNullOrEmpty(e.Key) && e.Key.StartsWith("F:") && fSlotNames != null)
+            {
+                int slot;
+                if (int.TryParse(e.Key.Substring(2), out slot))
+                {
+                    string fn;
+                    if (fSlotNames.TryGetValue(slot, out fn))
+                        return string.IsNullOrEmpty(fn) ? ("Phím F" + slot + ": (trống)") : ("Phím F" + slot + ": " + fn);
+                }
+            }
+            return e.Name ?? "";
+        }
+
+        private void ApplyTheExclusionOnUi(string checkedKey)
+        {
+            if (_lvBuffSkills == null || string.IsNullOrEmpty(checkedKey)) return;
+            var info = ParseSkillInfo(_skillInfoList);
+            var list = new List<SkillEntry>();
+            for (int i = 0; i < _lvBuffSkills.Items.Count; i++)
+            {
+                var it = _lvBuffSkills.Items[i];
+                var e = it != null ? it.Tag as SkillEntry : null;
+                if (e == null) continue;
+                e.Enabled = it.Checked;
+                list.Add(e);
+            }
+            ApplyTheExclusion(list, checkedKey, info);
+            _suppressSkillUi = true;
+            try
+            {
+                for (int i = 0; i < _lvBuffSkills.Items.Count; i++)
+                {
+                    var it = _lvBuffSkills.Items[i];
+                    var e = it != null ? it.Tag as SkillEntry : null;
+                    if (e != null && it.Checked != e.Enabled)
+                        it.Checked = e.Enabled;
+                }
+            }
+            finally { _suppressSkillUi = false; }
+        }
+
+        private void CheckBuffSessionWarnings(AccountContext acc)
+        {
+            if (acc == null || string.IsNullOrEmpty(acc.CharName) || acc.CharName.StartsWith("(")) return;
+            string infoRaw, atkRaw, buffRaw;
+            acc.Settings.TryGetValue("list.skillInfo", out infoRaw);
+            acc.Settings.TryGetValue("list.attackSkills", out atkRaw);
+            acc.Settings.TryGetValue("list.buffSkills", out buffRaw);
+            var info = ParseSkillInfo(infoRaw);
+
+            if (!acc.BuffInAtkWarned && info.Count > 0 && !string.IsNullOrEmpty(atkRaw))
+            {
+                var atk = ParseSkillEntries(atkRaw);
+                var badNames = new List<string>();
+                for (int i = 0; i < atk.Count; i++)
+                {
+                    var e = atk[i];
+                    SkillMeta m;
+                    if (e.Enabled && info.TryGetValue(e.Key ?? "", out m) && m != null && (m.Kind == "BUFF" || m.Kind == "THE"))
+                        badNames.Add(e.Name);
+                }
+                if (badNames.Count > 0)
+                {
+                    acc.BuffInAtkWarned = true;
+                    AppendLog("[" + acc.CharName + "] Gợi ý: chiêu buff (" + string.Join(", ", badNames.ToArray()) + ") đang tích ở khung đánh quái, nên chuyển sang khung Buff hỗ trợ.");
+                }
+            }
+
+            if (!acc.KmnhMocDonWarned && _mKMNH != null && _mKMNH.Checked && !string.IsNullOrEmpty(buffRaw))
+            {
+                var buffs = ParseSkillEntries(buffRaw);
+                for (int i = 0; i < buffs.Count; i++)
+                {
+                    if (buffs[i].Enabled && buffs[i].Key == "S:442")
+                    {
+                        acc.KmnhMocDonWarned = true;
+                        AppendLog("[" + acc.CharName + "] Cảnh báo xung đột: đang bật Kinh Mạch Nghịch Hành (cần Thủy Độn) nhưng khung Buff đang tích Mộc Độn.");
+                        break;
+                    }
+                }
+            }
+        }
+
         private sealed class SkillPickItem
         {
             public string Key;
             public string Name;
-            public override string ToString() { return Name + " (" + SkillSourceLabel(Key) + ")"; }
+            public string Display;
+            public override string ToString() { return (string.IsNullOrEmpty(Display) ? Name : Display) + " (" + SkillSourceLabel(Key) + ")"; }
         }
 
         private void RefreshSkillListsUi()
@@ -7265,12 +7573,17 @@ namespace KL3DAuto.Gui
                     for (int i = 0; i < 10; i++) f[i] = _cboxFSlots[i] != null && _cboxFSlots[i].Checked;
                     atk = DefaultFSlotEntries(f);
                 }
+                var info = ParseSkillInfo(_skillInfoList);
+                bool showAll = _cboxShowAllSkills != null && _cboxShowAllSkills.Checked;
+                var fSlotNames = ActiveAccount != null ? ActiveAccount.FSlotNames : null;
+
                 _lvAttackSkills.BeginUpdate();
                 _lvAttackSkills.Items.Clear();
                 for (int i = 0; i < atk.Count; i++)
                 {
                     var e = atk[i];
-                    var it = new ListViewItem(e.Name) { Checked = e.Enabled, Tag = e };
+                    if (!ShouldShowInAttackList(e, info, showAll)) continue;
+                    var it = new ListViewItem(DisplaySkillName(e, fSlotNames)) { Checked = e.Enabled, Tag = e };
                     it.SubItems.Add(e.DelaySec.ToString());
                     it.SubItems.Add(SkillSourceLabel(e.Key));
                     _lvAttackSkills.Items.Add(it);
@@ -7284,7 +7597,8 @@ namespace KL3DAuto.Gui
                     int selIdx = -1;
                     for (int i = 0; i < atk.Count; i++)
                     {
-                        var pk = new SkillPickItem { Key = atk[i].Key, Name = atk[i].Name };
+                        if (!ShouldShowInBuffPicker(atk[i], info)) continue;
+                        var pk = new SkillPickItem { Key = atk[i].Key, Name = atk[i].Name, Display = DisplaySkillName(atk[i], fSlotNames) };
                         int idx = _cboBuffPick.Items.Add(pk);
                         if (prevKey != null && pk.Key == prevKey) selIdx = idx;
                     }
@@ -7330,8 +7644,10 @@ namespace KL3DAuto.Gui
                 for (int i = 0; i < buffs.Count; i++)
                 {
                     var e = buffs[i];
-                    var it = new ListViewItem(e.Name) { Checked = e.Enabled, Tag = e };
-                    it.SubItems.Add(e.DelaySec.ToString());
+                    SkillMeta meta;
+                    info.TryGetValue(e.Key ?? "", out meta);
+                    var it = new ListViewItem(DisplaySkillName(e, fSlotNames)) { Checked = e.Enabled, Tag = e };
+                    it.SubItems.Add(FormatBuffDuration(e, meta));
                     it.SubItems.Add(SkillSourceLabel(e.Key));
                     _lvBuffSkills.Items.Add(it);
                 }
@@ -7346,7 +7662,7 @@ namespace KL3DAuto.Gui
         private void SaveAttackSkillsFromUi()
         {
             if (_lvAttackSkills == null || _lvAttackSkills.Items == null || _accounts == null) return;
-            var list = new List<SkillEntry>();
+            var visible = new List<SkillEntry>();
             for (int i = 0; i < _lvAttackSkills.Items.Count; i++)
             {
                 var it = _lvAttackSkills.Items[i];
@@ -7354,9 +7670,10 @@ namespace KL3DAuto.Gui
                 var e = it.Tag as SkillEntry;
                 if (e == null) continue;
                 e.Enabled = it.Checked;
-                list.Add(e);
+                visible.Add(e);
             }
-            _attackSkillsList = SerializeSkillEntries(list);
+            var merged = MergeAttackSkillsWithHidden(ParseSkillEntries(_attackSkillsList), visible);
+            _attackSkillsList = SerializeSkillEntries(merged);
             WriteListToTargets("list.attackSkills");
         }
 
@@ -7428,9 +7745,11 @@ namespace KL3DAuto.Gui
                 }
             }
             if (!found) list.Add(new SkillEntry { Enabled = true, Key = pk.Key, DelaySec = sec, Name = pk.Name });
+            ApplyTheExclusion(list, pk.Key, ParseSkillInfo(_skillInfoList));
             _buffSkillsList = SerializeSkillEntries(list);
             WriteListToTargets("list.buffSkills");
             RefreshSkillListsUi();
+            CheckBuffSessionWarnings(ActiveAccount);
         }
 
         private void DeleteSelectedBuffSkill()
@@ -7439,7 +7758,25 @@ namespace KL3DAuto.Gui
             var e = _lvBuffSkills.SelectedItems[0].Tag as SkillEntry;
             if (e == null) return;
             var list = ParseSkillEntries(_buffSkillsList);
-            list.RemoveAll(x => x.Key == e.Key);
+            var info = ParseSkillInfo(_skillInfoList);
+            SkillMeta meta;
+            bool isLearnedBuffOrThe = info.TryGetValue(e.Key ?? "", out meta) && meta != null && (meta.Kind == "BUFF" || meta.Kind == "THE");
+            if (isLearnedBuffOrThe)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].Key == e.Key)
+                    {
+                        list[i].Enabled = false;
+                        list[i].DelaySec = 0;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                list.RemoveAll(x => x.Key == e.Key);
+            }
             _buffSkillsList = SerializeSkillEntries(list);
             WriteListToTargets("list.buffSkills");
             RefreshSkillListsUi();
@@ -7458,6 +7795,20 @@ namespace KL3DAuto.Gui
                 if (verbose) AppendLog("[" + acc.CharName + "] Nạp kỹ năng: chưa đọc được kỹ năng nào từ game.");
                 return;
             }
+            string fRaw = acc.Mem.QueryLua("if KL3DUI and KL3DUI.ListFSlots then KL3DUI.ListFSlots() end");
+            if (!string.IsNullOrEmpty(fRaw))
+            {
+                acc.FSlotNames.Clear();
+                string[] fParts = fRaw.Split('|');
+                for (int i = 0; i < fParts.Length; i++)
+                {
+                    string[] fk = fParts[i].Split('~');
+                    int slot;
+                    if (fk.Length >= 2 && int.TryParse(fk[0], out slot) && slot >= 1 && slot <= 10)
+                        acc.FSlotNames[slot] = (fk[1] ?? "").Trim();
+                }
+            }
+
             string existingRaw;
             acc.Settings.TryGetValue("list.attackSkills", out existingRaw);
             var existing = ParseSkillEntries(existingRaw);
@@ -7472,14 +7823,18 @@ namespace KL3DAuto.Gui
                 merged.Add(existing[i]);
                 added.Add(existing[i].Key);
             }
-            // 2. Thêm các kỹ năng đã học đọc từ game (chưa có trong danh sách thì thêm vào, mặc định bỏ tích để không đánh nhầm buff)
+            // 2. Thêm các kỹ năng đã học đọc từ game + thu thập skillInfo
+            var metaList = new List<SkillMeta>();
+            var learnedBuffs = new List<SkillEntry>();
             int gameCount = 0;
             string[] parts = raw.Split('|');
             for (int i = 0; i < parts.Length; i++)
             {
                 string[] kv = parts[i].Split('~');
                 if (kv.Length < 2) continue;
-                string key = "S:" + kv[0];
+                int defId;
+                if (!int.TryParse(kv[0], out defId) || defId <= 0) continue;
+                string key = "S:" + defId;
                 string nm = kv[1].Trim();
                 if (nm == "") continue;
                 gameCount++;
@@ -7492,6 +7847,17 @@ namespace KL3DAuto.Gui
                 {
                     merged.Add(new SkillEntry { Enabled = false, Key = key, DelaySec = 0, Name = nm });
                     added.Add(key);
+                }
+                if (kv.Length >= 3)
+                {
+                    string kind = (kv[2] ?? "").Trim();
+                    int sec = 0;
+                    if (kv.Length >= 4) int.TryParse(kv[3], out sec);
+                    string need = kv.Length >= 5 ? (kv[4] ?? "").Trim() : "";
+                    string other = kv.Length >= 6 ? (kv[5] ?? "").Trim() : "";
+                    metaList.Add(new SkillMeta { Id = defId, Kind = kind, Sec = sec, Need = need, Other = other });
+                    if (kind == "BUFF" || kind == "THE")
+                        learnedBuffs.Add(new SkillEntry { Enabled = false, Key = key, DelaySec = 0, Name = nm });
                 }
             }
             // 3. Luôn đảm bảo có đủ phím F1..F10 ở cuối để tương thích người dùng quen xếp phím
@@ -7507,12 +7873,50 @@ namespace KL3DAuto.Gui
             }
             string ser = SerializeSkillEntries(merged);
             acc.Settings["list.attackSkills"] = ser;
+
+            string infoSer = SerializeSkillInfo(metaList);
+            if (!string.IsNullOrEmpty(infoSer))
+                acc.Settings["list.skillInfo"] = infoSer;
+
+            // 4. Tự liệt kê mọi chiêu BUFF và THE đã học trong khung buff (mặc định không tích, giữ dấu tích & Delay cũ)
+            string existingBuffRaw;
+            acc.Settings.TryGetValue("list.buffSkills", out existingBuffRaw);
+            var existingBuffs = ParseSkillEntries(existingBuffRaw);
+            var oldBuffByKey = new Dictionary<string, SkillEntry>();
+            // Bỏ chiêu của phái khác (do sao chép cấu hình) nếu không tích; chỉ khi đã đọc được loại chiêu
+            if (learnedBuffs.Count > 0)
+            {
+                var learnedKeys = new HashSet<string>();
+                for (int i = 0; i < metaList.Count; i++) learnedKeys.Add("S:" + metaList[i].Id);
+                existingBuffs.RemoveAll(x => !x.Enabled && x.Key.StartsWith("S:") && !learnedKeys.Contains(x.Key));
+            }
+            for (int i = 0; i < existingBuffs.Count; i++) oldBuffByKey[existingBuffs[i].Key] = existingBuffs[i];
+            for (int i = 0; i < learnedBuffs.Count; i++)
+            {
+                var lb = learnedBuffs[i];
+                SkillEntry prevB;
+                if (oldBuffByKey.TryGetValue(lb.Key, out prevB))
+                {
+                    prevB.Name = lb.Name;
+                }
+                else
+                {
+                    existingBuffs.Add(lb);
+                    oldBuffByKey[lb.Key] = lb;
+                }
+            }
+            string buffSer = SerializeSkillEntries(existingBuffs);
+            acc.Settings["list.buffSkills"] = buffSer;
+
             _settingsDirty = true;
             if (acc == ActiveAccount)
             {
                 _attackSkillsList = ser;
+                _buffSkillsList = buffSer;
+                if (!string.IsNullOrEmpty(infoSer)) _skillInfoList = infoSer;
                 RefreshSkillListsUi();
             }
+            CheckBuffSessionWarnings(acc);
             if (verbose) AppendLog(string.Format("[{0}] Đã nạp {1} kỹ năng từ game (kèm F1..F10).", acc.CharName, gameCount));
         }
 
@@ -7568,7 +7972,7 @@ namespace KL3DAuto.Gui
                     if (!hasLast || unchecked(nowMs - lastAt) >= e.DelaySec * 1000)
                     {
                         calls++;
-                        string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(e.Key)));
+                        string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}, {1}) end", LuaStr(e.Key), nowMs));
                         if (res == "OK")
                         {
                             acc.SkillLastCast[e.Key] = nowMs;
@@ -7595,7 +7999,7 @@ namespace KL3DAuto.Gui
                     var pick = zeroDelay[idx];
                     calls++;
                     tried++;
-                    string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}) end", LuaStr(pick.Key)));
+                    string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.CastSkillKey then pcall(KL3DUI.CastSkillKey, {0}, {1}) end", LuaStr(pick.Key), nowMs));
                     if (res == "OK")
                     {
                         acc.SkillLastCast[pick.Key] = nowMs;
@@ -7608,24 +8012,43 @@ namespace KL3DAuto.Gui
         private void RunPeriodicBuffs(AccountContext acc, AccountRuntimeConfig cfg, int nowMs)
         {
             if (string.IsNullOrEmpty(cfg.BuffSkills)) return;
-            // Mỗi lần buff cách nhau tối thiểu 2.5s để không ngắt vận công buff trước
-            if (acc.LastBuffTick != 0 && unchecked(nowMs - acc.LastBuffTick) < 2500) return;
             var list = ParseSkillEntries(cfg.BuffSkills);
+            var csvParts = new List<string>();
             for (int i = 0; i < list.Count; i++)
             {
                 var e = list[i];
                 if (!e.Enabled || string.IsNullOrEmpty(e.Key)) continue;
-                int periodMs = Math.Max(5, e.DelaySec) * 1000;
-                int lastAt;
-                bool hasLast = acc.BuffLastCast.TryGetValue(e.Key, out lastAt);
-                if (!hasLast || unchecked(nowMs - lastAt) >= periodMs)
-                {
-                    acc.BuffLastCast[e.Key] = nowMs;
-                    acc.LastBuffTick = nowMs;
-                    acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastBuffKey then pcall(KL3DUI.CastBuffKey, {0}) end", LuaStr(e.Key)));
-                    return;
-                }
+                csvParts.Add(e.Key + "~" + e.DelaySec);
             }
+            if (csvParts.Count == 0) return;
+
+            string csv = string.Join("|", csvParts.ToArray());
+            string res = acc.Mem.QueryLua(string.Format(
+                "if KL3DUI and KL3DUI.BuffStep then KL3DUI.BuffStep({0}, {1}) else __KL3D_OUT = \"NO_BUFFSTEP\" end",
+                LuaStr(csv), nowMs));
+            if (res == "NO_BUFFSTEP")
+            {
+                // Fallback cho bản Lua cũ chưa có BuffStep
+                if (acc.LastBuffTick != 0 && unchecked(nowMs - acc.LastBuffTick) < 2500) return;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var e = list[i];
+                    if (!e.Enabled || string.IsNullOrEmpty(e.Key)) continue;
+                    int periodMs = Math.Max(5, e.DelaySec > 0 ? e.DelaySec : 300) * 1000;
+                    int lastAt;
+                    bool hasLast = acc.BuffLastCast.TryGetValue(e.Key, out lastAt);
+                    if (!hasLast || unchecked(nowMs - lastAt) >= periodMs)
+                    {
+                        acc.BuffLastCast[e.Key] = nowMs;
+                        acc.LastBuffTick = nowMs;
+                        acc.Mem.ExecuteLua(string.Format("if KL3DUI and KL3DUI.CastBuffKey then pcall(KL3DUI.CastBuffKey, {0}, {1}) end", LuaStr(e.Key), nowMs));
+                        return;
+                    }
+                }
+                return;
+            }
+            if (!string.IsNullOrEmpty(res))
+                AppendLog("[" + acc.CharName + "] " + res);
         }
 
         private string GetSamePcOtherNames(AccountContext self)

@@ -193,13 +193,61 @@ namespace KiemThu
             EQ("GUI-CFG-01 lenh cau hinh vua vung nho chung (32760 byte)", on.Length < 32760 && off.Length < 32760, true);
         }
 
+        static void TestBuff01()
+        {
+            var info = MainForm.ParseSkillInfo("422~BUFF~1620~~|241~BUFF~300~~|412~THE~0~~Diệt Kiếm Thức|416~THE~0~~Tuyệt Kiếm Thức|442~THE~0~~Thuỷ Độn|446~THE~0~~Mộc Độn|401~DANH~0~~|410~BIDONG~0~~|407~HOI~0~~|447~LA~0~~");
+            EQ("GUI-BF-01 parse skillInfo du 10 chieu", info.Count, 10);
+            EQ("GUI-BF-02 format 27 phut", MainForm.FormatBuffDuration(new MainForm.SkillEntry { Key = "S:422", DelaySec = 0 }, info["S:422"]), "27 phút");
+            EQ("GUI-BF-03 format 5 phut", MainForm.FormatBuffDuration(new MainForm.SkillEntry { Key = "S:241", DelaySec = 0 }, info["S:241"]), "5 phút");
+            EQ("GUI-BF-04 format Khong han", MainForm.FormatBuffDuration(new MainForm.SkillEntry { Key = "S:412", DelaySec = 0 }, info["S:412"]), "Không hạn");
+            EQ("GUI-BF-05 format tu dat", MainForm.FormatBuffDuration(new MainForm.SkillEntry { Key = "S:422", DelaySec = 120 }, info["S:422"]), "120 s (tự đặt)");
+
+            // Chon hien/an trong khung danh
+            EQ("GUI-BF-06 khung danh hien DANH", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:401", Enabled = false }, info, false), true);
+            EQ("GUI-BF-07 khung danh an BUFF chua tich", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:422", Enabled = false }, info, false), false);
+            EQ("GUI-BF-08 khung danh van hien BUFF dang tich", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:422", Enabled = true }, info, false), true);
+            EQ("GUI-BF-09 khung danh an BIDONG", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:410", Enabled = false }, info, false), false);
+            EQ("GUI-BF-10 hien tat ca hien BIDONG", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:410", Enabled = false }, info, true), true);
+            EQ("GUI-BF-11 chua co skillInfo hien het", MainForm.ShouldShowInAttackList(new MainForm.SkillEntry { Key = "S:410", Enabled = false }, new Dictionary<string, MainForm.SkillMeta>(), false), true);
+            EQ("GUI-BF-12 buff picker chi lay BUFF/THE/LA/F", MainForm.ShouldShowInBuffPicker(new MainForm.SkillEntry { Key = "S:401" }, info) == false && MainForm.ShouldShowInBuffPicker(new MainForm.SkillEntry { Key = "S:422" }, info) && MainForm.ShouldShowInBuffPicker(new MainForm.SkillEntry { Key = "F:1" }, info), true);
+
+            // Giu muc an khi luu / doi thu tu muc hien
+            var all = new List<MainForm.SkillEntry>
+            {
+                new MainForm.SkillEntry { Enabled = true, Key = "S:401", DelaySec = 0, Name = "A" },
+                new MainForm.SkillEntry { Enabled = false, Key = "S:422", DelaySec = 45, Name = "BuffAn" },
+                new MainForm.SkillEntry { Enabled = false, Key = "S:447", DelaySec = 5, Name = "B" },
+            };
+            var visReordered = new List<MainForm.SkillEntry>
+            {
+                new MainForm.SkillEntry { Enabled = true, Key = "S:447", DelaySec = 5, Name = "B" },
+                new MainForm.SkillEntry { Enabled = true, Key = "S:401", DelaySec = 0, Name = "A" },
+            };
+            var merged = MainForm.MergeAttackSkillsWithHidden(all, visReordered);
+            EQ("GUI-BF-13 giu nguyen muc an khi luu va doi thu tu", merged.Count == 3 && merged[0].Key == "S:447" && merged[1].Key == "S:422" && merged[1].DelaySec == 45 && merged[2].Key == "S:401", true);
+
+            // Loai tru the (chuan hoa Thuy/Thuỷ)
+            var buffs = new List<MainForm.SkillEntry>
+            {
+                new MainForm.SkillEntry { Enabled = true, Key = "S:442", DelaySec = 0, Name = "Mộc Độn" },
+                new MainForm.SkillEntry { Enabled = true, Key = "S:446", DelaySec = 0, Name = "Thủy Độn" },
+            };
+            var cuaMinh = MainForm.MergeBuffTicks(
+                new List<MainForm.SkillEntry> { new MainForm.SkillEntry { Key = "S:241" }, new MainForm.SkillEntry { Key = "S:446", Enabled = true } },
+                new List<MainForm.SkillEntry> { new MainForm.SkillEntry { Key = "S:241", Enabled = true, DelaySec = 9 }, new MainForm.SkillEntry { Key = "S:412", Enabled = true } });
+            EQ("GUI-BUFF-20 chon nhieu nhan vat khong chep chieu phai khac", cuaMinh.Count, 2);
+            EQ("GUI-BUFF-21 chi chep dau tich chieu cung co", cuaMinh[0].Enabled && cuaMinh[0].DelaySec == 9 && cuaMinh[1].Enabled, true);
+            MainForm.ApplyTheExclusion(buffs, "S:442", info);
+            EQ("GUI-BF-14 tich Moc Don tu bo tich Thuy Don", buffs[0].Enabled && !buffs[1].Enabled, true);
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]) };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01 };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

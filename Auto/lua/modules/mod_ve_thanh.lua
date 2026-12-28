@@ -580,6 +580,12 @@ function ModVeThanh.Step(nowMs, danhQuai, moduleOn, banKinh)
         return ""
     end
 
+    if st.active and u.NmGate and u.NmGate(nowMs) then
+        local prevOut = "VT_" .. tostring(st.step)
+        __KL3D_OUT = prevOut
+        return prevOut
+    end
+
     if nowMs < st.startedAt or (nowMs - st.startedAt) > 1200000 then
         local oldReason = st.reason
         Log("Về thành: quá 20 phút hoặc đồng hồ quay vòng, hủy vòng và nghỉ 10 phút.")
