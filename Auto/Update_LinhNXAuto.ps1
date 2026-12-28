@@ -50,6 +50,62 @@ function Stop-LinhNXAuto {
     return $true
 }
 
+function Copy-NeuKhac([string]$src, [string]$dst) {
+    # Chay ngay trong thu muc Auto thi nguon va dich la mot file: bo qua.
+    if (-not (Test-Path -LiteralPath $src)) { return }
+    if ([IO.Path]::GetFullPath($src) -eq [IO.Path]::GetFullPath($dst)) { return }
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+}
+
+function Update-GitRepo([string]$gitRoot, [string]$branch) {
+    $ref = "origin/$branch"
+    git merge-base --is-ancestor HEAD $ref
+    if ($LASTEXITCODE -ne 0) { throw "May nay co commit rieng chua co tren GitHub, khong cap nhat thang duoc. Khong co gi thay doi." }
+
+    $moi = @(git -c core.quotepath=off diff --name-only --no-renames HEAD $ref)
+    $sua = @(git -c core.quotepath=off diff --name-only HEAD)
+    $trung = @($sua | Where-Object { $moi -contains $_ })
+    # exe/dll build tren may va cau hinh: luu tam, tra ve ban git, pull xong chep lai (exe/dll se build lai).
+    $buildRa = @("Auto/bin/KL3DAuto.Gui.exe", "Auto/bin/KL3DAuto.Core.dll", "Auto/bin/KL3DAuto.Bridge.exe", "Release/LinhNXAuto.exe")
+    $ini = "Auto/bin/KL3DAuto.ini"
+    $maNguon = @($trung | Where-Object { $buildRa -notcontains $_ -and $_ -ne $ini })
+    if ($maNguon.Count -gt 0) {
+        throw "File da sua tren may trung voi ban moi: $($maNguon -join ', '). Khong co gi thay doi. Hay chay Auto\Update_Auto.bat de cat tam cac sua doi nay."
+    }
+
+    $luc = Get-Date -Format "yyyyMMdd_HHmmss"
+    $saoLuu = Join-Path $gitRoot "_sao_luu_update\$luc"
+    $tam = Join-Path $env:TEMP "lnx_upd_giu_$luc"
+    $chuyen = Join-Path $gitRoot "Auto\tools\Chuyen_File_Trung.ps1"
+    New-Item -ItemType Directory -Force -Path $tam | Out-Null
+    $xong = $false
+    $daChuyen = $false
+    try {
+        foreach ($f in $trung) { Copy-Item -LiteralPath (Join-Path $gitRoot $f) -Destination (Join-Path $tam (Split-Path -Leaf $f)) -Force }
+        foreach ($f in $trung) {
+            git checkout HEAD -- $f
+            if ($LASTEXITCODE -ne 0) { throw "Khong thay duoc $f (dang bi game hoac Auto giu). Hay tat game va Auto roi chay lai." }
+        }
+        powershell -NoProfile -ExecutionPolicy Bypass -File $chuyen -Root $gitRoot -SaoLuu $saoLuu -Ref $ref | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Khong chuyen duoc file trung ten voi ban moi." }
+        $daChuyen = $true
+        git merge --ff-only $ref | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Khong cap nhat duoc ma nguon, ly do o dong loi git ngay tren." }
+        $xong = $true
+    } finally {
+        foreach ($f in $trung) {
+            if (-not $xong -or $f -eq $ini) {
+                $luu = Join-Path $tam (Split-Path -Leaf $f)
+                if (Test-Path -LiteralPath $luu) { Copy-Item -LiteralPath $luu -Destination (Join-Path $gitRoot $f) -Force -ErrorAction Continue }
+            }
+        }
+        if (-not $xong -and $daChuyen) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $chuyen -Root $gitRoot -SaoLuu $saoLuu -TraLai | Out-Host
+        }
+        Remove-Item -LiteralPath $tam -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Find-GitRoot([string]$startDir) {
     $d = $startDir
     for ($i = 0; $i -lt 3; $i++) {
@@ -127,9 +183,9 @@ function Invoke-BuildFromSource([string]$autoDir, [string]$targetOutDir, [string
     }
 
     # Cap nhat luon file update trong thu muc dich
-    if (Test-Path $sourceUpdateBat) { Copy-Item -Path $sourceUpdateBat -Destination (Join-Path $targetOutDir "Update_LinhNXAuto.bat") -Force }
-    if (Test-Path $sourceUpdatePs1) { Copy-Item -Path $sourceUpdatePs1 -Destination (Join-Path $targetOutDir "Update_LinhNXAuto.ps1") -Force }
-    if (Test-Path $sourceExampleIni) { Copy-Item -Path $sourceExampleIni -Destination (Join-Path $targetOutDir "update_config.example.ini") -Force }
+    Copy-NeuKhac $sourceUpdateBat (Join-Path $targetOutDir "Update_LinhNXAuto.bat")
+    Copy-NeuKhac $sourceUpdatePs1 (Join-Path $targetOutDir "Update_LinhNXAuto.ps1")
+    Copy-NeuKhac $sourceExampleIni (Join-Path $targetOutDir "update_config.example.ini")
 }
 
 $AppDir = [System.IO.Path]::GetFullPath($AppDir)
@@ -279,14 +335,12 @@ elseif ($gitRoot -and (Get-Command git -ErrorAction SilentlyContinue)) {
                 Write-Host "[CHE DO THU] Khong thay doi gi." -ForegroundColor Yellow
                 exit 0
             }
-            git pull --ff-only origin $branch
-            if ($LASTEXITCODE -ne 0) {
-                throw "Khong git pull --ff-only duoc (nhanh hien tai co thay doi cuc bo chua merge)."
-            }
+            $wasRunning = Stop-LinhNXAuto
+            Update-GitRepo $gitRoot $branch
         }
 
         $autoDir = Join-Path $gitRoot "Auto"
-        $wasRunning = Stop-LinhNXAuto
+        if (Stop-LinhNXAuto) { $wasRunning = $true }
         Write-Host "[2/3] Dang build ban moi..." -ForegroundColor Green
         Invoke-BuildFromSource $autoDir $AppDir `
             (Join-Path $autoDir "Update_LinhNXAuto.bat") `

@@ -17,10 +17,10 @@ rem    Update_Auto.bat /thu   : chi xem co gi moi, KHONG thay doi gi
 rem  (ban sao chay o %TEMP%\LinhNXAuto_Update.bat, thu muc Auto nam trong bien LNX_UPD_ROOT)
 rem  Quy trinh:
 rem    1. Kiem tra git, lay thong tin moi (git fetch).
-rem    2. Sua doi ma nguon chua commit: hoi truoc, chi cat tam (git stash) khi dong y.
+rem    2. Dung ngay neu may co commit rieng. Sua doi ma nguon chua commit: hoi truoc, chi cat tam (git stash) khi dong y.
 rem    3. Dong Auto dang chay (dong binh thuong de Auto tu luu cau hinh).
 rem    4. Sao luu exe/dll cu thanh *.prev; Core dang bi game giu thi doi ten de khong chan cap nhat.
-rem    5. git pull --ff-only (khong ep, khong xoa gi).
+rem    5. Chuyen file chua commit trung ten voi ban moi vao _sao_luu_update, roi git pull --ff-only (khong ep).
 rem    6. Build lai (Build_Auto.bat), mo lai Auto, in tom tat.
 rem  bin\KL3DAuto.ini (cau hinh nhan vat) luon duoc giu nguyen cua ban.
 rem ============================================================================
@@ -79,11 +79,23 @@ if "%DRY%"=="1" (
     exit /b 0
 )
 
+git merge-base --is-ancestor HEAD origin/main
+if errorlevel 1 (
+    echo [LOI] May nay co commit rieng chua co tren GitHub, khong cap nhat thang duoc:
+    git log --oneline origin/main..HEAD
+    echo       Khong co gi thay doi. Hay bao lai de duoc gop code.
+    pause
+    exit /b 1
+)
+set RELMOI=0
+git diff --quiet HEAD origin/main -- ":/Release/LinhNXAuto.exe"
+if errorlevel 1 set RELMOI=1
+
 rem ---------------------------------------------------------------------------
 echo.
 echo [2/6] Kiem tra sua doi chua commit...
 set LOCAL=0
-for /f "delims=" %%l in ('git status --porcelain --untracked-files=no ^| findstr /v /i /c:"bin/KL3DAuto.ini" /c:"bin/KL3DAuto.Gui.exe" /c:"bin/KL3DAuto.Core.dll" /c:"bin/KL3DAuto.Bridge.exe"') do (
+for /f "delims=" %%l in ('git status --porcelain --untracked-files^=no ^| findstr /v /i /c:"bin/KL3DAuto.ini" /c:"bin/KL3DAuto.Gui.exe" /c:"bin/KL3DAuto.Core.dll" /c:"bin/KL3DAuto.Bridge.exe" /c:"Release/LinhNXAuto.exe"') do (
     set /a LOCAL+=1
     echo     %%l
 )
@@ -98,7 +110,7 @@ if not "%LOCAL%"=="0" (
         pause
         exit /b 1
     )
-    git stash push -m "Update_Auto %DATE% %TIME%" -- ":/" ":(exclude)bin/KL3DAuto.ini" ":(exclude)bin/KL3DAuto.Gui.exe" ":(exclude)bin/KL3DAuto.Core.dll" ":(exclude)bin/KL3DAuto.Bridge.exe"
+    git stash push -m "Update_Auto %DATE% %TIME%" -- ":/" ":(exclude)bin/KL3DAuto.ini" ":(exclude)bin/KL3DAuto.Gui.exe" ":(exclude)bin/KL3DAuto.Core.dll" ":(exclude)bin/KL3DAuto.Bridge.exe" ":(top,exclude)Release/LinhNXAuto.exe"
     if errorlevel 1 (
         echo [LOI] Khong cat tam duoc. Da dung, khong co gi thay doi.
         pause
@@ -161,19 +173,37 @@ if "%CORELOCKED%"=="1" (
 )
 rem File build ra (exe/dll) se duoc build lai => tra ve ban trong git de pull khong vuong. Cau hinh .ini cua ban luu tam o tren.
 git checkout -- bin/KL3DAuto.Gui.exe bin/KL3DAuto.Core.dll bin/KL3DAuto.Bridge.exe bin/KL3DAuto.ini >nul 2>nul
+rem Release\LinhNXAuto.exe cung duoc build tren may: chi tra ve ban git khi ban moi co thay file nay.
+if "%RELMOI%"=="1" (
+    copy /y "..\Release\LinhNXAuto.exe" "..\Release\LinhNXAuto.prev.exe" >nul 2>nul
+    git checkout -- ":/Release/LinhNXAuto.exe" >nul 2>nul
+)
 
 rem ---------------------------------------------------------------------------
 echo.
 echo [5/6] Cap nhat ma nguon...
 set PULLFAIL=0
+for /f "delims=" %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "SAOLUU=%LNX_UPD_ROOT%..\_sao_luu_update\%%t"
 if not "%BEHIND%"=="0" (
-    git pull --ff-only origin main
-    if errorlevel 1 set PULLFAIL=1
+    powershell -NoProfile -ExecutionPolicy Bypass -File "tools\Chuyen_File_Trung.ps1" -Root "%LNX_UPD_ROOT%.." -SaoLuu "!SAOLUU!"
+    if errorlevel 1 (
+        set PULLFAIL=1
+    ) else (
+        git merge --ff-only origin/main
+        if errorlevel 1 (
+            set PULLFAIL=1
+            powershell -NoProfile -ExecutionPolicy Bypass -File "tools\Chuyen_File_Trung.ps1" -Root "%LNX_UPD_ROOT%.." -SaoLuu "!SAOLUU!" -TraLai
+        )
+    )
 )
 copy /y "%TEMP%\LinhNXAuto_KL3DAuto.ini.bak" "bin\KL3DAuto.ini" >nul 2>nul
 if "%PULLFAIL%"=="1" (
-    echo [LOI] Khong cap nhat thang duoc ^(may nay co commit rieng chua co tren GitHub^).
-    echo       Khong co gi bi xoa. Hay bao lai de duoc gop code.
+    echo [LOI] Khong cap nhat duoc, ly do o dong loi ngay tren. Khong co gi bi xoa.
+    rem Buoc 4 da tra exe/dll ve ban trong git: lay lai ban dang dung truoc do.
+    copy /y "bin\KL3DAuto.Gui.prev.exe" "bin\KL3DAuto.Gui.exe" >nul 2>nul
+    copy /y "bin\KL3DAuto.Bridge.prev.exe" "bin\KL3DAuto.Bridge.exe" >nul 2>nul
+    copy /y "bin\KL3DAuto.Core.prev.dll" "bin\KL3DAuto.Core.dll" >nul 2>nul
+    if "%RELMOI%"=="1" copy /y "..\Release\LinhNXAuto.prev.exe" "..\Release\LinhNXAuto.exe" >nul 2>nul
     goto :restore_stash_fail
 )
 
@@ -188,10 +218,7 @@ if not "%BUILDERR%"=="0" (
     git checkout -- bin/KL3DAuto.Gui.exe bin/KL3DAuto.Core.dll bin/KL3DAuto.Bridge.exe >nul 2>nul
 )
 
-if "%STASHED%"=="1" (
-    git stash pop
-    if errorlevel 1 echo [CANH BAO] Sua doi cua ban van nam trong git stash, lay lai bang: git stash pop
-)
+if "%STASHED%"=="1" call :tra_stash
 
 echo.
 echo ================== TOM TAT ==================
@@ -215,10 +242,18 @@ exit /b 0
 
 :restore_stash_fail
 copy /y "%TEMP%\LinhNXAuto_KL3DAuto.ini.bak" "bin\KL3DAuto.ini" >nul 2>nul
-if "%STASHED%"=="1" (
-    git stash pop
-    if errorlevel 1 echo [CANH BAO] Sua doi cua ban van nam trong git stash, lay lai bang: git stash pop
-)
+if "%STASHED%"=="1" call :tra_stash
 if "%WASRUNNING%"=="1" start "" "%LNX_UPD_ROOT%bin\KL3DAuto.Gui.exe"
 pause
+exit /b 1
+
+:tra_stash
+git stash pop
+if not errorlevel 1 exit /b 0
+rem Xung dot: khong de dau <<<<<<< nam trong file Auto dang dung. Lay ban moi, sua doi van con du trong stash.
+for /f "delims=" %%f in ('git -c core.quotepath^=off stash show --name-only "stash@{0}"') do (
+    git checkout HEAD -- ":/%%f" >nul 2>nul || git rm -q -f --ignore-unmatch -- ":/%%f" >nul 2>nul
+)
+echo [CANH BAO] Sua doi cua ban trung voi ban moi nen chua gop. Auto dang dung ban moi.
+echo            Sua doi con nguyen trong git stash, hay bao lai de duoc gop: git stash show -p
 exit /b 1

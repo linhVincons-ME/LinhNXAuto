@@ -3516,3 +3516,14 @@ Theo [SPEC LOGIC-02](2026-12-28_SPEC_LOGIC02_DUNG_IM_VA_LAP_VO_HAN.md). agy sử
 ## KD-4 bổ sung: vòng qua tường ở Nhạn Nam (28/12/2026)
 - Nhân vật còn đang chạy vòng qua tường thì không tính là kẹt sau 16 giây; hạn 45 giây cho mỗi bọc giữ nguyên.
 - Thêm testcase dùng vùng cản thật của map 18. Toàn bộ: 837 phép thử đạt, 0 hỏng, 2 lỗi đã biết (R3, R11). Chưa thử trong game.
+
+## UPD-01 (28/12/2026): Sửa hai file cập nhật Auto
+- Nguyên nhân sáng 28/12 không update được: file tài liệu chưa commit trùng tên với bản mới, và code đã sửa trên máy không được cất tạm.
+- `Update_Auto.bat`:
+  - Bước kiểm tra sửa đổi chưa commit trước giờ luôn báo không có gì, vì `for /f` nuốt dấu `=` trong `--untracked-files=no`. Nay viết `^=`.
+  - File chưa commit trùng tên với bản mới được chuyển vào `_sao_luu_update\<ngày giờ>\`, không xoá.
+  - Máy có commit riêng thì dừng trước khi thay đổi gì. Pull hỏng thì trả lại file và exe/dll đang dùng.
+  - Sửa đổi cất tạm bị xung đột thì dùng bản mới, không để dấu `<<<<<<<` trong file Lua. Sửa đổi vẫn còn trong git stash.
+- `Update_LinhNXAuto`: chạy trong thư mục `Auto` không còn lỗi chép file lên chính nó; hết báo lỗi 255 giả; giữ `KL3DAuto.ini`; code đã sửa trùng với bản mới thì dừng và nêu tên file.
+- File mới dùng chung: `tools/Chuyen_File_Trung.ps1`.
+- Thử trên kho git giả, 9 tình huống đều đạt. Bước build được thay bằng bản giả.

@@ -22,3 +22,6 @@ LinhNXAuto.prev.exe
 Auto/bin/logs/
 Release/logs/
 Release.7z
+
+# File trung ten duoc chuyen ra khi cap nhat (Update_*.bat)
+_sao_luu_update/
