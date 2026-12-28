@@ -182,6 +182,20 @@ function Invoke-BuildFromSource([string]$autoDir, [string]$targetOutDir, [string
         Copy-Item -Path $builtExe -Destination $destExe -Force
     }
 
+    # Neu thu muc dich co file KL3DAuto.Core.dll roi (khong phai thu muc dev Auto\bin), cap nhat luon de tranh Auto nap Core cu
+    $strayCore = Join-Path $targetOutDir "KL3DAuto.Core.dll"
+    $newCore = Join-Path $autoDir "bin\KL3DAuto.Core.dll"
+    if ((Test-Path -LiteralPath $strayCore) -and (Test-Path -LiteralPath $newCore)) {
+        if ([IO.Path]::GetFullPath($strayCore).ToLowerInvariant() -ne [IO.Path]::GetFullPath($newCore).ToLowerInvariant()) {
+            try {
+                Copy-Item -LiteralPath $newCore -Destination $strayCore -Force
+                Write-Host "[INFO] Da cap nhat file KL3DAuto.Core.dll nam canh LinhNXAuto.exe." -ForegroundColor Yellow
+            } catch {
+                Write-Host "[CANH BAO] Khong ghi de duoc KL3DAuto.Core.dll canh LinhNXAuto.exe (game dang mo). Hay tat han game va xoa file KL3DAuto.Core.dll roi trong thu muc nay!" -ForegroundColor Red
+            }
+        }
+    }
+
     # Cap nhat luon file update trong thu muc dich
     Copy-NeuKhac $sourceUpdateBat (Join-Path $targetOutDir "Update_LinhNXAuto.bat")
     Copy-NeuKhac $sourceUpdatePs1 (Join-Path $targetOutDir "Update_LinhNXAuto.ps1")

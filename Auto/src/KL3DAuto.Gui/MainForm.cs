@@ -255,6 +255,9 @@ namespace KL3DAuto.Gui
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
         private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         [DllImport("user32.dll")]
@@ -1851,13 +1854,15 @@ namespace KL3DAuto.Gui
                 foreach (var it in allItems)
                 {
                     int code = getVisCode(visOf(it));
+                    bool staticK3d = it.Length >= 5 && it[4].Trim() == "K3D";
+                    bool isNo3d = (code == 0 || code == 4) || (code < 0 && staticK3d);
                     string disp = string.Format("{0} | {1} (Vis:{2})", it[0], it[1], it[2]);
-                    if (code == 0 || code == 4) disp += " [không có 3D]";
+                    if (isNo3d) disp += " [không có 3D]";
                     else if (code == 5) disp += " [chỉ Nữ]";
                     else if (code == 6) disp += " [chỉ Nam]";
                     if (q.Length == 0 || disp.ToLowerInvariant().Contains(q))
                     {
-                        if (code == 0 || code == 4) no3d.Add(disp);
+                        if (isNo3d) no3d.Add(disp);
                         else
                         {
                             normal.Add(disp);
@@ -1968,8 +1973,57 @@ namespace KL3DAuto.Gui
                 return null;
             };
 
+            Func<string, AccountContext, string> fitErrText = (r, acc) =>
+            {
+                if (string.IsNullOrEmpty(r))
+                {
+                    string le = acc != null ? acc.Mem.LastLuaError : "";
+                    return string.IsNullOrEmpty(le) ? "không nhận được phản hồi từ game" : le;
+                }
+                if (r == "CORE_CU") return "Core.dll cũ chưa có hàm Thời trang mới: tắt game & Auto, chạy Build_Auto.bat rồi mở lại.";
+                if (r.StartsWith("SIG_SAI")) return "Mặc thử 3D tự tắt: địa chỉ hàm Thời trang trong game không khớp (" + r + "), có thể game vừa cập nhật bản mới.";
+                if (r.StartsWith("VIS_KHONG_CO")) return "bộ này không có dữ liệu 3D trong game (" + r + ")";
+                if (r == "NO_KHUNG") return "không có khung Thử đồ (Shop_Fitting) trong game; chỉ mặc thử ngoài nhân vật";
+                if (r == "NO_MYSELF") return "chưa vào nhân vật (NO_MYSELF)";
+                return r;
+            };
+
+            AccountContext fitAcc = null;
+            int fitEmptyStreak = 0;
+            bool fitCapturing = false;
+            bool batchCancel = false;
+            bool closeAfterCapture = false;
+            Action<AccountContext> closeFitOn = (a) =>
+            {
+                if (a != null && EnsureUiHelpersLoaded(a))
+                    a.Mem.ExecuteLua("if KL3DUI and KL3DUI.ClosePreviewOutfit then KL3DUI.ClosePreviewOutfit() end");
+            };
+            var fitWatchTimer = new Timer { Interval = 1000 };
+            fitWatchTimer.Tick += (s, e) =>
+            {
+                if (fitCapturing || fitAcc == null) { fitWatchTimer.Stop(); return; }
+                string w = fitAcc.Mem.QueryLua("if KL3DUI and KL3DUI.FitWatch then KL3DUI.FitWatch() end");
+                if (w == "DA_DONG" || w == "NGHI")
+                {
+                    fitWatchTimer.Stop();
+                    fitEmptyStreak = 0;
+                    if (w == "DA_DONG") fitAcc = null;
+                }
+                else if (string.IsNullOrEmpty(w))
+                {
+                    fitEmptyStreak++;
+                    if (fitEmptyStreak >= 5) { fitWatchTimer.Stop(); fitEmptyStreak = 0; }
+                }
+                else
+                {
+                    fitEmptyStreak = 0;
+                }
+            };
+            FormClosed += (s, e) => fitWatchTimer.Stop();
+
             Action<string[]> doPreview = (it) =>
             {
+                if (fitCapturing) { AppendLog("Đang chụp, bấm Dừng chụp trước."); return; }
                 var acc = ActiveAccount;
                 if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
                 loadVisInfo(acc);
@@ -1983,29 +2037,55 @@ namespace KL3DAuto.Gui
                     return;
                 }
                 string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], race, vis));
-                if (r == "CORE_CU") AppendLog("Core.dll cũ chưa có KL3D_PreviewOutfit: tắt game & Auto, chạy Build_Auto.bat rồi mở lại.");
-                else if (r.StartsWith("SIG_SAI")) AppendLog("Mặc thử 3D tự tắt: địa chỉ hàm Thời trang trong game không khớp (" + r + "), có thể game vừa cập nhật bản mới.");
-                else if (r != "OK") AppendLog("Mặc thử 3D lỗi: " + (r == "" ? acc.Mem.LastLuaError : r));
+                if (r == "OK" || r == "NO_KHUNG")
+                {
+                    if (fitAcc != null && fitAcc != acc)
+                    {
+                        fitWatchTimer.Stop();
+                        closeFitOn(fitAcc);
+                    }
+                    fitAcc = acc;
+                    fitEmptyStreak = 0;
+                    if (r == "OK" && !fitCapturing) fitWatchTimer.Start();
+                }
+                if (r != "OK")
+                    AppendLog("Mặc thử 3D: " + fitErrText(r, acc));
             };
 
             btnPreview.Click += (s, e) => { var it = getSelected(); if (it != null) doPreview(it); };
             lst.DoubleClick += (s, e) => { var it = getSelected(); if (it != null) doPreview(it); };
             btnClose.Click += (s, e) =>
             {
-                var acc = ActiveAccount;
-                if (acc != null && EnsureUiHelpersLoaded(acc))
-                    acc.Mem.ExecuteLua("if KL3DUI and KL3DUI.ClosePreviewOutfit then KL3DUI.ClosePreviewOutfit() end");
+                if (fitCapturing)
+                {
+                    batchCancel = true;
+                    closeAfterCapture = true;
+                    return;
+                }
+                var acc = fitAcc ?? ActiveAccount;
+                fitWatchTimer.Stop();
+                fitEmptyStreak = 0;
+                fitAcc = null;
+                closeFitOn(acc);
             };
 
-            Func<AccountContext, string, string, bool> captureWindowTo = (acc, itemId, outPng) =>
+            Func<AccountContext, string, string[], bool> captureWindowTo = (acc, outPng, whyOut) =>
             {
-                if (acc == null || acc.Mem.WindowHandle == IntPtr.Zero) return false;
-                SetForegroundWindow(acc.Mem.WindowHandle);
+                whyOut[0] = "";
+                if (acc == null || acc.Mem.WindowHandle == IntPtr.Zero) { whyOut[0] = "không có cửa sổ game"; return false; }
+                IntPtr hwnd = acc.Mem.WindowHandle;
+                if (IsIconic(hwnd)) { whyOut[0] = "cửa sổ game đang bị thu nhỏ"; return false; }
+                if (!IsWindowVisible(hwnd)) { whyOut[0] = "cửa sổ game đang bị ẩn"; return false; }
+                SetForegroundWindow(hwnd);
                 System.Threading.Thread.Sleep(250);
+                if (IsIconic(hwnd)) { whyOut[0] = "cửa sổ game đang bị thu nhỏ"; return false; }
+                if (!IsWindowVisible(hwnd)) { whyOut[0] = "cửa sổ game đang bị ẩn"; return false; }
+                if (GetForegroundWindow() != hwnd) { whyOut[0] = "cửa sổ game không ở trên cùng (bị che)"; return false; }
                 RECT rc;
-                if (!GetWindowRect(acc.Mem.WindowHandle, out rc)) return false;
+                if (!GetWindowRect(hwnd, out rc)) { whyOut[0] = "không đọc được vị trí cửa sổ game"; return false; }
+                if (rc.Left < -10000 || rc.Top < -10000) { whyOut[0] = string.Format("toạ độ cửa sổ game bất thường ({0},{1})", rc.Left, rc.Top); return false; }
                 int w = rc.Right - rc.Left, h = rc.Bottom - rc.Top;
-                if (w <= 0 || h <= 0) return false;
+                if (w <= 0 || h <= 0) { whyOut[0] = "kích thước cửa sổ game không hợp lệ"; return false; }
                 using (var bmp = new Bitmap(w, h))
                 using (var g = Graphics.FromImage(bmp))
                 {
@@ -2016,53 +2096,37 @@ namespace KL3DAuto.Gui
                 return true;
             };
 
-            btnCaptureOne.Click += (s, e) =>
+            Action<List<string[]>, bool> startCapture = (items, isBatch) =>
             {
-                var it = getSelected();
+                if (fitCapturing) { batchCancel = true; return; }
                 var acc = ActiveAccount;
-                if (it == null || acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chọn 1 bộ và gắn vào game trước."); return; }
-                loadVisInfo(acc);
-                int vis = visOf(it);
-                int code = getVisCode(vis);
-                string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
-                int taken = 0, skipped = 0;
-                foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
+                if (items == null || items.Count == 0 || acc == null || !EnsureUiHelpersLoaded(acc))
                 {
-                    if (!hasModel(code, pair.Item1)) { skipped++; continue; }
-                    string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, vis));
-                    if (r != "OK") { AppendLog("Lỗi mặc thử (" + pair.Item2 + "): " + (r == "" ? acc.Mem.LastLuaError : r)); return; }
-                    System.Threading.Thread.Sleep(350);
-                    string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
-                    captureWindowTo(acc, it[0], p);
-                    taken++;
+                    AppendLog(isBatch ? "Chưa gắn vào cửa sổ game nào." : "Chọn 1 bộ và gắn vào game trước.");
+                    return;
                 }
-                if (skipped > 0)
-                    AppendLog(string.Format("Đã chụp 3D ({0} lượt, bỏ qua {1} lượt không có hình): {2} -> fashion_3d/", taken, skipped, it[1]));
-                else
-                    AppendLog("Đã chụp 3D Nam & Nữ: " + it[1] + " -> fashion_3d/");
-            };
-
-            bool batchCancel = false;
-            btnCaptureAll.Click += (s, e) =>
-            {
-                if (btnCaptureAll.Text == "Dừng chụp") { batchCancel = true; return; }
-                var acc = ActiveAccount;
-                if (acc == null || !EnsureUiHelpersLoaded(acc)) { AppendLog("Chưa gắn vào cửa sổ game nào."); return; }
                 loadVisInfo(acc);
                 var visSnap = visInfo;
+                fitWatchTimer.Stop();
+                fitEmptyStreak = 0;
+                if (fitAcc != null && fitAcc != acc) closeFitOn(fitAcc);
+                fitAcc = acc;
+                fitCapturing = true;
                 batchCancel = false;
-                btnCaptureAll.Text = "Dừng chụp";
+                closeAfterCapture = false;
+                if (isBatch) { btnCaptureOne.Enabled = false; btnCaptureAll.Text = "Dừng chụp"; }
+                else { btnCaptureAll.Enabled = false; btnCaptureOne.Text = "Dừng chụp"; }
                 string outDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fashion_3d");
-                // 17/12 (review): bọc try/finally để lỗi bất ngờ (ghi PNG, chụp màn hình...) không làm nút kẹt mãi ở "Dừng chụp";
-                // giá trị done chép ra biến riêng trước khi BeginInvoke (lambda đọc biến đang thay đổi).
                 System.Threading.Tasks.Task.Factory.StartNew(() =>
                 {
                     int done = 0;
                     int skipped = 0;
+                    bool firstShot = true;
                     string err = null;
+                    string[] whyBuf = new string[1];
                     try
                     {
-                        foreach (var it in allItems)
+                        foreach (var it in items)
                         {
                             if (batchCancel) break;
                             int vis = visOf(it);
@@ -2071,19 +2135,40 @@ namespace KL3DAuto.Gui
                             {
                                 if (!visSnap.TryGetValue(vis, out code)) code = 0;
                             }
+                            int takenItem = 0;
                             foreach (var pair in new[] { Tuple.Create(0, "Nu"), Tuple.Create(1, "Nam") })
                             {
                                 if (batchCancel) break;
                                 if (!hasModel(code, pair.Item1)) { skipped++; continue; }
                                 string r = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PreviewOutfit then KL3DUI.PreviewOutfit({0}, {1}, {2}) end", it[0], pair.Item1, vis));
-                                if (r != "OK") { err = "Dừng chụp do lỗi: " + (r == "" ? acc.Mem.LastLuaError : r); batchCancel = true; break; }
-                                System.Threading.Thread.Sleep(350);
+                                if (r != "OK")
+                                {
+                                    if (isBatch && r.StartsWith("VIS_KHONG_CO"))
+                                    {
+                                        skipped++;
+                                        break;
+                                    }
+                                    err = "Dừng chụp (" + pair.Item2 + "): " + fitErrText(r, acc);
+                                    batchCancel = true;
+                                    break;
+                                }
+                                int waitMs = firstShot ? 2500 : 1200;
+                                firstShot = false;
+                                for (int waited = 0; waited < waitMs && !batchCancel; waited += 100)
+                                    System.Threading.Thread.Sleep(Math.Min(100, waitMs - waited));
+                                if (batchCancel) break;
                                 string p = Path.Combine(outDir, string.Format("{0}_Vis{1}_{2}.png", it[0], it[2], pair.Item2));
-                                captureWindowTo(acc, it[0], p);
+                                if (!captureWindowTo(acc, p, whyBuf))
+                                {
+                                    err = "Dừng chụp (" + it[1] + " - " + pair.Item2 + "): " + whyBuf[0];
+                                    batchCancel = true;
+                                    break;
+                                }
+                                takenItem++;
                             }
-                            done++;
+                            if (takenItem > 0 && !batchCancel) done++;
                             int shown = done;
-                            if (shown % 10 == 0) BeginInvoke((Action)(() => lblCount.Text = shown + "/" + allItems.Count));
+                            if (isBatch && shown > 0 && shown % 10 == 0) BeginInvoke((Action)(() => lblCount.Text = shown + "/" + items.Count));
                         }
                     }
                     catch (Exception ex) { err = "Dừng chụp do lỗi: " + ex.Message; }
@@ -2092,22 +2177,64 @@ namespace KL3DAuto.Gui
                         int total = done;
                         int skipTotal = skipped;
                         string e2 = err;
+                        bool cancelled = batchCancel;
                         try
                         {
                             BeginInvoke((Action)(() =>
                             {
-                                if (e2 != null) AppendLog(e2);
+                                fitCapturing = false;
+                                btnCaptureOne.Enabled = true;
+                                btnCaptureAll.Enabled = true;
+                                btnCaptureOne.Text = "Chụp 1 bộ (Nam + Nữ)";
                                 btnCaptureAll.Text = "Chụp tất cả (hàng loạt)";
                                 updateCountLabel();
-                                if (skipTotal > 0)
-                                    AppendLog(string.Format("Hoàn tất chụp 3D: {0} bộ (bỏ qua {1} lượt không có hình) -> fashion_3d/", total, skipTotal));
-                                else
-                                    AppendLog("Hoàn tất chụp 3D: " + total + " bộ -> fashion_3d/");
+                                if (closeAfterCapture)
+                                {
+                                    closeAfterCapture = false;
+                                    var aClose = fitAcc ?? acc;
+                                    fitWatchTimer.Stop();
+                                    fitEmptyStreak = 0;
+                                    fitAcc = null;
+                                    closeFitOn(aClose);
+                                }
+                                else if (fitAcc != null)
+                                {
+                                    fitEmptyStreak = 0;
+                                    fitWatchTimer.Start();
+                                }
+                                if (e2 != null) AppendLog(e2);
+                                if (isBatch)
+                                {
+                                    if (skipTotal > 0)
+                                        AppendLog(string.Format("Hoàn tất chụp 3D: {0} bộ (bỏ qua {1} lượt không có hình) -> fashion_3d/", total, skipTotal));
+                                    else
+                                        AppendLog("Hoàn tất chụp 3D: " + total + " bộ -> fashion_3d/");
+                                }
+                                else if (e2 == null && !cancelled)
+                                {
+                                    if (skipTotal > 0)
+                                        AppendLog(string.Format("Đã chụp 3D (bỏ qua {0} lượt không có hình): {1} -> fashion_3d/", skipTotal, items[0][1]));
+                                    else
+                                        AppendLog("Đã chụp 3D Nam & Nữ: " + items[0][1] + " -> fashion_3d/");
+                                }
                             }));
                         }
                         catch { } // form đã đóng
                     }
                 });
+            };
+
+            btnCaptureOne.Click += (s, e) =>
+            {
+                if (fitCapturing) { batchCancel = true; return; }
+                var it = getSelected();
+                startCapture(it != null ? new List<string[]> { it } : null, false);
+            };
+
+            btnCaptureAll.Click += (s, e) =>
+            {
+                if (fitCapturing) { batchCancel = true; return; }
+                startCapture(new List<string[]>(allItems), true);
             };
 
             grp.Controls.AddRange(new Control[] { txtSearch, lblHint, rdNu, rdNam, rdChar, btnPreview, btnClose, lst, btnCaptureOne, btnCaptureAll, lblCount });

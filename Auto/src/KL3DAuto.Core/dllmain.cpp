@@ -2446,31 +2446,51 @@ static bool FitCheck(DWORD base)
     return g_fitChk == 1;
 }
 
-static const char* PreviewOutfitSafe(int itemId, int raceId, int visId)
+static bool  g_fitSelfHas = false;
+static DWORD g_fitSelfMe  = 0;
+static int   g_fitSelfTry = 0;
+static int   g_fitSelfOld = 0;
+
+static void FitDbInit();
+static int  FitDbHasDressSafe(int visId);
+
+static void PreviewOutfitSafe(int itemId, int raceId, int visId, char* out, size_t cap)
 {
+    (void)itemId;
     DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
-    if (!exeBase) return "NO_EXE";
-    if (!FitCheck(exeBase)) return g_fitWhy[0] ? g_fitWhy : "SIG_SAI";
+    if (!exeBase) { strcpy_s(out, cap, "NO_EXE"); return; }
+    if (!FitCheck(exeBase)) { strcpy_s(out, cap, g_fitWhy[0] ? g_fitWhy : "SIG_SAI"); return; }
+    if (visId <= 0) { sprintf_s(out, cap, "VIS_KHONG_CO:%d", visId); return; }
+    FitDbInit();
+    if (FitDbHasDressSafe(visId) == 0) { sprintf_s(out, cap, "VIS_KHONG_CO:%d", visId); return; }
     DWORD om = ObjMgr();
     DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
-    if (!me) return "NO_MYSELF";
+    if (!me) { strcpy_s(out, cap, "NO_MYSELF"); return; }
     DWORD equipChange = *(DWORD*)(me + g_fitOffAvatar);
     if (!equipChange)
     {
         g_fitRestore();
         equipChange = *(DWORD*)(me + g_fitOffAvatar);
     }
-    if (!equipChange) return "NO_EQUIPCHANGE";
+    if (!equipChange) { strcpy_s(out, cap, "NO_EQUIPCHANGE"); return; }
     void* charData = *(void**)(equipChange + 0x11C);
-    if (!charData) return "NO_CHARDATA";
-    if (raceId == 0 || raceId == 1)
+    if (!charData) { strcpy_s(out, cap, "NO_CHARDATA"); return; }
+    int useRace = -1;
+    if (raceId == 0 || raceId == 1) useRace = raceId;
+    else if (raceId == -1)
     {
-        g_fitSetRace(charData, raceId);
+        void* myCd = *(void**)(me + 0x11C);
+        DWORD myRaw = myCd ? *(DWORD*)((DWORD)myCd + 8) : 0;
+        if (myRaw)
+        {
+            int r = *(int*)myRaw;
+            if (r == 0 || r == 1) useRace = r;
+        }
     }
-    g_fitSetEquip(charData, 16u, itemId);
-    if (visId > 0)
-        g_fitSetVisual(charData, 16u, visId);
-    return "OK";
+    if (useRace == 0 || useRace == 1)
+        g_fitSetRace(charData, useRace);
+    g_fitSetVisual(charData, 16u, visId);
+    strcpy_s(out, cap, "OK");
 }
 
 static int __cdecl Lua_KL3D_PreviewOutfit(void* L)
@@ -2484,33 +2504,52 @@ static int __cdecl Lua_KL3D_PreviewOutfit(void* L)
     int itemId = atoi(g_luaToString(L, 1));
     int raceId = g_luaIsString(L, 2) ? atoi(g_luaToString(L, 2)) : -1;
     int visId = g_luaIsString(L, 3) ? atoi(g_luaToString(L, 3)) : 0;
-    const char* res = "SEH_ERR";
-    __try { res = PreviewOutfitSafe(itemId, raceId, visId); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { res = "SEH_ERR"; }
-    g_luaPushString(L, res);
+    char buf[96];
+    strcpy_s(buf, "SEH_ERR");
+    __try { PreviewOutfitSafe(itemId, raceId, visId, buf, sizeof(buf)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(buf, "SEH_ERR"); }
+    g_luaPushString(L, buf);
     return 1;
 }
 
-// KL3D_PreviewOutfitSelf(visId) -> "OK:<visual cũ>" | lỗi.
-// Mặc thử thời trang lên chính nhân vật ngoài màn hình, CHỈ ở máy mình (đổi mảng visual charData+0x17C[16] của
-// PlayerMySelf qua setter SetEquipVisual đã dò; không gửi gói nào, server/người khác không thấy).
-// Cho phép visId = -1 để nút Đóng trả lại visual cũ khi nhân vật không mặc thời trang.
-static const char* PreviewOutfitSelfSafe(int visId, int* oldVis)
+// KL3D_PreviewOutfitSelf(visId) -> "OK:<visual cũ>" | "VIS_KHONG_CO:<v>" | lỗi.
+// FIT-06 + FIT-07: Core tự nhớ (MySelf, visual đang thử, visual cũ) để đổi đồ/đổi NV không bị ghi đè.
+// Cho phép visId = -1 để tương thích ngược khi trả lại visual cũ.
+static void PreviewOutfitSelfSafe(int visId, char* out, size_t cap)
 {
     DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
-    if (!exeBase) return "NO_EXE";
-    if (!FitCheck(exeBase)) return g_fitWhy[0] ? g_fitWhy : "SIG_SAI";
+    if (!exeBase) { strcpy_s(out, cap, "NO_EXE"); return; }
+    if (!FitCheck(exeBase)) { strcpy_s(out, cap, g_fitWhy[0] ? g_fitWhy : "SIG_SAI"); return; }
+    if (visId < -1) { strcpy_s(out, cap, "BADARG"); return; }
+    if (visId > 0)
+    {
+        FitDbInit();
+        if (FitDbHasDressSafe(visId) == 0) { sprintf_s(out, cap, "VIS_KHONG_CO:%d", visId); return; }
+    }
     DWORD om = ObjMgr();
     DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
-    if (!me) return "NO_MYSELF";
+    if (!me) { strcpy_s(out, cap, "NO_MYSELF"); return; }
     void* charData = *(void**)(me + 0x11C);
-    if (!charData) return "NO_CHARDATA";
+    if (!charData) { strcpy_s(out, cap, "NO_CHARDATA"); return; }
     DWORD raw = *(DWORD*)((DWORD)charData + 8);
-    if (!raw) return "NO_CHARDATA";
-    *oldVis = *(int*)(raw + 0x17C + 16 * 4);
-    if (visId < -1) return "BADARG";
-    g_fitSetVisual(charData, 16u, visId);
-    return "OK";
+    if (!raw) { strcpy_s(out, cap, "NO_CHARDATA"); return; }
+    int curVis = *(int*)(raw + 0x17C + 16 * 4);
+    if (visId > 0)
+    {
+        if (!g_fitSelfHas || g_fitSelfMe != me || curVis != g_fitSelfTry)
+            g_fitSelfOld = curVis;
+        g_fitSetVisual(charData, 16u, visId);
+        g_fitSelfHas = true;
+        g_fitSelfMe = me;
+        g_fitSelfTry = visId;
+        sprintf_s(out, cap, "OK:%d", g_fitSelfOld);
+    }
+    else
+    {
+        g_fitSetVisual(charData, 16u, visId);
+        g_fitSelfHas = false; g_fitSelfMe = 0; g_fitSelfTry = 0; g_fitSelfOld = 0;
+        sprintf_s(out, cap, "OK:%d", curVis);
+    }
 }
 
 static int __cdecl Lua_KL3D_PreviewOutfitSelf(void* L)
@@ -2518,13 +2557,52 @@ static int __cdecl Lua_KL3D_PreviewOutfitSelf(void* L)
     NpcInit();
     if (!g_luaIsString(L, 1)) { g_luaPushString(L, "BADARG"); return 1; }
     int visId = atoi(g_luaToString(L, 1));
-    int oldVis = 0;
-    const char* res = "SEH_ERR";
-    __try { res = PreviewOutfitSelfSafe(visId, &oldVis); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { res = "SEH_ERR"; }
-    char buf[64];
-    if (strcmp(res, "OK") == 0) sprintf_s(buf, "OK:%d", oldVis);
-    else strcpy_s(buf, res);
+    char buf[96];
+    strcpy_s(buf, "SEH_ERR");
+    __try { PreviewOutfitSelfSafe(visId, buf, sizeof(buf)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(buf, "SEH_ERR"); }
+    g_luaPushString(L, buf);
+    return 1;
+}
+
+// KL3D_PreviewOutfitSelfRestore() -> "OK:<visual cũ>" | "KHONG_CO" | "DA_DOI" | lỗi.
+static void PreviewOutfitSelfRestoreSafe(char* out, size_t cap)
+{
+    if (!g_fitSelfHas) { strcpy_s(out, cap, "KHONG_CO"); return; }
+    DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
+    if (!exeBase) { strcpy_s(out, cap, "NO_EXE"); return; }
+    if (!FitCheck(exeBase)) { strcpy_s(out, cap, g_fitWhy[0] ? g_fitWhy : "SIG_SAI"); return; }
+    DWORD om = ObjMgr();
+    DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
+    if (!me || me != g_fitSelfMe)
+    {
+        g_fitSelfHas = false; g_fitSelfMe = 0; g_fitSelfTry = 0; g_fitSelfOld = 0;
+        strcpy_s(out, cap, "DA_DOI");
+        return;
+    }
+    void* charData = *(void**)(me + 0x11C);
+    DWORD raw = charData ? *(DWORD*)((DWORD)charData + 8) : 0;
+    if (!charData || !raw) { strcpy_s(out, cap, "NO_CHARDATA"); return; }
+    int curVis = *(int*)(raw + 0x17C + 16 * 4);
+    if (curVis != g_fitSelfTry)
+    {
+        g_fitSelfHas = false; g_fitSelfMe = 0; g_fitSelfTry = 0; g_fitSelfOld = 0;
+        strcpy_s(out, cap, "DA_DOI");
+        return;
+    }
+    int oldVis = g_fitSelfOld;
+    g_fitSetVisual(charData, 16u, oldVis);
+    g_fitSelfHas = false; g_fitSelfMe = 0; g_fitSelfTry = 0; g_fitSelfOld = 0;
+    sprintf_s(out, cap, "OK:%d", oldVis);
+}
+
+static int __cdecl Lua_KL3D_PreviewOutfitSelfRestore(void* L)
+{
+    NpcInit();
+    char buf[96];
+    strcpy_s(buf, "SEH_ERR");
+    __try { PreviewOutfitSelfRestoreSafe(buf, sizeof(buf)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(buf, "SEH_ERR"); }
     g_luaPushString(L, buf);
     return 1;
 }
@@ -2690,6 +2768,24 @@ static void FitDbInit()
         g_fitDbHitBRva = 0;
         strcpy_s(g_fitDbStatus, "TAT:SEH");
     }
+}
+
+static int FitDbHasDressSafe(int visId)
+{
+    if (g_fitDbInit != 1 || !g_fitDbMgrVar || visId <= 0) return -1;
+    DWORD mgrAddr = *(const DWORD*)g_fitDbMgrVar;
+    if (!mgrAddr) return -1;
+    void* mgr = (void*)mgrAddr;
+    void** mgrVt = *(void***)mgr;
+    if (!mgrVt) return -1;
+    fn_dbc_open fnOpen = (fn_dbc_open)mgrVt[0x40 / sizeof(void*)];
+    if (!fnOpen) return -1;
+    void* tbl13D = fnOpen(mgr, 0x13D);
+    if (!tbl13D) return -1;
+    void** vt13D = *(void***)tbl13D;
+    if (!vt13D || !vt13D[0]) return -1;
+    fn_dbc_search fnSearch13D = (fn_dbc_search)vt13D[0];
+    return fnSearch13D(tbl13D, visId) ? 1 : 0;
 }
 
 static const char* FitVisInfoSafe(const char* csv, char* out, size_t outCap)
@@ -3462,6 +3558,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_PreviewOutfit", Lua_KL3D_PreviewOutfit);
     RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);
     RegisterOne(L, "KL3D_PreviewOutfitSelf", Lua_KL3D_PreviewOutfitSelf);
+    RegisterOne(L, "KL3D_PreviewOutfitSelfRestore", Lua_KL3D_PreviewOutfitSelfRestore);
     RegisterOne(L, "KL3D_FitVisInfo", Lua_KL3D_FitVisInfo);
     RegisterOne(L, "KL3D_SelfIds", Lua_KL3D_SelfIds);
     RegisterOne(L, "KL3D_LastSeh", Lua_KL3D_LastSeh);

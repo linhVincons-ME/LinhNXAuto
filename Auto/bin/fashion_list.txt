@@ -1,4 +1,3 @@
-10123111|Bích Mặc|999|Cloth7_3
 10124000|Như Lai Phật Y|250|Cloth7_6
 10124001|Hoả Hoang Thánh Y|251|Cloth7_8
 10124002|Bách Động Cái Trang|252|Cloth7_3
@@ -65,32 +64,9 @@
 10124161|Tiên Vũ Ngưng Nguyệt|375|Cloth12_6
 10124173|Tử Mạch Hồng Trần|376|Cloth12_7
 10124176|Thuý Trúc Du Du|377|Cloth12_8
-10124187|Hắc Dạ Giáng Lâm|62|Cloth12_9
-10124193|Lễ Phục Giáng Sinh|95|Cloth12_10
 10124198|Mộ Dung Kiếm Phục|493|Cloth12_12
 10124199|Binh Trá|494|Cloth12_13
 10124200|Huyền Thương|495|Cloth12_14
-10124201|Áo Dài Việt Nam|96|haiwai1_2
-10124207|Lục Dã Tiên Tung|106|Cloth12_11
-10124215|Huyền Thương|109|Cloth12_14
-10124216|Ảm Đạm Điêu Linh|73|Cloth11_1
-10124217|Tiên Lữ Tình Duyên|110|Cloth9_11
-10124218|Tiên Lữ Tình Duyên|114|Cloth9_11
-10124219|Tiên Lữ Tình Duyên|117|Cloth9_11
-10124220|Sớ Cuồng Ám Hương|87|Cloth12_3
-10124221|Sớ Cuồng Ám Hương|90|Cloth12_3
-10124222|Sớ Cuồng Ám Hương|91|Cloth12_3
-10124223|Ảm Đạm Điêu Linh|72|Cloth11_1
-10124224|Ảm Đạm Điêu Linh|74|Cloth11_1
-10124225|Ảm Đạm Điêu Linh|77|Cloth11_1
-10124226|Thanh Phong Di Giang|119|NewCloth4_15
-10124227|Thanh Phong Di Giang|123|NewCloth4_15
-10124228|Thanh Phong Di Giang|125|NewCloth4_15
-10124232|Xích Tuyết Huyền Phượng|126|Cloth12_15
-10124268|Ám Ảnh Phong Ngân|129|Cloth13_2
-10124271|Cổ Vận Hoa Tranh|131|Cloth13_4
-10124274|Khinh Sa Mộng Điệp|133|Cloth13_6
-10124280|Tử Trừng Hiệp Ảnh|130|Cloth13_3
 10124385|Quỷ Cốc Tố Bào|506|Cloth17_14
 10124386|Tinh Ẩn|507|Cloth17_15
 10124387|Âm Dương|508|Cloth17_16
@@ -291,76 +267,106 @@
 10131405|Tình Bán Triêu Tịch|519|Cloth24_7
 10131406|Mạc Bắc Minh Sa|520|Cloth24_5
 10131407|Tiên Lý Kỳ Duyên|521|Cloth24_9
-10160001|Phi Long Thừa Vân|1001|Cloth14_11
-10160100|Nữ Chân Thị Phục|10|Cloth1_15
-10160110|Loan Phụng Hòa Minh|11|Cloth1_16
-10160121|Ám Dạ Bách Hợp|12|Cloth9_12
-10160130|Miêu Vực Phong Tình|13|Cloth10_16
-10160140|Phấn Mặc Nhân Sinh|14|Cloth9_14
-10160150|Đoàn Dự Ngữ Yên|15|Cloth9_15
-10160160|Khô Lâu Chiến Giáp|16|Cloth1_3
-10160170|Tây Dương Phong Tình|17|Cloth1_1
-10160180|Đại Nội Cung Phong|18|Cloth10_14
-10160190|Cổ Hoặc Giang Hồ|19|Cloth1_2
-10160200|Hoàng Kim Chiến Giáp|20|Cloth10_15
-10160210|Tài Tử Giai Nhân|21|Cloth9_13
-10160220|Hổ Văn Liệp Thủ|22|Cloth9_16
-10160230|Huyết Sắc Chiến Giáp|23|TaskTools4_9
-10160330|Tuyết Vũ Sương Y|33|NewCloth4_10
-10160340|Dã Tính Chi Phong|34|Cloth9_10
-10160350|Tiên Lữ Tình Duyên|35|Cloth9_11
-10160360|Hoan Lạc Thánh Đản|36|NewCloth4_11
-10160370|Dạ Hoả Long Ngâm|37|NewCloth4_12
-10160380|Vạn Tử Thiên Hồng|38|NewCloth4_13
-10160390|Lương Hồng Mãng Quang|39|NewCloth4_14
-10160400|Ảm Đạm Điêu Linh|40|Cloth11_1
-10160410|Thanh Phong Di Giang|41|NewCloth4_15
-10160420|Nguyệt Thố Thương Lang|42|Cloth11_5
-10160430|Nghịch Kích Thanh Cương|43|Cloth11_6
-10160530|Ngày Ngày Thăng Tiến|53|Cloth11_16
-10160540|Tiêu Phong A Châu|54|Cloth12_1
-10160550|Giáng Sinh Tưng Bừng|55|Cloth12_2
-10160560|Xuân Phong Dư Tuyết|56|Cloth12_4
-10160570|Sớ Cuồng Ám Hương|57|Cloth12_3
-10160580|Tử Mị Huyễn Ảnh|58|Cloth12_5
-10160590|Tiên Vũ Ngưng Nguyệt|59|Cloth12_6
-10160600|Tử Mạch Hồng Trần|60|Cloth12_7
-10160610|Thuý Trúc Du Du|61|Cloth12_8
-10161340|Tuyết Vũ Nhiên Tình|134|Cloth13_7
-10161360|Cẩm Tú Ngọc Hoàn|136|Cloth13_8
-10161370|Xích Vũ Tình Duyên|137|Cloth13_9
-10161380|Hiệp Môn Thanh Sam|138|Cloth13_10
-10161390|Thương Vũ Thái Lam|139|Cloth13_11
-10161400|Bích Thảo Thanh Tâm|140|Cloth13_12
-10161410|Nguyệt Ảnh Ỷ Mộng|141|Cloth13_13
-10161420|Thuần Hoa|142|Cloth13_14
-10161430|Thái Dực|143|Cloth13_15
-10161440|Thiên Lang|144|Cloth13_16
-10161450|Nộ Diệm|145|Cloth14_1
-10161460|Nhược Thủy|146|Cloth14_2
-10161470|Phục Hổ|147|Cloth14_3
-10161480|Ưng Kích|148|Cloth14_4
-10161490|Tuyền Cơ|149|Cloth14_5
-10161500|Lăng Ba|150|Cloth14_6
-10161510|Linh Xà|151|Cloth14_7
-10161520|Xích Hà Văn Long|152|Cloth14_8
-10161530|Xuân Noãn Long Hồn|153|Cloth14_9
-10161550|Tử Dật Sương Nhung|155|Cloth14_10
-10161720|Phi Long Thừa Vân|172|Cloth14_11
-10161810|Thanh Hà Ngư Thiển|181|Cloth14_12
-10161820|Hiêu Long Bá Khải|182|Cloth14_13
-10161830|Hổ Tiêu Hùng Trang|183|Cloth14_14
-10161840|Viêm Lang Tôn Bào|184|Cloth14_15
-10161860|Kiếm Ảnh Hoa Hinh|186|Cloth14_16
-10161940|Phi Vũ Du Long|194|Cloth15_1
-10161950|Phiên Điệp Lạc Vũ|195|Cloth15_2
-10162040|Thụy Ảnh Tường Phong|204|Cloth15_3
-10162130|Kiếm Ảnh Cầm Âm|213|Cloth15_4
-10162140|Lưu Vân Miên Trang|214|Cloth15_5
-10162150|Hồng Thiền Cẩm Trang|215|Cloth15_6
-10162200|Mặc Nhiễm Thanh Phong|220|Cloth15_11
-10162210|Ngọc Vũ Thanh Trù|221|Cloth15_12
-10162300|Uất Hương Hinh Phương|230|Cloth15_13
-10162310|Dục Huyết Hàn Phong|231|Cloth15_14
-10162400|Lí Hí Lan Hương|240|Cloth15_15
-10162410|Bích Hủy Hàm Phương|241|Cloth15_16
+522|Áo Dài Việt Nam - màu 9 (chưa mở)|522|
+523|Áo Dài Việt Nam - màu 1 (chưa mở)|523|
+552|Kim Tương Tiễn Xuân - màu gốc (chưa mở)|552|
+564|Khổng Từ (Nữ) / Bộ Kinh Vân (Nam) (chưa mở)|564|
+565|Khổng Từ (Nữ) / Bộ Kinh Vân (Nam) - màu 2 (chưa mở)|565|
+566|Đệ Nhị Mộng (Nữ) / Nhiếp Phong (Nam) (chưa mở)|566|
+10123111|Bích Mặc|999|Cloth7_3|K3D
+10124187|Hắc Dạ Giáng Lâm|62|Cloth12_9|K3D
+10124193|Lễ Phục Giáng Sinh|95|Cloth12_10|K3D
+10124201|Áo Dài Việt Nam|96|haiwai1_2|K3D
+10124207|Lục Dã Tiên Tung|106|Cloth12_11|K3D
+10124215|Huyền Thương|109|Cloth12_14|K3D
+10124216|Ảm Đạm Điêu Linh|73|Cloth11_1|K3D
+10124217|Tiên Lữ Tình Duyên|110|Cloth9_11|K3D
+10124218|Tiên Lữ Tình Duyên|114|Cloth9_11|K3D
+10124219|Tiên Lữ Tình Duyên|117|Cloth9_11|K3D
+10124220|Sớ Cuồng Ám Hương|87|Cloth12_3|K3D
+10124221|Sớ Cuồng Ám Hương|90|Cloth12_3|K3D
+10124222|Sớ Cuồng Ám Hương|91|Cloth12_3|K3D
+10124223|Ảm Đạm Điêu Linh|72|Cloth11_1|K3D
+10124224|Ảm Đạm Điêu Linh|74|Cloth11_1|K3D
+10124225|Ảm Đạm Điêu Linh|77|Cloth11_1|K3D
+10124226|Thanh Phong Di Giang|119|NewCloth4_15|K3D
+10124227|Thanh Phong Di Giang|123|NewCloth4_15|K3D
+10124228|Thanh Phong Di Giang|125|NewCloth4_15|K3D
+10124232|Xích Tuyết Huyền Phượng|126|Cloth12_15|K3D
+10124268|Ám Ảnh Phong Ngân|129|Cloth13_2|K3D
+10124271|Cổ Vận Hoa Tranh|131|Cloth13_4|K3D
+10124274|Khinh Sa Mộng Điệp|133|Cloth13_6|K3D
+10124280|Tử Trừng Hiệp Ảnh|130|Cloth13_3|K3D
+10160001|Phi Long Thừa Vân|1001|Cloth14_11|K3D
+10160100|Nữ Chân Thị Phục|10|Cloth1_15|K3D
+10160110|Loan Phụng Hòa Minh|11|Cloth1_16|K3D
+10160121|Ám Dạ Bách Hợp|12|Cloth9_12|K3D
+10160130|Miêu Vực Phong Tình|13|Cloth10_16|K3D
+10160140|Phấn Mặc Nhân Sinh|14|Cloth9_14|K3D
+10160150|Đoàn Dự Ngữ Yên|15|Cloth9_15|K3D
+10160160|Khô Lâu Chiến Giáp|16|Cloth1_3|K3D
+10160170|Tây Dương Phong Tình|17|Cloth1_1|K3D
+10160180|Đại Nội Cung Phong|18|Cloth10_14|K3D
+10160190|Cổ Hoặc Giang Hồ|19|Cloth1_2|K3D
+10160200|Hoàng Kim Chiến Giáp|20|Cloth10_15|K3D
+10160210|Tài Tử Giai Nhân|21|Cloth9_13|K3D
+10160220|Hổ Văn Liệp Thủ|22|Cloth9_16|K3D
+10160230|Huyết Sắc Chiến Giáp|23|TaskTools4_9|K3D
+10160330|Tuyết Vũ Sương Y|33|NewCloth4_10|K3D
+10160340|Dã Tính Chi Phong|34|Cloth9_10|K3D
+10160350|Tiên Lữ Tình Duyên|35|Cloth9_11|K3D
+10160360|Hoan Lạc Thánh Đản|36|NewCloth4_11|K3D
+10160370|Dạ Hoả Long Ngâm|37|NewCloth4_12|K3D
+10160380|Vạn Tử Thiên Hồng|38|NewCloth4_13|K3D
+10160390|Lương Hồng Mãng Quang|39|NewCloth4_14|K3D
+10160400|Ảm Đạm Điêu Linh|40|Cloth11_1|K3D
+10160410|Thanh Phong Di Giang|41|NewCloth4_15|K3D
+10160420|Nguyệt Thố Thương Lang|42|Cloth11_5|K3D
+10160430|Nghịch Kích Thanh Cương|43|Cloth11_6|K3D
+10160530|Ngày Ngày Thăng Tiến|53|Cloth11_16|K3D
+10160540|Tiêu Phong A Châu|54|Cloth12_1|K3D
+10160550|Giáng Sinh Tưng Bừng|55|Cloth12_2|K3D
+10160560|Xuân Phong Dư Tuyết|56|Cloth12_4|K3D
+10160570|Sớ Cuồng Ám Hương|57|Cloth12_3|K3D
+10160580|Tử Mị Huyễn Ảnh|58|Cloth12_5|K3D
+10160590|Tiên Vũ Ngưng Nguyệt|59|Cloth12_6|K3D
+10160600|Tử Mạch Hồng Trần|60|Cloth12_7|K3D
+10160610|Thuý Trúc Du Du|61|Cloth12_8|K3D
+10161340|Tuyết Vũ Nhiên Tình|134|Cloth13_7|K3D
+10161360|Cẩm Tú Ngọc Hoàn|136|Cloth13_8|K3D
+10161370|Xích Vũ Tình Duyên|137|Cloth13_9|K3D
+10161380|Hiệp Môn Thanh Sam|138|Cloth13_10|K3D
+10161390|Thương Vũ Thái Lam|139|Cloth13_11|K3D
+10161400|Bích Thảo Thanh Tâm|140|Cloth13_12|K3D
+10161410|Nguyệt Ảnh Ỷ Mộng|141|Cloth13_13|K3D
+10161420|Thuần Hoa|142|Cloth13_14|K3D
+10161430|Thái Dực|143|Cloth13_15|K3D
+10161440|Thiên Lang|144|Cloth13_16|K3D
+10161450|Nộ Diệm|145|Cloth14_1|K3D
+10161460|Nhược Thủy|146|Cloth14_2|K3D
+10161470|Phục Hổ|147|Cloth14_3|K3D
+10161480|Ưng Kích|148|Cloth14_4|K3D
+10161490|Tuyền Cơ|149|Cloth14_5|K3D
+10161500|Lăng Ba|150|Cloth14_6|K3D
+10161510|Linh Xà|151|Cloth14_7|K3D
+10161520|Xích Hà Văn Long|152|Cloth14_8|K3D
+10161530|Xuân Noãn Long Hồn|153|Cloth14_9|K3D
+10161550|Tử Dật Sương Nhung|155|Cloth14_10|K3D
+10161720|Phi Long Thừa Vân|172|Cloth14_11|K3D
+10161810|Thanh Hà Ngư Thiển|181|Cloth14_12|K3D
+10161820|Hiêu Long Bá Khải|182|Cloth14_13|K3D
+10161830|Hổ Tiêu Hùng Trang|183|Cloth14_14|K3D
+10161840|Viêm Lang Tôn Bào|184|Cloth14_15|K3D
+10161860|Kiếm Ảnh Hoa Hinh|186|Cloth14_16|K3D
+10161940|Phi Vũ Du Long|194|Cloth15_1|K3D
+10161950|Phiên Điệp Lạc Vũ|195|Cloth15_2|K3D
+10162040|Thụy Ảnh Tường Phong|204|Cloth15_3|K3D
+10162130|Kiếm Ảnh Cầm Âm|213|Cloth15_4|K3D
+10162140|Lưu Vân Miên Trang|214|Cloth15_5|K3D
+10162150|Hồng Thiền Cẩm Trang|215|Cloth15_6|K3D
+10162200|Mặc Nhiễm Thanh Phong|220|Cloth15_11|K3D
+10162210|Ngọc Vũ Thanh Trù|221|Cloth15_12|K3D
+10162300|Uất Hương Hinh Phương|230|Cloth15_13|K3D
+10162310|Dục Huyết Hàn Phong|231|Cloth15_14|K3D
+10162400|Lí Hí Lan Hương|240|Cloth15_15|K3D
+10162410|Bích Hủy Hàm Phương|241|Cloth15_16|K3D
