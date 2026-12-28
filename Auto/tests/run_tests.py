@@ -96,11 +96,11 @@ def main():
         ui = nap[0]
         viec = []
 
-        def them_lua(ten, files, it_nhat, rc_ok=True): viec.append((ten, [T("LuaHost.exe"), dll, "run"] + files, it_nhat, rc_ok))
+        def them_lua(ten, files, it_nhat, rc_ok=True, lc=None): viec.append((ten, [T("LuaHost.exe"), dll, "run"] + files, it_nhat, rc_ok, lc))
         py = lambda f, *x: [sys.executable, "-I", os.path.join(HERE, "static", f)] + list(x)
-        viec.append(("STATIC hop dong GUI-Lua", py("hop_dong.py", ROOT), 6, True))
-        viec.append(("STATIC du lieu = GAuto", py("du_lieu.py", ROOT), 10, True))
-        viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True))
+        viec.append(("STATIC hop dong GUI-Lua", py("hop_dong.py", ROOT), 6, True, None))
+        viec.append(("STATIC du lieu = GAuto", py("du_lieu.py", ROOT), 10, True, None))
+        viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True, None))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
             kq.append(cham("CSHARP don vi", *r, it_nhat=57))
@@ -108,7 +108,7 @@ def main():
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
-            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 203)
+            them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 206)
             them_lua("LUA Thuong nhan", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_adapter.lua"), os.path.join(lua, "modules", "mod_thuong_nhan.lua"), L("unit", "t_thuong_nhan.lua")], 21)
             nen = [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_specs_data.lua"), os.path.join(lua, "gauto_adapter.lua")]
             them_lua("LUA hai duoc, khai khoang", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_ky_nang_song.lua")], 15)
@@ -124,7 +124,9 @@ def main():
             for c in ("false", "true"):
                 with open(T("cancel_%s.lua" % c), "w") as f: f.write("CANCEL=%s\n" % c)
                 q = lambda *p: os.path.join(lua, *p)
-                them_lua("LUA Q3 To Chau (huy=%s)" % c, [L("q301", "pre.lua"), T("cancel_%s.lua" % c), ui, q("gauto_adapter.lua"), q("modules", "kl_quest.lua"), q("modules", "mod_q12_to_chau.lua"), L("q301", "mock.lua"), L("q301", "cases.lua")], 25)
+                q3f = [L("q301", "pre.lua"), T("cancel_%s.lua" % c), ui, q("gauto_adapter.lua"), q("modules", "kl_quest.lua"), q("modules", "mod_q12_to_chau.lua"), L("q301", "mock.lua"), L("q301", "cases.lua")]
+                them_lua("LUA Q3 To Chau (huy=%s, 1252)" % c, q3f, 25, lc="")
+                them_lua("LUA Q3 To Chau (huy=%s, C)" % c, q3f, 25, lc="C")
             for k, ten in ((1, "binh thuong"), (2, "Core cu"), (3, "API loi")):
                 with open(T("khoi%d.lua" % k), "w") as f: f.write("KHOI=%d\n" % k)
                 them_lua("LUA khoi 20 module, " + ten, mb + [T("khoi%d.lua" % k), L("smoke", "t_khoi.lua")], 20)
@@ -133,18 +135,21 @@ def main():
                 if os.path.exists(f):
                     with open(T("co_%s.lua" % c), "w") as h: h.write("CFG_BAT = %s\n" % ("true" if c == "bat" else "false"))
                     them_lua("GUI->LUA cau hinh %s" % c, mb + [f, T("co_%s.lua" % c), L("unit", "t_cau_hinh.lua")], 3)
-            viec.append(("LUA vang", [T("LuaHost.exe"), dll, "run"] + mb + [L("pb01", "t_khongdoi.lua")], -1, True))
-            if vc and rb["core"][0] == 0: viec.append(("CORE mau do tren KL3DClient.exe", [T("core_sig.exe"), os.path.join(dll, "KL3DClient.exe")], 17, True))
+            viec.append(("LUA vang", [T("LuaHost.exe"), dll, "run"] + mb + [L("pb01", "t_khongdoi.lua")], -1, True, None))
+            if vc and rb["core"][0] == 0: viec.append(("CORE mau do tren KL3DClient.exe", [T("core_sig.exe"), os.path.join(dll, "KL3DClient.exe")], 17, True, None))
         else:
             kq.append(("LUA + CORE", "BO_QUA: khong thay thu muc game (--game)", 0, 0, 0, 0, ""))
 
         def lam(iv):
-            i, (ten, cmd, n, ok) = iv
+            i, (ten, cmd, n, ok, lc) = iv
             env = dict(os.environ)
+            if lc is not None:
+                if lc == "": env.pop("KL_LOCALE", None)
+                else: env["KL_LOCALE"] = lc
             if a.phu and cmd[0].endswith("LuaHost.exe"): env["LUA_PHU"] = T("phu%d.txt" % i)
             return chay(cmd, env=env)
         with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as ex:
-            for (ten, cmd, n, ok), r in zip(viec, ex.map(lam, list(enumerate(viec)))):
+            for (ten, cmd, n, ok, _), r in zip(viec, ex.map(lam, list(enumerate(viec)))):
                 if n >= 0: kq.append(cham(ten, *r, it_nhat=n, rc_ok=ok)); continue
                 f = L("pb01", "vang_khongdoi.txt")
                 if a.ghi_vang: open(f, "w", encoding="utf-8", newline="\n").write(r[1])

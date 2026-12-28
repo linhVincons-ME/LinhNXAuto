@@ -80,7 +80,7 @@ KL3DUI.Mark = Mark
 -- Bảng mã chữ của Kiếm Long = VISCII (xác định từ tên vật phẩm thật trong log:
 -- byte "Ng\247c D\184ch B\228o B\236nh" = "Ngọc Dịch Bảo Bình").
 -- Từ khóa trong file này viết UTF-8 cho dễ đọc, khi nạp được đổi sang VISCII (ToGame).
--- GL() = chữ thường cho chuỗi VISCII (string.lower chỉ hạ A-Z, không hạ Đ, Ấ, ...).
+-- GL() = chữ thường cho chuỗi VISCII (không gọi string.lower vì khi game đặt locale 1252 sẽ hạ sai byte 0xC0-0xDE; chỉ hạ A-Z và các chữ trong VLOW).
 -- ---------------------------------------------------------------------------
 local U2V = {
     ["\225\186\178"]="\2",
@@ -287,6 +287,7 @@ local VLOW = {
     ["\221"]="\253",
     ["\255"]="\230"
 }
+for b = 65, 90 do VLOW[string.char(b)] = string.char(b + 32) end
 -- Chuyển UTF-8 -> VISCII bằng vòng lặp thuần Lua (KHÔNG dùng callback string.gsub để tránh lỗi
 -- "error in error handling" trong LuaPlus 5.0.1 khi gọi bên trong pcall lồng nhau).
 local _toGameCache, _toGameN = {}, 0
@@ -337,7 +338,7 @@ local function GL(s)
         table.insert(out, VLOW[ch] or ch)
         i = i + 1
     end
-    local r = string.lower(table.concat(out))
+    local r = table.concat(out)
     if n <= 128 then
         if _glN >= 500 then _glCache = {} _glN = 0 end
         _glCache[s] = r

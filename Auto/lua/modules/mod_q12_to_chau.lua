@@ -154,9 +154,9 @@ end
 local ACCENT_MAP = nil
 local function GetAccentMap()
     if ACCENT_MAP then return ACCENT_MAP end
-    ACCENT_MAP = {}
     local ui = U()
-    if not (ui and ui.ToGame and ui.GL) then return ACCENT_MAP end
+    if not (ui and ui.ToGame and ui.GL) then return {} end
+    ACCENT_MAP = {}
     local groups = {
         a = { "à", "á", "ả", "ã", "ạ", "ă", "ằ", "ắ", "ẳ", "ẵ", "ặ", "â", "ầ", "ấ", "ẩ", "ẫ", "ậ" },
         d = { "đ" },

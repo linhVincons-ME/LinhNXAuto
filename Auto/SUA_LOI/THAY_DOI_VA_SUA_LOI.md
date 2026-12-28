@@ -3550,3 +3550,10 @@ Theo [SPEC BUFF-01](2026-12-28_SPEC_BUFF01_TU_THEO_THOI_GIAN_VA_THE_KHONG_HAN.md
   - `RunPeriodicBuffs` gọi `KL3DUI.BuffStep` (có fallback `CastBuffKey`), giữ nguyên chặn `cfg.TNFullAuto`. Log 1 lần/phiên khi tích buff ở khung đánh hoặc xung đột Kinh Mạch Nghịch Hành với Mộc Độn.
 - Test: thêm `tests/lua/unit/t_buff01.lua` (135 phép thử với `d_mo_ta_chieu.lua`) và 16 phép thử C# trong `tests/gui/GuiTests.cs`. Chưa thử trong game.
 - Review: hết sạch buff (sau khi chết) vẫn bật lại thế sau 6 s; buff lại lúc sắp hết phải thấy thời gian tăng mới tính là ra; game không trả giây thì chỉ xét còn/mất buff; đổi nhân vật hoặc về mặc định thì nạp lại danh sách chiêu; chiêu tân thủ 242 đến 249 và 274 ẩn khỏi khung đánh; chọn nhiều nhân vật thì chỉ chép dấu tích buff cùng có.
+
+## Q3-02 (28/12/2026): Hàm bỏ dấu sai khi game đặt bảng mã 1252, Auto không nhận ra map Q3
+Theo [SPEC Q3-02](2026-12-28_SPEC_Q3_02_BO_DAU_SAI_THEO_LOCALE.md).
+- Nguyên nhân: `KL3DRender.dll` gọi `setlocale(LC_CTYPE, "")`, dùng chung `ucrtbase.dll` với `LuaPlus.dll`. Trên Windows bảng mã 1252, `string.lower` hạ cả byte `0xC0`–`0xDE` làm lệch chữ VISCII sau `VLOW` trong `GL()`, khiến `StripAccent` ra sai và `IsInQ3Map` trả false.
+- `lua/kl3d_ui_helpers.lua`: thêm `A`–`Z` → `a`–`z` vào `VLOW`, bỏ `string.lower` trong `GL()` để kết quả không phụ thuộc locale; giữ cache và chữ ký hàm, cập nhật chú thích.
+- `lua/modules/mod_q12_to_chau.lua`: `GetAccentMap()` trả bảng rỗng khi `ui.ToGame`/`ui.GL` chưa có mà không lưu vào `ACCENT_MAP`, để lần sau dựng lại.
+- Test: `tests/lua/host/LuaHost.cs` gọi `setlocale(2, KL_LOCALE)` (mặc định `English_United States.1252`) trước `lua_open()`; `tests/run_tests.py` chạy hai bộ Q3 Tô Châu ở cả hai locale (1252 và C); `tests/lua/unit/t_ui_helpers.lua` thêm 3 phép thử kiểm tra `GL` với chuỗi Q3 và 67 chữ thường có dấu (nâng tối thiểu 203 → 206). Đã chạy toàn bộ test ở locale 1252 và C, không hỏng. Đã kiểm trong game 28/12 15:08-15:09 (1 lượt Q3): nhận ra map và boss, tự đóng bảng khi boss còn máu, boss chết thì tự ra cổng và Duyệt. Chưa gặp ca đứng sẵn ở cổng.

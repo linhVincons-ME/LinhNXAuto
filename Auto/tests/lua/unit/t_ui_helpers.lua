@@ -9,6 +9,25 @@ EQ("LUA-TXT-05 nil an toan", U.GL(nil), "")
 local tk = U.CsvTokens(" a ,,b;c") EQ("LUA-TXT-06 tach danh sach, bo trong", table.getn(tk) .. tk[1] .. tk[2] .. tk[3], "3abc")
 EQ("LUA-TXT-07 danh sach rong khong khop", U.MatchAny("abc", {}), false)
 EQ("LUA-TXT-08 ky tu dac biet la chu thuong", U.MatchAny("a.c", { "a.c" }) and not U.MatchAny("abc", { "a.c" }), true)
+EQ("LUA-TXT-09 hoa = thuong Q3", U.GL(U.ToGame("Dã ngoại trại phỉ")), U.GL(U.ToGame("DÃ NGOẠI TRẠI PHỈ")))
+local vnLow = {
+  "à", "á", "ả", "ã", "ạ", "ă", "ằ", "ắ", "ẳ", "ẵ", "ặ", "â", "ầ", "ấ", "ẩ", "ẫ", "ậ",
+  "đ",
+  "è", "é", "ẻ", "ẽ", "ẹ", "ê", "ề", "ế", "ể", "ễ", "ệ",
+  "ì", "í", "ỉ", "ĩ", "ị",
+  "ò", "ó", "ỏ", "õ", "ọ", "ô", "ồ", "ố", "ổ", "ỗ", "ộ", "ơ", "ờ", "ớ", "ở", "ỡ", "ợ",
+  "ù", "ú", "ủ", "ũ", "ụ", "ư", "ừ", "ứ", "ử", "ữ", "ự",
+  "ỳ", "ý", "ỷ", "ỹ", "ỵ",
+}
+local vnSeen, vnBadSelf, vnDup = {}, 0, 0
+for _, ch in ipairs(vnLow) do
+  local v = U.ToGame(ch)
+  local g = U.GL(v)
+  if g ~= v then vnBadSelf = vnBadSelf + 1 end
+  if vnSeen[g] then vnDup = vnDup + 1 else vnSeen[g] = ch end
+end
+EQ("LUA-TXT-10 GL chu thuong co dau giu nguyen", vnBadSelf, 0)
+EQ("LUA-TXT-11 GL 67 chu thuong co dau khac nhau tung doi", vnDup, 0)
 -- ===== Hồi chiêu =====
 Fresh() EQ("LUA-CD-01 lan dau san sang", U.Ready("k", 1000, 500), true)
 U.Mark("k", 1000) EQ("LUA-CD-02 bien duoi", U.Ready("k", 1499, 500), false) EQ("LUA-CD-03 dung bien", U.Ready("k", 1500, 500), true)
