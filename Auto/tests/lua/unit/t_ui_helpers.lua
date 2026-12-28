@@ -177,4 +177,13 @@ Hai() U._useConfirmed = true U._useFails = 0 Hong("hp", 2) EQ("LUA-HEAL-06a hong
 U._useMethod = m0 U._useConfirmed = true U._useFails = 0
 Hai() mount = 0 U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07a ma ngua 0 la dang cuoi", Used(), "")
 Hai() GetMountID = nil U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong", Used(), "K")
+-- ===== FIT-08: FitVisInfo =====
+local cuFitDb = KL3D_FitVisInfo
+KL3D_FitVisInfo = nil
+EQ("LUA-FIT-01 Core cu", U.FitVisInfo("221,250"), "CORE_CU")
+KL3D_FitVisInfo = function(csv) return csv == "221,250" and "07" or "", "OK" end
+EQ("LUA-FIT-02 OK", U.FitVisInfo("221,250"), "OK:07")
+KL3D_FitVisInfo = function() return "", "CHUA_SAN_SANG" end
+EQ("LUA-FIT-03 loi", U.FitVisInfo("221"), "TAT:CHUA_SAN_SANG")
+KL3D_FitVisInfo = cuFitDb
 print("TONG dat " .. OKN .. " hong " .. BADN .. " da_biet " .. KDN)

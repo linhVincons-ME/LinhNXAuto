@@ -2218,81 +2218,232 @@ static int __cdecl Lua_KL3D_TakeSecret(void* L)
     return 1;
 }
 
-// KL3D_PreviewOutfit(itemId, raceId[, visId]) -> "OK" | "NO_MYSELF" | "NO_EQUIPCHANGE" | "NO_CHARDATA" | "BADARG" | "SEH_ERR"
+// KL3D_PreviewOutfit(itemId, raceId[, visId]) -> "OK" | "NO_MYSELF" | "NO_EQUIPCHANGE" | "NO_CHARDATA" | "BADARG" | "SEH_ERR" | "SIG_SAI:*"
 // raceId: 0 = Nu, 1 = Nam, -1 = giu nguyen gioi tinh nhan vat.
-// 46e (17/12, REA KL3DClient.exe 8c80ad6b): CObject_PlayerOther::UpdateEquip (0x43C830) vẽ thời trang ô 16 theo
-// mảng VISUAL charData+0x17C[16] (setter 0x470510), không theo mã vật phẩm +0x110 (setter 0x470270). Visual sai/0 thì
-// game lấy +0xA4[16] = bộ thời trang thật của nhân vật => model luôn mặc bộ đang mặc. Phải đặt cả visId.
+// CObject_PlayerOther::UpdateEquip vẽ thời trang ô 16 theo mảng VISUAL charData+0x17C[16] (SetEquipVisual),
+// không chỉ theo mã vật phẩm +0x110 (SetEquip). Visual sai/0 thì game lấy bộ thật => phải đặt cả visId.
 typedef void(__cdecl* fn_restore_fitting)();
 typedef void(__thiscall* fn_set_race)(void* charData, int raceId);
 typedef void(__thiscall* fn_set_equip)(void* charData, unsigned int point, int itemId);
 typedef void(__thiscall* fn_set_equip_visual)(void* charData, unsigned int point, int visId);
 
-// 17/12 (review, theo CLAUDE.md mục 1): 3 hàm trên đang ghi cứng RVA v100077 (game từng tự cập nhật dời địa chỉ +0x1000).
-// Gọi mù vào RVA cũ sau khi game cập nhật = nhảy giữa hàm khác, __try không cứu được hỏng bộ nhớ.
-// Trước khi gọi lần đầu: kiểm tra RVA nằm trong section thực thi của exe, byte ngay trước là đệm (CC/90/C3)
-// (hoặc cuối lệnh ret n) và byte đầu giống đầu hàm MSVC. Sai => tự tắt, trả "SIG_SAI:<rva>" và không bao giờ gọi.
-// TODO: thay bằng mẫu byte thật (đọc qua KL3D_PreviewOutfitSig() rồi ghi vào đây) để dò được khi game đổi bản.
-static const DWORD RVA_FIT_RESTORE  = 0x0AD940; // RestoreShopFitting (v100077)
-static const DWORD RVA_FIT_SET_RACE = 0x072F30; // CharData::SetRace (v100077)
-static const DWORD RVA_FIT_SET_EQUIP = 0x070270; // CharData::SetEquip(point, itemId) (v100077)
-static const DWORD RVA_FIT_SET_VISUAL = 0x070510; // CharData::SetEquipVisual(point, visId) -> +0x17C (exe 8c80ad6b)
-static int  g_fitChk = 0;            // 0 = chưa kiểm, 1 = khớp, -1 = sai (tắt hẳn)
-static char g_fitWhy[64] = "";
-static char g_fitSig[260] = "";
+// FIT-07 (28/12/2026): Dò hàm đồng bộ avatar, 3 setter, RestoreShopFitting và offset avatar bằng mẫu byte
+// trong các section thực thi (không ghi cứng RVA). Bước nào không khớp thì tự tắt hẳn với "SIG_SAI:<bước>".
+static int                 g_fitChk = 0;            // 0 = chưa dò, 1 = khớp, -1 = sai (tắt hẳn)
+static char                g_fitWhy[64] = "";
+static char                g_fitSig[260] = "";
+static fn_restore_fitting  g_fitRestore = NULL;
+static fn_set_race         g_fitSetRace = NULL;
+static fn_set_equip        g_fitSetEquip = NULL;
+static fn_set_equip_visual g_fitSetVisual = NULL;
+static DWORD               g_fitOffAvatar = 0;
 
-static bool FitLooksLikeFuncStart(DWORD base, DWORD rva)
+static bool FitInExec(DWORD base, IMAGE_NT_HEADERS* nt, DWORD size, DWORD addr, DWORD needLen)
 {
-    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
-    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    if (addr < base || addr >= base + size) return false;
+    DWORD rva = addr - base;
+    if (needLen > size - rva) return false;
     IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
-    bool inExec = false;
     for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
     {
         if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-        if (rva > sec->VirtualAddress && rva + 16 <= sec->VirtualAddress + sec->Misc.VirtualSize) { inExec = true; break; }
-    }
-    if (!inExec) return false;
-    const BYTE* f = (const BYTE*)(base + rva);
-    BYTE prev = f[-1];
-    bool padOk = (prev == 0xCC || prev == 0x90 || prev == 0xC3) || (prev == 0x00 && f[-3] == 0xC2); // đệm / ret / ret n
-    if (!padOk) return false;
-    switch (f[0])
-    {
-    case 0x55: case 0x53: case 0x56: case 0x57: case 0x51: case 0x83: case 0x81:
-    case 0x6A: case 0x68: case 0x8B: case 0x64: case 0xA1: case 0xE9: case 0xB8:
-        return true;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        if (rva >= va && rva - va <= n && needLen <= n - (rva - va)) return true;
     }
     return false;
 }
 
-static void FitAppendSig(DWORD base, DWORD rva)
+static int FitFindBytes(const BYTE* buf, int start, int limit, const BYTE* pat, int patLen)
 {
-    char tmp[48];
-    const BYTE* f = (const BYTE*)(base + rva);
-    sprintf_s(tmp, "%06X:", rva);
-    strcat_s(g_fitSig, tmp);
-    for (int k = 0; k < 12; k++) { sprintf_s(tmp, "%02X", f[k]); strcat_s(g_fitSig, tmp); }
-    strcat_s(g_fitSig, " ");
+    if (!buf || start < 0 || patLen <= 0 || limit < start + patLen) return -1;
+    for (int i = start; i + patLen <= limit; i++)
+    {
+        if (buf[i] == pat[0] && memcmp(buf + i, pat, (size_t)patLen) == 0) return i;
+    }
+    return -1;
+}
+
+static bool FitMatchSync(const BYTE* f)
+{
+    static const BYTE S00[12] = { 0x55,0x8B,0xEC,0x51,0x8B,0xC1,0x53,0x89,0x45,0xFC,0x8B,0x98 };
+    static const BYTE S10[4]  = { 0x85,0xDB,0x0F,0x84 };
+    static const BYTE S18[11] = { 0x57,0x8B,0xB8,0x1C,0x01,0x00,0x00,0x85,0xFF,0x0F,0x84 };
+    static const BYTE S27[10] = { 0x8B,0x9B,0x1C,0x01,0x00,0x00,0x85,0xDB,0x0F,0x84 };
+    static const BYTE S35[10] = { 0x8B,0x47,0x08,0x8B,0x00,0x83,0xF8,0xFF,0x0F,0x84 };
+    static const BYTE S43[5]  = { 0x56,0x50,0x8B,0xCB,0xE8 };
+    static const BYTE S93[6]  = { 0x33,0xF6,0x56,0x8B,0xCF,0xE8 };
+    static const BYTE S9D[5]  = { 0x50,0x56,0x8B,0xCB,0xE8 };
+    static const BYTE SA6[4]  = { 0x56,0x8B,0xCF,0xE8 };
+    static const BYTE SC8[6]  = { 0x46,0x83,0xFE,0x1B,0x7C,0xC7 };
+
+    return memcmp(f + 0x00, S00, sizeof(S00)) == 0
+        && memcmp(f + 0x10, S10, sizeof(S10)) == 0
+        && memcmp(f + 0x18, S18, sizeof(S18)) == 0
+        && memcmp(f + 0x27, S27, sizeof(S27)) == 0
+        && memcmp(f + 0x35, S35, sizeof(S35)) == 0
+        && memcmp(f + 0x43, S43, sizeof(S43)) == 0
+        && memcmp(f + 0x93, S93, sizeof(S93)) == 0
+        && memcmp(f + 0x9D, S9D, sizeof(S9D)) == 0
+        && memcmp(f + 0xA6, SA6, sizeof(SA6)) == 0
+        && memcmp(f + 0xAE, S9D, sizeof(S9D)) == 0
+        && memcmp(f + 0xB7, SA6, sizeof(SA6)) == 0
+        && memcmp(f + 0xBF, S9D, sizeof(S9D)) == 0
+        && memcmp(f + 0xC8, SC8, sizeof(SC8)) == 0;
+}
+
+static void FitInitSafe(DWORD base)
+{
+    if (!base) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:DONG_BO"); return; }
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+
+    // 1. Tìm hàm đồng bộ avatar trong các section thực thi (đúng 1 hàm).
+    const BYTE* syncFn = NULL;
+    int syncCount = 0;
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        const BYTE* p = (const BYTE*)(base + va);
+        for (DWORD i = 0; i + 0xCE <= n; i++)
+        {
+            if (p[i] != 0x55 || p[i + 1] != 0x8B || p[i + 2] != 0xEC) continue;
+            if (!FitMatchSync(p + i)) continue;
+            syncFn = p + i;
+            syncCount++;
+        }
+    }
+    if (syncCount == 0) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:DONG_BO"); return; }
+    if (syncCount > 1)  { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:NHIEU_DONG_BO"); return; }
+
+    DWORD offAvatar = *(const DWORD*)(syncFn + 12);
+    if (offAvatar < 0x100 || offAvatar > 0x2000 || (offAvatar & 3) != 0)
+    {
+        g_fitChk = -1;
+        strcpy_s(g_fitWhy, "SIG_SAI:OFF_AVATAR");
+        return;
+    }
+
+    // 2. Kiểm tra 3 setter từ rel32 trong hàm đồng bộ.
+    static const BYTE SETTER_PROLOG[6] = { 0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68 };
+    static const BYTE RACE_P1[8]       = { 0x8B, 0x4E, 0x08, 0x8B, 0x45, 0x08, 0x8B, 0x11 };
+    static const BYTE RACE_P2[2]       = { 0x89, 0x01 };
+    static const BYTE EQUIP_P1[7]      = { 0x39, 0x8C, 0xB0, 0x10, 0x01, 0x00, 0x00 };
+    static const BYTE EQUIP_P2[7]      = { 0x89, 0x8C, 0xB0, 0x10, 0x01, 0x00, 0x00 };
+    static const BYTE VIS_P1[7]        = { 0x39, 0x8C, 0xB0, 0x7C, 0x01, 0x00, 0x00 };
+    static const BYTE VIS_P2[7]        = { 0x89, 0x8C, 0xB0, 0x7C, 0x01, 0x00, 0x00 };
+
+    DWORD vaRace = RelTarget(syncFn + 71);
+    if (!FitInExec(base, nt, size, vaRace, 0x50)) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_RACE"); return; }
+    const BYTE* fRace = (const BYTE*)vaRace;
+    int r1 = (memcmp(fRace, SETTER_PROLOG, sizeof(SETTER_PROLOG)) == 0) ? FitFindBytes(fRace, 6, 0x50, RACE_P1, sizeof(RACE_P1)) : -1;
+    int r2 = (r1 >= 0) ? FitFindBytes(fRace, r1 + (int)sizeof(RACE_P1), 0x50, RACE_P2, sizeof(RACE_P2)) : -1;
+    if (r2 < 0) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_RACE"); return; }
+
+    DWORD vaEquip = RelTarget(syncFn + 0xA1);
+    if (!FitInExec(base, nt, size, vaEquip, 0xA0)) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_EQUIP"); return; }
+    const BYTE* fEquip = (const BYTE*)vaEquip;
+    int e1 = (memcmp(fEquip, SETTER_PROLOG, sizeof(SETTER_PROLOG)) == 0) ? FitFindBytes(fEquip, 6, 0xA0, EQUIP_P1, sizeof(EQUIP_P1)) : -1;
+    int e2 = (e1 >= 0) ? FitFindBytes(fEquip, e1 + (int)sizeof(EQUIP_P1), 0xA0, EQUIP_P2, sizeof(EQUIP_P2)) : -1;
+    if (e2 < 0) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_EQUIP"); return; }
+
+    DWORD vaVisual = RelTarget(syncFn + 0xC3);
+    if (!FitInExec(base, nt, size, vaVisual, 0xA0)) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_VISUAL"); return; }
+    const BYTE* fVisual = (const BYTE*)vaVisual;
+    int v1 = (memcmp(fVisual, SETTER_PROLOG, sizeof(SETTER_PROLOG)) == 0) ? FitFindBytes(fVisual, 6, 0xA0, VIS_P1, sizeof(VIS_P1)) : -1;
+    int v2 = (v1 >= 0) ? FitFindBytes(fVisual, v1 + (int)sizeof(VIS_P1), 0xA0, VIS_P2, sizeof(VIS_P2)) : -1;
+    if (v2 < 0) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SET_VISUAL"); return; }
+
+    // 3. Tìm RestoreShopFitting (đúng 1 chỗ gọi hàm đồng bộ và đẩy cả hai chuỗi trước C3).
+    DWORD strEq  = FindCString(base, size, "EquipChange_Player");
+    DWORD strFit = FindCString(base, size, "Shop_Fitting_FakeObject");
+    if (!strEq || !strFit) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:RESTORE"); return; }
+
+    const BYTE* restoreFn = NULL;
+    int restoreCount = 0;
+    sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        const BYTE* p = (const BYTE*)(base + va);
+        for (DWORD i = 0; i + 0x50 <= n; i++)
+        {
+            const BYTE* f = p + i;
+            if (f[0] != 0xA1 || f[5] != 0x8B || f[6] != 0x48 || f[7] != (BYTE)OFF_OM_MYSELF) continue;
+            if (f[8] != 0x85 || f[9] != 0xC9 || f[10] != 0x74 || f[12] != 0xE8) continue;
+            if (f[17] != 0x8B || f[18] != 0x0D) continue;
+            if (RelTarget(f + 12) != (DWORD)syncFn) continue;
+            int posEq = -1, posFit = -1;
+            for (int k = 19; k + 5 <= 0x50; k++)
+            {
+                if (f[k] != 0x68) continue;
+                DWORD imm = *(const DWORD*)(f + k + 1);
+                if (posEq < 0 && imm == strEq) posEq = k;
+                if (posFit < 0 && imm == strFit) posFit = k;
+            }
+            if (posEq < 0 || posFit < 0) continue;
+            int after = (posEq > posFit ? posEq : posFit) + 5;
+            int hasRet = 0;
+            for (int k = after; k < 0x50; k++) { if (f[k] == 0xC3) { hasRet = 1; break; } }
+            if (!hasRet) continue;
+            restoreFn = f;
+            restoreCount++;
+        }
+    }
+    if (restoreCount != 1) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:RESTORE"); return; }
+
+    g_fitRestore   = (fn_restore_fitting)restoreFn;
+    g_fitSetRace   = (fn_set_race)vaRace;
+    g_fitSetEquip  = (fn_set_equip)vaEquip;
+    g_fitSetVisual = (fn_set_equip_visual)vaVisual;
+    g_fitOffAvatar = offAvatar;
+    sprintf_s(g_fitSig, "sync=%06lX restore=%06lX race=%06lX equip=%06lX vis=%06lX off=+0x%lX",
+        (unsigned long)((DWORD)syncFn - base),
+        (unsigned long)((DWORD)restoreFn - base),
+        (unsigned long)(vaRace - base),
+        (unsigned long)(vaEquip - base),
+        (unsigned long)(vaVisual - base),
+        (unsigned long)offAvatar);
+    g_fitChk = 1;
 }
 
 static bool FitCheck(DWORD base)
 {
     if (g_fitChk != 0) return g_fitChk == 1;
-    const DWORD rvas[4] = { RVA_FIT_RESTORE, RVA_FIT_SET_RACE, RVA_FIT_SET_EQUIP, RVA_FIT_SET_VISUAL };
-    g_fitSig[0] = 0;
-    for (int i = 0; i < 4; i++)
+    g_fitWhy[0] = '\0';
+    g_fitSig[0] = '\0';
+    g_fitRestore = NULL;
+    g_fitSetRace = NULL;
+    g_fitSetEquip = NULL;
+    g_fitSetVisual = NULL;
+    g_fitOffAvatar = 0;
+    __try
     {
-        if (!FitLooksLikeFuncStart(base, rvas[i]))
-        {
-            sprintf_s(g_fitWhy, "SIG_SAI:%06X", rvas[i]);
-            g_fitChk = -1;
-            return false;
-        }
-        FitAppendSig(base, rvas[i]);
+        FitInitSafe(base);
     }
-    g_fitChk = 1;
-    return true;
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_fitChk = -1;
+        g_fitRestore = NULL;
+        g_fitSetRace = NULL;
+        g_fitSetEquip = NULL;
+        g_fitSetVisual = NULL;
+        g_fitOffAvatar = 0;
+        strcpy_s(g_fitWhy, "SIG_SAI:SEH");
+    }
+    return g_fitChk == 1;
 }
 
 static const char* PreviewOutfitSafe(int itemId, int raceId, int visId)
@@ -2303,22 +2454,22 @@ static const char* PreviewOutfitSafe(int itemId, int raceId, int visId)
     DWORD om = ObjMgr();
     DWORD me = om ? *(DWORD*)(om + OFF_OM_MYSELF) : 0;
     if (!me) return "NO_MYSELF";
-    DWORD equipChange = *(DWORD*)(me + 0x654);
+    DWORD equipChange = *(DWORD*)(me + g_fitOffAvatar);
     if (!equipChange)
     {
-        ((fn_restore_fitting)(exeBase + RVA_FIT_RESTORE))();
-        equipChange = *(DWORD*)(me + 0x654);
+        g_fitRestore();
+        equipChange = *(DWORD*)(me + g_fitOffAvatar);
     }
     if (!equipChange) return "NO_EQUIPCHANGE";
     void* charData = *(void**)(equipChange + 0x11C);
     if (!charData) return "NO_CHARDATA";
     if (raceId == 0 || raceId == 1)
     {
-        ((fn_set_race)(exeBase + RVA_FIT_SET_RACE))(charData, raceId);
+        g_fitSetRace(charData, raceId);
     }
-    ((fn_set_equip)(exeBase + RVA_FIT_SET_EQUIP))(charData, 16u, itemId);
+    g_fitSetEquip(charData, 16u, itemId);
     if (visId > 0)
-        ((fn_set_equip_visual)(exeBase + RVA_FIT_SET_VISUAL))(charData, 16u, visId);
+        g_fitSetVisual(charData, 16u, visId);
     return "OK";
 }
 
@@ -2340,10 +2491,10 @@ static int __cdecl Lua_KL3D_PreviewOutfit(void* L)
     return 1;
 }
 
-// KL3D_PreviewOutfitSelf(visId) -> "OK:<visual cũ>" | lỗi. 46f (17/12, Sandy: "đã hiện ở tủ đồ nhưng chưa thay ở ngoài"):
-// mặc thử thời trang lên chính nhân vật ngoài màn hình, CHỈ ở máy mình (đổi mảng visual charData+0x17C[16] của
-// PlayerMySelf qua setter của game 0x470510; không gửi gói nào, server/người khác không thấy).
-// visId = visual cũ để trả lại khi Đóng. Server gửi lại trang bị (đổi đồ, chuyển map) thì game tự vẽ lại bộ thật.
+// KL3D_PreviewOutfitSelf(visId) -> "OK:<visual cũ>" | lỗi.
+// Mặc thử thời trang lên chính nhân vật ngoài màn hình, CHỈ ở máy mình (đổi mảng visual charData+0x17C[16] của
+// PlayerMySelf qua setter SetEquipVisual đã dò; không gửi gói nào, server/người khác không thấy).
+// Cho phép visId = -1 để nút Đóng trả lại visual cũ khi nhân vật không mặc thời trang.
 static const char* PreviewOutfitSelfSafe(int visId, int* oldVis)
 {
     DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
@@ -2357,8 +2508,8 @@ static const char* PreviewOutfitSelfSafe(int visId, int* oldVis)
     DWORD raw = *(DWORD*)((DWORD)charData + 8);
     if (!raw) return "NO_CHARDATA";
     *oldVis = *(int*)(raw + 0x17C + 16 * 4);
-    if (visId < 0) return "BADARG";
-    ((fn_set_equip_visual)(exeBase + RVA_FIT_SET_VISUAL))(charData, 16u, visId);
+    if (visId < -1) return "BADARG";
+    g_fitSetVisual(charData, 16u, visId);
     return "OK";
 }
 
@@ -2378,14 +2529,270 @@ static int __cdecl Lua_KL3D_PreviewOutfitSelf(void* L)
     return 1;
 }
 
-// KL3D_PreviewOutfitSig() -> 12 byte đầu của 3 hàm Thời trang (để ghi mẫu byte thật), hoặc lý do tắt.
+// KL3D_PreviewOutfitSig() -> RVA 5 hàm Thử đồ và offset avatar đã dò, hoặc lý do tắt (SIG_SAI:*).
 static int __cdecl Lua_KL3D_PreviewOutfitSig(void* L)
 {
     DWORD exeBase = (DWORD)GetModuleHandleA(NULL);
     __try { if (exeBase) FitCheck(exeBase); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SEH"); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_fitChk = -1; strcpy_s(g_fitWhy, "SIG_SAI:SEH"); }
     g_luaPushString(L, g_fitChk == 1 ? g_fitSig : (g_fitWhy[0] ? g_fitWhy : "CHUA_KIEM"));
     return 1;
+}
+
+// ============================================================================
+// FIT-08 (28/12/2026): Tra bảng 0x13D (EquipDress) và 0x12D (model theo giới tính)
+// để biết bộ thời trang nào có hình 3D cho Nữ (0) / Nam (1). Dò 1 lần bằng mẫu byte,
+// không ghi cứng địa chỉ; sai thì tự tắt với "TAT:<bước>".
+// ============================================================================
+typedef void*(__thiscall* fn_dbc_open)(void* mgr, int tableId);
+typedef void*(__thiscall* fn_dbc_search)(void* tbl, int rowId);
+
+static int   g_fitDbInit = 0;            // 0 = chưa dò, 1 = OK, -1 = tắt
+static char  g_fitDbStatus[128] = "CHUA_DO";
+static DWORD g_fitDbMgrVar = 0;
+static DWORD g_fitDbHitBRva = 0;
+
+static void FitDbInitSafe(DWORD base)
+{
+    if (!base) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:NO_BASE"); return; }
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+
+    // (a) 55 8B EC 83 7D 08 00 7F 04 33 C0 5D C3 8B 0D <4> 85 C9 75 ?? 8B 0D <mgrVar> 68 3D 01 00 00 8B 01 FF 50 40
+    static const BYTE A_P1[15] = { 0x55,0x8B,0xEC,0x83,0x7D,0x08,0x00,0x7F,0x04,0x33,0xC0,0x5D,0xC3,0x8B,0x0D };
+    static const BYTE A_P2[3]  = { 0x85,0xC9,0x75 };
+    static const BYTE A_P3[2]  = { 0x8B,0x0D };
+    static const BYTE A_P4[10] = { 0x68,0x3D,0x01,0x00,0x00,0x8B,0x01,0xFF,0x50,0x40 };
+
+    // (b) 8B 01 83 F8 01 0F 87 <4> 03 C0 8B 4C 82 04 8B 44 82 08
+    static const BYTE B_P1[7]  = { 0x8B,0x01,0x83,0xF8,0x01,0x0F,0x87 };
+    static const BYTE B_P2[10] = { 0x03,0xC0,0x8B,0x4C,0x82,0x04,0x8B,0x44,0x82,0x08 };
+    static const BYTE B_MGR[10]= { 0x68,0x2D,0x01,0x00,0x00,0x8B,0x01,0xFF,0x50,0x40 };
+
+    // (c) 8B 47 08 85 C0 7E ?? 6A 00 50 6A 02  và trong 0x20 byte sau: 8B 47 0C 85 C0 7E ?? 6A 00 50 6A 03
+    static const BYTE C_P1A[6] = { 0x8B,0x47,0x08,0x85,0xC0,0x7E };
+    static const BYTE C_P1B[5] = { 0x6A,0x00,0x50,0x6A,0x02 };
+    static const BYTE C_P2A[6] = { 0x8B,0x47,0x0C,0x85,0xC0,0x7E };
+    static const BYTE C_P2B[5] = { 0x6A,0x00,0x50,0x6A,0x03 };
+
+    int countA = 0, countB = 0, countC = 0;
+    DWORD mgrVar = 0;
+    const BYTE* hitB = NULL;
+    const BYTE* hitBSecStart = NULL;
+    const BYTE* hitC = NULL;
+
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int si = 0; si < nt->FileHeader.NumberOfSections; si++, sec++)
+    {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        DWORD va = sec->VirtualAddress;
+        DWORD n = sec->Misc.VirtualSize;
+        if (!va || !n || va >= size) continue;
+        if (va + n > size) n = size - va;
+        const BYTE* p = (const BYTE*)(base + va);
+
+        for (DWORD i = 0; i + 39 <= n; i++)
+        {
+            if (p[i] != 0x55 || p[i + 1] != 0x8B || p[i + 2] != 0xEC) continue;
+            if (memcmp(p + i, A_P1, sizeof(A_P1)) != 0) continue;
+            if (memcmp(p + i + 19, A_P2, sizeof(A_P2)) != 0) continue;
+            if (memcmp(p + i + 23, A_P3, sizeof(A_P3)) != 0) continue;
+            if (memcmp(p + i + 29, A_P4, sizeof(A_P4)) != 0) continue;
+            DWORD curMgr = *(const DWORD*)(p + i + 25);
+            if (countA == 0) mgrVar = curMgr;
+            else if (curMgr != mgrVar)
+            {
+                g_fitDbInit = -1;
+                strcpy_s(g_fitDbStatus, "TAT:A_KHAC_MGR");
+                return;
+            }
+            countA++;
+        }
+
+        for (DWORD i = 0; i + 21 <= n; i++)
+        {
+            if (p[i] != 0x8B || p[i + 1] != 0x01 || p[i + 2] != 0x83) continue;
+            if (memcmp(p + i, B_P1, sizeof(B_P1)) != 0) continue;
+            if (memcmp(p + i + 11, B_P2, sizeof(B_P2)) != 0) continue;
+            hitB = p + i;
+            hitBSecStart = p;
+            countB++;
+        }
+
+        for (DWORD i = 0; i + 12 <= n; i++)
+        {
+            if (p[i] != 0x8B || p[i + 1] != 0x47 || p[i + 2] != 0x08) continue;
+            if (memcmp(p + i, C_P1A, sizeof(C_P1A)) != 0) continue;
+            if (memcmp(p + i + 7, C_P1B, sizeof(C_P1B)) != 0) continue;
+            int hasP2 = 0;
+            DWORD maxJ = i + 12 + 0x20;
+            for (DWORD j = i + 12; j <= maxJ && j + 12 <= n; j++)
+            {
+                if (p[j] == 0x8B && memcmp(p + j, C_P2A, sizeof(C_P2A)) == 0 && memcmp(p + j + 7, C_P2B, sizeof(C_P2B)) == 0)
+                {
+                    hasP2 = 1;
+                    break;
+                }
+            }
+            if (!hasP2) continue;
+            hitC = p + i;
+            countC++;
+        }
+    }
+
+    if (countA < 1) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:A_KHONG_THAY"); return; }
+    if (size < 4 || mgrVar < base || (mgrVar - base) > size - 4) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:MGR_NGOAI_EXE"); return; }
+    if (countB == 0) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:B_KHONG_THAY"); return; }
+    if (countB > 1)  { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:B_NHIEU"); return; }
+
+    DWORD offB = (DWORD)(hitB - hitBSecStart);
+    DWORD scanStart = offB > 0x70 ? (offB - 0x70) : 0;
+    int hasBMgr = 0;
+    for (DWORD k = scanStart; k + 16 <= offB; k++)
+    {
+        const BYTE* q = hitBSecStart + k;
+        if (q[0] == 0x8B && q[1] == 0x0D && *(const DWORD*)(q + 2) == mgrVar && memcmp(q + 6, B_MGR, sizeof(B_MGR)) == 0)
+        {
+            hasBMgr = 1;
+            break;
+        }
+    }
+    if (!hasBMgr) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:B_MGR"); return; }
+
+    if (countC == 0) { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:C_KHONG_THAY"); return; }
+    if (countC > 1)  { g_fitDbInit = -1; strcpy_s(g_fitDbStatus, "TAT:C_NHIEU"); return; }
+
+    g_fitDbMgrVar = mgrVar;
+    g_fitDbHitBRva = (DWORD)((DWORD)hitB - base);
+    g_fitDbInit = 1;
+    sprintf_s(g_fitDbStatus, "OK a=%d mgr=%06lX b=%06lX c=%06lX",
+        countA,
+        (unsigned long)(mgrVar - base),
+        (unsigned long)g_fitDbHitBRva,
+        (unsigned long)((DWORD)hitC - base));
+}
+
+static void FitDbInit()
+{
+    if (g_fitDbInit != 0) return;
+    g_fitDbMgrVar = 0;
+    g_fitDbHitBRva = 0;
+    __try
+    {
+        DWORD base = (DWORD)GetModuleHandleA(NULL);
+        FitDbInitSafe(base);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_fitDbInit = -1;
+        g_fitDbMgrVar = 0;
+        g_fitDbHitBRva = 0;
+        strcpy_s(g_fitDbStatus, "TAT:SEH");
+    }
+}
+
+static const char* FitVisInfoSafe(const char* csv, char* out, size_t outCap)
+{
+    out[0] = '\0';
+    DWORD mgrAddr = *(const DWORD*)g_fitDbMgrVar;
+    if (!mgrAddr) return "CHUA_SAN_SANG";
+    void* mgr = (void*)mgrAddr;
+    void** mgrVt = *(void***)mgr;
+    if (!mgrVt) return "CHUA_SAN_SANG";
+    fn_dbc_open fnOpen = (fn_dbc_open)mgrVt[0x40 / sizeof(void*)];
+    if (!fnOpen) return "CHUA_SAN_SANG";
+    void* tbl13D = fnOpen(mgr, 0x13D);
+    void* tbl12D = fnOpen(mgr, 0x12D);
+    if (!tbl13D || !tbl12D) return "CHUA_SAN_SANG";
+    void** vt13D = *(void***)tbl13D;
+    void** vt12D = *(void***)tbl12D;
+    if (!vt13D || !vt12D || !vt13D[0] || !vt12D[0]) return "CHUA_SAN_SANG";
+    fn_dbc_search fnSearch13D = (fn_dbc_search)vt13D[0];
+    fn_dbc_search fnSearch12D = (fn_dbc_search)vt12D[0];
+
+    size_t outLen = 0;
+    const char* p = csv;
+    while (p && *p && outLen < 1000 && outLen + 1 < outCap)
+    {
+        const char* tokStart = p;
+        while (*p && *p != ',') p++;
+        const char* tokEnd = p;
+        if (*p == ',') p++;
+
+        while (tokStart < tokEnd && (*tokStart == ' ' || *tokStart == '\t')) tokStart++;
+        while (tokEnd > tokStart && (tokEnd[-1] == ' ' || tokEnd[-1] == '\t')) tokEnd--;
+
+        int visId = 0;
+        int valid = (tokStart < tokEnd) ? 1 : 0;
+        for (const char* q = tokStart; q < tokEnd && valid; q++)
+        {
+            if (*q < '0' || *q > '9') { valid = 0; break; }
+            if (visId > 200000000) { valid = 0; break; }
+            visId = visId * 10 + (*q - '0');
+        }
+        if (!valid || visId <= 0)
+        {
+            out[outLen++] = '0';
+            continue;
+        }
+
+        void* dressRec = fnSearch13D(tbl13D, visId);
+        if (!dressRec)
+        {
+            out[outLen++] = '0';
+            continue;
+        }
+        int bits = 0;
+        int bodyId = *(const int*)((const BYTE*)dressRec + 8);
+        if (bodyId > 0)
+        {
+            void* modRec = fnSearch12D(tbl12D, bodyId);
+            if (modRec)
+            {
+                const char* const* cols = (const char* const*)modRec;
+                if (cols[1] && cols[1][0] != '\0') bits |= 1; // 0 = Nữ -> rec[0*2+1]
+                if (cols[3] && cols[3][0] != '\0') bits |= 2; // 1 = Nam -> rec[1*2+1]
+            }
+        }
+        out[outLen++] = (char)('4' + bits);
+    }
+    out[outLen] = '\0';
+    return "OK";
+}
+
+static int __cdecl Lua_KL3D_FitVisInfo(void* L)
+{
+    FitDbInit();
+    if (g_fitDbInit != 1)
+    {
+        g_luaPushString(L, "");
+        g_luaPushString(L, g_fitDbStatus);
+        return 2;
+    }
+    if (!g_luaIsString(L, 1))
+    {
+        g_luaPushString(L, "");
+        g_luaPushString(L, "BADARG");
+        return 2;
+    }
+    const char* csv = g_luaToString(L, 1);
+    char out[1004];
+    out[0] = '\0';
+    const char* st = "SEH_ERR";
+    __try
+    {
+        st = FitVisInfoSafe(csv, out, sizeof(out));
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        out[0] = '\0';
+        st = "SEH_ERR";
+    }
+    if (strcmp(st, "OK") != 0) out[0] = '\0';
+    g_luaPushString(L, out);
+    g_luaPushString(L, st);
+    return 2;
 }
 
 // GHOST-01 (46w): KL3D_SelfIds() -> "cid|sid|ptr" của MySelf (chỉ đọc; không thấy khoá -> -1)
@@ -3055,6 +3462,7 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_PreviewOutfit", Lua_KL3D_PreviewOutfit);
     RegisterOne(L, "KL3D_PreviewOutfitSig", Lua_KL3D_PreviewOutfitSig);
     RegisterOne(L, "KL3D_PreviewOutfitSelf", Lua_KL3D_PreviewOutfitSelf);
+    RegisterOne(L, "KL3D_FitVisInfo", Lua_KL3D_FitVisInfo);
     RegisterOne(L, "KL3D_SelfIds", Lua_KL3D_SelfIds);
     RegisterOne(L, "KL3D_LastSeh", Lua_KL3D_LastSeh);
     RegisterOne(L, "KL3D_CoreVer", Lua_KL3D_CoreVer);

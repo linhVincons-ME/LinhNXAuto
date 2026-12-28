@@ -5865,6 +5865,22 @@ function KL3DUI.ClosePreviewOutfit()
     return __KL3D_OUT
 end
 
+function KL3DUI.FitVisInfo(csv)
+    if type(KL3D_FitVisInfo) ~= "function" then
+        __KL3D_OUT = "CORE_CU"
+        return __KL3D_OUT
+    end
+    local ok, kq, st = pcall(KL3D_FitVisInfo, tostring(csv or ""))
+    if not ok then
+        __KL3D_OUT = "TAT:LUA_ERR:" .. tostring(kq)
+    elseif st == "OK" then
+        __KL3D_OUT = "OK:" .. tostring(kq or "")
+    else
+        __KL3D_OUT = "TAT:" .. tostring(st or "ERR")
+    end
+    return __KL3D_OUT
+end
+
 -- ---------------------------------------------------------------------------
 -- [LOG CHAN DOAN - SAFE-05 buoc 1 (18/12)] Do thuong kho (chi doc + log + thu DoAction 1 mon khi Bank_Env mo).
 -- Chi chay khi bam nut "Do thuong kho" tren GUI hoac goi thu cong KL3DUI.DiagBank().
