@@ -1,0 +1,3 @@
+CHỈ sửa 2 file bản sao, không chạy lệnh terminal, giữ mã hoá và xuống dòng:
+1. `.ai/manda/kl_map_graph.lua`: xoá đúng 1 dòng `{ 184, 98, 159, 11, "Bối cảnh: Quang Minh Điện" },`. Không đổi gì khác.
+2. `.ai/manda/THAY_DOI_VA_SUA_LOI.md`, mục `## 47h.`: trong dòng bắt đầu `- Đường Môn: số map 521 -> 495`, thay đoạn `sửa cả mod_su_mon.lua. Chưa sửa: kl_quest.lua, mod_ac_tac_ac_ba.lua (vẫn 521).` bằng `sửa cả mod_su_mon.lua, kl_quest.lua, mod_ac_tac_ac_ba.lua.`; ngay sau dòng đó thêm dòng: `- Bỏ cổng cũ 184 (98,159) -> 11 "Bối cảnh: Quang Minh Điện" trong kl_map_graph.lua (của Lôi đài, không có ở Mạn Đà).`
