@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title Cap nhat & Tu Build LinhNXAuto
+title Cap nhat ^& Tu Build LinhNXAuto
 
 rem ============================================================================
 rem  Update_LinhNXAuto.bat
@@ -35,8 +35,6 @@ set "ERR=%ERRORLEVEL%"
 del /q "%PS_TMP%" 2>nul
 
 echo.
-if not "%ERR%"=="0" (
-    echo [LOI] Cap nhat that bai (ma loi %ERR%).
-)
+if not "%ERR%"=="0" echo [LOI] Cap nhat that bai, ma loi %ERR%.
 pause
 exit /b %ERR%
