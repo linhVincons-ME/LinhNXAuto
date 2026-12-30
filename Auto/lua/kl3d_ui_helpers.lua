@@ -5387,11 +5387,35 @@ function KL3DUI.MissionAbandon(scriptId)
     return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
 end
 
-function KL3DUI.EventRequest(npcCid, scriptId, exIndex, eventType)
-    if type(KL3D_EventRequest) ~= "function" then return false, "NO_CORE", "" end
-    local ok, res, st = pcall(KL3D_EventRequest, tostring(npcCid or -1), tostring(scriptId or 0),
-        exIndex ~= nil and tostring(exIndex) or "-1", eventType ~= nil and tostring(eventType) or "1")
+function KL3DUI.DlgOptionInfo(npcCid, script, opt)
+    if type(KL3D_DlgOptionInfo) ~= "function" then return nil, "NO_CORE" end
+    if not KL3DUI.NpcDialogOpen() then return nil, "NO_DLG" end
+    if npcCid == nil or script == nil or opt == nil then return nil, "BADARG" end
+    local ok, res = pcall(KL3D_DlgOptionInfo, tostring(npcCid), tostring(script), tostring(opt))
+    if not ok then return nil, "ERR" end
+    if type(res) == "string" then
+        local _, _, _, hidStr = string.find(res, "^OK|(%-?%d+)|(%-?%d+)$")
+        if hidStr then
+            local h = tonumber(hidStr)
+            if h ~= nil then return h end
+        end
+        if res ~= "" then return nil, res end
+    end
+    return nil, "ERR"
+end
+
+function KL3DUI.EventSend(npcCid, script, opt, hidden)
+    if type(KL3D_EventSend) ~= "function" then return false, "NO_CORE", "" end
+    if hidden == nil then return false, "NO_HIDDEN", "" end
+    local ok, res, st = pcall(KL3D_EventSend, tostring(npcCid or -1), tostring(script or 0),
+        tostring(opt or 0), tostring(hidden))
     return IsCoreOk(ok, res), tostring(res or ""), tostring(st or "")
+end
+
+function KL3DUI.EventClick(npcCid, script, opt)
+    local hidden, why = KL3DUI.DlgOptionInfo(npcCid, script, opt)
+    if hidden == nil then return false, tostring(why or "NO_OPT"), "" end
+    return KL3DUI.EventSend(npcCid, script, opt, hidden)
 end
 
 function KL3DUI.MissionAccept(npcCid, id1, id2)

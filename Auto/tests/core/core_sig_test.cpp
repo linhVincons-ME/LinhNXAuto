@@ -133,6 +133,99 @@ int main(int argc, char** argv)
         FitDbInit();
     }
     Check("CORE-SIG-22 hong 1 byte mau (b) -> TAT:B_KHONG_THAY", dbBad, why22);
+    DlgInit();
+    Check("CORE-SIG-23 DlgInit (mau A + B)", g_dlgInit == 1, g_dlgStatus);
+    int dlgBadA = 0;
+    char why24[128] = "";
+    if (g_dlgInit == 1 && g_dlgHitARva != 0)
+    {
+        BYTE* aByte = (BYTE*)((DWORD)g_fakeExe + g_dlgHitARva);
+        BYTE orig = *aByte;
+        *aByte ^= 0xFF;
+        g_dlgInit = 0;
+        DlgInit();
+        strcpy_s(why24, g_dlgStatus);
+        dlgBadA = (g_dlgInit == -1 && strcmp(g_dlgStatus, "TAT:A_KHONG_THAY") == 0);
+        *aByte = orig;
+        g_dlgInit = 0;
+        DlgInit();
+    }
+    Check("CORE-SIG-24 hong 1 byte mau A -> TAT:A_KHONG_THAY", dlgBadA, why24);
+    int dlgBadB = 0;
+    char why25[128] = "";
+    if (g_dlgInit == 1 && g_dlgHitBRva != 0)
+    {
+        BYTE* bByte = (BYTE*)((DWORD)g_fakeExe + g_dlgHitBRva);
+        BYTE orig = *bByte;
+        *bByte ^= 0xFF;
+        g_dlgInit = 0;
+        DlgInit();
+        strcpy_s(why25, g_dlgStatus);
+        dlgBadB = (g_dlgInit == -1 && strcmp(g_dlgStatus, "TAT:B_KHONG_THAY") == 0);
+        *bByte = orig;
+        g_dlgInit = 0;
+        DlgInit();
+    }
+    Check("CORE-SIG-25 hong 1 byte mau B -> TAT:B_KHONG_THAY", dlgBadB, why25);
+    {
+        BYTE fakeList[8 + 3 * 0x118];
+        memset(fakeList, 0, sizeof(fakeList));
+        *(int*)(fakeList + 0) = 123456;
+        fakeList[4] = 3;
+        BYTE* r0 = fakeList + 8 + 0 * 0x118;
+        *(int*)(r0 + 0)     = 2; // "text" trùng số -> phải bỏ qua
+        *(int*)(r0 + 0x08)  = 7;
+        *(int*)(r0 + 0x110) = 714001;
+        *(int*)(r0 + 0x114) = 999;
+        BYTE* r1 = fakeList + 8 + 1 * 0x118;
+        *(int*)(r1 + 0)     = 1; // "id" khớp đầu tiên -> phải lấy
+        *(int*)(r1 + 0x08)  = 7;
+        *(int*)(r1 + 0x110) = 714001;
+        *(int*)(r1 + 0x114) = 42;
+        BYTE* r2 = fakeList + 8 + 2 * 0x118;
+        *(int*)(r2 + 0)     = 1; // "id" trùng thứ hai -> không ghi đè dòng 1
+        *(int*)(r2 + 0x08)  = 7;
+        *(int*)(r2 + 0x110) = 714001;
+        *(int*)(r2 + 0x114) = 88;
+        int svr = 0, hid = -999;
+        int okMatch   = (DlgFindOption(fakeList, 714001, 7, &svr, &hid) == 1 && hid == 42);
+        int okBadScr  = (DlgFindOption(fakeList, 714002, 7, &svr, &hid) == 0);
+        int okBadOpt  = (DlgFindOption(fakeList, 714001, 8, &svr, &hid) == 0);
+        fakeList[4] = 1; // chỉ còn dòng text
+        int okTextOnly = (DlgFindOption(fakeList, 714001, 7, &svr, &hid) == 0);
+        fakeList[4] = 0; // 0 dòng
+        int okZero    = (DlgFindOption(fakeList, 714001, 7, &svr, &hid) == 0);
+        int ok26 = okMatch && okBadScr && okBadOpt && okTextOnly && okZero;
+        Check("CORE-SIG-26 DlgFindOption tren danh sach gia", ok26, ok26 ? "OK" : "SAI");
+    }
+    {
+        DWORD pkt[8];
+        for (int i = 0; i < 8; i++) pkt[i] = 0xA5A5A500u + (DWORD)i;
+        EvtFillFields(pkt, 112233, 714001, 7, -1);
+        int ok27 = (pkt[0] == 0xA5A5A500u)
+            && (pkt[1] == 0xA5A5A501u)
+            && (*(int*)((BYTE*)pkt + 0x08) == 714001)
+            && (*(int*)((BYTE*)pkt + 0x0C) == 7)
+            && (*(int*)((BYTE*)pkt + 0x10) == 112233)
+            && (*(int*)((BYTE*)pkt + 0x14) == -1)
+            && (pkt[6] == 0xA5A5A506u)
+            && (pkt[7] == 0xA5A5A507u);
+        Check("CORE-SIG-27 EvtFillFields dung 4 o, khong dung o khac", ok27, ok27 ? "OK" : "SAI");
+    }
+    {
+        BYTE fakeList[8 + 0x118];
+        memset(fakeList, 0, sizeof(fakeList));
+        *(int*)(fakeList + 0) = 987654;
+        fakeList[4] = 1;
+        BYTE* r0 = fakeList + 8;
+        *(int*)(r0 + 0)     = 1;
+        *(int*)(r0 + 0x08)  = 3;
+        *(int*)(r0 + 0x110) = 714001;
+        *(int*)(r0 + 0x114) = -1;
+        int svr = 0, hid = 0;
+        int ok28 = (DlgFindOption(fakeList, 714001, 3, &svr, &hid) == 1 && svr == 987654 && hid == -1);
+        Check("CORE-SIG-28 doc dung ma NPC tu danh sach gia", ok28, ok28 ? "OK" : "SAI");
+    }
     printf("TONG dat %d hong %d da_biet %d\n", g_ok, g_bad, g_known);
     return g_bad ? 1 : 0;
 }

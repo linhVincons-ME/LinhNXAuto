@@ -7,8 +7,8 @@
 --       6 Thu thập 5 món | 7 Khai quang | 8 Phó bản phái khác | 9 Diệt quái
 --     (v1 <= 0 thì đoán theo từ khoá memo như iAuto.)
 --   * Hủy Q: ưu tiên Core KL3DUI.MissionAbandon(script), dự phòng Mission_Abnegate_Popup + MessageBox_Self_OK_Clicked.
---   * Bấm dòng NPC: thử Core KL3DUI.EventRequest(npc.sid, script, opt) 1 lần (ghi ModSuMon.Mem.coreEvt),
---     không đổi hộp thoại / sổ Q sau 1,5 s thì dùng QuestFrameOptionClicked.
+--   * Bấm dòng NPC: thử Core KL3DUI.EventClick(npc.sid, script, opt) (đọc số ẩn + KL3D_EventSend, ghi ModSuMon.Mem.coreEvt2),
+--     hỏng hoặc không đổi hộp thoại / sổ Q sau 1,5 s thì dùng QuestFrameOptionClicked.
 --   * Mua đồ: dùng chung ModQBang._BuyBooth / ModQBang._BoothOpen (Core KL3D_ShopBuy).
 --   * Nhận / Tiếp / Trả: giữ QuestFrameAcceptClicked / QuestFrameMissionContinue / QuestFrameMissionComplete.
 --   * Chờ 15 phút (khi game báo "15 phút" hoặc sau khi hủy Q): thử lại mỗi 60 s, tối đa 16 phút.
@@ -254,7 +254,7 @@ ModSuMon.GATHER_GP = {
     [40004682] = { gp = 835, sc = 495 }, -- Hàn Tuyết Đoàn Thạch
 }
 
--- Bộ nhớ bền qua lần nạp lại module (coreEvt, byChar)
+-- Bộ nhớ bền qua lần nạp lại module (coreEvt2, byChar)
 ModSuMon.Mem = ModSuMon.Mem or {}
 ModSuMon.State = { tries = 0, rounds = 0 }
 
@@ -451,7 +451,7 @@ function ModSuMon.BuGio(dt, nowMs)
 end
 
 -- ---------------------------------------------------------------------------
--- Tiện ích chung: sổ Q, hộp thoại, Core EventRequest, túi đồ, tiền, pet
+-- Tiện ích chung: sổ Q, hộp thoại, Core EventSend, túi đồ, tiền, pet
 -- ---------------------------------------------------------------------------
 local function BookSig(list)
     local parts = {}
@@ -529,19 +529,20 @@ local function ClickOption(npc, o, nowMs)
     local ui = U()
     local mem = ModSuMon.Mem
     local st = ModSuMon.State
-    if mem.coreEvt ~= false and npc and npc.sid and npc.sid >= 0 and ui.EventRequest then
-        local isProbe = (mem.coreEvt == nil)
+    if mem.coreEvt2 ~= false and o.kind == "id" and npc and npc.sid and npc.sid >= 0 and ui.EventClick then
+        local isProbe = (mem.coreEvt2 == nil)
         local beforeOpts = isProbe and Q.OptionsText() or nil
         local beforeBook = isProbe and BookSig(Q.ReadMissions()) or nil
-        local okEvt, resEvt = ui.EventRequest(npc.sid, o.script, o.opt)
+        local okEvt, resEvt = ui.EventClick(npc.sid, o.script, o.opt)
         if okEvt then
             if isProbe and not st.evtProbe then
                 st.evtProbe = { at = nowMs, opts = beforeOpts, book = beforeBook }
             end
             return true
-        elseif isProbe then
-            mem.coreEvt = false
-            Log("Core EventRequest không chạy (" .. tostring(resEvt) .. "), chuyển sang QuestFrameOptionClicked.")
+        elseif isProbe and (resEvt == "NO_CORE" or resEvt == "OFF" or string.sub(tostring(resEvt or ""), 1, 3) == "TAT") then
+            mem.coreEvt2 = false
+            mem.coreEvt2Close = 0
+            Log("Core EventSend không chạy (" .. tostring(resEvt) .. "), chuyển sang QuestFrameOptionClicked.")
         end
     end
     return ui.NpcClick(o.i, o.script, o.opt)
@@ -554,15 +555,29 @@ local function CheckEvtProbe(nowMs)
     if nowMs >= p.at and (nowMs - p.at) < 1500 then return end
     st.evtProbe = nil
     local ui = U()
-    local changed = (not ui.NpcDialogOpen())
-        or (Q.OptionsText() ~= p.opts)
-        or (BookSig(Q.ReadMissions()) ~= p.book)
-    if changed then
-        ModSuMon.Mem.coreEvt = true
-        Log("Core EventRequest hoạt động.")
+    local dlgOpen = ui.NpcDialogOpen()
+    local curOpts = dlgOpen and Q.OptionsText() or ""
+    local hasErr = dlgOpen and (string.find(ui.GL(curOpts), "got error", 1, true) ~= nil)
+    local bookChanged = (BookSig(Q.ReadMissions()) ~= p.book)
+    if hasErr then
+        ModSuMon.Mem.coreEvt2 = false
+        ModSuMon.Mem.coreEvt2Close = 0
+        Log("Core EventSend bị Got Error sau 1,5 s, chuyển sang QuestFrameOptionClicked.")
+    elseif bookChanged or (dlgOpen and curOpts ~= p.opts) then
+        ModSuMon.Mem.coreEvt2 = true
+        ModSuMon.Mem.coreEvt2Close = 0
+        Log("Core EventSend hoạt động.")
+    elseif not dlgOpen then
+        local n = (ModSuMon.Mem.coreEvt2Close or 0) + 1
+        ModSuMon.Mem.coreEvt2Close = n
+        if n >= 3 then
+            ModSuMon.Mem.coreEvt2 = false
+            Log("Core EventSend: hộp đóng 3 lần liền mà sổ Q không đổi, chuyển sang QuestFrameOptionClicked.")
+        end
     else
-        ModSuMon.Mem.coreEvt = false
-        Log("Core EventRequest không đổi hộp thoại/sổ Q sau 1,5 s, chuyển sang QuestFrameOptionClicked.")
+        ModSuMon.Mem.coreEvt2 = false
+        ModSuMon.Mem.coreEvt2Close = 0
+        Log("Core EventSend không đổi hộp thoại/sổ Q sau 1,5 s, chuyển sang QuestFrameOptionClicked.")
     end
 end
 
@@ -2120,8 +2135,8 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
     end
     Log("nói NPC phó bản (" .. tostring(fbScript) .. "). Các dòng: ", table.concat(optParts, " / "))
     -- SM-09: theo iAuto (Class106.method_428 / method_443):
-    --   1) Dùng QuestFrameOptionClicked (-1 ở lần đầu như iAuto, o.i ở lần thử lại) thay vì Core EventRequest
-    --      (EventRequest gửi cứng eventType=1 làm Hầm tửu 221901 / Cốc địa 225901 ra thoại lỗi "Đoan vương...").
+    --   1) Dùng QuestFrameOptionClicked (-1 ở lần đầu như iAuto, o.i ở lần thử lại) thay vì đường Core
+    --      (bản Core cũ ghi nhầm lựa chọn +0x0C thành 1 làm Hầm tửu 221901 / Cốc địa 225901 ra thoại lỗi "Đoan vương...").
     --   2) Ưu tiên script chứa 8898/888, rồi dòng icon kiếm chéo (o.t == 10), rồi fbScript, rồi từ khoá tên phó bản các phái.
     local fbKeys = {
         "khiêu chiến", "phó bản", "phó bổn", "tiến vào", "đồng ý",
