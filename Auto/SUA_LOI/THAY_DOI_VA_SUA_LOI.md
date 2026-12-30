@@ -3623,3 +3623,10 @@ Theo [SPEC ITEM-03](2026-12-30_SPEC_ITEM03_KIEU_BAM_VAT_PHAM.md).
   - Chiêu và buff (`FindAndCastSkill`, `ToggleMount`, `CastAnDon`): cấm tuyệt đối gắn/bấm mọi nút thuộc `Packet`; ưu tiên (1) nút có sẵn chiêu (`nut:DoAction`), (2) `CommonSkill_Env.CommonSkill_Skill1`, (3) `MainMenuBar` (cache danh sách nút tối đa 60 s); trả action cũ ở lần `UseWatch` kế hoặc trước lần mượn sau nếu nút còn giữ action đã mượn.
 - `lua/modules/mod_tang_bao_do.lua`: gọi `ui.MarkUseWorked()` khi ghi "quái Q 229020 đã được gọi ra"; khi `ActivateBagItem` trả false do `DANG_NIEM`/`CHO_KET_QUA`/`CHO_10S` thì không tăng `cmdUseCount`, không đổi `cmdLastUseAt` và không ghi `[DIAG]`.
 - Test: cập nhật `tests/lua/unit/mock.lua`, `boot.lua`, `t_ui_helpers.lua`; thêm `tests/lua/unit/t_item03.lua` (61 phép thử) vào `tests/run_tests.py` (đã xác nhận test 1, 2, 7, 9, 11, 12 hỏng trên mã cũ). Chưa thử trong game.
+
+## HK-01 (30/12/2026): Cột phím tắt
+Theo [SPEC HK-01](2026-12-30_SPEC_HK01_COT_PHIM_TAT.md).
+- Core (`dllmain.cpp`): `HkInit`, `HkOnMessage`, `HookedWndProc` nhận phím trong cửa sổ game, so bảng ở mapping riêng `KL3DAuto_Hotkey_<pid>`, gửi `WM_KL3D_HOTKEY` về GUI và nuốt phím (kể cả ký tự và lúc nhả phím đi kèm).
+- GUI (`Hotkeys.cs`, `MainForm.Hotkey.cs`): bảng 14 phím, cột bên phải, đổi phím, lưu nhóm `[Hotkey]` trong ini. Ban đầu dùng `RegisterHotKey` khi game ở trước mặt; Core thấy phím đầu tiên thì chuyển hẳn sang đường Core.
+- Menu ngựa, pet, tay nải, mời đội, triệu tập: tách lõi nhận danh sách nhân vật, hành vi menu giữ nguyên. Bỏ Ctrl+Delete khỏi mục chưa hỗ trợ.
+- Test: `tests/core/hotkey_test.cpp` (17), `GUI-HK-01`..`38`. CHƯA thử game.

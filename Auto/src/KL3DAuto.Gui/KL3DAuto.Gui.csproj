@@ -19,6 +19,8 @@
       <Link>KL3DMemory.cs</Link>
     </Compile>
     <Compile Include="MainForm.cs" />
+    <Compile Include="MainForm.Hotkey.cs" />
+    <Compile Include="Hotkeys.cs" />
     <Compile Include="AccountContext.cs" />
     <Compile Include="ErrorLog.cs" />
     <Compile Include="LogPack.cs" />

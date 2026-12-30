@@ -169,6 +169,12 @@ namespace KL3DAuto.Gui
         public int GhostTestPollAt = 0;
         public bool GhostTestEnding = false;
 
+        // HK-01: phím tắt (chế độ đánh cũ cho Ctrl+Q, cảnh báo Core cũ, đường phím, số phím dò đã log)
+        public string HotkeyPrevFightMode = string.Empty;
+        public bool HotkeyOldCoreLogged = false;
+        public string HotkeyRoute = "DU_PHONG";
+        public int HotkeyProbeLogged = 0;
+
         public AccountContext(int pid)
         {
             Pid = pid;

@@ -7,6 +7,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
+using System.Windows.Forms;
 using KL3DAuto.Bridge;
 using KL3DAuto.Gui;
 
@@ -307,13 +308,352 @@ namespace KiemThu
             EQ("GUI-K01-30 log chep cau hinh", MainForm.FormatModuleToggleLog("NV2", "Q bang hội", true, "người dùng", "chép cấu hình từ NV1"), "[NV2] Ô module Q bang hội: BẬT (nguồn: người dùng - chép cấu hình từ NV1).");
         }
 
+        static void TestHotkey01()
+        {
+            // Format / Parse di ve cho ca 14 phim mac dinh
+            bool allRoundTrip = true;
+            var ids = new HashSet<int>();
+            var combos = new HashSet<int>();
+            var gameKeys = Hotkeys.PhimGameCoDinh();
+            bool anyGameHit = false;
+            for (int i = 0; i < Hotkeys.Defs.Length; i++)
+            {
+                var d = Hotkeys.Defs[i];
+                ids.Add(d.Id);
+                combos.Add(d.PhimMacDinh);
+                if (gameKeys.Contains(d.PhimMacDinh)) anyGameHit = true;
+                string txt = Hotkeys.FormatCombo(d.PhimMacDinh);
+                if (Hotkeys.ParseCombo(txt) != d.PhimMacDinh) allRoundTrip = false;
+            }
+            EQ("GUI-HK-01 format/parse di ve du 14 phim", allRoundTrip, true);
+            EQ("GUI-HK-02 parse sai tra 0 va FromWinFormsKeys",
+                Hotkeys.ParseCombo("") == 0 && Hotkeys.ParseCombo("Ctrl+") == 0 && Hotkeys.ParseCombo("X+Y") == 0
+                && Hotkeys.FromWinFormsKeys(Keys.Control | Keys.Shift | Keys.Z) == (Hotkeys.MOD_CTRL | Hotkeys.MOD_SHIFT | 'Z'), true);
+            EQ("GUI-HK-03 bang mac dinh 14 dong khong trung va khong trung phim game",
+                Hotkeys.Defs.Length == 14 && ids.Count == 14 && combos.Count == 14 && !anyGameHit, true);
+
+            var tbl = new HotkeyTable();
+            EQ("GUI-HK-04 tu choi chi co phim phu",
+                Hotkeys.KiemTraPhim(Hotkeys.MOD_CTRL | 0x11, Hotkeys.ID_SKILL, tbl, gameKeys) != null, true);
+            EQ("GUI-HK-05 tu choi khong Ctrl/Alt ngoai danh sach rieng",
+                Hotkeys.KiemTraPhim('A', Hotkeys.ID_SKILL, tbl, gameKeys) != null
+                && Hotkeys.KiemTraPhim(Hotkeys.MOD_SHIFT | 'A', Hotkeys.ID_SKILL, tbl, gameKeys) != null
+                && Hotkeys.KiemTraPhim(0x70, Hotkeys.ID_SKILL, tbl, gameKeys) != null, true);
+            EQ("GUI-HK-06 cho phep Home va Shift+End",
+                Hotkeys.KiemTraPhim(0x24, Hotkeys.ID_SKILL, tbl, gameKeys) == null
+                && Hotkeys.KiemTraPhim(Hotkeys.MOD_SHIFT | 0x23, Hotkeys.ID_SKILL, tbl, gameKeys) == null, true);
+
+            tbl.GetRow(Hotkeys.ID_NHAT_DO).Bat = false;
+            string dupErr = Hotkeys.KiemTraPhim(Hotkeys.MOD_CTRL | 'G', Hotkeys.ID_SKILL, tbl, gameKeys);
+            EQ("GUI-HK-07 tu choi trung dong khac ke ca bo tich va neu ten",
+                dupErr != null && dupErr.Contains("nhặt đồ"), true);
+
+            var acce = Hotkeys.DocAcceCustom("key1=131121\r\nkey2=0\r\nkey1=abc\r\nkey2=65601\r\nother=999\r\n");
+            var mergedGame = new HashSet<int>(gameKeys);
+            foreach (int k in acce) mergedGame.Add(k);
+            EQ("GUI-HK-08 tu choi trung phim game co dinh va Acce_Custom",
+                Hotkeys.KiemTraPhim(Hotkeys.MOD_ALT | 'A', Hotkeys.ID_SKILL, tbl, mergedGame) != null
+                && Hotkeys.KiemTraPhim(Hotkeys.MOD_CTRL | '1', Hotkeys.ID_SKILL, tbl, mergedGame) != null
+                && Hotkeys.KiemTraPhim(Hotkeys.MOD_CTRL | 'A', Hotkeys.ID_SKILL, tbl, mergedGame) != null, true);
+
+            int[] sysKeys =
+            {
+                Hotkeys.MOD_ALT | 0x73,                 // Alt+F4
+                Hotkeys.MOD_ALT | 0x09,                 // Alt+Tab
+                Hotkeys.MOD_ALT | 0x1B,                 // Alt+Esc
+                Hotkeys.MOD_ALT | 0x20,                 // Alt+Space
+                Hotkeys.MOD_CTRL | 0x1B,                // Ctrl+Esc
+                Hotkeys.MOD_CTRL | Hotkeys.MOD_ALT | 0x2E // Ctrl+Alt+Delete
+            };
+            bool allSysBlocked = true;
+            for (int i = 0; i < sysKeys.Length; i++)
+                if (Hotkeys.KiemTraPhim(sysKeys[i], Hotkeys.ID_SKILL, tbl, gameKeys) == null) allSysBlocked = false;
+            EQ("GUI-HK-09 tu choi 6 phim he thong Windows", allSysBlocked, true);
+            EQ("GUI-HK-10 DocAcceCustom doc 131121=Alt+1 va bo 0/hong",
+                acce.Count == 2 && acce.Contains(Hotkeys.MOD_ALT | '1') && acce.Contains(Hotkeys.MOD_CTRL | 'A'), true);
+
+            // Ini: trong / hop le / hong / trung
+            var t1 = new HotkeyTable();
+            t1.LoadIni(null);
+            EQ("GUI-HK-11 ini trong dung mac dinh",
+                t1.BatChung && t1.HienCot && !t1.DoPhim && t1.GetRow(Hotkeys.ID_SKILL).Combo == (Hotkeys.MOD_CTRL | 'K'), true);
+            t1.LoadIni(new Dictionary<string, string>
+            {
+                { "hk.on", "0" }, { "hk.cot", "0" }, { "hk.do", "1" },
+                { "hk.skill", "0|Ctrl+J" }
+            });
+            EQ("GUI-HK-12 ini hop le giu co va phim doi",
+                !t1.BatChung && !t1.HienCot && t1.DoPhim
+                && !t1.GetRow(Hotkeys.ID_SKILL).Bat && t1.GetRow(Hotkeys.ID_SKILL).Combo == (Hotkeys.MOD_CTRL | 'J'), true);
+            t1.LoadIni(new Dictionary<string, string> { { "hk.skill", "1|PHIM_HONG" } });
+            EQ("GUI-HK-13 ini hong quay ve mac dinh dong do",
+                t1.GetRow(Hotkeys.ID_SKILL).Bat && t1.GetRow(Hotkeys.ID_SKILL).Combo == (Hotkeys.MOD_CTRL | 'K'), true);
+            t1.LoadIni(new Dictionary<string, string>
+            {
+                { "hk.skill", "1|Ctrl+J" },
+                { "hk.nhat_do", "1|Ctrl+J" }
+            });
+            EQ("GUI-HK-14 ini trung phim giu dong truoc bo tich dong sau",
+                t1.GetRow(Hotkeys.ID_SKILL).Bat && !t1.GetRow(Hotkeys.ID_NHAT_DO).Bat, true);
+
+            // ChongLap
+            var cl = new ChongLap(250);
+            EQ("GUI-HK-15 ChongLap chan trong 249ms", cl.Nhan(3, 100, 1000) && !cl.Nhan(3, 100, 1249), true);
+            EQ("GUI-HK-16 ChongLap nhan lai tai 250ms", cl.Nhan(3, 100, 1250), true);
+            EQ("GUI-HK-17 ChongLap khac id hoac khac pid khong chan",
+                cl.Nhan(4, 100, 1260) && cl.Nhan(3, 200, 1260), true);
+            int wrapBase = int.MaxValue - 100;
+            int wrap249 = unchecked(wrapBase + 249);
+            int wrap250 = unchecked(wrapBase + 250);
+            EQ("GUI-HK-18 ChongLap TickCount quay vong",
+                cl.Nhan(5, 300, wrapBase) && !cl.Nhan(5, 300, wrap249) && cl.Nhan(5, 300, wrap250), true);
+
+            // PauseAll
+            var p1 = Hotkeys.PauseAll(new[]
+            {
+                new KeyValuePair<int, bool>(1, true),
+                new KeyValuePair<int, bool>(2, false),
+                new KeyValuePair<int, bool>(3, true)
+            }, new List<int>());
+            EQ("GUI-HK-19 PauseAll dung acc dang chay va nho dung danh sach",
+                p1.ToStop.Count == 2 && p1.ToStop[0] == 1 && p1.ToStop[1] == 3
+                && p1.NewRemembered.Count == 2 && p1.ToStart.Count == 0, true);
+            var p2 = Hotkeys.PauseAll(new[]
+            {
+                new KeyValuePair<int, bool>(1, false),
+                new KeyValuePair<int, bool>(2, false)
+            }, p1.NewRemembered);
+            EQ("GUI-HK-20 PauseAll bat lai acc nho con ton tai va xoa nho",
+                p2.ToStart.Count == 1 && p2.ToStart[0] == 1 && p2.NewRemembered.Count == 0, true);
+            var p3 = Hotkeys.PauseAll(new[] { new KeyValuePair<int, bool>(1, false) }, p2.NewRemembered);
+            EQ("GUI-HK-21 PauseAll khong nho gi thi khong lam gi",
+                p3.ToStart.Count == 0 && p3.ToStop.Count == 0, true);
+
+            // TheoKey
+            var tk1 = Hotkeys.TheoKey(false, new[]
+            {
+                new TheoKeyAccState { Pid = 1, CurrentMode = "gom", SavedPrevMode = "" },
+                new TheoKeyAccState { Pid = 2, CurrentMode = "key", SavedPrevMode = "ten" }
+            });
+            EQ("GUI-HK-22 TheoKey bat sang Key, giu gia tri nho cua acc da o Key",
+                tk1.TurningOnKey && tk1.Updates.Count == 2
+                && tk1.Updates[0].NewMode == "key" && tk1.Updates[0].NewSavedPrevMode == "gom"
+                && tk1.Updates[1].NewMode == "key" && tk1.Updates[1].NewSavedPrevMode == "ten", true);
+            var tk2 = Hotkeys.TheoKey(true, new[]
+            {
+                new TheoKeyAccState { Pid = 1, CurrentMode = "key", SavedPrevMode = "gom" },
+                new TheoKeyAccState { Pid = 2, CurrentMode = "key", SavedPrevMode = "" }
+            });
+            EQ("GUI-HK-23 TheoKey tat ve che do cu hoac 11",
+                !tk2.TurningOnKey && tk2.Updates.Count == 2
+                && tk2.Updates[0].NewMode == "gom" && tk2.Updates[0].NewSavedPrevMode == ""
+                && tk2.Updates[1].NewMode == "11" && tk2.Updates[1].NewSavedPrevMode == "", true);
+            var tk3 = Hotkeys.TheoKey(true, new[]
+            {
+                new TheoKeyAccState { Pid = 1, CurrentMode = "key", SavedPrevMode = "ten" },
+                new TheoKeyAccState { Pid = 2, CurrentMode = "gom", SavedPrevMode = "11" }
+            });
+            EQ("GUI-HK-23b TheoKey tat Key giu nguyen acc khong o Key",
+                !tk3.TurningOnKey && tk3.Updates.Count == 1
+                && tk3.Updates[0].Pid == 1 && tk3.Updates[0].NewMode == "ten" && tk3.Updates[0].NewSavedPrevMode == "", true);
+
+            // ChonDuong
+            EQ("GUI-HK-24 ChonDuong CORE khi coreMoi va keySeen>0",
+                Hotkeys.ChonDuong(true, 1) == "CORE"
+                && Hotkeys.ChonDuong(true, 0) == "DU_PHONG"
+                && Hotkeys.ChonDuong(false, 5) == "DU_PHONG", true);
+        }
+
+        static void TestHotkeyMainForm()
+        {
+            ErrorLog.LogDir = Path.Combine(_tmp, "logs_hk");
+            string iniPath = Path.Combine(_tmp, "hk_test.ini");
+            if (File.Exists(iniPath)) File.Delete(iniPath);
+
+            using (var f = new MainForm(iniPath))
+            {
+                var accounts = (List<AccountContext>)typeof(MainForm).GetField("_accounts", BF).GetValue(f);
+                var lvChars = (ListView)typeof(MainForm).GetField("_lvChars", BF).GetValue(f);
+                var controlKeys = (Dictionary<Control, string>)typeof(MainForm).GetField("_controlKeys", BF).GetValue(f);
+                var cboxSkill = (CheckBox)typeof(MainForm).GetField("_cboxSkillOnOff", BF).GetValue(f);
+                var cboxTheoSau = (CheckBox)typeof(MainForm).GetField("_cboxTheoSau", BF).GetValue(f);
+                var chkTuTheo = (CheckBox)typeof(MainForm).GetField("_chkTuTheo", BF).GetValue(f);
+                var numGroup = (NumericUpDown)typeof(MainForm).GetField("_numGroup", BF).GetValue(f);
+                var rdio11 = (RadioButton)typeof(MainForm).GetField("_rdio11", BF).GetValue(f);
+                var rdioGom = (RadioButton)typeof(MainForm).GetField("_rdioGom", BF).GetValue(f);
+                var rdioKey = (RadioButton)typeof(MainForm).GetField("_rdioKey", BF).GetValue(f);
+                var rdioTen = (RadioButton)typeof(MainForm).GetField("_rdioTen", BF).GetValue(f);
+                var resetDef = typeof(MainForm).GetMethod("ResetToDefaults", BF);
+                var applyUi = typeof(MainForm).GetMethod("ApplyAccountToUi", BF);
+
+                Func<int, string, int, AccountContext> makeAcc = (pid, name, grp) =>
+                {
+                    var a = new AccountContext(pid) { CharName = name, ProfileCharName = name, HasLoadedSavedProfile = true, IsAutoEnabled = true };
+                    resetDef.Invoke(f, new object[] { a, true });
+                    a.Settings[controlKeys[numGroup]] = grp.ToString();
+                    accounts.Add(a);
+                    var it = new ListViewItem(name) { Checked = true, Tag = pid };
+                    lvChars.Items.Add(it);
+                    return a;
+                };
+
+                var a1 = makeAcc(101, "NV1", 1);
+                var a2 = makeAcc(102, "NV2", 1);
+                var a3 = makeAcc(103, "NV3", 2);
+                typeof(MainForm).GetField("_selectedPid", BF).SetValue(f, 101);
+                applyUi.Invoke(f, new object[] { a1 });
+
+                // Bam Ctrl+K cho NV2 khi ActiveAccount la NV1 -> chi NV2 doi, NV1 va o man hinh giu nguyen
+                f.ExecuteHotkeyAction(Hotkeys.ID_SKILL, 102);
+                string kSkill = controlKeys[cboxSkill];
+                EQ("GUI-HK-25 bam phim cho acc khac ActiveAccount khong doi man hinh",
+                    a2.Settings[kSkill] == "0" && a1.Settings[kSkill] == "1" && cboxSkill.Checked, true);
+
+                // Bam Ctrl+K cho NV1 (ActiveAccount) -> o man hinh doi theo
+                f.ExecuteHotkeyAction(Hotkeys.ID_SKILL, 101);
+                EQ("GUI-HK-26 bam phim cho ActiveAccount doi ca o man hinh",
+                    a1.Settings[kSkill] == "0" && !cboxSkill.Checked, true);
+
+                // Bam Ctrl+Shift+F (theo_sau) cho NV2 (nhom 1) -> ca NV1 va NV2 bat, NV3 nhom 2 giu nguyen
+                f.ExecuteHotkeyAction(Hotkeys.ID_THEO_SAU, 102);
+                string kTheo = controlKeys[cboxTheoSau];
+                EQ("GUI-HK-27 phim nhom chi ap dung dung nhom va cap nhat chkTuTheo",
+                    a1.Settings[kTheo] == "1" && a2.Settings[kTheo] == "1" && a3.Settings[kTheo] == "0"
+                    && cboxTheoSau.Checked && chkTuTheo.Checked, true);
+
+                // PauseAll tren MainForm: a2 tam dung san, a1 va a3 dang chay -> dung 2 acc, bam lai bat dung 2 acc do
+                a2.IsAutoEnabled = false;
+                f.ExecuteHotkeyAction(Hotkeys.ID_DUNG_HET, 101);
+                bool pausedOk = !a1.IsAutoEnabled && !a2.IsAutoEnabled && !a3.IsAutoEnabled;
+                f.ExecuteHotkeyAction(Hotkeys.ID_DUNG_HET, 101);
+                bool resumedOk = a1.IsAutoEnabled && !a2.IsAutoEnabled && a3.IsAutoEnabled;
+                EQ("GUI-HK-28 Pause nho dung danh sach dang chay", pausedOk && resumedOk, true);
+
+                // Ctrl+Q (theo_key): NV1 o Gom, NV2 o Ten, NV3 nhom 2 o 1:1
+                string k11 = controlKeys[rdio11], kGom = controlKeys[rdioGom], kKey = controlKeys[rdioKey], kTen = controlKeys[rdioTen];
+                a1.Settings[k11] = "0"; a1.Settings[kGom] = "1"; a1.Settings[kKey] = "0"; a1.Settings[kTen] = "0";
+                a2.Settings[k11] = "0"; a2.Settings[kGom] = "0"; a2.Settings[kKey] = "0"; a2.Settings[kTen] = "1";
+                a3.Settings[k11] = "1"; a3.Settings[kGom] = "0"; a3.Settings[kKey] = "0"; a3.Settings[kTen] = "0";
+                f.ExecuteHotkeyAction(Hotkeys.ID_THEO_KEY, 102);
+                bool toKeyOk = a1.Settings[kKey] == "1" && a1.Settings[kGom] == "0"
+                    && a2.Settings[kKey] == "1" && a2.Settings[kTen] == "0"
+                    && a3.Settings[k11] == "1" && a3.Settings[kKey] == "0";
+                f.ExecuteHotkeyAction(Hotkeys.ID_THEO_KEY, 101);
+                bool backOk = a1.Settings[kGom] == "1" && a1.Settings[kKey] == "0"
+                    && a2.Settings[kTen] == "1" && a2.Settings[kKey] == "0";
+                EQ("GUI-HK-29 Ctrl+Q bat Key ca nhom roi tra che do cu", toKeyOk && backOk, true);
+
+                // Luu/doc ini giu phim doi va khoa cu
+                var hkTbl = (HotkeyTable)typeof(MainForm).GetField("_hotkeyTable", BF).GetValue(f);
+                hkTbl.GetRow(Hotkeys.ID_SKILL).Combo = Hotkeys.MOD_CTRL | 'J';
+                hkTbl.GetRow(Hotkeys.ID_SKILL).Bat = false;
+                var groupKeys = (Dictionary<int, string>)typeof(MainForm).GetField("_groupKeys", BF).GetValue(f);
+                groupKeys[1] = "NV1";
+                typeof(MainForm).GetMethod("SaveSettings", BF).Invoke(f, null);
+
+                // Kiem tra chieu rong khi dong / mo cot, ca luc thu gon
+                hkTbl.HienCot = false;
+                var relayout = typeof(MainForm).GetMethod("RelayoutForm", BF);
+                var toggleCompact = typeof(MainForm).GetMethod("ToggleCompactMode", BF);
+                relayout.Invoke(f, null);
+                int wClosed = f.ClientSize.Width;
+                hkTbl.HienCot = true;
+                relayout.Invoke(f, null);
+                int wOpen = f.ClientSize.Width;
+                toggleCompact.Invoke(f, null);
+                int wOpenCompact = f.ClientSize.Width;
+                hkTbl.HienCot = false;
+                relayout.Invoke(f, null);
+                int wClosedCompact = f.ClientSize.Width;
+                EQ("GUI-HK-32 rong 442 khi dong cot va rong hon khi mo ca luc thu gon",
+                    wClosed == 442 && wClosedCompact == 442 && wOpen > 442 && wOpenCompact == wOpen, true);
+
+                // O cua cot phim tat khong nam trong _controlKeys
+                var pnlHk = (Panel)typeof(MainForm).GetField("_pnlHotkey", BF).GetValue(f);
+                bool anyInKeys = controlKeys.ContainsKey(pnlHk);
+                foreach (Control c in pnlHk.Controls)
+                    if (controlKeys.ContainsKey(c)) anyInKeys = true;
+                EQ("GUI-HK-33 o cua cot phim tat khong lot vao _controlKeys", !anyInKeys, true);
+
+                // Doi phim qua ProcessCmdKey
+                var fCapturing = typeof(MainForm).GetField("_hkCapturing", BF);
+                var fCaptureId = typeof(MainForm).GetField("_hkCaptureId", BF);
+                var fCaptureGame = typeof(MainForm).GetField("_hkCaptureGameKeys", BF);
+                var mProcCmd = typeof(MainForm).GetMethod("ProcessCmdKey", BF | BindingFlags.DeclaredOnly);
+                var gameKeys = Hotkeys.PhimGameCoDinh();
+                Func<Keys, bool> sendCmd = keyData =>
+                {
+                    object[] args = new object[] { new Message(), keyData };
+                    return (bool)mProcCmd.Invoke(f, args);
+                };
+
+                fCapturing.SetValue(f, true);
+                fCaptureId.SetValue(f, Hotkeys.ID_NHAT_DO);
+                fCaptureGame.SetValue(f, gameKeys);
+                bool okValid = sendCmd(Keys.Control | Keys.L);
+                EQ("GUI-HK-34 ProcessCmdKey phim hop le duoc luu vao bang",
+                    okValid && hkTbl.GetRow(Hotkeys.ID_NHAT_DO).Combo == (Hotkeys.MOD_CTRL | 'L')
+                    && !(bool)fCapturing.GetValue(f), true);
+
+                fCapturing.SetValue(f, true);
+                fCaptureId.SetValue(f, Hotkeys.ID_NHAT_DO);
+                fCaptureGame.SetValue(f, gameKeys);
+                bool okDup = sendCmd(Keys.Control | Keys.Q);
+                EQ("GUI-HK-35 ProcessCmdKey phim trung dong khac khong doi bang",
+                    okDup && hkTbl.GetRow(Hotkeys.ID_NHAT_DO).Combo == (Hotkeys.MOD_CTRL | 'L')
+                    && (bool)fCapturing.GetValue(f), true);
+
+                bool okGame = sendCmd(Keys.Alt | Keys.A);
+                EQ("GUI-HK-36 ProcessCmdKey phim game khong doi bang",
+                    okGame && hkTbl.GetRow(Hotkeys.ID_NHAT_DO).Combo == (Hotkeys.MOD_CTRL | 'L')
+                    && (bool)fCapturing.GetValue(f), true);
+
+                bool okEsc = sendCmd(Keys.Escape);
+                EQ("GUI-HK-37 ProcessCmdKey Esc khong doi bang va thoat che do bat phim",
+                    okEsc && hkTbl.GetRow(Hotkeys.ID_NHAT_DO).Combo == (Hotkeys.MOD_CTRL | 'L')
+                    && !(bool)fCapturing.GetValue(f), true);
+
+                // Dong [Hotkey] dung truoc moi [Char: trong file ini SaveSettings ghi ra
+                string iniText = File.ReadAllText(iniPath, Encoding.UTF8);
+                int idxHk = iniText.IndexOf("[Hotkey]", StringComparison.Ordinal);
+                int idxChar = iniText.IndexOf("[Char:", StringComparison.Ordinal);
+                EQ("GUI-HK-38 ini dong [Hotkey] dung truoc moi [Char:", idxHk >= 0 && idxChar > idxHk, true);
+            }
+
+            // Mo form moi doc lai ini vua luu
+            using (var f2 = new MainForm(iniPath))
+            {
+                var hkTbl2 = (HotkeyTable)typeof(MainForm).GetField("_hotkeyTable", BF).GetValue(f2);
+                var groupKeys2 = (Dictionary<int, string>)typeof(MainForm).GetField("_groupKeys", BF).GetValue(f2);
+                var savedProfs = (Dictionary<string, Dictionary<string, string>>)typeof(MainForm).GetField("_savedCharProfiles", BF).GetValue(f2);
+                EQ("GUI-HK-30 SaveSettings roi LoadSettings giu phim doi va khoa cu",
+                    hkTbl2.GetRow(Hotkeys.ID_SKILL).Combo == (Hotkeys.MOD_CTRL | 'J')
+                    && !hkTbl2.GetRow(Hotkeys.ID_SKILL).Bat
+                    && groupKeys2.ContainsKey(1) && groupKeys2[1] == "NV1"
+                    && savedProfs.ContainsKey("NV1"), true);
+            }
+
+            // Ini cu khong co [Hotkey]
+            string oldIni = Path.Combine(_tmp, "hk_old.ini");
+            File.WriteAllText(oldIni, "ini.version=2\r\ngroup.key.1=OldKey\r\n[Char:NV9]\r\nui.cboxSkillOnOff=0\r\n", Encoding.UTF8);
+            using (var f3 = new MainForm(oldIni))
+            {
+                var hkTbl3 = (HotkeyTable)typeof(MainForm).GetField("_hotkeyTable", BF).GetValue(f3);
+                var groupKeys3 = (Dictionary<int, string>)typeof(MainForm).GetField("_groupKeys", BF).GetValue(f3);
+                EQ("GUI-HK-31 ini khong co [Hotkey] dung mac dinh va giu khoa cu",
+                    hkTbl3.GetRow(Hotkeys.ID_SKILL).Combo == (Hotkeys.MOD_CTRL | 'K')
+                    && hkTbl3.GetRow(Hotkeys.ID_SKILL).Bat
+                    && groupKeys3.ContainsKey(1) && groupKeys3[1] == "OldKey", true);
+            }
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01 };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

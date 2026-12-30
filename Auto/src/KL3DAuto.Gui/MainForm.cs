@@ -16,7 +16,7 @@ namespace KL3DAuto.Gui
     /// Tổng hợp | Kỹ năng | Vật phẩm | Thương nhân | Nhiệm vụ | Tiện ích.
     /// Chống crash: mọi lệnh Lua chạy qua KL3DAuto.Core.dll đều bọc pcall + SEH + khôi phục stack.
     /// </summary>
-    public sealed class MainForm : Form
+    public sealed partial class MainForm : Form
     {
         private readonly List<AccountContext> _accounts = new List<AccountContext>();
         private int _selectedPid = 0;
@@ -206,7 +206,7 @@ namespace KL3DAuto.Gui
         private ComboBox _cboAlarmIdleAction;
         private Panel _pnlAlarms;
 
-        private readonly string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.ini");
+        private string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.ini");
         private readonly string _goFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KL3DAuto.Go.txt");
         private readonly HashSet<string> _goBadLinesLogged = new HashSet<string>();
         private bool _compactMode = false;
@@ -297,7 +297,7 @@ namespace KL3DAuto.Gui
                 var lbl = new Label
                 {
                     Location = new Point(122, 18), Size = new Size(220, 100),
-                    Text = AppTitle + "\nAuto cho Kiếm Long 3D (KL3DClient.exe)\nChống crash SEH + Lua Stack Guard\n\nPhím tắt: Ctrl+PageDown ẩn/hiện game"
+                    Text = AppTitle + "\nAuto cho Kiếm Long 3D (KL3DClient.exe)\nChống crash SEH + Lua Stack Guard\n\nPhím tắt: Ctrl+PageDown (đổi được ở cột phím tắt) ẩn/hiện game"
                 };
                 var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(262, 120), Size = new Size(70, 24) };
                 dlg.Controls.AddRange(new Control[] { pic, lbl, ok });
@@ -308,6 +308,20 @@ namespace KL3DAuto.Gui
 
         public MainForm()
         {
+            InitForm(true, null);
+        }
+
+        // Hàm dựng dùng cho kiểm thử tự động: không bật timer, không mở cửa sổ, dùng đường dẫn ini tạm.
+        internal MainForm(string testSettingsPath)
+        {
+            InitForm(false, testSettingsPath);
+        }
+
+        private void InitForm(bool startTimers, string settingsPathOverride)
+        {
+            if (!string.IsNullOrEmpty(settingsPathOverride))
+                _settingsPath = settingsPathOverride;
+
             Text = AppTitle;
             Icon = LoadAppIcon() ?? Icon;
             StartPosition = FormStartPosition.CenterScreen;
@@ -325,6 +339,7 @@ namespace KL3DAuto.Gui
             BuildLegacyKeyMaps();   // trước khi thêm ô mới vào form (giữ đúng thứ tự ô của .ini cũ)
             BuildEditingBar();
             BuildAlarmPanel();
+            BuildHotkeyPanel();
             HookSettingEvents();
             CaptureDefaults();
             RelayoutForm();
@@ -336,8 +351,12 @@ namespace KL3DAuto.Gui
 
             // Chu kỳ tối ưu 180ms (150-200ms) tránh quá tải/crash
             ApplyTimerInterval();
-            _timer.Tick += Timer_Tick;
-            _timer.Start();
+            if (startTimers)
+            {
+                _timer.Tick += Timer_Tick;
+                _timer.Start();
+                StartHotkeyTimer();
+            }
         }
 
         private void BuildMenu()
@@ -363,7 +382,7 @@ namespace KL3DAuto.Gui
             mUtil.DropDownItems.Add("Chọn lại đường dẫn KL3DClient.exe", null, (s, e) => SelectGameFolder());
             mUtil.DropDownItems.Add(new ToolStripSeparator());
             mUtil.DropDownItems.Add("Ẩn auto", null, (s, e) => { WindowState = FormWindowState.Minimized; });
-            _mHideNames = new ToolStripMenuItem("Ẩn danh hiệu, tên pet", null, (s, e) => AppendLog("Ẩn danh hiệu, tên pet: chưa hỗ trợ trên Kiếm Long."), Keys.Control | Keys.Delete)
+            _mHideNames = new ToolStripMenuItem("Ẩn danh hiệu, tên pet", null, (s, e) => AppendLog("Ẩn danh hiệu, tên pet: chưa hỗ trợ trên Kiếm Long."))
             {
                 CheckOnClick = false,
                 ForeColor = PendingTextColor,
@@ -579,7 +598,7 @@ namespace KL3DAuto.Gui
                 if (hit.Item != null && hit.Item.Tag is int) ToggleGameWindow(GetAccountByPid((int)hit.Item.Tag), null);
                 _lvDblClickGuard = false;
             };
-            _toolTip.SetToolTip(_lvChars, "Chọn dòng để chỉnh cấu hình riêng cho nhân vật (Ctrl+bấm để chọn nhiều dòng, áp chung). Tích/bỏ tích ô vuông để BẬT/TẠM DỪNG auto.\nNháy đúp dòng = ẩn / hiện game của nhân vật đó. Ctrl+PageDown = ẩn / hiện game các dòng đang chọn.\nChuột phải = menu nhanh (ẩn/hiện, ngựa, pet, mời đội, thoát + đăng nhập lại).");
+            _toolTip.SetToolTip(_lvChars, "Chọn dòng để chỉnh cấu hình riêng cho nhân vật (Ctrl+bấm để chọn nhiều dòng, áp chung). Tích/bỏ tích ô vuông để BẬT/TẠM DỪNG auto.\nNháy đúp dòng = ẩn / hiện game của nhân vật đó. Ctrl+PageDown (đổi được ở cột phím tắt) = ẩn / hiện game các dòng đang chọn.\nChuột phải = menu nhanh (ẩn/hiện, ngựa, pet, mời đội, thoát + đăng nhập lại).");
             Controls.Add(_lvChars);
 
             _btnQuickToggle = new Button { Text = "+", Location = new Point(4, 154), Size = new Size(20, 20), FlatStyle = FlatStyle.Flat };
@@ -2279,7 +2298,7 @@ namespace KL3DAuto.Gui
             tt.SetToolTip(_cboxTuUpLevel, "(demo) Đủ kinh nghiệm (EXP >= NEEDEXP) và cấp còn nhỏ hơn số bên cạnh thì gọi hàm lên cấp của game (AskLevelUp), 30 giây / lần.\nGame có bảng mã xác nhận khi lên cấp thì người chơi tự nhập - auto không trả lời thay.");
             var cboxAnHien = new CheckBox { Text = "Ẩn/hiện cửa sổ game", Location = new Point(6, 42), AutoSize = true };
             cboxAnHien.CheckedChanged += (s, e) => { if (!_suppressUiSync) ToggleGameWindow(ActiveAccount, cboxAnHien.Checked); };
-            tt.SetToolTip(cboxAnHien, "Ẩn / hiện cửa sổ game của nhân vật đang chọn (giống Ctrl+PageDown).");
+            tt.SetToolTip(cboxAnHien, "Ẩn / hiện cửa sổ game của nhân vật đang chọn (giống Ctrl+PageDown (đổi được ở cột phím tắt)).");
             _anHienBox = cboxAnHien;
             var cbTNAlert = Off(new CheckBox { Text = "Báo động câu hỏi", Location = new Point(6, 65), AutoSize = true }, tt, CHUA + "chưa xác định khung câu hỏi xác minh của game. Auto không tự trả lời câu hỏi xác minh.");
             var cbCaptcha = Off(new CheckBox { Text = "Thoát nếu ko trả lời", Location = new Point(6, 87), AutoSize = true }, tt, CHUA + "đi kèm \"Báo động câu hỏi\".");
@@ -2608,7 +2627,8 @@ namespace KL3DAuto.Gui
                 }
             }
             int statusH = (_statusStrip != null && _statusStrip.Height > 0) ? _statusStrip.Height : 22;
-            ClientSize = new Size(442, y + statusH);
+            ClientSize = new Size(442 + GetHotkeyExtraWidth(), y + statusH);
+            RelayoutHotkeyPanel(y);
             ResumeLayout(true);
         }
 
@@ -2730,6 +2750,7 @@ namespace KL3DAuto.Gui
 
         private void ClearAllAccounts()
         {
+            CloseAllHotkeyMappings();
             foreach (var a in _accounts) a.Dispose();
             _accounts.Clear();
             _lvChars.Items.Clear();
@@ -3792,6 +3813,7 @@ namespace KL3DAuto.Gui
             acc.SummonY = 0;
             acc.SummonUntil = DateTime.MinValue;
             acc.NoGroupKeyLogged = false;
+            acc.HotkeyPrevFightMode = string.Empty;
             ClearGoState(acc, "GO: dừng đi tới " + acc.GoName + " (đổi nhân vật).");
             try
             {
@@ -3857,6 +3879,8 @@ namespace KL3DAuto.Gui
                 if (!string.IsNullOrEmpty(kv.Value))
                     sb.Append("group.key.").Append(kv.Key).Append('=').Append(Escape(kv.Value)).Append("\r\n");
 
+            WriteHotkeyIniSection(sb);
+
             foreach (var prof in _savedCharProfiles)
             {
                 sb.Append("[Char:").Append(Escape(prof.Key)).Append("]\r\n");
@@ -3918,10 +3942,16 @@ namespace KL3DAuto.Gui
             {
                 if (!File.Exists(_settingsPath)) return;
                 var globalMap = new Dictionary<string, string>();
+                var hotkeyMap = new Dictionary<string, string>();
                 var rawProfiles = new Dictionary<string, Dictionary<string, string>>();
                 Dictionary<string, string> targetMap = globalMap;
                 foreach (string line in File.ReadAllLines(_settingsPath, Encoding.UTF8))
                 {
+                    if (line == "[Hotkey]")
+                    {
+                        targetMap = hotkeyMap;
+                        continue;
+                    }
                     if (line.StartsWith("[Char:") && line.EndsWith("]"))
                     {
                         string cname = Unescape(line.Substring(6, line.Length - 7));
@@ -3993,8 +4023,10 @@ namespace KL3DAuto.Gui
                         }
                     }
                     ApplyEncoding();
+                    ApplyLoadedHotkeys(hotkeyMap);
                 }
                 finally { _suppressUiSync = false; }
+                RelayoutForm();
                 AppendLog("Đã nạp cấu hình: " + _settingsPath + " (" + _savedCharProfiles.Count + " hồ sơ nhân vật)");
             }
             catch (Exception ex)
@@ -5878,6 +5910,7 @@ namespace KL3DAuto.Gui
                     });
                     RememberProfile(goneAcc);
                     _settingsDirty = true;
+                    CloseHotkeyMapping(gonePid);
                     goneAcc.Dispose();
                     _accounts.RemoveAt(i);
                     for (int r = _lvChars.Items.Count - 1; r >= 0; r--)
@@ -9738,12 +9771,19 @@ namespace KL3DAuto.Gui
 
         private void MenuPackUpBags()
         {
-            foreach (var acc in GetSelectedAccounts())
+            RunPackUpBagsForAccounts(GetSelectedAccounts(), "Menu");
+        }
+
+        private void RunPackUpBagsForAccounts(IList<AccountContext> accounts, string logTag)
+        {
+            if (accounts == null) return;
+            for (int i = 0; i < accounts.Count; i++)
             {
+                var acc = accounts[i];
                 string name = AlarmCharName(acc);
                 if (!IsAccountReadyForLua(acc)) continue;
                 string res = acc.Mem.QueryLua(string.Format("if KL3DUI and KL3DUI.PackUpBag then KL3DUI.PackUpBag(true, {0}) else __KL3D_OUT='NO_HELPER' end", NowMs()));
-                AppendLog(string.Format("[Menu][{0}] Sắp xếp tay nải => {1}", name, string.IsNullOrEmpty(res) ? "OK" : res));
+                AppendLog(string.Format("[{0}][{1}] Sắp xếp tay nải => {2}", logTag, name, string.IsNullOrEmpty(res) ? "OK" : res));
             }
         }
 
@@ -9821,11 +9861,16 @@ namespace KL3DAuto.Gui
 
         private void SummonGroupToLeader()
         {
-            var leader = ActiveAccount;
+            RunSummonGroupToLeader(ActiveAccount, null);
+        }
+
+        private int RunSummonGroupToLeader(AccountContext leader, string logTag)
+        {
+            string prefix = string.IsNullOrEmpty(logTag) ? "" : ("[" + logTag + "] ");
             if (leader == null || !IsAccountReadyForLua(leader))
             {
-                AppendLog("Triệu tập: chưa chọn nhân vật đội trưởng hợp lệ.");
-                return;
+                AppendLog(prefix + "Triệu tập: chưa chọn nhân vật đội trưởng hợp lệ.");
+                return 0;
             }
             int leaderGroup = _numGroup != null ? GetI(leader.Settings, _numGroup, 1) : 1;
             int sc = leader.LastSceneId;
@@ -9833,8 +9878,8 @@ namespace KL3DAuto.Gui
             int ly = leader.LastPosY;
             if (sc < 0 || (lx <= 0 && ly <= 0))
             {
-                AppendLog("Triệu tập: chưa đọc được bản đồ/tọa độ của " + leader.CharName + ".");
-                return;
+                AppendLog(prefix + "Triệu tập: chưa đọc được bản đồ/tọa độ của " + leader.CharName + ".");
+                return 0;
             }
             DateTime until = DateTime.Now.AddMinutes(3);
             int sent = 0;
@@ -9851,21 +9896,29 @@ namespace KL3DAuto.Gui
                     sent++;
                 }
             }
-            AppendLog(string.Format("Triệu tập (nhóm #{0}): đặt đích cho {1} nhân vật về {2} ({3},{4}) theo {5} (hạn 3 phút).",
-                leaderGroup, sent, string.IsNullOrEmpty(leader.LastSceneName) ? ("map " + sc) : leader.LastSceneName, lx, ly, leader.CharName));
+            AppendLog(string.Format("{0}Triệu tập (nhóm #{1}): đặt đích cho {2} nhân vật về {3} ({4},{5}) theo {6} (hạn 3 phút).",
+                prefix, leaderGroup, sent, string.IsNullOrEmpty(leader.LastSceneName) ? ("map " + sc) : leader.LastSceneName, lx, ly, leader.CharName));
+            return sent;
         }
 
         private void MenuMount(bool up)
         {
+            RunMountForAccounts(GetSelectedAccounts(), up, "Menu");
+        }
+
+        private void RunMountForAccounts(IList<AccountContext> accounts, bool up, string logTag)
+        {
+            if (accounts == null) return;
             string cmd = up ? "Lên ngựa" : "Xuống ngựa";
             int want = up ? 1 : 0;
             string lua = "if KL3DUI and KL3DUI.MenuMount then KL3DUI.MenuMount(" + want + ") else __KL3D_OUT='LOI|chua nap KL3DUI' end";
-            foreach (var acc in GetSelectedAccounts())
+            for (int i = 0; i < accounts.Count; i++)
             {
+                var acc = accounts[i];
                 string name = AlarmCharName(acc);
                 if (!IsAccountReadyForLua(acc))
                 {
-                    AppendLog(string.Format("[Menu][{0}] bỏ qua: chưa nạp Core", name));
+                    AppendLog(string.Format("[{0}][{1}] bỏ qua: chưa nạp Core", logTag, name));
                     continue;
                 }
                 string res;
@@ -9879,21 +9932,28 @@ namespace KL3DAuto.Gui
                     res = "LOI|" + ex.Message;
                 }
                 if (up && res.StartsWith("OK"))
-                    AppendLog(string.Format("[Menu][{0}] {1} => {2} (đang niệm ~2,5 s, auto di chuyển có thể cắt ngang)", name, cmd, res));
+                    AppendLog(string.Format("[{0}][{1}] {2} => {3} (đang niệm ~2,5 s, auto di chuyển có thể cắt ngang)", logTag, name, cmd, res));
                 else
-                    AppendLog(string.Format("[Menu][{0}] {1} => {2}", name, cmd, res));
+                    AppendLog(string.Format("[{0}][{1}] {2} => {3}", logTag, name, cmd, res));
             }
         }
 
         private void MenuPet(bool summon)
         {
+            RunPetForAccounts(GetSelectedAccounts(), summon, "Menu");
+        }
+
+        private void RunPetForAccounts(IList<AccountContext> accounts, bool summon, string logTag)
+        {
+            if (accounts == null) return;
             string cmd = summon ? "Xuất pet" : "Thu pet";
-            foreach (var acc in GetSelectedAccounts())
+            for (int i = 0; i < accounts.Count; i++)
             {
+                var acc = accounts[i];
                 string name = AlarmCharName(acc);
                 if (!IsAccountReadyForLua(acc))
                 {
-                    AppendLog(string.Format("[Menu][{0}] bỏ qua: chưa nạp Core", name));
+                    AppendLog(string.Format("[{0}][{1}] bỏ qua: chưa nạp Core", logTag, name));
                     continue;
                 }
                 int cfgPetIdx = GetPetIdx(acc.Settings, _cboXuatPet, acc);
@@ -9911,44 +9971,55 @@ namespace KL3DAuto.Gui
                 {
                     res = "LOI|" + ex.Message;
                 }
+                if (logTag == "Phím" && res.StartsWith("OK"))
+                    acc.PetHpText = summon ? "Xuất" : "Nghỉ";
                 if (res == "KHONG_CO_PET")
                 {
-                    AppendLog(string.Format("[Menu][{0}] {1} => không có pet", name, cmd));
+                    AppendLog(string.Format("[{0}][{1}] {2} => không có pet", logTag, name, cmd));
                 }
                 else if (!summon && cfgPetIdx >= 0)
                 {
-                    AppendLog(string.Format("[Menu][{0}] {1} => {2} (Auto đang bật Xuất Pet nên sẽ xuất lại; đổi ô Xuất Pet thành Không xuất nếu muốn thu hẳn.)", name, cmd, res));
+                    AppendLog(string.Format("[{0}][{1}] {2} => {3} (Auto đang bật Xuất Pet nên sẽ xuất lại; đổi ô Xuất Pet thành Không xuất nếu muốn thu hẳn.)", logTag, name, cmd, res));
                 }
                 else
                 {
-                    AppendLog(string.Format("[Menu][{0}] {1} => {2}", name, cmd, res));
+                    AppendLog(string.Format("[{0}][{1}] {2} => {3}", logTag, name, cmd, res));
                 }
             }
         }
 
         private void MenuInviteToTeam(AccountContext leader)
         {
+            RunInviteToTeam(leader, GetSelectedAccounts(), "Menu");
+        }
+
+        private void RunInviteToTeam(AccountContext leader, IList<AccountContext> candidates, string logTag)
+        {
             if (leader == null) return;
             string leaderName = AlarmCharName(leader);
             if (!IsAccountReadyForLua(leader))
             {
-                AppendLog(string.Format("[Menu][{0}] bỏ qua: chưa nạp Core", leaderName));
+                AppendLog(string.Format("[{0}][{1}] bỏ qua: chưa nạp Core", logTag, leaderName));
                 return;
             }
             var targets = new List<AccountContext>();
-            foreach (var r in GetSelectedAccounts())
+            if (candidates != null)
             {
-                if (r.Pid == leader.Pid) continue;
-                if (string.IsNullOrEmpty(r.CharName) || r.CharName.StartsWith("("))
+                for (int i = 0; i < candidates.Count; i++)
                 {
-                    AppendLog(string.Format("[Menu][{0}] Mời vào đội => bỏ qua {1} (chưa vào nhân vật)", leaderName, AlarmCharName(r)));
-                    continue;
+                    var r = candidates[i];
+                    if (r.Pid == leader.Pid) continue;
+                    if (string.IsNullOrEmpty(r.CharName) || r.CharName.StartsWith("("))
+                    {
+                        AppendLog(string.Format("[{0}][{1}] Mời vào đội => bỏ qua {2} (chưa vào nhân vật)", logTag, leaderName, AlarmCharName(r)));
+                        continue;
+                    }
+                    targets.Add(r);
                 }
-                targets.Add(r);
             }
             if (targets.Count == 0)
             {
-                AppendLog(string.Format("[Menu][{0}] Mời vào đội => không có nhân vật mục tiêu khác", leaderName));
+                AppendLog(string.Format("[{0}][{1}] Mời vào đội => không có nhân vật mục tiêu khác", logTag, leaderName));
                 return;
             }
 
@@ -9966,7 +10037,7 @@ namespace KL3DAuto.Gui
                 {
                     res = "LOI|" + ex.Message;
                 }
-                AppendLog(string.Format("[Menu][{0}] Mời vào đội ({1}) => {2}", leaderName, target.CharName, res));
+                AppendLog(string.Format("[{0}][{1}] Mời vào đội ({2}) => {3}", logTag, leaderName, target.CharName, res));
             };
 
             sendOne(targets[0]);
@@ -10067,7 +10138,7 @@ namespace KL3DAuto.Gui
             bool anyShown = false;
             foreach (var a in list) if (!a.GameHidden && a.Mem.WindowHandle != IntPtr.Zero) anyShown = true;
             foreach (var a in list) ToggleGameWindow(a, anyShown);
-            AppendLog((anyShown ? "Đã ẨN " : "Đã HIỆN ") + list.Count + " cửa sổ game (Ctrl+PageDown).");
+            AppendLog((anyShown ? "Đã ẨN " : "Đã HIỆN ") + list.Count + " cửa sổ game (" + GetHotkeyText(Hotkeys.ID_AN_HIEN) + ").");
         }
 
         [DllImport("user32.dll")]
@@ -10079,20 +10150,18 @@ namespace KL3DAuto.Gui
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // MOD_CONTROL = 2, VK_NEXT (PageDown) = 0x22 - như iAuto (Ctrl + Next).
-            if (!RegisterHotKey(Handle, HOTKEY_HIDE_ID, 2, 0x22))
-                BeginInvoke(new Action(() => AppendLog("Không đăng ký được phím tắt Ctrl+PageDown (đã có chương trình khác dùng).")));
+            OnHotkeyHandleCreated();
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
         {
-            try { UnregisterHotKey(Handle, HOTKEY_HIDE_ID); } catch { }
+            OnHotkeyHandleDestroyed();
             base.OnHandleDestroyed(e);
         }
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0312 && m.WParam.ToInt32() == HOTKEY_HIDE_ID) { ToggleSelectedGames(); return; }
+            if (HandleHotkeyWndProc(ref m)) return;
             base.WndProc(ref m);
         }
 
@@ -10150,6 +10219,7 @@ namespace KL3DAuto.Gui
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            OnHotkeyFormClosed();
             _timer.Stop();
             try { SaveSettings(); } catch { }
             foreach (var acc in _accounts)
