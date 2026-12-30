@@ -346,14 +346,16 @@ local KET_DUONG = {
 }
 
 -- Trạng thái kẹt: chữ trạng thái có KET_LO_TRINH / KET_CUNG, hoặc MoveTo vừa báo KET_LO_TRINH (GAutoAdapter._ketTick).
--- Kẹt 60 giây quanh một chỗ -> quên nhớ kẹt, tìm lại đường; kẹt thêm 120 giây -> dừng module và báo lỗi.
+-- Kẹt 60 giây quanh một chỗ -> quên nhớ kẹt, tìm lại đường; kẹt thêm 120 giây -> dừng module và báo lỗi
+-- (KEEP-01 mục 8: riêng SM_ đổi sang ModSuMon.ChoThuLai; sau daThu nâng khoảng hở lên 45 s và giữ daThu khi vẫn quanh chỗ cũ).
 local function CanhKetDuong(status, nowMs)
     local s = tostring(status or "")
     local e = nil
     for _, v in ipairs(KET_DUONG) do
         if string.sub(s, 1, string.len(v.p)) == v.p then e = v break end
     end
-    if not e or string.find(s, "_DUNG_", 1, true) or string.find(s, "_XONG", 1, true) then
+    if not e or string.find(s, "_DUNG_", 1, true) or string.find(s, "_XONG", 1, true)
+       or string.find(s, "_CHO_THU_LAI_", 1, true) then
         KL3DAuto._ketDuong = nil
         return status
     end
@@ -362,16 +364,29 @@ local function CanhKetDuong(status, nowMs)
     local st = KL3DAuto._ketDuong
     local sc = GhostSceneId()
     local px, py = GhostPos()
-    if st and (st.mod ~= e.p or st.sc ~= sc or nowMs < st.cuoi or nowMs - st.cuoi > 15000
-        or math.abs(px - st.x) > 30 or math.abs(py - st.y) > 30) then
-        st = nil
-        KL3DAuto._ketDuong = nil
+    if st then
+        local sameSpot = (st.mod == e.p and st.sc == sc and math.abs(px - st.x) <= 30 and math.abs(py - st.y) <= 30)
+        if not sameSpot then
+            st = nil
+            KL3DAuto._ketDuong = nil
+        else
+            local gap = st.daThu and 45000 or 15000
+            if nowMs < st.cuoi or (nowMs - st.cuoi) > gap then
+                if st.daThu then
+                    st.tu = nil
+                else
+                    st = nil
+                    KL3DAuto._ketDuong = nil
+                end
+            end
+        end
     end
     if not ket then return status end
     if not st then
         KL3DAuto._ketDuong = { mod = e.p, sc = sc, x = px, y = py, tu = nowMs, cuoi = nowMs }
         return status
     end
+    if not st.tu or nowMs < st.tu then st.tu = nowMs end
     st.cuoi = nowMs
     local cho = string.format(" (%s) tai map %d (%d,%d)", ket, sc, math.floor(px), math.floor(py))
     if nowMs - st.tu >= 60000 and (not st.daThu or not e.dung) then
@@ -381,6 +396,10 @@ local function CanhKetDuong(status, nowMs)
         PbLog("Kẹt đường 60 giây" .. cho .. ", tìm lại đường từ đầu.")
     elseif st.daThu and nowMs - st.tu >= 120000 then
         KL3DAuto._ketDuong = nil
+        if e.p == "SM_" and ModSuMon and type(ModSuMon.ChoThuLai) == "function" then
+            PbLog("Kẹt đường, tìm lại vẫn không đi được" .. cho .. " -> chờ thử lại Sư Môn.")
+            return ModSuMon.ChoThuLai("KET_DUONG", nowMs)
+        end
         KL3DUI.SetAutoTrain(false)
         PbLog("Kẹt đường, tìm lại vẫn không đi được" .. cho .. " -> dừng " .. e.dung .. "KET_DUONG")
         if GAutoAdapter.LogLoi then GAutoAdapter.LogLoi("KET_DUONG", e.dung .. "KET_DUONG" .. cho) end
@@ -393,11 +412,20 @@ function KL3DAuto.Step(nowMs)
     nowMs = tonumber(nowMs) or 0
     local status = "IDLE"
     if KL3DUI and KL3DUI.IsDead and KL3DUI.IsDead() then
+        -- KEEP-01 (mục 6): HP <= 0 liên tục >= 3000 ms mới xác nhận chết; trước đó đứng yên chờ xác nhận
+        if KL3DAuto._deadSince == nil or nowMs < KL3DAuto._deadSince then
+            KL3DAuto._deadSince = nowMs
+        end
+        if (nowMs - KL3DAuto._deadSince) < 3000 then
+            __KL3D_OUT = "DEAD_CHO_XAC_NHAN"
+            return __KL3D_OUT
+        end
         __KL3D_OUT = "DEAD"
         -- Sandy 05/12: chết khi đang làm Q bang thì dừng Auto Q (GUI bỏ tick khi thấy QB_DUNG_)
-        if ModQBang and ModQBang.Config.Enabled then __KL3D_OUT = "QB_DUNG_CHET" KL3DUI.SetAutoTrain(false) end
+        if ModQBang and ModQBang.Config and ModQBang.Config.Enabled then __KL3D_OUT = "QB_DUNG_CHET" KL3DUI.SetAutoTrain(false) end
         return __KL3D_OUT
     end
+    KL3DAuto._deadSince = nil
     if KL3DAuto.Ghost then KL3DAuto.Ghost.now = nowMs end
     if KL3DAuto.Ghost and KL3DAuto.Ghost.on then
         __KL3D_OUT = KL3DAuto.GhostStep(nowMs)

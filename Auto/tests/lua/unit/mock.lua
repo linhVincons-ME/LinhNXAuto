@@ -57,5 +57,5 @@ local function Use(id)
     table.insert(G.used, it.name) it.num = (it.num or 1) - 1
     if it.num <= 0 then G.bag[i] = nil end return end end
 end
-Packet_Env = { Packet_Item1 = { SetActionItem = function(self, id) self.id = id end, DoAction = function() end, DoSubAction = function(self) Use(self.id) end } }
+Packet_Env = { Packet_Item1 = { SetActionItem = function(self, id) self.id = id end, DoAction = function(self) Use(self.id) end, DoSubAction = function(self) Use(self.id) end } }
 CityTable = {}

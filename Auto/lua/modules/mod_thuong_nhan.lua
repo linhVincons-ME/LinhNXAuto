@@ -222,6 +222,7 @@ function ModThuongNhan.ResetTam()
     st.nhanFailStop = nil
     st.nhanRound = nil
     st.nhanWaitUntil = nil
+    st.nhanWaitStart = nil
 end
 
 function ModThuongNhan.StartGo()
@@ -250,6 +251,7 @@ function ModThuongNhan.StartGo()
     st.nhanFailStop = nil
     st.nhanRound = nil
     st.nhanWaitUntil = nil
+    st.nhanWaitStart = nil
     if SaveState then SaveState() end
 end
 
@@ -279,6 +281,7 @@ function ModThuongNhan.StartBack()
     st.nhanFailStop = nil
     st.nhanRound = nil
     st.nhanWaitUntil = nil
+    st.nhanWaitStart = nil
     if SaveState then SaveState() end
 end
 
@@ -1548,42 +1551,46 @@ local function TraPhieu(nowMs, cash, fullNeed, why)
     return "TN_TRA_PHIEU"
 end
 
--- FIX-22.4: ghi log nội dung hộp thoại nhận phiếu (tối đa 6 dòng: text, script/opt)
+-- FIX-22.4 / KEEP-01 (mục 14): ghi nguyên văn nội dung hộp thoại NPC nhận phiếu
 function ModThuongNhan._LogNhanOpts()
     local ui = U()
     if not (ui and ui.NpcOptions) then return end
     local opts = ui.NpcOptions()
     if table.getn(opts) == 0 then return end
     local parts = {}
-    for i, o in ipairs(opts) do
-        if i > 6 then break end
+    for _, o in ipairs(opts) do
         table.insert(parts, string.format("%s(%s/%s)", tostring(o.text or ""), tostring(o.script or ""), tostring(o.opt or "")))
     end
     GAutoAdapter.Log("Thuong nhan [hop nhan phieu]: " .. table.concat(parts, " | "))
 end
 
--- FIX-22.4: hỏng 1 vòng nhận phiếu -> chưa đủ 3 vòng thì đóng hộp, chờ 20 s rồi thử lại; đủ 3 vòng mới dừng hẳn
+-- KEEP-01 (mục 14): chưa đủ 8/8 phiếu thì nhận phiếu thất bại / nghi hết lượt thử lại 60/120/300 s,
+-- tối đa 5 lần mới dừng hẳn; ghi nguyên văn hộp thoại NPC trước khi đóng.
 function ModThuongNhan._NhanRoundFail(st, nowMs, why)
+    ModThuongNhan._LogNhanOpts()
     local r = (st.nhanRound or 0) + 1
     st.nhanRound = r
     if KL3DUI and KL3DUI.NpcClose then pcall(KL3DUI.NpcClose) end
     st.nhanPending = nil
     st.nhanTry = 0
     st.nhanMiss = 0
-    if r < 3 then
-        st.nhanWaitUntil = nowMs + 20000
-        Log(string.format("Thương nhân: nhận phiếu thất bại vòng %d/3 (%s), đóng hộp và chờ 20 s thử lại.", r, tostring(why or "")))
-        return "TN_CHO_NHAN_LAI"
+    local turns = tonumber(st.todayTurns) or 0
+    if turns < 8 and r < 5 then
+        local waitSec = (r == 1 and 60) or (r == 2 and 120) or 300
+        st.nhanWaitStart = nowMs
+        st.nhanWaitUntil = nowMs + waitSec * 1000
+        Log(string.format("Thương nhân: nhận phiếu thất bại lần %d/5 (%s, hôm nay %d/8), đóng hộp và chờ %d s thử lại.", r, tostring(why or ""), turns, waitSec))
+        return string.format("TN_CHO_NHAN_LAI_%d_%ds", r, waitSec)
     end
-    if why == "bấm 5 lần không có phiếu" and (tonumber(st.todayTurns) or 0) >= 7 then
-        Log(string.format("Thương nhân: có thể đã hết lượt hôm nay (đếm được %d/8)", tonumber(st.todayTurns) or 0))
+    st.nhanWaitStart = nil
+    st.nhanWaitUntil = nil
+    if why == "bấm 5 lần không có phiếu" and turns >= 7 then
+        Log(string.format("Thương nhân: có thể đã hết lượt hôm nay sau %d lần thử (đếm được %d/8)", r, turns))
         st.nhanFailStop = "TN_DUNG_CO_THE_HET_LUOT"
-        st.nhanWaitUntil = nil
         return "TN_DUNG_CO_THE_HET_LUOT"
     end
-    Log(string.format("TN-23 NHAN_PHIEU_THAT_BAI sau 3 vòng (%s)", tostring(why or "")))
+    Log(string.format("TN-23 NHAN_PHIEU_THAT_BAI sau %d lần (%s)", r, tostring(why or "")))
     st.nhanFailStop = "TN_DUNG_NHAN_PHIEU_THAT_BAI"
-    st.nhanWaitUntil = nil
     return "TN_DUNG_NHAN_PHIEU_THAT_BAI"
 end
 
@@ -1646,6 +1653,7 @@ function ModThuongNhan.Step(nowMs)
             st.sellStoppedFriend = nil
             st.nhanRound = nil
             st.nhanWaitUntil = nil
+            st.nhanWaitStart = nil
             st.nhanTry = 0
             st.nhanMiss = 0
             st.nhanPending = nil
@@ -1809,6 +1817,8 @@ function ModThuongNhan.Step(nowMs)
         if noteSlot then
             st.nhanRound = nil
             st.nhanWaitUntil = nil
+            st.nhanWaitStart = nil
+            st.nhanFailStop = nil
         end
         if noteSlot and st.nhanPending then
             st.nhanPending = nil
@@ -1835,12 +1845,19 @@ function ModThuongNhan.Step(nowMs)
                 if Every("warnNote", nowMs, 10000) then Log("Thương nhân: chưa có ngân phiếu. Bật \"Tự nhận phiếu\" hoặc tự nhận ở NPC.") end
                 return "TN_CHUA_PHIEU"
             end
-            -- FIX-22.4: chờ 20 s giữa các vòng nhận phiếu (chỉ khi vẫn chưa có phiếu)
+            -- KEEP-01 (mục 14): chờ 60/120/300 s giữa các lần thử nhận phiếu (xử lý đồng hồ quay lại)
             if st.nhanWaitUntil then
-                if nowMs < st.nhanWaitUntil and (st.nhanWaitUntil - nowMs) <= 60000 then
-                    return "TN_CHO_NHAN_LAI"
+                if st.nhanWaitStart and nowMs < st.nhanWaitStart then
+                    st.nhanWaitStart = nil
+                    st.nhanWaitUntil = nil
+                elseif nowMs < st.nhanWaitUntil and (st.nhanWaitUntil - nowMs) <= 360000 then
+                    local rem = math.floor((st.nhanWaitUntil - nowMs + 999) / 1000)
+                    if rem < 1 then rem = 1 end
+                    return string.format("TN_CHO_NHAN_LAI_%d_%ds", tonumber(st.nhanRound) or 1, rem)
+                else
+                    st.nhanWaitStart = nil
+                    st.nhanWaitUntil = nil
                 end
-                st.nhanWaitUntil = nil
             end
             local at, mv = GoNpc(home, nowMs)
             if mv == "KET_CUNG" then return "TN_DUNG_KET_CUNG" end

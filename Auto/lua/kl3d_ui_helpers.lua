@@ -764,25 +764,29 @@ local function ActivePetIndex()
     return -1
 end
 
+local function ReadPetHpPct(i)
+    if i == nil or i < 0 or not Pet then return nil end
+    if type(Pet.GetHP) ~= "function" or type(Pet.GetMaxHP) ~= "function" then return nil end
+    local ok, php, pmhp = pcall(function() return tonumber(Pet:GetHP(i)), tonumber(Pet:GetMaxHP(i)) end)
+    if ok and php ~= nil and pmhp ~= nil and pmhp > 0 then
+        return (php * 100) / pmhp
+    end
+    return nil
+end
+
+local function ReadPetHappy(i)
+    if i == nil or i < 0 or not Pet or type(Pet.GetHappy) ~= "function" then return nil end
+    local ok, v = pcall(function() return tonumber(Pet:GetHappy(i)) end)
+    if ok and v ~= nil and v >= 0 then return v end
+    return nil
+end
+
 local function PetHpPct(i)
-    local pct = 100
-    pcall(function()
-        local php = tonumber(Pet:GetHP(i)) or 0
-        local pmhp = tonumber(Pet:GetMaxHP(i)) or 1
-        if pmhp > 0 then pct = (php * 100) / pmhp end
-    end)
-    return pct
+    return ReadPetHpPct(i) or 100
 end
 
 local function PetHappy(i)
-    local h = 100
-    if Pet and type(Pet.GetHappy) == "function" then
-        pcall(function()
-            local v = tonumber(Pet:GetHappy(i))
-            if v ~= nil and v >= 0 then h = v end
-        end)
-    end
-    return h
+    return ReadPetHappy(i) or 100
 end
 
 -- ---------------------------------------------------------------------------
@@ -934,14 +938,492 @@ local function FindBoundPacketButton(itemId)
     return found, fname
 end
 
--- Các cách kích hoạt vật phẩm. Auto tự thử lần lượt và giữ lại cách làm số lượng
--- vật phẩm giảm hoặc HP/MP tăng (xem KL3DUI.VerifyUse).
+local function ItemNum(act)
+    local n = -1
+    if act and type(act.GetNum) == "function" then
+        pcall(function() n = tonumber(act:GetNum()) or -1 end)
+    end
+    return n
+end
+
+-- Các cách kích hoạt vật phẩm. Tách trạng thái theo loại: THUOC, PET, Q (ITEM-03).
 local USE_METHODS = { "goc:DoAction", "goc:DoSubAction", "tam:DoAction", "tam:DoSubAction", "Packet_Use_Clicked" }
 local USE_METHOD_COUNT = 5
 KL3DUI.USE_METHODS = USE_METHODS
-KL3DUI._useMethod = KL3DUI._useMethod or 1     -- cách đang dùng (hoặc đang thử)
-KL3DUI._useConfirmed = KL3DUI._useConfirmed or false
-KL3DUI._useFails = KL3DUI._useFails or 0
+-- Xoá khoá cũ còn sót khi nạp lại file
+KL3DUI["_useMethod"] = nil
+KL3DUI["_useConfirmed"] = nil
+KL3DUI["_useFails"] = nil
+KL3DUI._pendingUse = {}
+KL3DUI._useState = {
+    THUOC = { method = 1, confirmed = false, fails = 0 },
+    PET   = { method = 1, confirmed = false, fails = 0 },
+}
+KL3DUI._qUseState = {}
+KL3DUI._qPending = nil
+KL3DUI._qLastKey = nil
+KL3DUI._borrowedBtns = {}
+KL3DUI._skillBtnsCache = nil
+KL3DUI._skillBtnsCacheAt = 0
+KL3DUI._skillBtnsRefs = nil
+
+local U03 = {}
+
+function U03.NowMs()
+    if type(KL3DUI._NowMs) == "function" then
+        local ok, v = pcall(KL3DUI._NowMs)
+        if ok and tonumber(v) then return math.floor(tonumber(v)) end
+    end
+    local tickMs = -1
+    if type(GetTickCount) == "function" then
+        pcall(function() tickMs = math.floor(tonumber(GetTickCount()) or -1) end)
+    end
+    if tickMs < 0 and os and type(os.clock) == "function" then
+        pcall(function() tickMs = math.floor((tonumber(os.clock()) or 0) * 1000) end)
+    end
+    if tickMs < 0 and os and type(os.time) == "function" then
+        pcall(function() tickMs = math.floor((tonumber(os.time()) or 0) * 1000) end)
+    end
+    if tickMs < 0 then tickMs = 0 end
+    return tickMs
+end
+
+function U03.ReadAct()
+    local act = -1
+    if type(KL3D_ActionState) == "function" then
+        pcall(function() act = tonumber(KL3D_ActionState()) or -1 end)
+    end
+    return act
+end
+
+function U03.HasGetAction(btn)
+    if btn == nil then return false end
+    local ok, has = pcall(function() return type(btn.GetActionItem) == "function" end)
+    return ok and has
+end
+
+function U03.ReadBtnAction(btn)
+    if not U03.HasGetAction(btn) then return nil end
+    local ok, id = pcall(function() return tonumber(btn:GetActionItem()) end)
+    if ok and id ~= nil then return id end
+    return nil
+end
+
+function U03.Log(ev, kind, id, slot, method, actBefore, actAfter, btnName)
+    if GAutoAdapter and type(GAutoAdapter.Log) == "function" then
+        pcall(GAutoAdapter.Log, string.format(
+            "ITEM03 %s loai=%s ma=%s o=%s kieu=%s act=%s->%s nut=%s",
+            tostring(ev or ""), tostring(kind or ""), tostring(id or ""),
+            tostring(slot or ""), tostring(method or ""),
+            tostring(actBefore or -1), tostring(actAfter or -1), tostring(btnName or "")))
+    end
+end
+
+function U03.IsPacketBtn(btn, name)
+    if type(name) == "string" and string.find(name, "Packet", 1, true) then return true end
+    local env = _G["Packet_Env"]
+    if type(env) == "table" and btn ~= nil then
+        local hit = false
+        pcall(function()
+            for _, v in pairs(env) do
+                if v == btn then hit = true break end
+            end
+        end)
+        if hit then return true end
+    end
+    return false
+end
+
+function U03.PacketButtonAt(k)
+    local env = _G["Packet_Env"]
+    if type(env) ~= "table" then return nil, "" end
+    local line = math.floor(k / 8) + 1
+    local row = math.mod(k, 8) + 1
+    local nm = "Packet_Space_Line" .. tostring(line) .. "_Row" .. tostring(row) .. "_button"
+    local btn = env[nm]
+    if btn and IsActionButton(btn) then return btn, nm end
+    return nil, nm
+end
+
+function U03.GuessPacketTab()
+    local env = _G["Packet_Env"]
+    if type(env) ~= "table" then return nil end
+    local cnt = { [0] = 0, [1] = 0, [2] = 0 }
+    for k = 0, 55 do
+        local btn = U03.PacketButtonAt(k)
+        if btn and U03.HasGetAction(btn) then
+            local bid = U03.ReadBtnAction(btn)
+            if bid and bid > 0 then
+                for tab = 0, 2 do
+                    local bagId = ActionId(BagAction(tab * 56 + k))
+                    if bagId > 0 and bagId == bid then
+                        cnt[tab] = cnt[tab] + 1
+                    end
+                end
+            end
+        end
+    end
+    local bestTab, bestCnt, tie = nil, 0, false
+    for tab = 0, 2 do
+        if cnt[tab] > bestCnt then
+            bestTab = tab
+            bestCnt = cnt[tab]
+            tie = false
+        elseif cnt[tab] == bestCnt and bestCnt > 0 then
+            tie = true
+        end
+    end
+    if bestCnt >= 1 and not tie then return bestTab end
+    return nil
+end
+
+function U03.RestoreBorrowed(filterKind)
+    local list = KL3DUI._borrowedBtns
+    if not list or table.getn(list) == 0 then return end
+    local keep = {}
+    for _, b in ipairs(list) do
+        if filterKind ~= nil and b.kind ~= filterKind then
+            table.insert(keep, b)
+        else
+            if U03.HasGetAction(b.btn) then
+                local cur = U03.ReadBtnAction(b.btn)
+                if cur == b.expected then
+                    local want = b.restoreId
+                    if b.kind == "item" and b.packetSlot ~= nil then
+                        local bagId = ActionId(BagAction(b.packetSlot))
+                        want = (bagId > 0) and bagId or -1
+                    end
+                    if want ~= nil then
+                        pcall(function() b.btn:SetActionItem(want) end)
+                    end
+                end
+            end
+        end
+    end
+    KL3DUI._borrowedBtns = keep
+end
+
+function U03.RepairPacketTab()
+    U03.RestoreBorrowed("item")
+    local tab = U03.GuessPacketTab()
+    if tab == nil then return nil end
+    local curAct = U03.ReadAct()
+    for k = 0, 55 do
+        local btn, nm = U03.PacketButtonAt(k)
+        if btn and U03.HasGetAction(btn) then
+            local curId = U03.ReadBtnAction(btn)
+            local s = tab * 56 + k
+            local bagId = ActionId(BagAction(s))
+            local wantId = (bagId > 0) and bagId or -1
+            if curId ~= nil and curId ~= wantId then
+                pcall(function() btn:SetActionItem(wantId) end)
+                local afterId = U03.ReadBtnAction(btn)
+                U03.Log("sua_o", "Q", tostring(curId) .. "->" .. tostring(wantId), s, "SetActionItem", curAct, afterId or -1, nm)
+            end
+        end
+    end
+    return tab
+end
+
+function U03.PickBorrowItemBtn(activeTab)
+    local firstBtn, firstName, firstSlot = nil, "", nil
+    for k = 0, 55 do
+        local btn, nm = U03.PacketButtonAt(k)
+        if btn then
+            local pslot = (activeTab ~= nil) and (activeTab * 56 + k) or nil
+            if not firstBtn then firstBtn, firstName, firstSlot = btn, nm, pslot end
+            if U03.HasGetAction(btn) then
+                local bid = U03.ReadBtnAction(btn)
+                if bid == nil or bid <= 0 then
+                    return btn, nm, pslot
+                end
+            end
+        end
+    end
+    if firstBtn then return firstBtn, firstName, firstSlot end
+    local btn, nm = GetAnyActionButton()
+    return btn, nm, nil
+end
+
+function U03.ClickQMethod(step, slotIdx, itemId)
+    if step == 1 or step == 2 then
+        local activeTab = U03.RepairPacketTab()
+        local mName = (step == 1) and "DoAction" or "DoSubAction"
+        local btn, bname = FindBoundPacketButton(itemId)
+        if btn and U03.HasGetAction(btn) then
+            if U03.ReadBtnAction(btn) ~= itemId then btn = nil end
+        end
+        if btn then
+            local ok = TryCall(btn, mName)
+            if ok then return true, "goc:" .. mName, bname end
+            return false, "", bname
+        end
+        U03.RestoreBorrowed("item")
+        local tbtn, tname, pslot = U03.PickBorrowItemBtn(activeTab)
+        if not tbtn then return false, "", "" end
+        local oldId = nil
+        if U03.HasGetAction(tbtn) then
+            oldId = U03.ReadBtnAction(tbtn)
+            if oldId ~= nil and oldId <= 0 then oldId = -1 end
+        end
+        local okSet = pcall(function() tbtn:SetActionItem(itemId) end)
+        if not okSet then KL3DUI._cachedBtn = nil return false, "", tname end
+        if U03.HasGetAction(tbtn) then
+            if U03.ReadBtnAction(tbtn) ~= itemId then
+                return false, "", tname
+            end
+        end
+        if oldId ~= nil or pslot ~= nil then
+            table.insert(KL3DUI._borrowedBtns, {
+                kind = "item", btn = tbtn, name = tname,
+                expected = itemId, restoreId = oldId, packetSlot = pslot,
+            })
+        end
+        local ok = TryCall(tbtn, mName)
+        if not ok then KL3DUI._cachedBtn = nil return false, "", tname end
+        return true, "tam:" .. mName, tname
+    elseif step == 3 then
+        if type(Packet_Use_Clicked) ~= "function" then return false, "SKIP", "" end
+        U03.RepairPacketTab()
+        local btn, bname = FindBoundPacketButton(itemId)
+        if not btn then return false, "SKIP", "" end
+        if U03.HasGetAction(btn) and U03.ReadBtnAction(btn) ~= itemId then return false, "SKIP", "" end
+        TryCall(btn, "SetPushed", 1)
+        local ok = pcall(Packet_Use_Clicked)
+        return ok, ok and "Packet_Use_Clicked" or "", bname
+    end
+    return false, "", ""
+end
+
+function U03.CheckQWorked(p)
+    local actNow = U03.ReadAct()
+    if actNow == 5 or actNow == 8 then return true, actNow end
+    local bagAct = BagAction(p.slot)
+    local idNow = ActionId(bagAct)
+    if p.itemId > 0 and idNow ~= p.itemId then return true, actNow end
+    local numNow = ItemNum(bagAct)
+    if p.num ~= nil and p.num > 0 and numNow >= 0 and numNow < p.num then return true, actNow end
+    if not p.dlgBefore and KL3DUI.NpcDialogOpen() then return true, actNow end
+    return false, actNow
+end
+
+function U03.ActivateQ(act, slotIdx, itemId)
+    local now = U03.NowMs()
+    local defId = BagItemDefId(act, slotIdx)
+    local qKey = (defId and defId > 0) and ("d:" .. tostring(defId)) or ("a:" .. tostring(itemId))
+    local qIdDisp = (defId and defId > 0) and defId or itemId
+
+    if KL3DUI._qPending then
+        local p = KL3DUI._qPending
+        local worked, actNow = U03.CheckQWorked(p)
+        if worked then
+            local pst = KL3DUI._qUseState[p.key]
+            if pst then pst.fails = 0 end
+            KL3DUI._qPending = nil
+        elseif p.key == qKey and p.slot == slotIdx then
+            if now < p.t then p.t = now end
+            if (now - p.t) < 1500 then
+                return false, "CHO_KET_QUA"
+            end
+            KL3DUI._qPending = nil
+            local pst = KL3DUI._qUseState[p.key]
+            if pst then
+                pst.fails = (pst.fails or 0) + 1
+                U03.Log("hut", "Q", p.idDisp, p.slot, p.how, p.actBefore, actNow, p.btnName)
+                if pst.fails >= 2 then
+                    local oldStep = pst.step
+                    pst.fails = 0
+                    pst.step = pst.step + 1
+                    if pst.step > 3 then
+                        pst.step = 1
+                        pst.coolSetAt = now
+                        pst.coolUntil = now + 10000
+                        U03.Log("het_kieu", "Q", p.idDisp, p.slot, p.how, p.actBefore, actNow, p.btnName)
+                    else
+                        U03.Log("doi_kieu", "Q", p.idDisp, p.slot, tostring(oldStep) .. "->" .. tostring(pst.step), p.actBefore, actNow, p.btnName)
+                    end
+                end
+            end
+        else
+            KL3DUI._qPending = nil
+        end
+    end
+
+    local curAct = U03.ReadAct()
+    if curAct == 5 or curAct == 8 then
+        return false, "DANG_NIEM"
+    end
+
+    local st = KL3DUI._qUseState[qKey]
+    if not st then
+        st = { step = 1, fails = 0, lastAt = 0, coolUntil = 0, coolSetAt = 0 }
+        KL3DUI._qUseState[qKey] = st
+    else
+        if st.coolSetAt and st.coolSetAt > 0 and now < st.coolSetAt then
+            st.coolUntil = 0
+            st.coolSetAt = 0
+        end
+        if st.lastAt and st.lastAt > 0 and now < st.lastAt then
+            st.lastAt = now
+        end
+        if st.coolUntil and st.coolUntil > 0 then
+            if now < st.coolUntil then
+                return false, "CHO_10S"
+            end
+            st.coolUntil = 0
+            st.coolSetAt = 0
+            st.step = 1
+            st.fails = 0
+        end
+        if st.lastAt and st.lastAt > 0 and (now - st.lastAt) > 60000 then
+            st.step = 1
+            st.fails = 0
+        end
+    end
+
+    local ok, how, bname = U03.ClickQMethod(st.step, slotIdx, itemId)
+    if not ok and how == "SKIP" and st.step == 3 then
+        st.step = 1
+        st.fails = 0
+        st.coolSetAt = now
+        st.coolUntil = now + 10000
+        U03.Log("het_kieu", "Q", qIdDisp, slotIdx, "Packet_Use_Clicked(bo_qua)", curAct, curAct, "")
+        return false, "CHO_10S"
+    end
+    if ok then
+        st.lastAt = now
+        KL3DUI._qLastKey = qKey
+        local nBefore = ItemNum(act)
+        KL3DUI._qPending = {
+            key = qKey, idDisp = qIdDisp, slot = slotIdx, itemId = itemId,
+            num = (nBefore >= 0) and nBefore or nil,
+            dlgBefore = KL3DUI.NpcDialogOpen(),
+            actBefore = curAct, t = now, how = how, btnName = bname,
+        }
+        return true, how
+    end
+    if PlayerPackage and TryCall(PlayerPackage, "UseItem", slotIdx) then return true, "PlayerPackage:UseItem" end
+    return false, ""
+end
+
+function U03.GetSkillButtons(nowMs)
+    local refs = KL3DUI._skillBtnsRefs
+    local cRef = _G["CommonSkill_Env"]
+    local mRef = _G["MainMenuBar_Env"]
+    if KL3DUI._skillBtnsCache and refs and refs.c == cRef and refs.m == mRef
+       and nowMs >= KL3DUI._skillBtnsCacheAt and (nowMs - KL3DUI._skillBtnsCacheAt) < 60000 then
+        return KL3DUI._skillBtnsCache
+    end
+    local all = FindActionButtons()
+    local out = {}
+    for _, e in ipairs(all) do
+        if not U03.IsPacketBtn(e.btn, e.name) then
+            table.insert(out, e)
+        end
+    end
+    KL3DUI._skillBtnsCache = out
+    KL3DUI._skillBtnsCacheAt = nowMs
+    KL3DUI._skillBtnsRefs = { c = cRef, m = mRef }
+    return out
+end
+
+function U03.CastSkillViaButton(actId, allowSub, nowMs)
+    if not actId or actId <= 0 then return false, "" end
+    local t = tonumber(nowMs) or U03.NowMs()
+    local list = U03.GetSkillButtons(t)
+    -- (1) nút không thuộc Tay nải đang gắn sẵn đúng chiêu -> bấm luôn, không gắn gì
+    for _, e in ipairs(list) do
+        if U03.HasGetAction(e.btn) and U03.ReadBtnAction(e.btn) == actId then
+            if TryCall(e.btn, "DoAction") then return true, "nut:DoAction" end
+            if allowSub and TryCall(e.btn, "DoSubAction") then return true, "nut:DoSubAction" end
+        end
+    end
+    -- (2) mượn CommonSkill_Env.CommonSkill_Skill1
+    local borrowBtn, borrowName = nil, ""
+    local cenv = _G["CommonSkill_Env"]
+    if type(cenv) == "table" and IsActionButton(cenv["CommonSkill_Skill1"])
+       and not U03.IsPacketBtn(cenv["CommonSkill_Skill1"], "CommonSkill_Env.CommonSkill_Skill1") then
+        borrowBtn = cenv["CommonSkill_Skill1"]
+        borrowName = "CommonSkill_Env.CommonSkill_Skill1"
+    end
+    -- (3) nút MainMenuBar
+    if not borrowBtn then
+        for _, e in ipairs(list) do
+            if string.find(e.name, "MainMenuBar", 1, true) and not U03.IsPacketBtn(e.btn, e.name) then
+                borrowBtn = e.btn
+                borrowName = e.name
+                break
+            end
+        end
+    end
+    if not borrowBtn then return false, "" end
+    U03.RestoreBorrowed("skill")
+    local oldId = nil
+    if U03.HasGetAction(borrowBtn) then
+        oldId = U03.ReadBtnAction(borrowBtn)
+        if oldId ~= nil and oldId <= 0 then oldId = -1 end
+    end
+    local okSet = pcall(function() borrowBtn:SetActionItem(actId) end)
+    if not okSet then return false, "" end
+    if oldId ~= nil then
+        table.insert(KL3DUI._borrowedBtns, {
+            kind = "skill", btn = borrowBtn, name = borrowName,
+            expected = actId, restoreId = oldId,
+        })
+    end
+    if TryCall(borrowBtn, "DoAction") then return true, "tam:DoAction" end
+    if allowSub and TryCall(borrowBtn, "DoSubAction") then return true, "tam:DoSubAction" end
+    return false, ""
+end
+
+function KL3DUI.MarkUseWorked()
+    if KL3DUI._qPending then
+        local pst = KL3DUI._qUseState[KL3DUI._qPending.key]
+        if pst then pst.fails = 0 end
+        KL3DUI._qPending = nil
+    elseif KL3DUI._qLastKey then
+        local pst = KL3DUI._qUseState[KL3DUI._qLastKey]
+        if pst then pst.fails = 0 end
+    end
+end
+
+function KL3DUI.UseWatch()
+    pcall(function()
+        if KL3DUI._qPending then
+            local p = KL3DUI._qPending
+            local worked = U03.CheckQWorked(p)
+            if worked then
+                local pst = KL3DUI._qUseState[p.key]
+                if pst then pst.fails = 0 end
+                KL3DUI._qPending = nil
+            end
+        end
+        U03.RestoreBorrowed(nil)
+    end)
+end
+
+function U03.BorrowClickItem(itemId, doSub)
+    U03.RestoreBorrowed("item")
+    local btn, bname = GetAnyActionButton()
+    if not btn then return false end
+    local oldId = nil
+    if U03.HasGetAction(btn) then
+        oldId = U03.ReadBtnAction(btn)
+        if oldId ~= nil and oldId <= 0 then oldId = -1 end
+    end
+    local ok = pcall(function()
+        btn:SetActionItem(itemId)
+        if doSub then btn:DoSubAction() else btn:DoAction() end
+    end)
+    if not ok then KL3DUI._cachedBtn = nil end
+    if oldId ~= nil then
+        table.insert(KL3DUI._borrowedBtns, {
+            kind = "item", btn = btn, name = bname,
+            expected = itemId, restoreId = oldId,
+        })
+    end
+    return ok
+end
 
 local function RunUseMethod(m, act, itemId)
     if m == 1 or m == 2 then
@@ -950,16 +1432,7 @@ local function RunUseMethod(m, act, itemId)
         if m == 1 then return TryCall(btn, "DoAction") end
         return TryCall(btn, "DoSubAction")
     elseif m == 3 or m == 4 then
-        local btn = GetAnyActionButton()
-        if not btn then return false end
-        local ok = pcall(function()
-            btn:SetActionItem(itemId)
-            if m == 3 then btn:DoAction() else btn:DoSubAction() end
-        end)
-        -- Không gắn lại id cũ ngay: game có thể xử lý lệnh sau khi hàm trả về.
-        -- Túi đồ sẽ tự vẽ lại nút này ở lần cập nhật kế tiếp.
-        if not ok then KL3DUI._cachedBtn = nil end
-        return ok
+        return U03.BorrowClickItem(itemId, m == 4)
     elseif m == 5 then
         if type(Packet_Use_Clicked) ~= "function" then return false end
         local btn = FindBoundPacketButton(itemId)
@@ -969,19 +1442,21 @@ local function RunUseMethod(m, act, itemId)
     return false
 end
 
-local function ActivateBagItem(act, slotIdx)
+local function ActivateBagItem(act, slotIdx, kind)
     local itemId = ActionId(act)
     if itemId <= 0 then return false, "" end
-    -- Đã xác định được cách đúng: chỉ dùng cách đó
-    if KL3DUI._useConfirmed then
-        if RunUseMethod(KL3DUI._useMethod, act, itemId) then return true, USE_METHODS[KL3DUI._useMethod] end
-        KL3DUI._useConfirmed = false
+    if kind ~= "THUOC" and kind ~= "PET" then
+        return U03.ActivateQ(act, slotIdx, itemId)
     end
-    -- Đang dò: bắt đầu từ cách hiện tại, bỏ qua các cách không chạy được
+    local st = KL3DUI._useState[kind]
+    if st.confirmed then
+        if RunUseMethod(st.method, act, itemId) then return true, USE_METHODS[st.method] end
+        st.confirmed = false
+    end
     for n = 0, USE_METHOD_COUNT - 1 do
-        local m = math.mod(KL3DUI._useMethod - 1 + n, USE_METHOD_COUNT) + 1
+        local m = math.mod(st.method - 1 + n, USE_METHOD_COUNT) + 1
         if RunUseMethod(m, act, itemId) then
-            KL3DUI._useMethod = m
+            st.method = m
             return true, USE_METHODS[m]
         end
     end
@@ -990,8 +1465,7 @@ local function ActivateBagItem(act, slotIdx)
 end
 KL3DUI.ActivateBagItem = ActivateBagItem
 
--- Kích hoạt vật phẩm để bán, cách m (1..USE_METHOD_COUNT); tách hoàn toàn khỏi
--- KL3DUI._useMethod / _useConfirmed / _useFails của Tự hồi phục.
+-- Kích hoạt vật phẩm để bán, cách m (1..USE_METHOD_COUNT); tách hoàn toàn khỏi trạng thái tự hồi phục.
 local function RightClickBagItem(act, slotIdx, m)
     local itemId = ActionId(act)
     if itemId <= 0 then return false, "" end
@@ -1002,22 +1476,16 @@ local function RightClickBagItem(act, slotIdx, m)
 end
 KL3DUI.RightClickBagItem = RightClickBagItem
 
-local function ItemNum(act)
-    local n = -1
-    if act and type(act.GetNum) == "function" then
-        pcall(function() n = tonumber(act:GetNum()) or -1 end)
-    end
-    return n
-end
-
--- Ghi lại lần dùng để kiểm tra sau ~1,5 giây xem có tác dụng thật không
-KL3DUI._pendingUse = KL3DUI._pendingUse or {}
--- before = { num, hp, mp } đo TRƯỚC khi dùng
+-- Ghi lại lần dùng thuốc/pet để kiểm tra sau ~1,5 giây xem có tác dụng thật không
 local function RecordUse(kind, slotIdx, act, nowMs, name, before)
+    local useKind = (kind == "pet") and "PET" or "THUOC"
+    local st = KL3DUI._useState[useKind]
     KL3DUI._pendingUse[kind] = {
-        slot = slotIdx, itemId = ActionId(act), num = before.num,
-        hp = before.hp, mp = before.mp,
-        t = nowMs, m = KL3DUI._useMethod, name = name,
+        useKind = useKind,
+        slot = slotIdx, itemId = ActionId(act), defId = BagItemDefId(act, slotIdx),
+        num = before.num, hp = before.hp, mp = before.mp,
+        petIdx = before.petIdx, petHp = before.petHp, petHappy = before.petHappy,
+        t = nowMs, m = st.method, name = name,
     }
 end
 
@@ -1028,29 +1496,68 @@ function KL3DUI.VerifyUse(nowMs)
         local age = nowMs - p.t
         if age < 0 or age >= 1500 then
             KL3DUI._pendingUse[kind] = nil
+            local useKind = p.useKind or ((kind == "pet") and "PET" or "THUOC")
+            local st = KL3DUI._useState[useKind]
             local act = BagAction(p.slot)
             local stillSame = ActionId(act) == p.itemId
-            local numNow = stillSame and ItemNum(act) or -1
-            local worked = (not stillSame and p.itemId > 0)
-                or (p.num > 0 and numNow >= 0 and numNow < p.num)
-                or (kind == "hp" and KL3DUI.HpPct() > p.hp + 0.5)
-                or (kind == "mp" and KL3DUI.MpPct() > p.mp + 0.5)
-            if worked then
-                KL3DUI._useFails = 0
-                if not KL3DUI._useConfirmed then
-                    KL3DUI._useConfirmed = true
-                    KL3DUI._useMethod = p.m
-                    table.insert(msgs, ToGame("Đã tìm được cách dùng thuốc có tác dụng: ") .. USE_METHODS[p.m])
+            local rawNum = stillSame and ItemNum(act) or -1
+            local numNow = (stillSame and rawNum >= 0) and rawNum or nil
+            if useKind == "PET" then
+                local pi = p.petIdx
+                if pi == nil or pi < 0 then pi = ActivePetIndex() end
+                local petHpNow = ReadPetHpPct(pi)
+                local petHappyNow = ReadPetHappy(pi)
+                local worked = (not stillSame and p.itemId > 0)
+                    or (p.num ~= nil and numNow ~= nil and numNow < p.num)
+                    or (p.petHp ~= nil and petHpNow ~= nil and petHpNow > p.petHp + 0.5)
+                    or (p.petHappy ~= nil and petHappyNow ~= nil and petHappyNow > p.petHappy)
+                if worked then
+                    st.fails = 0
+                    if not st.confirmed then
+                        st.confirmed = true
+                        st.method = p.m
+                        table.insert(msgs, ToGame("Đã tìm được cách dùng thức ăn pet có tác dụng: ") .. USE_METHODS[p.m])
+                    end
+                else
+                    local numSame = (stillSame and p.num ~= nil and numNow ~= nil and numNow == p.num)
+                    local hpNotUp = (p.petHp ~= nil and petHpNow ~= nil and petHpNow <= p.petHp + 0.5)
+                    local happyNotUp = (p.petHappy ~= nil and petHappyNow ~= nil and petHappyNow <= p.petHappy)
+                    if numSame and hpNotUp and happyNotUp and p.m == st.method then
+                        st.fails = st.fails + 1
+                        U03.Log("hut", "PET", p.defId or p.itemId, p.slot, USE_METHODS[p.m] or "", -1, U03.ReadAct(), "")
+                        if st.fails >= 3 then
+                            local old = USE_METHODS[st.method]
+                            st.confirmed = false
+                            st.fails = 0
+                            st.method = math.mod(st.method, USE_METHOD_COUNT) + 1
+                            U03.Log("doi_kieu", "PET", p.defId or p.itemId, p.slot, tostring(old) .. "->" .. tostring(USE_METHODS[st.method]), -1, U03.ReadAct(), "")
+                            table.insert(msgs, ToGame("Cách ") .. old .. ToGame(" cho pet ăn không tác dụng, chuyển sang ") .. USE_METHODS[st.method])
+                        end
+                    end
                 end
-            elseif p.m == KL3DUI._useMethod and not KL3DUI.IsMounted() and not (kind == "pet" and KL3DUI._useConfirmed) then
-                KL3DUI._useFails = KL3DUI._useFails + 1
-                -- Cách đã xác nhận mà 3 lần liền không tác dụng thì dò lại (có thể thuốc đang hồi chiêu)
-                if not KL3DUI._useConfirmed or KL3DUI._useFails >= 3 then
-                    local old = USE_METHODS[KL3DUI._useMethod]
-                    KL3DUI._useConfirmed = false
-                    KL3DUI._useFails = 0
-                    KL3DUI._useMethod = math.mod(KL3DUI._useMethod, USE_METHOD_COUNT) + 1
-                    table.insert(msgs, ToGame("Cách ") .. old .. ToGame(" không làm thay đổi máu/mana, chuyển sang ") .. USE_METHODS[KL3DUI._useMethod])
+            else
+                local worked = (not stillSame and p.itemId > 0)
+                    or (p.num ~= nil and numNow ~= nil and numNow < p.num)
+                    or (kind == "hp" and KL3DUI.HpPct() > p.hp + 0.5)
+                    or (kind == "mp" and KL3DUI.MpPct() > p.mp + 0.5)
+                if worked then
+                    st.fails = 0
+                    if not st.confirmed then
+                        st.confirmed = true
+                        st.method = p.m
+                        table.insert(msgs, ToGame("Đã tìm được cách dùng thuốc có tác dụng: ") .. USE_METHODS[p.m])
+                    end
+                elseif p.m == st.method and not KL3DUI.IsMounted() then
+                    st.fails = st.fails + 1
+                    U03.Log("hut", "THUOC", p.defId or p.itemId, p.slot, USE_METHODS[p.m] or "", -1, U03.ReadAct(), "")
+                    if not st.confirmed or st.fails >= 3 then
+                        local old = USE_METHODS[st.method]
+                        st.confirmed = false
+                        st.fails = 0
+                        st.method = math.mod(st.method, USE_METHOD_COUNT) + 1
+                        U03.Log("doi_kieu", "THUOC", p.defId or p.itemId, p.slot, tostring(old) .. "->" .. tostring(USE_METHODS[st.method]), -1, U03.ReadAct(), "")
+                        table.insert(msgs, ToGame("Cách ") .. old .. ToGame(" không làm thay đổi máu/mana, chuyển sang ") .. USE_METHODS[st.method])
+                    end
                 end
             end
         end
@@ -1099,8 +1606,16 @@ local function TryUseBagMedicine(keywords, specTbl, ranges, nameOnly, kind, nowM
             end
             if matched then
                 if name == "" then name = BagItemName(act, i) end
-                local before = { num = ItemNum(act), hp = KL3DUI.HpPct(), mp = KL3DUI.MpPct() }
-                local used, how = ActivateBagItem(act, i)
+                local nBefore = ItemNum(act)
+                local before = { num = (nBefore >= 0) and nBefore or nil, hp = KL3DUI.HpPct(), mp = KL3DUI.MpPct() }
+                local useKind = (kind == "hp" or kind == "mp") and "THUOC" or ((kind == "pet") and "PET" or "Q")
+                if kind == "pet" then
+                    local pi = ActivePetIndex()
+                    before.petIdx = pi
+                    before.petHp = ReadPetHpPct(pi)
+                    before.petHappy = ReadPetHappy(pi)
+                end
+                local used, how = ActivateBagItem(act, i, useKind)
                 if used then
                     if kind then RecordUse(kind, i, act, nowMs or 0, name, before) end
                     return true, (name ~= "" and name or ("ID:" .. defId)) .. " [" .. how .. "]"
@@ -1123,6 +1638,7 @@ local PET_KEYS = K{ "tư bổ đan", "tu bo dan", "trách mãnh", "linh thú", "
 -- (9 trường đầu giữ nguyên định dạng cũ để tương thích)
 -- ---------------------------------------------------------------------------
 function KL3DUI.GetStatusString()
+    pcall(KL3DUI.UseWatch)
     local hpPct = math.floor(KL3DUI.HpPct() + 0.5)
     local mpPct = math.floor(KL3DUI.MpPct() + 0.5)
     local sceneId = KL3DUI.GetScene()
@@ -1516,26 +2032,10 @@ local function FindAndCastSkill(keywords, skillId, diagNm, nowMs, checkCd, minMp
                     local okS = pcall(function() act:DoSubAction() end)
                     if okS then return true, "act:DoSubAction" end
                 end
-                -- N6: gắn chiêu vào nút hành động tạm rồi DoAction/DoSubAction (như tam:DoAction bên dùng vật phẩm)
+                -- ITEM-03: không mượn ô Tay nải; ưu tiên nút sẵn -> CommonSkill_Skill1 -> MainMenuBar
                 if actId > 0 then
-                    local btn = GetAnyActionButton()
-                    if btn then
-                        local okT = pcall(function()
-                            btn:SetActionItem(actId)
-                            btn:DoAction()
-                        end)
-                        if okT then return true, "tam:DoAction" end
-                        KL3DUI._cachedBtn = nil
-                        local btn2 = GetAnyActionButton()
-                        if btn2 then
-                            local okT2 = pcall(function()
-                                btn2:SetActionItem(actId)
-                                btn2:DoSubAction()
-                            end)
-                            if okT2 then return true, "tam:DoSubAction" end
-                            KL3DUI._cachedBtn = nil
-                        end
-                    end
+                    local okB, viaB = U03.CastSkillViaButton(actId, true, tNow > 0 and tNow or nil)
+                    if okB then return true, viaB end
                 end
                 if diagNm and Ready("nmcastfail", tNow, 60000) then
                     Mark("nmcastfail", tNow)
@@ -5043,12 +5543,7 @@ KL3DUI.CallAll = CallAll
 function KL3DUI.ClickAction(act, how)
     local id = ActionId(act)
     if id <= 0 then return false end
-    local btn = GetAnyActionButton()
-    if not btn then return false end
-    return pcall(function()
-        btn:SetActionItem(id)
-        if how == "Do" then btn:DoAction() else btn:DoSubAction() end
-    end)
+    return U03.BorrowClickItem(id, how ~= "Do")
 end
 
 -- ---------------------------------------------------------------------------
@@ -5240,16 +5735,11 @@ end
 function KL3DUI.ToggleMount()
     local w, why = KL3DUI.MountButton()
     if not w and string.sub(tostring(why), 1, 14) == "KHONG_THAY_NUT" then
-        -- 06/12 23:34 (Sandy "bước cuối về chưa lên ngựa"): ZzHàNhizZ chưa mở bảng kỹ năng chung nên không ô nào
-        -- gắn kỹ năng thú cưỡi => gắn tạm kỹ năng đó (id aid) vào 1 ô kỹ năng chung (hoặc nút hành động bất kỳ) rồi
-        -- bấm, như người chơi bấm. Cùng cách "nút gắn tạm" đã dùng cho vật phẩm.
+        -- ITEM-03: không mượn ô Tay nải, chỉ dùng nút chiêu/MainMenuBar qua CastSkillViaButton
         local aid = MountActionId()
-        local env = _G["CommonSkill_Env"]
-        local tmp = type(env) == "table" and env["CommonSkill_Skill1"] or nil
-        if not tmp then tmp = GetAnyActionButton() end
-        if aid >= 0 and tmp then
-            local ok = pcall(function() tmp:SetActionItem(aid) tmp:DoAction() end)
-            if ok then return true, "OK_GAN_TAM" end
+        if aid >= 0 then
+            local ok, via = U03.CastSkillViaButton(aid, false)
+            if ok then return true, (via == "nut:DoAction") and "OK" or "OK_GAN_TAM" end
         end
         return false, tostring(why) .. "/GAN_TAM_LOI"
     end
@@ -5298,11 +5788,8 @@ function KL3DUI.CastAnDon()
             end
         end
     end
-    local tmp = (type(env) == "table" and env["CommonSkill_Skill1"]) or GetAnyActionButton()
-    if tmp then
-        local ok = pcall(function() tmp:SetActionItem(aid) tmp:DoAction() end)
-        if ok then return true, "OK_GAN_TAM" end
-    end
+    local okCast, viaCast = U03.CastSkillViaButton(aid, false)
+    if okCast then return true, (viaCast == "nut:DoAction") and "OK" or "OK_GAN_TAM" end
     return false, "KHONG_BAM_DUOC"
 end
 
@@ -6206,10 +6693,14 @@ function KL3DUI.DiagBank()
     -- 4. Neu thuong kho dang mo: dem tui + thu DoAction 1 mon re nhat / dau tien khong khoa qua duong Packet_Env
     KL3DUI._diagBankPending = nil
     local usedBefore, maxBefore, totalBefore = DiagBagSnapshot()
-    local mName = USE_METHODS[KL3DUI._useMethod] or "?"
-    add(string.format("4. Tui truoc: used=%d/%d total=%d | useMethod=%d(%s) confirmed=%s",
+    local stThuoc = KL3DUI._useState and KL3DUI._useState.THUOC or {}
+    local stPet = KL3DUI._useState and KL3DUI._useState.PET or {}
+    local mName = USE_METHODS[stThuoc.method] or "?"
+    local pName = USE_METHODS[stPet.method] or "?"
+    add(string.format("4. Tui truoc: used=%d/%d total=%d | THUOC=%d(%s,cf=%s) PET=%d(%s,cf=%s)",
         tonumber(usedBefore) or -1, tonumber(maxBefore) or -1, tonumber(totalBefore) or -1,
-        tonumber(KL3DUI._useMethod) or -1, tostring(mName), tostring(KL3DUI._useConfirmed)))
+        tonumber(stThuoc.method) or -1, tostring(mName), tostring(stThuoc.confirmed),
+        tonumber(stPet.method) or -1, tostring(pName), tostring(stPet.confirmed)))
 
     if KL3DUI.IsDead() then
         add("   KHONG DoAction: nhan vat dang chet.")

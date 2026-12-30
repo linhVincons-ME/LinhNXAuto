@@ -420,7 +420,235 @@ local function Stop(why)
 end
 
 function ModSuMon.Reset()
-    ModSuMon.State = { tries = 0, rounds = 0 }
+    ModSuMon.State = { tries = 0, rounds = 0, retryN = 0 }
+end
+
+ModSuMon._STOP_ALLOWED = {
+    TIM_VAT_TAT_TU_MUA = true,
+    TIM_VAT_THIEU_TIEN = true,
+    NHIEM_VU_KHO = true,
+    TRA_CAN_DAT_DO = true,
+    TRA_KHONG_THAY_PET = true,
+}
+
+ModSuMon._FB_RETRY_WHY = {
+    FB_KHONG_RA = true,
+    FB_KHONG_VE_MAP_PHAI = true,
+    KET_PHO_BAN = true,
+    KET_CONG_RA_PHO_BAN = true,
+}
+
+function ModSuMon._ClearAfterRetry(st, nowMs)
+    local prevWhy = st.retryWhy
+    local prevSc = st.retryScene
+    st.retryUntil = nil
+    st.retryAt = nil
+    st.retryDur = nil
+    st.retryWhy = nil
+    st.retryScene = nil
+    st.retryWf = nil
+    st.tries = 0
+    st.retMiss = 0
+    st.retTries = 0
+    st.wait15Until = nil
+    st.wait15TryAt = nil
+    st.fbOutWaitAt = nil
+    st.fbPortalSc = nil
+    st.fbPortalAt = nil
+    st.fbPortalLast = nil
+    st.fbPortalBack = nil
+    st.fbPortalBackDone = nil
+    st.fbExitRunAt = nil
+    st.fbExitLog = nil
+    st.fbNoTpLog = nil
+    if prevWhy == "DOC_SO_Q_LOI" then
+        st.retGoneAt = nil
+        if nowMs ~= nil then st.returnAt = tonumber(nowMs) or st.returnAt end
+    else
+        st.returning = nil
+        st.retGoneAt = nil
+        st.returnIdx = nil
+    end
+    st.accepting = nil
+    st.stopReason = nil
+    st.retryReason = nil
+    if st.retryResetQState then
+        st.retryResetQState = nil
+        st.qState = nil
+        st.curKey = nil
+    elseif type(st.qState) == "table" then
+        local qs = st.qState
+        qs.fbAbandonWait = nil
+        qs.fbWaitDone = nil
+        qs.fbAbandonNoQuest = nil
+        qs.fbPortalSc = nil
+        qs.fbPortalAt = nil
+        qs.fbPortalLast = nil
+        qs.fbPortalBack = nil
+        qs.fbPortalBackDone = nil
+        qs.fbExitRunAt = nil
+        qs.fbExitLog = nil
+        qs.fbNoTpLog = nil
+        qs.buyTries = 0
+        qs.talkTries = 0
+        qs.useTries = 0
+        qs.fbTries = 0
+        qs.vpNgoaiAt = nil
+        qs.khoFail = nil
+        qs.khoAsked = nil
+        qs.khoAt = nil
+        if (prevWhy == "FB_KHONG_RA" or prevWhy == "FB_KHONG_VE_MAP_PHAI")
+            and prevSc ~= nil and prevSc >= 0 then
+            local ui = U()
+            local scNow = (ui and ui.GetScene) and ui.GetScene() or -1
+            if scNow == prevSc then
+                local list = Q.ReadMissions()
+                local fbScript = qs.fbScript or st.lastFbScript
+                local hadSub = false
+                if ModSuMon._AbandonAnyFbSubQuest then
+                    hadSub = ModSuMon._AbandonAnyFbSubQuest(list, fbScript)
+                end
+                qs.fbAbandonWait = tonumber(nowMs) or 0
+                if hadSub then
+                    qs.fbAbandonNoQuest = nil
+                else
+                    qs.fbAbandonNoQuest = true
+                end
+            end
+        end
+    end
+end
+
+function ModSuMon._HasAliveMobNear(px, py, radius)
+    local mobs = Q.ListMobs and Q.ListMobs() or nil
+    if not mobs then return false end
+    local ui = U()
+    local petSkip = {}
+    if ui and ui.MyPetNames then
+        local okp, res = pcall(ui.MyPetNames)
+        if okp and type(res) == "table" then petSkip = res end
+    end
+    local r = tonumber(radius) or 15
+    for _, mb in ipairs(mobs) do
+        if mb.flag == 0 and mb.hp ~= 0 and not petSkip[mb.name] then
+            if ui.Dist(px, py, mb.x, mb.y) <= r then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function ModSuMon.ChoThuLai(why, nowMs, forceSec)
+    local st = ModSuMon.State
+    local tNow = tonumber(nowMs) or 0
+    if st.retryUntil and st.retryAt then
+        if tNow < st.retryAt then
+            local span = st.retryDur or 60000
+            st.retryAt = tNow
+            st.retryUntil = tNow + span
+        end
+        if tNow < st.retryUntil then
+            local rem = math.floor((st.retryUntil - tNow + 999) / 1000)
+            if rem < 1 then rem = 1 end
+            return "SM_CHO_THU_LAI_" .. tostring(st.retryN or 1) .. "_" .. tostring(rem) .. "s"
+        end
+    end
+
+    local ui = U()
+    KL3DUI.SetAutoTrain(false)
+    local sc = (ui and ui.GetScene) and ui.GetScene() or -1
+    local px, py = 0, 0
+    if ui and ui.GetPos then px, py = ui.GetPos() end
+    if type(AutoRunToTarget) == "function" and px and py and (px > 0 or py > 0) then
+        pcall(AutoRunToTarget, px, py)
+    end
+    st.q = nil
+    st.qi = nil
+    st.qAt = nil
+    st.qWait = nil
+    st.qTag = nil
+    if ui and ui.NpcClose then ui.NpcClose() end
+    if GAutoAdapter and GAutoAdapter.QuenKet then GAutoAdapter.QuenKet() end
+
+    st.retryN = (st.retryN or 0) + 1
+    local waitSec = tonumber(forceSec)
+    if not waitSec or waitSec <= 0 then
+        if st.retryN == 1 then waitSec = 60
+        elseif st.retryN == 2 then waitSec = 120
+        else waitSec = 300 end
+    end
+    local waitMs = waitSec * 1000
+    st.retryAt = tNow
+    st.retryDur = waitMs
+    st.retryUntil = tNow + waitMs
+    st.retryWhy = tostring(why or "")
+    st.retryScene = tonumber(sc) or -1
+    st.retryWf = nil
+    Log(string.format("Chờ thử lại lần %d (%d s) - lý do=%s, map=%d, pos=(%.0f,%.0f)",
+        st.retryN, waitSec, st.retryWhy, tonumber(sc) or -1, tonumber(px) or 0, tonumber(py) or 0))
+    if GAutoAdapter and GAutoAdapter.LogLoi then
+        GAutoAdapter.LogLoi("SM_THU_LAI", string.format(
+            "SM thu lai lan %d (%ds): %s, map=%d, pos=(%d,%d)",
+            st.retryN, waitSec, st.retryWhy, tonumber(sc) or -1,
+            math.floor(tonumber(px) or 0), math.floor(tonumber(py) or 0)))
+    end
+    return "SM_CHO_THU_LAI_" .. tostring(st.retryN) .. "_" .. tostring(waitSec) .. "s"
+end
+
+function ModSuMon._FailKhongRoMonPhai(nowMs)
+    local st = ModSuMon.State
+    st.khongRoPhaiTries = (st.khongRoPhaiTries or 0) + 1
+    if st.khongRoPhaiTries >= 5 then
+        st.khongRoPhaiTries = 0
+        return Stop("KHONG_RO_MON_PHAI")
+    end
+    return ModSuMon.ChoThuLai("KHONG_RO_MON_PHAI", nowMs)
+end
+
+function ModSuMon._MissionsReadOk(extraIdx)
+    if not DataPool or type(DataPool.GetPlayerMission_Memo) ~= "function" then return false end
+    local ui = U()
+    if ui and ui.GetScene and ui.GetScene() < 0 then return false end
+    local ok0 = pcall(function() return DataPool:GetPlayerMission_Memo(0) end)
+    if not ok0 then return false end
+    if extraIdx ~= nil and extraIdx ~= 0 then
+        local ok1 = pcall(function() return DataPool:GetPlayerMission_Memo(extraIdx) end)
+        if not ok1 then return false end
+    end
+    return true
+end
+
+function ModSuMon._HandleHetLuot(nowMs, rawText, src)
+    local st = ModSuMon.State
+    local tNow = tonumber(nowMs) or 0
+    local ui = U()
+    KL3DUI.SetAutoTrain(false)
+    if ui and ui.NpcClose then ui.NpcClose() end
+    st.q = nil
+    st.accepting = nil
+    local today = Today()
+    local isSecond = false
+    if st.hetLuot1At ~= nil then
+        local dt = tNow - st.hetLuot1At
+        if st.hetLuot1Day == today and dt >= 0 and dt <= 600000 then
+            isSecond = true
+        end
+    end
+    if not isSecond then
+        st.hetLuot1At = tNow
+        st.hetLuot1Day = today
+        st.hetLuotWaitAt = tNow
+        st.hetLuotWaitUntil = tNow + 60000
+        Log("nghi hết lượt ngày (lần 1, nguồn=" .. tostring(src or "?") .. "), chờ 60 s hỏi lại NPC. Nguyên văn: ", tostring(rawText or ""))
+        return "SM_CHO_XAC_NHAN_HET_LUOT_60s"
+    end
+    Log("xác nhận hết lượt ngày (lần 2, nguồn=" .. tostring(src or "?") .. "). Nguyên văn: ", tostring(rawText or ""))
+    st.hetLuot1At = nil
+    st.hetLuot1Day = nil
+    st.hetLuotWaitAt = nil
+    st.hetLuotWaitUntil = nil
+    return Stop("HET_LUOT_NGAY")
 end
 
 -- PB-01d: Bù giờ khi bị phó bản chen lượt.
@@ -429,7 +657,7 @@ end
 function ModSuMon.BuGio(dt, nowMs)
     local st = ModSuMon.State
     if not st or not Q or not Q.ShiftTimers then return end
-    Q.ShiftTimers(st, { "fbOutWaitAt", "returnAt", "acceptAt" }, dt, nowMs)
+    Q.ShiftTimers(st, { "fbOutWaitAt", "returnAt", "acceptAt", "fbPortalAt", "fbPortalLast", "fbExitRunAt", "retGoneAt", "khongRoTu" }, dt, nowMs)
     local qs = st.qState
     if type(qs) == "table" then
         if qs.fbWaitDone ~= nil and Q.IsRealMap then
@@ -440,7 +668,7 @@ function ModSuMon.BuGio(dt, nowMs)
                 qs.fbFromSc = nil
             end
         end
-        Q.ShiftTimers(qs, { "gatherLastIncAt", "fbInAt", "fbAbandonWait", "fbWaitDone", "vpNgoaiAt", "khoAt", "foundItemAt" }, dt, nowMs)
+        Q.ShiftTimers(qs, { "gatherLastIncAt", "fbInAt", "fbAbandonWait", "fbWaitDone", "vpNgoaiAt", "khoAt", "foundItemAt", "fbPortalAt", "fbPortalLast", "fbExitRunAt" }, dt, nowMs)
         if type(qs.gTarget) == "table" then
             Q.ShiftTimers(qs.gTarget, { "progAt", "moveAt", "startAt", "lostAt", "lastAt" }, dt, nowMs)
         end
@@ -494,24 +722,111 @@ local function ReadDialogText()
     return Q.OptionsText()
 end
 
-local function ConsumeSysMsg(keyUtf8, maxSec)
+function ModSuMon._IsGiverDialogOpen(sect)
     local ui = U()
-    if ui and ui.HasRecentSysMsg and ui.HasRecentSysMsg(keyUtf8, maxSec or 10) then
-        if ui._lastSysMsg then ui._lastSysMsg.text = "" end
-        return true
+    if not ui or not ui.NpcDialogOpen or not ui.NpcDialogOpen() then return false end
+    if sect ~= nil and ui.GetScene and ui.GetScene() ~= sect then return false end
+    local g = sect and ModSuMon.GIVER[sect] or nil
+    if g then
+        local sameByName = false
+        if ui.Fn then
+            local fnDlg = ui.Fn("GetDialogNpcName")
+            if fnDlg then
+                local okD, dName = pcall(fnDlg)
+                if okD and type(dName) == "string" and dName ~= "" then
+                    local wantG = ui.ToGame(g.npc)
+                    if ui.GL(dName) == ui.GL(wantG) or string.find(ui.GL(dName), ui.GL(wantG), 1, true) then
+                        sameByName = true
+                    else
+                        return false
+                    end
+                end
+            end
+        end
+        local info = SECT_BY_SC[sect]
+        local sectScript = info and info.script or -1
+        local hasSect, hasDichTram = false, false
+        for _, o in ipairs(ui.NpcOptions()) do
+            if sectScript > 0 and o.script == sectScript then hasSect = true end
+            if o.script == 990010 then hasDichTram = true end
+        end
+        if hasDichTram and not hasSect then return false end
+        if not sameByName and ui.GetPos then
+            local px, py = ui.GetPos()
+            if (px ~= 0 or py ~= 0) and ui.Dist(px, py, g.x, g.y) > 12 then
+                return false
+            end
+        end
     end
-    return false
+    return true
 end
 
-local function CheckRefusal(nowMs)
-    local txt = ReadDialogText()
-    if Q.HasKey(txt, { "60 lần" }) or ConsumeSysMsg("60 lần", 10) then
-        return "HET_LUOT_NGAY"
+function ModSuMon._MarkAcceptClick(nowMs)
+    local st = ModSuMon.State
+    local ui = U()
+    local sm = ui and ui._lastSysMsg or nil
+    st.acceptClickAt = tonumber(nowMs) or 0
+    local osNow = 0
+    if os and type(os.time) == "function" then pcall(function() osNow = tonumber(os.time()) or 0 end) end
+    st.acceptClickOs = osNow
+    st.acceptClickSysRef = sm or false
+    st.acceptClickSysSeq = (type(sm) == "table" and tonumber(sm.seq)) or (ui and tonumber(ui._sysMsgSeq)) or 0
+    st.acceptClickSysAt = (type(sm) == "table" and tonumber(sm.at)) or 0
+    st.acceptClickSysText = (type(sm) == "table" and tostring(sm.text or "")) or ""
+end
+
+local function ConsumeSysMsg(keyUtf8, maxSec)
+    local st = ModSuMon.State
+    local ui = U()
+    if not ui then return false, nil end
+    if st.acceptClickAt == nil then return false, nil end
+    local cur = ui._lastSysMsg
+    if type(cur) ~= "table" or type(cur.text) ~= "string" or cur.text == "" then return false, nil end
+    if cur == st.acceptClickSysRef then
+        local cSeq = tonumber(cur.seq) or 0
+        local cAt = tonumber(cur.at) or 0
+        if cSeq <= (st.acceptClickSysSeq or 0) and cAt <= (st.acceptClickSysAt or 0) and cur.text == (st.acceptClickSysText or "") then
+            return false, nil
+        end
     end
-    if Q.HasKey(txt, { "15 phút" }) or ConsumeSysMsg("15 phút", 10) then
-        return "CHO_15_PHUT"
+    if cur.seq ~= nil and st.acceptClickSysSeq ~= nil and tonumber(cur.seq) <= st.acceptClickSysSeq then
+        return false, nil
     end
-    return nil
+    local cAt = tonumber(cur.at) or 0
+    if cAt > 0 then
+        if (st.acceptClickOs or 0) > 0 and cAt < st.acceptClickOs then return false, nil end
+        if (st.acceptClickSysAt or 0) > 0 and cAt < st.acceptClickSysAt then return false, nil end
+        local osNow = 0
+        if os and type(os.time) == "function" then pcall(function() osNow = tonumber(os.time()) or 0 end) end
+        if osNow > 0 and (osNow - cAt) > (tonumber(maxSec) or 10) then return false, nil end
+    end
+    if Q.HasKey(cur.text, { keyUtf8 }) then
+        local raw = cur.text
+        cur.text = ""
+        return true, raw
+    end
+    return false, nil
+end
+
+local function CheckRefusal(nowMs, sect)
+    if ModSuMon._IsGiverDialogOpen(sect) then
+        local txt = ReadDialogText()
+        if Q.HasKey(txt, { "60 lần" }) then
+            return "HET_LUOT_NGAY", txt, "hop_thoai"
+        end
+        if Q.HasKey(txt, { "15 phút" }) then
+            return "CHO_15_PHUT", txt, "hop_thoai"
+        end
+    end
+    local ok60, raw60 = ConsumeSysMsg("60 lần", 10)
+    if ok60 then
+        return "HET_LUOT_NGAY", raw60, "he_thong"
+    end
+    local ok15, raw15 = ConsumeSysMsg("15 phút", 10)
+    if ok15 then
+        return "CHO_15_PHUT", raw15, "he_thong"
+    end
+    return nil, nil, nil
 end
 
 local function EnterWait15(nowMs, why)
@@ -961,7 +1276,11 @@ local function AbandonOrStop(m, why, detail, nowMs)
         return AbandonSM(m, why, nowMs)
     end
     if detail and detail ~= "" then Log(detail, "") end
-    return Stop(why)
+    if ModSuMon._STOP_ALLOWED[why] then
+        return Stop(why)
+    end
+    ModSuMon.State.retryResetQState = true
+    return ModSuMon.ChoThuLai(why, nowMs, 300)
 end
 
 local function IsSkipAim(aim, sect)
@@ -1193,7 +1512,7 @@ local function Accept(sect, list, nowMs)
                     local px, py = ui.GetPos()
                     if ui.GetScene() ~= sect or ui.Dist(px, py, g.x, g.y) > 8 then
                         local _, mv = GAutoAdapter.MoveTo(g.x, g.y, sect, nowMs, 3)
-                        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+                        if mv == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
                         return "SM_CHO_15_PHUT_VE_" .. tostring(mv)
                     end
                 end
@@ -1205,17 +1524,17 @@ local function Accept(sect, list, nowMs)
             st.wait15TryAt = nil
             st.tries = (st.tries or 0) + 1
             Log("hết 16 phút chờ nhận lại Q (lần hụt " .. tostring(st.tries) .. "/5).")
-            if st.tries >= 5 then return Stop("KHONG_NHAN_DUOC") end
+            if st.tries >= 5 then return ModSuMon.ChoThuLai("KHONG_NHAN_DUOC", nowMs) end
         end
     end
 
     local r, npc = TalkGiver(sect, nowMs)
+    if r == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
     if r ~= "OPEN" then return "SM_NHAN_" .. r end
 
-    local ref = CheckRefusal(nowMs)
+    local ref, refRaw, refSrc = CheckRefusal(nowMs, sect)
     if ref == "HET_LUOT_NGAY" then
-        U().NpcClose()
-        return Stop("HET_LUOT_NGAY")
+        return ModSuMon._HandleHetLuot(nowMs, refRaw, refSrc)
     elseif ref == "CHO_15_PHUT" then
         U().NpcClose()
         EnterWait15(nowMs, "NPC báo 15 phút")
@@ -1225,6 +1544,7 @@ local function Accept(sect, list, nowMs)
     st.before = Q.Snapshot(list)
     st.lastOpts = Q.OptionsText()
     st.lastOpts2 = nil
+    ModSuMon._MarkAcceptClick(nowMs)
     local clicked = ClickScriptOrKeys(npc, info and info.script or -1, nil, ModSuMon.ACCEPT_KEYS, nowMs)
     if not clicked then
         U().NpcClose()
@@ -1234,7 +1554,7 @@ local function Accept(sect, list, nowMs)
         end
         st.tries = (st.tries or 0) + 1
         Log("NPC không có dòng nhận Q (lần " .. tostring(st.tries) .. "/5). Các dòng: ", st.lastOpts)
-        if st.tries >= 5 then return Stop("KHONG_THAY_DONG_Q") end
+        if st.tries >= 5 then return ModSuMon.ChoThuLai("KHONG_THAY_DONG_Q", nowMs) end
         return "SM_NHAN_THU_LAI"
     end
 
@@ -1242,10 +1562,10 @@ local function Accept(sect, list, nowMs)
         function(t)
             if U().NpcDialogOpen() then
                 st.lastOpts2 = Q.OptionsText()
-                local ref2 = CheckRefusal(t)
+                local ref2, refRaw2, refSrc2 = CheckRefusal(t, sect)
                 if ref2 == "HET_LUOT_NGAY" then
                     U().NpcClose()
-                    st.stopReason = "HET_LUOT_NGAY"
+                    st.pendingHetLuot = { raw = refRaw2, src = refSrc2 }
                     return "STOP"
                 elseif ref2 == "CHO_15_PHUT" then
                     U().NpcClose()
@@ -1275,6 +1595,7 @@ local function ReturnQuest(sect, m, qType, nowMs)
     local info = SECT_BY_SC[sect]
     KL3DUI.SetAutoTrain(false)
     local r, npc = TalkGiver(sect, nowMs)
+    if r == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
     if r ~= "OPEN" then return "SM_TRA_" .. r end
     local clicked = ClickScriptOrKeys(npc, info and info.script or -1, m.name, { ModSuMon.ACCEPT_KEYS[1], ModSuMon.ACCEPT_KEYS[2] }, nowMs)
     if not clicked then
@@ -1283,7 +1604,7 @@ local function ReturnQuest(sect, m, qType, nowMs)
         U().NpcClose()
         if st.retMiss >= 5 then
             st.retMiss = 0
-            return Stop("KHONG_THAY_DONG_TRA")
+            return ModSuMon.ChoThuLai("KHONG_THAY_DONG_TRA", nowMs)
         end
         return "SM_TRA_THU_LAI"
     end
@@ -1324,6 +1645,8 @@ local function ReturnQuest(sect, m, qType, nowMs)
             st.returning = true
             st.returnAt = t
             st.returnType = qType
+            st.returnIdx = m.idx
+            st.retGoneAt = nil
         end,
     }, nowMs, "TRA_Q")
     return "SM_TRA_Q"
@@ -1393,7 +1716,7 @@ local function WorkType1(sect, m, nowMs)
             if BoothOpen() then return nil end
             local r = SafeTalk(aim.x, aim.y, aim.scene, npcName, true, t, "sm_buy", 4)
             if r == "OPEN" or BoothOpen() then return nil end
-            if r == "KET_CUNG" then st.stopReason = "KET_CUNG" return "STOP" end
+            if r == "KET_CUNG" then st.retryReason = "KET_CUNG" return "STOP" end
             if r == "KHONG_THAY_NPC" then qs.buyTries = (qs.buyTries or 0) + 1 return "STOP" end
             return "WAIT"
         end,
@@ -1473,7 +1796,7 @@ local function WorkType2(sect, m, qType, nowMs)
     end
     local npcName = (aim.name and aim.name ~= "") and aim.name or ExtractTag(m.memo, "#R", "#W")
     local r = SafeTalk(aim.x, aim.y, aim.scene, npcName, true, nowMs, "sm_t2", 6)
-    if r == "KET_CUNG" then return Stop("KET_CUNG") end
+    if r == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
     if r == "KHONG_THAY_NPC" then
         qs.talkTries = (qs.talkTries or 0) + 1
         return "SM_NOI_KHONG_THAY_NPC"
@@ -1604,7 +1927,8 @@ local function WorkType3(sect, m, nowMs)
             aim = nil
         end
     end
-    if not tInfo and not aim then return Stop("KHONG_RO_MON_PHAI") end
+    if not tInfo and not aim then return ModSuMon._FailKhongRoMonPhai(nowMs) end
+    st.khongRoPhaiTries = 0
 
     -- Chọn vùng theo điểm (aim.x, aim.y) nếu có; không có vùng chứa thì lấy vùng có tâm gần điểm nhất
     local rect = nil
@@ -1797,7 +2121,7 @@ local function WorkType3(sect, m, nowMs)
             local _, mv = GAutoAdapter.MoveTo(cx, cz, targetSc, nowMs, tol)
             if mv == "KET_CUNG" or mv == "KET_HAN" then
                 if not inArea then
-                    if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+                    if mv == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
                     return "SM_VP_DI_" .. tostring(mv)
                 end
             elseif mv ~= "ARRIVED" then
@@ -1817,7 +2141,18 @@ local function WorkType3(sect, m, nowMs)
     end
 
     if (qs.useTries or 0) >= 4 then
-        return AbandonOrStop(m, "DUNG_VP_HUT", "dùng vật phẩm tại vùng 4 lần chưa xong.", nowMs)
+        local actFail = -1
+        if type(KL3D_ActionState) == "function" then
+            local okA, av = pcall(KL3D_ActionState)
+            if okA and tonumber(av) ~= nil then actFail = tonumber(av) end
+        end
+        local cuoiFail = (ui.IsMounted and ui.IsMounted()) and 1 or 0
+        local msgFail = string.format(
+            "dùng vật phẩm tại vùng 4 lần chưa xong (id=%s, map=%d, vùng=%d, pos=(%.1f,%.1f), đích=(%.0f,%.0f), ngựa=%d, act=%d).",
+            tostring(itemId), tonumber(targetSc) or -1, tonumber(areaIdx) or -1,
+            tonumber(px) or 0, tonumber(py) or 0, tonumber(cx) or 0, tonumber(cz) or 0, cuoiFail, actFail)
+        Log("DUNG_VP_HUT: " .. msgFail)
+        return AbandonOrStop(m, "DUNG_VP_HUT", msgFail, nowMs)
     end
     if standOk and dist > 5 and not qs.vpStandLogged then
         qs.vpStandLogged = true
@@ -1900,6 +2235,7 @@ local function AbandonAnyFbSubQuest(list, fbScript)
     end
     return false
 end
+ModSuMon._AbandonAnyFbSubQuest = AbandonAnyFbSubQuest
 
 local function FindFbExitByName()
     local ui = U()
@@ -1939,23 +2275,61 @@ local function FindFbExitPoint(scNow, nowMs)
 end
 
 local function TryExitFbPortal(qs, scNow, nowMs)
+    qs = qs or ModSuMon.State
     local ex, ey, src = FindFbExitPoint(scNow, nowMs)
     if not ex or not ey then
-        if qs and qs.fbNoTpLog ~= scNow then
+        if qs.fbNoTpLog ~= scNow then
             qs.fbNoTpLog = scNow
             Log("không thấy toạ độ Lối Ra cho phó bản map " .. tostring(scNow) .. " tên='", tostring(src or "") .. "'")
         end
         return nil
     end
     KL3DUI.SetAutoTrain(false)
-    if qs and qs.fbExitLog ~= scNow then
+    if qs.fbPortalSc ~= scNow or qs.fbPortalAt == nil or nowMs < qs.fbPortalAt
+        or (qs.fbPortalLast ~= nil and (nowMs < qs.fbPortalLast or (nowMs - qs.fbPortalLast) > 10000)) then
+        qs.fbPortalSc = scNow
+        qs.fbPortalAt = nowMs
+        qs.fbPortalBack = nil
+        qs.fbPortalBackDone = nil
+        qs.fbExitRunAt = nil
+    end
+    qs.fbPortalLast = nowMs
+    local elapsed = nowMs - qs.fbPortalAt
+    if elapsed >= 180000 then
+        qs.fbPortalSc = nil
+        qs.fbPortalAt = nil
+        qs.fbPortalLast = nil
+        qs.fbPortalBack = nil
+        qs.fbPortalBackDone = nil
+        qs.fbExitRunAt = nil
+        return ModSuMon.ChoThuLai("KET_CONG_RA_PHO_BAN", nowMs)
+    end
+    if elapsed >= 60000 and not qs.fbPortalBackDone then
+        local fnLui = GAutoAdapter and GAutoAdapter.LuiCong
+        if type(fnLui) == "function" then
+            if not qs.fbPortalBack then
+                qs.fbPortalBack = true
+                Log(string.format("kẹt cổng ra phó bản map %d quá 60 s, lùi khỏi (%.0f,%.0f) rồi vào lại", scNow, ex, ey))
+            end
+            local lr = fnLui(nowMs, ex, ey, scNow)
+            if lr ~= "LUI_XONG" then
+                return "SM_FB_LUI_CONG"
+            end
+            qs.fbPortalBack = nil
+            qs.fbPortalBackDone = true
+            qs.fbExitRunAt = nil
+        else
+            qs.fbPortalBackDone = true
+        end
+    end
+    if qs.fbExitLog ~= scNow then
         qs.fbExitLog = scNow
         Log(string.format("Q đã hoàn thành trong phó bản (map %d), chạy thẳng ra Lối Ra (%.0f,%.0f)", scNow, ex, ey))
     end
     -- Dùng AutoRunToTarget(ex, ey) 2 tham số theo toạ độ lưới minimap để không bị lệch bởi SceneScale trong phó bản
-    local lastAt = qs and qs.fbExitRunAt or nil
+    local lastAt = qs.fbExitRunAt
     if (not lastAt) or nowMs < lastAt or (nowMs - lastAt) >= 2500 then
-        if qs then qs.fbExitRunAt = nowMs end
+        qs.fbExitRunAt = nowMs
         if type(AutoRunToTarget) == "function" then
             pcall(AutoRunToTarget, ex, ey)
         elseif GAutoAdapter and GAutoAdapter.MoveTo then
@@ -2048,15 +2422,15 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
         end
         if nowMs - qs.fbAbandonWait >= 20000 then
             if qs.fbAbandonNoQuest then
-                Log("hết 20 s vẫn trong phó bản scene " .. tostring(scNow) .. ", bấm Lối ra bằng tay")
+                Log("hết 20 s vẫn trong phó bản scene " .. tostring(scNow) .. ", chờ thử lại ra phó bản")
                 qs.fbAbandonWait = nil
                 qs.fbAbandonNoQuest = nil
-                return Stop("FB_KHONG_RA")
+                return ModSuMon.ChoThuLai("FB_KHONG_RA", nowMs)
             end
             Log("hủy Q phó bản " .. tostring(fbScript) .. " sau 20 s vẫn ở scene " .. tostring(scNow))
             qs.fbAbandonWait = nil
-            if m.done then return ReturnQuest(sect, m, qType, nowMs) end
-            return Stop("FB_KHONG_VE_MAP_PHAI")
+            if m.done and Q.IsRealMap and Q.IsRealMap(scNow) == true then return ReturnQuest(sect, m, qType, nowMs) end
+            return ModSuMon.ChoThuLai("FB_KHONG_VE_MAP_PHAI", nowMs)
         end
         return "SM_FB_CHO_VE"
     end
@@ -2125,7 +2499,7 @@ local function WorkFuBen(sect, m, list, targetSc, fbX, fbZ, fbScript, qType, now
     end
 
     local r = SafeTalk(fbX, fbZ, targetSc, npcName, true, nowMs, "sm_fb", 6)
-    if r == "KET_CUNG" then return Stop("KET_CUNG") end
+    if r == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
     if r ~= "OPEN" then return "SM_FB_" .. r end
     KL3DUI.SetAutoTrain(false)
     local rawOpts = ui.NpcOptions()
@@ -2449,7 +2823,7 @@ GatherItems = function(sect, m, defId, need, nowMs)
             end
         end
         local _, mv = GAutoAdapter.MoveTo(destX, destY, targetMap, nowMs, 3)
-        if mv == "KET_CUNG" then return Stop("KET_CUNG") end
+        if mv == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
         return "SM_TT_DI_MAP"
     end
 
@@ -3060,6 +3434,7 @@ local function WorkType0(sect, m, nowMs)
     end
 
     local r, npc = TalkGiver(sect, nowMs)
+    if r == "KET_CUNG" then return ModSuMon.ChoThuLai("KET_CUNG", nowMs) end
     if r ~= "OPEN" then return "SM_KHO_" .. r end
 
     local g = ModSuMon.GIVER[sect]
@@ -3199,7 +3574,8 @@ local function Work(sect, m, list, qType, nowMs)
             end
         end
         local info = SECT_BY_SC[sect]
-        if not info then return Stop("KHONG_RO_MON_PHAI") end
+        if not info then return ModSuMon._FailKhongRoMonPhai(nowMs) end
+        st.khongRoPhaiTries = 0
         return WorkFuBen(sect, m, list, sect, info.fb[1], info.fb[2], info.fb[3], 4, nowMs, "")
     end
     if qType == 5 then return WorkType5(sect, m, nowMs) end
@@ -3225,8 +3601,76 @@ end
 function ModSuMon.Step(nowMs)
     if not C.Enabled then return "SM_OFF" end
     local st = ModSuMon.State
-    CheckEvtProbe(nowMs)
-    if Q.RunQueue(st, nowMs, "Sư Môn") then return "SM_" .. tostring(st.qTag or "THAO_TAC") end
+    local tNow = tonumber(nowMs) or 0
+    CheckEvtProbe(tNow)
+
+    local pausedGap = false
+    if st.stepAt ~= nil and (tNow < st.stepAt or (tNow - st.stepAt) > 10000) then
+        pausedGap = true
+    end
+    st.stepAt = tNow
+
+    if st.retryUntil then
+        if pausedGap then
+            ModSuMon._ClearAfterRetry(st, tNow)
+        else
+            if st.retryAt and tNow < st.retryAt then
+                local span = st.retryDur or 60000
+                st.retryAt = tNow
+                st.retryUntil = tNow + span
+            end
+            if tNow < st.retryUntil then
+                if ModSuMon._FB_RETRY_WHY[st.retryWhy] then
+                    local ui = U()
+                    local scNow = ui and ui.GetScene and ui.GetScene() or -1
+                    local px, py = 0, 0
+                    if ui and ui.GetPos then px, py = ui.GetPos() end
+                    local rad = tonumber(C.BanKinh) or 15
+                    if scNow >= 0 and ModSuMon._HasAliveMobNear(px, py, rad) then
+                        st.retryWf = st.retryWf or {}
+                        Q.WanderFight(st.retryWf, scNow, rad, tNow, "SM_FB", true)
+                    else
+                        KL3DUI.SetAutoTrain(false)
+                    end
+                end
+                local rem = math.floor((st.retryUntil - tNow + 999) / 1000)
+                if rem < 1 then rem = 1 end
+                return "SM_CHO_THU_LAI_" .. tostring(st.retryN or 1) .. "_" .. tostring(rem) .. "s"
+            end
+            ModSuMon._ClearAfterRetry(st, tNow)
+        end
+    end
+
+    if st.hetLuotWaitUntil then
+        if pausedGap then
+            st.hetLuotWaitUntil = nil
+            st.hetLuotWaitAt = nil
+        else
+            if st.hetLuotWaitAt and tNow < st.hetLuotWaitAt then
+                st.hetLuotWaitAt = tNow
+                st.hetLuotWaitUntil = tNow + 60000
+            end
+            if tNow < st.hetLuotWaitUntil then
+                local rem = math.floor((st.hetLuotWaitUntil - tNow + 999) / 1000)
+                if rem < 1 then rem = 1 end
+                return "SM_CHO_XAC_NHAN_HET_LUOT_" .. tostring(rem) .. "s"
+            end
+            st.hetLuotWaitUntil = nil
+            st.hetLuotWaitAt = nil
+        end
+    end
+
+    if Q.RunQueue(st, tNow, "Sư Môn") then return "SM_" .. tostring(st.qTag or "THAO_TAC") end
+    if st.pendingHetLuot then
+        local ph = st.pendingHetLuot
+        st.pendingHetLuot = nil
+        return ModSuMon._HandleHetLuot(tNow, ph.raw, ph.src)
+    end
+    if st.retryReason then
+        local why = st.retryReason
+        st.retryReason = nil
+        return ModSuMon.ChoThuLai(why, tNow)
+    end
     if st.stopReason then
         local why = st.stopReason
         st.stopReason = nil
@@ -3235,7 +3679,6 @@ function ModSuMon.Step(nowMs)
 
     local sect = Q.MySectMap()
     if not sect or sect < 0 or not ModSuMon.GIVER[sect] or not SECT_BY_SC[sect] then
-        local tNow = tonumber(nowMs) or 0
         if st.khongRoTu == nil or tNow < st.khongRoTu then
             st.khongRoTu = tNow
         end
@@ -3252,8 +3695,9 @@ function ModSuMon.Step(nowMs)
         if ui.GetPos then px, py = ui.GetPos() end
         local rx, ry = -1, -1
         pcall(function() if Player and Player.GetPos then rx, ry = Player:GetPos() end end)
-        Log(string.format("KHONG_RO_MAP: MEMPAI=%s sect=%s scene=%d pos=(%.1f,%.1f) raw=(%.1f,%.1f) ten_map=",
-            tostring(mpRaw), tostring(sect), scNow, px or 0, py or 0, tonumber(rx) or -1, tonumber(ry) or -1), scName)
+        st.khongRoMapTries = (st.khongRoMapTries or 0) + 1
+        Log(string.format("KHONG_RO_MAP (lần %d/5): MEMPAI=%s sect=%s scene=%d pos=(%.1f,%.1f) raw=(%.1f,%.1f) ten_map=",
+            st.khongRoMapTries, tostring(mpRaw), tostring(sect), scNow, px or 0, py or 0, tonumber(rx) or -1, tonumber(ry) or -1), scName)
         if ui.ListNpcs then
             local near = {}
             for _, n in ipairs(ui.ListNpcs()) do
@@ -3269,9 +3713,14 @@ function ModSuMon.Step(nowMs)
             Log(string.format("Q[%d]: id=%s v1=%s v2=%s v5=%s v6=%s v7=%s ten=",
                 q.idx or -1, tostring(q.id), tostring(q.v1), tostring(q.v2), tostring(q.v5), tostring(q.v6), tostring(q.v7)), tostring(q.name or ""))
         end
-        return Stop("KHONG_RO_MAP")
+        if st.khongRoMapTries >= 5 then
+            st.khongRoMapTries = 0
+            return Stop("KHONG_RO_MAP")
+        end
+        return ModSuMon.ChoThuLai("KHONG_RO_MAP", tNow)
     end
     st.khongRoTu = nil
+    st.khongRoMapTries = 0
     if GAutoAdapter then GAutoAdapter.MySect = sect end
 
     local list = Q.ReadMissions()
@@ -3279,22 +3728,45 @@ function ModSuMon.Step(nowMs)
 
     if st.returning then
         if not m then
+            if not ModSuMon._MissionsReadOk(st.returnIdx) then
+                st.retGoneAt = nil
+                if not st.returnAt or tNow < st.returnAt then st.returnAt = tNow end
+                if (tNow - st.returnAt) >= 30000 then
+                    return ModSuMon.ChoThuLai("DOC_SO_Q_LOI", tNow)
+                end
+                return "SM_TRA_CHO"
+            end
+            if not st.retGoneAt or tNow < st.retGoneAt then
+                st.retGoneAt = tNow
+                return "SM_TRA_CHO"
+            end
+            if (tNow - st.retGoneAt) < 1000 then
+                return "SM_TRA_CHO"
+            end
             st.returning = nil
+            st.retGoneAt = nil
+            st.returnIdx = nil
             st.retTries = 0
+            st.retryN = 0
             st.curKey = nil
             st.seenKey = nil
             st.qState = nil
             AddRound()
             Log("trả Q xong, vòng " .. tostring(CurrentRounds()) .. " (loại " .. tostring(st.returnType or "?") .. ")")
-        elseif nowMs - (st.returnAt or 0) >= 3000 then
-            st.returning = nil
-            st.retTries = (st.retTries or 0) + 1
-            if st.retTries >= 5 then
-                Log("trả Q 5 lần chưa xong. Các dòng: ", Q.OptionsText())
-                return Stop("TRA_Q_KHONG_XONG")
-            end
         else
-            return "SM_TRA_CHO"
+            st.retGoneAt = nil
+            if st.returnAt and tNow < st.returnAt then st.returnAt = tNow end
+            if tNow - (st.returnAt or 0) >= 3000 then
+                st.returning = nil
+                st.returnIdx = nil
+                st.retTries = (st.retTries or 0) + 1
+                if st.retTries >= 5 then
+                    Log("trả Q 5 lần chưa xong. Các dòng: ", Q.OptionsText())
+                    return ModSuMon.ChoThuLai("TRA_Q_KHONG_XONG", tNow)
+                end
+            else
+                return "SM_TRA_CHO"
+            end
         end
     end
 
@@ -3303,29 +3775,34 @@ function ModSuMon.Step(nowMs)
             st.accepting = nil
             st.wait15Until = nil
             st.wait15TryAt = nil
+            st.hetLuot1At = nil
+            st.hetLuot1Day = nil
+            st.hetLuotWaitAt = nil
+            st.hetLuotWaitUntil = nil
             st.tries = 0
+            st.retryN = 0
             st.curKey = nil
             st.qState = nil
             st.seenKey = tostring(m.id) .. "|" .. tostring(m.memo or "")
             LogNewQuest(m, ClassifyQuest(m))
-        elseif nowMs - (st.acceptAt or 0) < 3000 then
+        elseif tNow >= (st.acceptAt or 0) and (tNow - (st.acceptAt or 0)) < 3000 then
             return "SM_CHO_NHAN"
         else
             st.accepting = nil
-            local ref = CheckRefusal(nowMs)
+            local ref, refRaw, refSrc = CheckRefusal(tNow, sect)
             if ref == "HET_LUOT_NGAY" then
-                return Stop("HET_LUOT_NGAY")
+                return ModSuMon._HandleHetLuot(tNow, refRaw, refSrc)
             elseif ref == "CHO_15_PHUT" then
-                EnterWait15(nowMs, "hệ thống báo 15 phút")
+                EnterWait15(tNow, "hệ thống báo 15 phút")
                 return "SM_CHO_15_PHUT"
             end
-            if st.wait15Until and nowMs < st.wait15Until then
-                st.wait15TryAt = nowMs
+            if st.wait15Until and tNow < st.wait15Until then
+                st.wait15TryAt = tNow
                 return "SM_CHO_15_PHUT"
             end
             st.tries = (st.tries or 0) + 1
             Log("nhận hụt lần " .. tostring(st.tries) .. ". Dòng hội thoại: ", tostring(st.lastOpts) .. " || cấp 2: " .. tostring(st.lastOpts2 or ""))
-            if st.tries >= 5 then return Stop("KHONG_NHAN_DUOC") end
+            if st.tries >= 5 then return ModSuMon.ChoThuLai("KHONG_NHAN_DUOC", tNow) end
         end
     end
 
@@ -3333,10 +3810,10 @@ function ModSuMon.Step(nowMs)
         if st.lastFbScene then
             local scNow = U().GetScene()
             if scNow == st.lastFbScene then
-                local ex = TryExitFbPortal(st, scNow, nowMs)
+                local ex = TryExitFbPortal(st, scNow, tNow)
                 if ex then return ex end
                 if not st.fbOutWaitAt then
-                    st.fbOutWaitAt = nowMs
+                    st.fbOutWaitAt = tNow
                     local fbM = st.lastFbScript and Q.ById(list, st.lastFbScript) or nil
                     if fbM then
                         AbandonFbQuest(fbM, st.lastFbScript)
@@ -3346,10 +3823,10 @@ function ModSuMon.Step(nowMs)
                     end
                     return "SM_FB_RA"
                 end
-                if nowMs < st.fbOutWaitAt then st.fbOutWaitAt = nowMs end
-                if (nowMs - st.fbOutWaitAt) >= 20000 then
+                if tNow < st.fbOutWaitAt then st.fbOutWaitAt = tNow end
+                if (tNow - st.fbOutWaitAt) >= 20000 then
                     st.fbOutWaitAt = nil
-                    return Stop("KET_PHO_BAN")
+                    return ModSuMon.ChoThuLai("KET_PHO_BAN", tNow)
                 end
                 return "SM_FB_RA"
             elseif scNow >= 0 then
@@ -3360,11 +3837,18 @@ function ModSuMon.Step(nowMs)
                 return "SM_FB_RA"
             end
         end
-        return Accept(sect, list, nowMs)
+        return Accept(sect, list, tNow)
+    end
+
+    if st.hetLuot1At then
+        st.hetLuot1At = nil
+        st.hetLuot1Day = nil
+        st.hetLuotWaitAt = nil
+        st.hetLuotWaitUntil = nil
     end
 
     if m.fail then
-        return AbandonSM(m, "Q_THAT_BAI", nowMs)
+        return AbandonSM(m, "Q_THAT_BAI", tNow)
     end
 
     local qType = ClassifyQuest(m)
@@ -3383,20 +3867,20 @@ function ModSuMon.Step(nowMs)
             local isUnknown = (not isSectMap) and scNow >= 0 and KLMapGraph and KLMapGraph.Known and (not KLMapGraph.Known[scNow])
             if exByName or isUnknown then
                 local qst = st.qState or st
-                if not qst.fbSubAbandAt or nowMs < qst.fbSubAbandAt or (nowMs - qst.fbSubAbandAt) >= 4000 then
+                if not qst.fbSubAbandAt or tNow < qst.fbSubAbandAt or (tNow - qst.fbSubAbandAt) >= 4000 then
                     if AbandonAnyFbSubQuest(list, qst.fbScript or st.lastFbScript) then
-                        qst.fbSubAbandAt = nowMs
+                        qst.fbSubAbandAt = tNow
                     end
                 end
-                local ex = TryExitFbPortal(qst, scNow, nowMs)
+                local ex = TryExitFbPortal(qst, scNow, tNow)
                 if ex then return ex end
             end
             if st.qState and (st.qState.fbIn or st.qState.fbAbandonWait or st.qState.fbWaitDone) then
-                return Work(sect, m, list, qType, nowMs)
+                return Work(sect, m, list, qType, tNow)
             end
         end
-        return ReturnQuest(sect, m, qType, nowMs)
+        return ReturnQuest(sect, m, qType, tNow)
     end
 
-    return Work(sect, m, list, qType, nowMs)
+    return Work(sect, m, list, qType, tNow)
 end

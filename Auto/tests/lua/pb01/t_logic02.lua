@@ -9,12 +9,18 @@ local function Chay(n) for i = 1, n do Tick(1000) KL3DAuto.Step(W.now) if string
 local stGoc = {}
 local function Gia(m, f) stGoc[m] = stGoc[m] or m.Step m.Step = f end
 -- ===== M3: từng module =====
-for _, v in ipairs({ { ModTrungAc, "TA_", "TA_DUNG_" }, { ModSuMon, "SM_", "SM_DUNG_" }, { ModChinhTuyen, "CT_", "CT_DUNG_" }, { ModCauPhuc, "CP_", "CP_DUNG_" }, { ModLinhThu, "LT_", "LT_DUNG_" },
+for _, v in ipairs({ { ModTrungAc, "TA_", "TA_DUNG_" }, { ModChinhTuyen, "CT_", "CT_DUNG_" }, { ModCauPhuc, "CP_", "CP_DUNG_" }, { ModLinhThu, "LT_", "LT_DUNG_" },
   { ModTangBaoDo, "BTD_", "BTD_DUNG_" }, { ModThuongNhan, "TN_", "TN_DUNG_" }, { ModCheDuoc, "CD_", "CD_DUNG_" }, { ModKyCuoc, "KC_", "KC_DUNG_" }, { ModTucCau, "TC_", "TC_DUNG_" } }) do
   Tat() v[1].Config.Enabled = true Gia(v[1], function() return v[2] .. "DI_KET_LO_TRINH" end) quen = 0 loi = 0
   if v[1] == ModKyCuoc or v[1] == ModTucCau then KL3DAuto._pickGoc = KL3DAuto._pickGoc or KL3DAuto.PickDungeon KL3DAuto.PickDungeon = function() return (v[1] == ModKyCuoc) and "KC" or "TC" end end
   local r, i = Chay(400) T("M3 " .. v[2] .. " ket: thu lai 1 lan roi dung", r == v[3] .. "KET_DUONG" and i == 181 and quen == 1 and loi == 1, r .. " " .. i .. " " .. quen .. " " .. loi) end
 KL3DAuto.PickDungeon = KL3DAuto._pickGoc
+Tat() ModSuMon.Config.Enabled = true Gia(ModSuMon, function() return "SM_DI_KET_LO_TRINH" end) quen = 0 loi = 0
+local rSM, iSM = "", 0
+for i = 1, 400 do Tick(1000) KL3DAuto.Step(W.now) rSM = __KL3D_OUT
+  if string.find(rSM, "SM_CHO_THU_LAI_", 1, true) or string.find(rSM, "SM_DUNG_", 1, true) then iSM = i break end end
+T("M3 SM_ ket: khong dung, ra SM_CHO_THU_LAI_", string.find(rSM, "SM_CHO_THU_LAI_", 1, true) == 1 and not string.find(rSM, "SM_DUNG_", 1, true) and iSM == 181 and quen >= 1, rSM .. " " .. iSM .. " " .. quen)
+W.tx = nil W.ty = nil if ModSuMon.Reset then ModSuMon.Reset() end
 Tat() ModTrungAc.Config.Enabled = true Gia(ModTrungAc, function() GAutoAdapter._ketTick = "KET_LO_TRINH" return "TA_THAO_TAC" end)
 local r, i = Chay(400) T("M3 ket nam trong hang doi thao tac van thay", r == "TA_DUNG_KET_DUONG" and i == 181, r .. " " .. i)
 Tat() ModTrungAc.Config.Enabled = true local n = 0 Gia(ModTrungAc, function() n = n + 1 return (math.mod(n, 80) < 55) and "TA_KET_CUNG" or "TA_DI" end)
@@ -27,10 +33,13 @@ Tat() ModKyNangSong.Config.Enabled = true Gia(ModKyNangSong, function() return "
 r = Chay(400) T("M3 Ky nang song: chi tim lai duong, khong dung", r == "KNS_KET_CUNG" and quen >= 5, r .. " " .. quen)
 GAutoAdapter._gr.failed["a"] = true GAutoAdapter._mv.noPathKey = 1 goc() T("QuenKet xoa het nho ket", next(GAutoAdapter._gr.failed) == nil and GAutoAdapter._mv.noPathKey == nil)
 for m, f in pairs(stGoc) do m.Step = f end
--- ===== M4: Sư Môn =====
-Tat() ModSuMon.Config.Enabled = true local q = KLQuest.MySectMap local sect = -1 KLQuest.MySectMap = function() return sect end
-Goto(9, "Thiếu Lâm Tự", 50, 50) r = Chay(8) T("M4 doc hut mon phai 8 giay: cho", r == "SM_CHO_DOC_PHAI", r)
-r = Chay(10) T("M4 qua 10 giay moi dung", string.find(r, "SM_DUNG_", 1, true) ~= nil, r) KLQuest.MySectMap = q
+-- ===== M4: Sư Môn (KEEP-01: không đọc được phái thì thử 5 lần mới dừng) =====
+Tat() if ModSuMon.Reset then ModSuMon.Reset() end ModSuMon.Config.Enabled = true
+local q = KLQuest.MySectMap local sect = -1 KLQuest.MySectMap = function() return sect end
+Goto(9, "Thiếu Lâm Tự", 50, 50)
+r = Chay(8) T("M4 doc hut mon phai 8 giay: cho", r == "SM_CHO_DOC_PHAI", r)
+r = Chay(10) T("M4 qua 10 giay lan 1 chua dung", string.find(r, "SM_DUNG_", 1, true) == nil, r)
+r = Chay(1200) T("M4 thu 5 lan van khong ro phai moi dung", string.find(r, "SM_DUNG_", 1, true) ~= nil, r) KLQuest.MySectMap = q
 -- ===== M1, M2: Tàng Bảo Đồ =====
 Tat() local TB, U = ModTangBaoDo, KL3DUI TB.Reset() TB.Config.Enabled = true TB.Config.CheDo = "MO_BAN_DO"
 local tui, bam = { [3] = true }, 0

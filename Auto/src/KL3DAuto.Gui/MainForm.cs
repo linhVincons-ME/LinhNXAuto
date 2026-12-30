@@ -212,6 +212,7 @@ namespace KL3DAuto.Gui
         private bool _compactMode = false;
         private int _tickCount = 0;
         private readonly Dictionary<Control, string> _controlKeys = new Dictionary<Control, string>();
+        private readonly Dictionary<string, string> _moduleKeyLabels = new Dictionary<string, string>();
 
         private AccountContext ActiveAccount
         {
@@ -2929,6 +2930,7 @@ namespace KL3DAuto.Gui
                 int.TryParse(parts[9], out acc.BagUsed);
                 int.TryParse(parts[10], out acc.BagMax);
                 acc.IsDead = parts[11] == "1";
+                IsDeadConfirmed(acc.IsDead, DateTime.Now, ref acc.DeadSince, 3.0);
                 acc.AutoTrainOn = parts[12] == "1";
             }
 
@@ -2996,6 +2998,35 @@ namespace KL3DAuto.Gui
             _globalControls.Clear();
             foreach (Control g in new Control[] { _numSpeed, _cboEncoding, _txtGameDir })
                 if (g != null) { _globalControls.Add(g); _controlKeys[g] = "g." + _controlKeys[g].Substring(3); }
+            _moduleKeyLabels.Clear();
+            RegisterModuleKey(_cboxQBang, "Q bang hội");
+            RegisterModuleKey(_cboxTNFullAuto, "Thương nhân");
+            RegisterModuleKey(_cboxTrongTrot, "Trồng trọt");
+            RegisterModuleKey(_cboxKhoangDuoc, "Khoáng + Dược");
+            RegisterModuleKey(_cboxKhaiKhoang, "Khai khoáng");
+            RegisterModuleKey(_cboxHaiDuoc, "Hái dược");
+            RegisterModuleKey(_cboxCheDuoc, "Chế Dược");
+            RegisterModuleKey(_cboxAcTac, "Ác Tặc");
+            RegisterModuleKey(_cboxAcBa, "Ác Bá");
+            RegisterModuleKey(_cboxQSM, "Quest Sư Môn");
+            RegisterModuleKey(_cboxKyCuoc, "Kỳ Cuộc");
+            RegisterModuleKey(_cboxTucCau, "Túc Cầu");
+            RegisterModuleKey(_cboxLinhThu, "Linh Thú");
+            RegisterModuleKey(_cboxBTD, "Tàng Bảo Đồ");
+            RegisterModuleKey(_cboxMoBTD, "Mở Bảo Tàng Đồ");
+            RegisterModuleKey(_cboxCauPhuc, "Cầu Phúc");
+            RegisterModuleKey(_cboxQ1, "Q1 Tô Châu");
+            RegisterModuleKey(_cboxQ2, "Q2 Tô Châu");
+            RegisterModuleKey(_cboxQ3, "Q3 Tô Châu");
+            RegisterModuleKey(_cboxTrungAc, "Trừng Ác");
+            RegisterModuleKey(_cboxTanThu, "Lv28-40");
+        }
+
+        private void RegisterModuleKey(Control c, string label)
+        {
+            string k;
+            if (c != null && _controlKeys.TryGetValue(c, out k))
+                _moduleKeyLabels[k] = label;
         }
 
         /// <summary>Bảng đổi khóa .ini kiểu cũ (đường dẫn số thứ tự ô) sang khóa mới. Phải gọi trước khi thêm ô mới vào form.</summary>
@@ -3238,7 +3269,20 @@ namespace KL3DAuto.Gui
             string key;
             if (c == null || !_controlKeys.TryGetValue(c, out key)) return;
             string v = ReadControlValue(c);
-            foreach (var a in GetTargetAccounts()) a.Settings[key] = v;
+            string modLabel;
+            bool isModule = _moduleKeyLabels.TryGetValue(key, out modLabel);
+            foreach (var a in GetTargetAccounts())
+            {
+                string prev;
+                bool hadPrev = a.Settings.TryGetValue(key, out prev);
+                bool prevOn = hadPrev && prev == "1";
+                bool newOn = v == "1";
+                a.Settings[key] = v;
+                if (c == _cboxQBang && !newOn) { a.RetryWaitLastQB = 0; a.RetryWaitAlarmedQB = false; }
+                if (c == _cboxQSM && !newOn) { a.RetryWaitLastSM = 0; a.RetryWaitAlarmedSM = false; }
+                if (isModule && (!hadPrev || prevOn != newOn))
+                    AppendLog(FormatModuleToggleLog(a.CharName, modLabel, newOn, "người dùng", null));
+            }
             _settingsDirty = true;
         }
 
@@ -3670,8 +3714,23 @@ namespace KL3DAuto.Gui
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             foreach (var t in targets)
             {
+                var prevMods = new Dictionary<string, bool>();
+                foreach (var mk in _moduleKeyLabels)
+                {
+                    string pv;
+                    prevMods[mk.Key] = t.Settings.TryGetValue(mk.Key, out pv) && pv == "1";
+                }
                 ResetToDefaults(t);
                 foreach (var kv in src) if (!kv.Key.StartsWith("g.") && !kv.Key.StartsWith("menu.") && !kv.Key.StartsWith("auto.reset0h.") && kv.Key != KeyQ12Dem) t.Settings[kv.Key] = kv.Value;
+                foreach (var mk in _moduleKeyLabels)
+                {
+                    string nv;
+                    bool newOn = t.Settings.TryGetValue(mk.Key, out nv) && nv == "1";
+                    bool oldOn;
+                    prevMods.TryGetValue(mk.Key, out oldOn);
+                    if (newOn != oldOn)
+                        AppendLog(FormatModuleToggleLog(t.CharName, mk.Value, newOn, "người dùng", "chép cấu hình từ " + srcName));
+                }
             }
             ApplyAccountToUi(ActiveAccount);
             _settingsDirty = true;
@@ -3694,7 +3753,14 @@ namespace KL3DAuto.Gui
             acc.ModuleStatus = string.Empty;
             acc.LastModuleCfg = string.Empty;   // buộc đẩy lại cấu hình module của nhân vật mới
             acc.IsDead = false;
+            acc.DeadSince = DateTime.MinValue;
             acc.LastDeathState = string.Empty;
+            acc.RetryWaitLastQB = 0;
+            acc.RetryWaitAlarmedQB = false;
+            acc.RetryWaitLastSM = 0;
+            acc.RetryWaitAlarmedSM = false;
+            acc.SoftExitRequestedAt = DateTime.MinValue;
+            acc.SoftExitReason = string.Empty;
             acc.PauseFightUntil = 0;
             acc.AutoTrainOn = false;
             acc.IdleSince = DateTime.MinValue;
@@ -6379,7 +6445,7 @@ namespace KL3DAuto.Gui
                 if (item.SubItems[6].Text != hideStr) item.SubItems[6].Text = hideStr;
             }
 
-            if (snap.PlayerMySelfPtr == IntPtr.Zero) { acc.IdleExitRequestedAt = DateTime.MinValue; ResetIdleTrack(acc); ResetIdleLogTrack(acc); ClearGoState(acc, "GO: dừng đi tới " + acc.GoName + " (ra màn đăng nhập)."); return; }
+            if (snap.PlayerMySelfPtr == IntPtr.Zero) { acc.DeadSince = DateTime.MinValue; acc.IdleExitRequestedAt = DateTime.MinValue; ResetIdleTrack(acc); ResetIdleLogTrack(acc); ClearGoState(acc, "GO: dừng đi tới " + acc.GoName + " (ra màn đăng nhập)."); return; }
 
             string coreDll = ResolveCoreDllPath();
             if (!acc.Mem.EnsureCoreInjected(coreDll)) return;
@@ -6517,8 +6583,9 @@ namespace KL3DAuto.Gui
                     acc.LastDeathState = ds;
                 }
                 acc.IsDead = ds == "DEAD" || ds == "RELEASE" || (ds != null && ds.StartsWith("OUT"));
+                bool deadConfirmed = IsDeadConfirmed(acc.IsDead, DateTime.Now, ref acc.DeadSince, 3.0);
                 CheckDeathAlarm(acc, cfg);
-                if (acc.IsDead && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
+                if (deadConfirmed && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
             }
             if (acc.IsDead) { ResetIdleTrack(acc); ResetIdleLogTrack(acc); acc.FightWasOn = false; acc.VeThanhStatus = string.Empty; return; }
 
@@ -6687,27 +6754,43 @@ namespace KL3DAuto.Gui
                 }
             }
 
-            // FIX-21c (A4): Kiểm tra thoát mềm sau 10 s (CloseMainWindow -> Kill nếu chưa thoát, không chặn UI)
-            if (acc.SoftExitRequestedAt != DateTime.MinValue && (DateTime.Now - acc.SoftExitRequestedAt).TotalSeconds >= 10.0)
+            // FIX-21c (A4) / KEEP-01 mục 12: Kiểm tra thoát mềm sau 10 s (CloseMainWindow -> Kill nếu chưa thoát, không chặn UI)
+            if (acc.SoftExitRequestedAt != DateTime.MinValue)
             {
-                acc.SoftExitRequestedAt = DateTime.MinValue;
-                try
+                DateTime nowExit = DateTime.Now;
+                if (nowExit < acc.SoftExitRequestedAt)
+                    acc.SoftExitRequestedAt = nowExit;
+                var exitCheckCfg = ReadConfigForAccount(acc);
+                if (ShouldCancelSoftExit(acc.SoftExitReason, exitCheckCfg.AnyModuleOn))
                 {
-                    using (var proc = Process.GetProcessById(acc.Pid))
+                    acc.SoftExitRequestedAt = DateTime.MinValue;
+                    acc.SoftExitReason = string.Empty;
+                    acc.DisconnectAlarmed = acc.SoftExitPrevDisconnectAlarmed;
+                    acc.AutoClosedAt = acc.SoftExitPrevAutoClosedAt;
+                    AppendLog("[" + acc.CharName + "] Huỷ hẹn tự thoát game (xong ngày): có module đang bật (" + ActiveModules(exitCheckCfg) + ").");
+                }
+                else if ((nowExit - acc.SoftExitRequestedAt).TotalSeconds >= 10.0)
+                {
+                    acc.SoftExitRequestedAt = DateTime.MinValue;
+                    acc.SoftExitReason = string.Empty;
+                    try
                     {
-                        if (!proc.HasExited)
+                        using (var proc = Process.GetProcessById(acc.Pid))
                         {
-                            MarkAutoClosed(acc);
-                            proc.Kill();
-                            AppendLog("[" + acc.CharName + "] Tự thoát game: sau 10 s tiến trình chưa thoát -> đã Kill (PID=" + acc.Pid + ").");
+                            if (!proc.HasExited)
+                            {
+                                MarkAutoClosed(acc);
+                                proc.Kill();
+                                AppendLog("[" + acc.CharName + "] Tự thoát game: sau 10 s tiến trình chưa thoát -> đã Kill (PID=" + acc.Pid + ").");
+                            }
                         }
                     }
+                    catch (Exception ex)
+                    {
+                        AppendLog("[" + acc.CharName + "] Tự thoát game: lỗi Kill tiến trình (" + ex.Message + ").");
+                    }
+                    return;
                 }
-                catch (Exception ex)
-                {
-                    AppendLog("[" + acc.CharName + "] Tự thoát game: lỗi Kill tiến trình (" + ex.Message + ").");
-                }
-                return;
             }
 
             // 8. Túi đầy
@@ -6815,6 +6898,9 @@ namespace KL3DAuto.Gui
             }
             veThanhActive = !string.IsNullOrEmpty(acc.VeThanhStatus);
 
+            if (!cfg.QBang) { acc.RetryWaitLastQB = 0; acc.RetryWaitAlarmedQB = false; }
+            if (!cfg.QSM) { acc.RetryWaitLastSM = 0; acc.RetryWaitAlarmedSM = false; }
+
             if (veThanhActive)
             {
                 StopFightIfNeeded(acc);
@@ -6872,6 +6958,8 @@ namespace KL3DAuto.Gui
                         else
                         {
                             acc.ModuleStatus = st;
+                            if (st != "DEAD_CHO_XAC_NHAN")
+                                CheckRetryWaitAlarm(acc, cfg, st);
                         }
                     }
                     if (st != null && st.StartsWith("QB_DUNG"))
@@ -7198,6 +7286,8 @@ namespace KL3DAuto.Gui
                         string kSm;
                         if (_controlKeys.TryGetValue(_cboxQSM, out kSm))
                         {
+                            string prevSm;
+                            bool wasSmOn = acc.Settings.TryGetValue(kSm, out prevSm) && prevSm == "1";
                             acc.Settings[kSm] = "1";
                             _settingsDirty = true;
                             acc.LastModuleCfg = string.Empty;
@@ -7207,7 +7297,8 @@ namespace KL3DAuto.Gui
                                 _suppressUiSync = true;
                                 try { _cboxQSM.Checked = true; } finally { _suppressUiSync = old; }
                             }
-                            AppendLog("[" + acc.CharName + "] Qua 00:05 ngày mới (" + today + ") => tự bật lại Quest Sư Môn.");
+                            if (!wasSmOn)
+                                AppendLog(FormatModuleToggleLog(acc.CharName, "Quest Sư Môn", true, "Auto", "reset 00:05 ngày mới " + today));
                         }
                     }
                     if (resetTn)
@@ -7217,6 +7308,8 @@ namespace KL3DAuto.Gui
                         string kTn;
                         if (_controlKeys.TryGetValue(_cboxTNFullAuto, out kTn))
                         {
+                            string prevTn;
+                            bool wasTnOn = acc.Settings.TryGetValue(kTn, out prevTn) && prevTn == "1";
                             acc.Settings[kTn] = "1";
                             _settingsDirty = true;
                             acc.LastModuleCfg = string.Empty;
@@ -7226,7 +7319,8 @@ namespace KL3DAuto.Gui
                                 _suppressUiSync = true;
                                 try { _cboxTNFullAuto.Checked = true; } finally { _suppressUiSync = old; }
                             }
-                            AppendLog("[" + acc.CharName + "] Qua 00:05 ngày mới (" + today + ") => tự bật lại Thương Nhân.");
+                            if (!wasTnOn)
+                                AppendLog(FormatModuleToggleLog(acc.CharName, "Thương nhân", true, "Auto", "reset 00:05 ngày mới " + today));
                         }
                     }
                 }
@@ -7436,7 +7530,7 @@ namespace KL3DAuto.Gui
                 _suppressUiSync = true;
                 try { _cboxQBang.Checked = false; } finally { _suppressUiSync = old; }
             }
-            AppendLog("[" + acc.CharName + "] Q bang hội: DỪNG (" + why + ").");
+            AppendLog(FormatModuleToggleLog(acc.CharName, "Q bang hội", false, "Auto", why));
             return true;
         }
 
@@ -7458,7 +7552,8 @@ namespace KL3DAuto.Gui
                 _suppressUiSync = true;
                 try { box.Checked = false; } finally { _suppressUiSync = old; }
             }
-            AppendLog("[" + acc.CharName + "] " + label + (isDoneDay ? ": xong ngày (" : ": DỪNG (") + why + ").");
+            string toggleWhy = isDoneDay ? ("xong ngày: " + why) : why;
+            AppendLog(FormatModuleToggleLog(acc.CharName, label, false, "Auto", toggleWhy));
             bool doneDayReal = isDoneDay || (why != null && why.StartsWith("TN_XONG"));
             if (doneDayReal)
             {
@@ -7474,27 +7569,45 @@ namespace KL3DAuto.Gui
                 if (_mExitWhenQuestDone != null && _mExitWhenQuestDone.Checked)
                 {
                     var afterCfg = ReadConfigForAccount(acc);
-                    if (afterCfg.AnyModuleOn)
+                    if (ShouldCancelSoftExit("XONG_NGAY", afterCfg.AnyModuleOn))
                     {
-                        AppendLog("[" + acc.CharName + "] Xong ngày (" + label + ") nhưng vẫn còn module khác đang bật, chưa thoát game.");
+                        if (acc.SoftExitRequestedAt != DateTime.MinValue && string.Equals(acc.SoftExitReason, "XONG_NGAY", StringComparison.Ordinal))
+                        {
+                            acc.SoftExitRequestedAt = DateTime.MinValue;
+                            acc.SoftExitReason = string.Empty;
+                            acc.DisconnectAlarmed = acc.SoftExitPrevDisconnectAlarmed;
+                            acc.AutoClosedAt = acc.SoftExitPrevAutoClosedAt;
+                        }
+                        AppendLog("[" + acc.CharName + "] Xong ngày (" + label + ") nhưng vẫn còn module khác đang bật (" + ActiveModules(afterCfg) + "), chưa thoát game.");
                     }
                     else if (acc.SoftExitRequestedAt == DateTime.MinValue)
                     {
-                        AppendLog("[" + acc.CharName + "] Tự thoát game (đã xong ngày " + label + ", không còn module nào bật): gửi CloseMainWindow, chờ tối đa 10 s...");
-                        acc.DisconnectAlarmed = true;
-                        acc.SoftExitRequestedAt = DateTime.Now;
-                        try
+                        var recheckCfg = ReadConfigForAccount(acc);
+                        if (ShouldCancelSoftExit("XONG_NGAY", recheckCfg.AnyModuleOn))
                         {
-                            using (var proc = Process.GetProcessById(acc.Pid))
-                                if (!proc.HasExited)
-                                {
-                                    MarkAutoClosed(acc);
-                                    proc.CloseMainWindow();
-                                }
+                            AppendLog("[" + acc.CharName + "] Huỷ hẹn tự thoát game (xong ngày " + label + "): có module đang bật (" + ActiveModules(recheckCfg) + ").");
                         }
-                        catch (Exception ex)
+                        else
                         {
-                            AppendLog("[" + acc.CharName + "] Tự thoát game: CloseMainWindow lỗi (" + ex.Message + "), sẽ kiểm tra sau 10 s.");
+                            AppendLog("[" + acc.CharName + "] Tự thoát game (đã xong ngày " + label + ", không còn module nào bật): gửi CloseMainWindow, chờ tối đa 10 s...");
+                            acc.SoftExitPrevDisconnectAlarmed = acc.DisconnectAlarmed;
+                            acc.SoftExitPrevAutoClosedAt = acc.AutoClosedAt;
+                            acc.SoftExitReason = "XONG_NGAY";
+                            acc.DisconnectAlarmed = true;
+                            acc.SoftExitRequestedAt = DateTime.Now;
+                            try
+                            {
+                                using (var proc = Process.GetProcessById(acc.Pid))
+                                    if (!proc.HasExited)
+                                    {
+                                        MarkAutoClosed(acc);
+                                        proc.CloseMainWindow();
+                                    }
+                            }
+                            catch (Exception ex)
+                            {
+                                AppendLog("[" + acc.CharName + "] Tự thoát game: CloseMainWindow lỗi (" + ex.Message + "), sẽ kiểm tra sau 10 s.");
+                            }
                         }
                     }
                 }
@@ -8505,6 +8618,8 @@ namespace KL3DAuto.Gui
         private readonly Dictionary<string, KeyValuePair<DateTime, int>> _idleExitCount = new Dictionary<string, KeyValuePair<DateTime, int>>();
         private static readonly string[] IdleWhitelistPrefixes =
         {
+            "QB_CHO_THU_LAI_",    // KEEP-01: mod_q_bang.lua chờ thử lại (QB_CHO_THU_LAI_<n>_<s>s)
+            "SM_CHO_THU_LAI_",    // KEEP-01: mod_su_mon.lua chờ thử lại (SM_CHO_THU_LAI_<n>_<s>s)
             "QB_CHO_",            // mod_q_bang.lua: QB_CHO_NHAN_LAI_<n>s (chờ sau huỷ/nghỉ), QB_CHO_MON_<id> (chờ món/thiếu tiền)
             "TT_DOI_",            // mod_ky_nang_song.lua: TT_DOI_<n>s (trồng trọt chờ cây chín 5p / 70p; chỉ miễn khi không chứa '+' chạy kèm KNS)
             "TT_CHUA_CHIN_",      // mod_ky_nang_song.lua: cây còn đang lớn, chờ chín
@@ -8528,6 +8643,110 @@ namespace KL3DAuto.Gui
             for (int i = 0; i < IdleWhitelistPrefixes.Length; i++)
                 if (status.StartsWith(IdleWhitelistPrefixes[i], StringComparison.Ordinal)) return true;
             return false;
+        }
+
+        // ---- KEEP-01: các hàm quyết định thuần cho GUI (dễ kiểm thử trong GuiTests.cs) ----
+
+        internal static bool TryParseRetryWaitStatus(string status, out string moduleKey, out int retryCount)
+        {
+            moduleKey = null;
+            retryCount = 0;
+            if (string.IsNullOrEmpty(status)) return false;
+            string rest;
+            if (status.StartsWith("QB_CHO_THU_LAI_", StringComparison.Ordinal))
+            {
+                moduleKey = "QB";
+                rest = status.Substring("QB_CHO_THU_LAI_".Length);
+            }
+            else if (status.StartsWith("SM_CHO_THU_LAI_", StringComparison.Ordinal))
+            {
+                moduleKey = "SM";
+                rest = status.Substring("SM_CHO_THU_LAI_".Length);
+            }
+            else
+            {
+                return false;
+            }
+            int us = rest.IndexOf('_');
+            string numPart = us >= 0 ? rest.Substring(0, us) : rest;
+            int n;
+            if (!int.TryParse(numPart, out n) || n < 1)
+            {
+                moduleKey = null;
+                return false;
+            }
+            retryCount = n;
+            return true;
+        }
+
+        internal static bool UpdateRetryWaitAlarmState(string status, string targetModule, ref int lastN, ref bool alarmed)
+        {
+            string mod;
+            int n;
+            if (!TryParseRetryWaitStatus(status, out mod, out n) || !string.Equals(mod, targetModule, StringComparison.Ordinal))
+                return false;
+            if (n < lastN)
+                alarmed = false;
+            lastN = n;
+            if (n >= 3 && !alarmed)
+            {
+                alarmed = true;
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool UpdateRetryWaitAlarmState(bool moduleEnabled, string status, string targetModule, ref int lastN, ref bool alarmed)
+        {
+            if (!moduleEnabled)
+            {
+                lastN = 0;
+                alarmed = false;
+                return false;
+            }
+            return UpdateRetryWaitAlarmState(status, targetModule, ref lastN, ref alarmed);
+        }
+
+        internal static bool IsDeadConfirmed(bool isDead, DateTime now, ref DateTime deadSince, double confirmSeconds)
+        {
+            if (!isDead)
+            {
+                deadSince = DateTime.MinValue;
+                return false;
+            }
+            if (deadSince == DateTime.MinValue || now < deadSince)
+            {
+                deadSince = now;
+                return false;
+            }
+            return (now - deadSince).TotalSeconds >= confirmSeconds;
+        }
+
+        internal static bool ShouldCancelSoftExit(string softExitReason, bool anyModuleOn)
+        {
+            return string.Equals(softExitReason, "XONG_NGAY", StringComparison.Ordinal) && anyModuleOn;
+        }
+
+        internal static string FormatModuleToggleLog(string charName, string moduleName, bool enabled, string source, string reason)
+        {
+            string who = string.IsNullOrEmpty(charName) ? "(NV)" : charName;
+            string mod = string.IsNullOrEmpty(moduleName) ? "(module)" : moduleName;
+            string state = enabled ? "BẬT" : "TẮT";
+            string src = string.IsNullOrEmpty(source) ? "Auto" : source;
+            if (!string.IsNullOrEmpty(reason))
+                return string.Format("[{0}] Ô module {1}: {2} (nguồn: {3} - {4}).", who, mod, state, src, reason);
+            return string.Format("[{0}] Ô module {1}: {2} (nguồn: {3}).", who, mod, state, src);
+        }
+
+        private void CheckRetryWaitAlarm(AccountContext acc, AccountRuntimeConfig cfg, string status)
+        {
+            if (acc == null) return;
+            bool qbOn = cfg != null && cfg.QBang;
+            if (UpdateRetryWaitAlarmState(qbOn, status, "QB", ref acc.RetryWaitLastQB, ref acc.RetryWaitAlarmedQB))
+                RaiseAlarm(acc, cfg, string.Format("Q bang hội thử lại nhiều lần (lần {0}), đang chờ thử lại", acc.RetryWaitLastQB));
+            bool smOn = cfg != null && cfg.QSM;
+            if (UpdateRetryWaitAlarmState(smOn, status, "SM", ref acc.RetryWaitLastSM, ref acc.RetryWaitAlarmedSM))
+                RaiseAlarm(acc, cfg, string.Format("Quest Sư Môn thử lại nhiều lần (lần {0}), đang chờ thử lại", acc.RetryWaitLastSM));
         }
 
         private void BuildAlarmPanel()
