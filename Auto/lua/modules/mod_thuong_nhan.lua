@@ -40,7 +40,7 @@ C.BuyClick        = C.BuyClick or "Sub"     -- cách bấm mua trong cửa hàng
 -- Sandy 05/12: chạy Thương nhân thì KHÔNG lên ngựa (Khai khoáng vẫn dùng ngựa).
 if C.SellPacket == nil then C.SellPacket = true end -- bán bằng gói CGShopSell (Core: KL3D_ShopSell); false = chuột phải
 if C.SellRatio == nil then C.SellRatio = 3.0 end    -- tỷ lệ bán max giá (sellPrice / buyPrice > 3.0, giống iAuto)
-ModThuongNhan.TN_VER = "TN-27 gop TN-26 + FIX-27 (28/12)"
+ModThuongNhan.TN_VER = "TN-28 chon thanh theo ten (30/12)"
 ModThuongNhan.REOPEN_MS = 30000
 
 -- Bảng 3 mức giá (thấp / giữa / cao) đã biết từ iAuto & ảnh game (TN-25).
@@ -210,6 +210,8 @@ function ModThuongNhan.ResetTam()
     st.shopDiagScene = nil
     st.sellStoppedScene = nil
     st.sellStoppedFriend = nil
+    st.cityStop = nil
+    if GAutoAdapter and GAutoAdapter.QuenCong then GAutoAdapter.QuenCong() end
     st.shopOpenedAt = nil
     st.sellProbe = nil
     st.sellVerifiedAt = nil
@@ -243,6 +245,8 @@ function ModThuongNhan.StartGo()
     st.shopDiagScene = nil
     st.sellStoppedScene = nil
     st.sellStoppedFriend = nil
+    st.cityStop = nil
+    if GAutoAdapter and GAutoAdapter.QuenCong then GAutoAdapter.QuenCong() end
     st.tra = nil
     st.traFailStop = nil
     st.nhanPending = nil
@@ -273,6 +277,8 @@ function ModThuongNhan.StartBack()
     st.shopDiagScene = nil
     st.sellStoppedScene = nil
     st.sellStoppedFriend = nil
+    st.cityStop = nil
+    if GAutoAdapter and GAutoAdapter.QuenCong then GAutoAdapter.QuenCong() end
     st.tra = nil
     st.traFailStop = nil
     st.nhanPending = nil
@@ -1373,6 +1379,36 @@ local function GoNpc(mapId, nowMs)
     local cur = Scene()
     if cur ~= mapId then
         local _, st = GAutoAdapter.GoToMap(mapId, nowMs)
+        if st == "GATE_KHONG_CON_THANH" or st == "GATE_KHONG_VAO_DUOC" then
+            local mSt = ModThuongNhan.State
+            local home, friend = C.HomeCityMapId, C.FriendCityMapId
+            local ma = (st == "GATE_KHONG_CON_THANH") and "TN_DUNG_THANH_KHONG_CON" or "TN_DUNG_KHONG_VAO_DUOC_THANH"
+            mSt.cityStop = { map = mapId, home = home, friend = friend, ma = ma }
+            local toG = (KL3DUI and KL3DUI.ToGame) and KL3DUI.ToGame or function(x) return x end
+            local loai = (mapId == home) and "thành mình" or "thành bạn"
+            local tenGame = nil
+            if GAutoAdapter and GAutoAdapter._cityNames and type(GAutoAdapter._cityNames[mapId]) == "string" and GAutoAdapter._cityNames[mapId] ~= "" then
+                tenGame = GAutoAdapter._cityNames[mapId]
+            elseif GAutoAdapter and GAutoAdapter.CITY_NAMES and type(GAutoAdapter.CITY_NAMES[mapId]) == "string" and GAutoAdapter.CITY_NAMES[mapId] ~= "" then
+                tenGame = toG(GAutoAdapter.CITY_NAMES[mapId])
+            end
+            local tenPart = tenGame and (toG(" (") .. tenGame .. toG(")")) or ""
+            local key = tostring(cur) .. ">" .. tostring(mapId)
+            local cacThanh = (GAutoAdapter and GAutoAdapter.CacThanhOCong) and GAutoAdapter.CacThanhOCong(key) or ""
+            local congPart = (cacThanh ~= "") and (toG(", ở cổng đang có: ") .. cacThanh) or toG(", ở cổng không thấy tên thành nào")
+            local soHang = GoodsCountInBag()
+            local head = (st == "GATE_KHONG_CON_THANH")
+                and toG("Thương nhân: không còn " .. loai .. " " .. tostring(mapId))
+                or toG("Thương nhân: không vào được " .. loai .. " " .. tostring(mapId))
+            local mid = (st == "GATE_KHONG_CON_THANH")
+                and toG(" ở cổng (có thể thành đã sập)")
+                or toG(" ở cổng (chưa kết luận thành sập)")
+            local tail = toG(string.format("; đang cầm %d hàng, giữ nguyên phiếu, hàng, tiền. Hãy đổi ô ID thành bạn rồi tích lại Thương nhân.", soHang))
+            local line = head .. tenPart .. mid .. congPart .. tail
+            GAutoAdapter.Log(line)
+            mSt.msg = line
+            return false, ma
+        end
         if st == "NO_PATH" and Every("warnNoPath", nowMs, 10000) then
             Log(string.format("Thương nhân: không có đường đi từ map %d -> map %d.", cur, mapId))
         end
@@ -1644,13 +1680,15 @@ function ModThuongNhan.Step(nowMs)
     end
     -- FIX-22.4: tích lại ô Thương nhân sau khi đã dừng -> xoá các cờ dừng để chạy lại
     if st.lastStepAt and (nowMs < st.lastStepAt or (nowMs - st.lastStepAt) > 3000) then
-        if st.nhanFailStop or st.traFailStop or st.shopStoppedScene or st.sellStoppedScene then
+        if st.nhanFailStop or st.traFailStop or st.shopStoppedScene or st.sellStoppedScene or st.cityStop then
             st.nhanFailStop = nil
             st.traFailStop = nil
             st.shopStoppedScene = nil
             st.shopStoppedFriend = nil
             st.sellStoppedScene = nil
             st.sellStoppedFriend = nil
+            st.cityStop = nil
+            if GAutoAdapter and GAutoAdapter.QuenCong then GAutoAdapter.QuenCong() end
             st.nhanRound = nil
             st.nhanWaitUntil = nil
             st.nhanWaitStart = nil
@@ -1680,6 +1718,13 @@ function ModThuongNhan.Step(nowMs)
 
     local scene = Scene()
     local home, friend = cfg.HomeCityMapId, cfg.FriendCityMapId
+    if st.cityStop then
+        if st.cityStop.home == home and st.cityStop.friend == friend then
+            return st.cityStop.ma
+        end
+        st.cityStop = nil
+        if GAutoAdapter and GAutoAdapter.QuenCong then GAutoAdapter.QuenCong() end
+    end
     if st.shopStoppedScene then
         if st.shopStoppedFriend == friend then
             return "TN_DUNG_KHONG_MO_SHOP"
@@ -1861,6 +1906,7 @@ function ModThuongNhan.Step(nowMs)
             end
             local at, mv = GoNpc(home, nowMs)
             if mv == "KET_CUNG" then return "TN_DUNG_KET_CUNG" end
+            if mv == "TN_DUNG_THANH_KHONG_CON" or mv == "TN_DUNG_KHONG_VAO_DUOC_THANH" then return mv end
             if not at then return "TN_VE_NHAN_PHIEU_" .. tostring(mv) end
             if Every("nhan", nowMs, 3000) then
                 if st.nhanPending then
@@ -1903,6 +1949,7 @@ function ModThuongNhan.Step(nowMs)
     end
     local at, mv = GoNpc(target, nowMs)
     if mv == "KET_CUNG" then return "TN_DUNG_KET_CUNG" end
+    if mv == "TN_DUNG_THANH_KHONG_CON" or mv == "TN_DUNG_KHONG_VAO_DUOC_THANH" then return mv end
     if not at then return "TN_" .. st.mode .. "_" .. tostring(mv) end
 
     if cfg.RunOnly then

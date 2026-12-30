@@ -1016,6 +1016,7 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     nowMs = tonumber(nowMs) or 0
     local p = GAutoAdapter.GetPlayerInfo()
     if not p then return false, "NOT_IN_GAME" end
+    if GAutoAdapter._OnGateSceneTick then GAutoAdapter._OnGateSceneTick(p.SceneID, nowMs) end
     GAutoAdapter.TrailRecord(nowMs)
     if type(AutoRunToTarget) ~= "function" then return false, "NO_AUTORUN_API" end
     local destScene = tonumber(targetSceneId) or p.SceneID
@@ -1463,7 +1464,9 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     local stuck = TrackStuck(p, "gate:" .. destKey, nowMs)
     if GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= GAutoAdapter.Config.GateTolerance then
         if hop.gatetype == "npc" then
-            return true, GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+            local gst = GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+            if gst == "GATE_KHONG_CON_THANH" or gst == "GATE_KHONG_VAO_DUOC" then return false, gst end
+            return true, gst
         end
         -- KEEP-01 (mục 9): đứng ngay cổng (<= 2.5 ô) mà không đổi map -> lùi 5-8 ô rồi bước lại (tối đa 1 lần)
         if mv.stuckCount >= 1 and GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= 2.5 and mv.luiCongTried ~= hk then
@@ -1497,7 +1500,9 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
             local npcGate = KL3DUI.NpcFind("", gx, gy, 6)
             if npcGate then
                 GAutoAdapter.Log("Cong NPC: ket lan 1 nhung thay NPC sat ben, noi chuyen luon.")
-                return true, GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+                local gst = GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+                if gst == "GATE_KHONG_CON_THANH" or gst == "GATE_KHONG_VAO_DUOC" then return false, gst end
+                return true, gst
             end
         end
         if mv.stuckCount >= 1 and mv.stuckCount <= 3 then
@@ -2103,6 +2108,8 @@ function GAutoAdapter.OnSceneChanged(scene)
     GAutoAdapter._gr.cur = nil   -- sang map mới: quay lại lộ trình của Auto
     GAutoAdapter._qb10Relearned = {}
     GAutoAdapter._luiCong = nil
+    if GAutoAdapter._gateState then GAutoAdapter._gateState = {} end
+    GAutoAdapter._gateLastScene = scene
     if GAutoAdapter._mv then
         GAutoAdapter._mv.luiCongActive = nil
         GAutoAdapter._mv.luiCongHop = nil
@@ -2465,44 +2472,423 @@ function GAutoAdapter.TryPhu(p, destScene, path, nowMs, nx, ny)
     return GAutoAdapter.UsePhu(best, nowMs, destScene)
 end
 
--- Cổng NPC (vào thành bang...): mở hội thoại NPC đứng ở cổng bằng hàm của game, rồi bấm dòng thứ
--- npcmenuindex1 (đếm từ 0, theo dữ liệu GAuto) bằng QuestFrameOptionClicked đủ 3 tham số; hộp xác nhận
--- thì DoConfirm. Bản cũ gọi QuestFrameOptionClicked 1 tham số (game báo lỗi) và không mở hội thoại.
+-- TN-28: tên thành bang mặc định (từ log 28-29/12/2026) và tên học được (mã chữ của game)
+GAutoAdapter.CITY_NAMES = GAutoAdapter.CITY_NAMES or {
+    [295] = "TrungNguyên",
+    [297] = "langda",
+}
+GAutoAdapter._cityNames = GAutoAdapter._cityNames or {}
+GAutoAdapter._gateState = GAutoAdapter._gateState or {}
+GAutoAdapter._gateLearn = GAutoAdapter._gateLearn or nil
+GAutoAdapter._gateLastScene = GAutoAdapter._gateLastScene or nil
+
+local function GateIsGuildCityMap(id)
+    id = tonumber(id)
+    if not id then return false end
+    return (id >= 205 and id <= 312) or (id >= 597 and id <= 704)
+end
+
+local function GateWantNameGame(mapId)
+    mapId = tonumber(mapId)
+    if not mapId then return nil end
+    local learned = GAutoAdapter._cityNames and GAutoAdapter._cityNames[mapId]
+    if type(learned) == "string" and learned ~= "" then
+        return learned
+    end
+    local def = GAutoAdapter.CITY_NAMES and GAutoAdapter.CITY_NAMES[mapId]
+    if type(def) == "string" and def ~= "" then
+        return GN(def)
+    end
+    return nil
+end
+
+local function GateStripHigh(s)
+    local low = DtLow(s or "")
+    local out = {}
+    local n = string.len(low)
+    for i = 1, n do
+        local b = string.byte(low, i)
+        if b < 128 then table.insert(out, string.char(b)) end
+    end
+    return table.concat(out)
+end
+
+--- TN-28 (3.1): tách tên thành khỏi dòng dạng "<chữ> <số> <khoảng trắng> <tên>" (vd "Thành phố 2  TrungNguyên" -> "TrungNguyên").
+function GAutoAdapter.CityNameOf(text)
+    if type(text) ~= "string" then return nil end
+    local s = XpTrim(text)
+    if s == "" then return nil end
+    local _, _, _, _, name = string.find(s, "^([^%d]+)%s+(%d+)%s+(.+)$")
+    if not name then return nil end
+    name = XpTrim(name)
+    if name == "" then return nil end
+    return name
+end
+
+--- TN-28 (3.2): chọn nút thành trong danh sách nút hội thoại (chỉ gồm dòng kind == "id" hoặc script > 0).
+--- Trả về: nút, lý do (nil nếu chọn được; "KHONG_CON_TEN" | "THIEU_NUT" | "TEN_THANH_KHAC" nếu không chọn được).
+function GAutoAdapter.ChonNutThanh(hop, btns)
+    btns = btns or {}
+    local toId = hop and tonumber(hop.tomapid) or nil
+    local wantIdx = (hop and tonumber(hop.npcmenuindex1) or 0) + 1
+    local wantName = toId and GateWantNameGame(toId) or nil
+
+    -- Cổng NPC không phải thành bang (và không có tên thành): giữ nguyên hành vi lấy theo số.
+    if not GateIsGuildCityMap(toId) and not wantName then
+        local o = btns[wantIdx]
+        if not o then return nil, "THIEU_NUT" end
+        return o, nil
+    end
+
+    local hasCityBtn = false
+    for _, b in ipairs(btns) do
+        if GAutoAdapter.CityNameOf(b.text) ~= nil then
+            hasCityBtn = true
+            break
+        end
+    end
+
+    -- 1. Biết tên của hop.tomapid: tìm nút trùng tên (GL trước; sau đó bỏ byte >= 128 nếu dài >= 4 và chỉ khớp 1 nút).
+    if wantName then
+        local wantLow = DtLow(wantName)
+        for _, b in ipairs(btns) do
+            local cn = GAutoAdapter.CityNameOf(b.text)
+            if cn and DtLow(cn) == wantLow then
+                return b, nil
+            end
+        end
+        local wantAsc = GateStripHigh(wantName)
+        if string.len(wantAsc) >= 4 then
+            local matches = {}
+            for _, b in ipairs(btns) do
+                local cn = GAutoAdapter.CityNameOf(b.text)
+                if cn and GateStripHigh(cn) == wantAsc then
+                    table.insert(matches, b)
+                end
+            end
+            if table.getn(matches) == 1 then
+                return matches[1], nil
+            end
+        end
+        if hasCityBtn then
+            return nil, "KHONG_CON_TEN"
+        end
+    end
+
+    -- 2. Không biết tên (hoặc không nút nào dạng tên thành): lấy nút npcmenuindex1 + 1 như cũ.
+    local o = btns[wantIdx]
+    if not o then return nil, "THIEU_NUT" end
+    local cn = GAutoAdapter.CityNameOf(o.text)
+    if cn then
+        local cnLow = DtLow(cn)
+        local cnAsc = GateStripHigh(cn)
+        local checked = {}
+        local function MatchOtherMap(id)
+            if id == toId or checked[id] then return false end
+            checked[id] = true
+            local onm = GateWantNameGame(id)
+            if not onm then return false end
+            if DtLow(onm) == cnLow then return true end
+            if string.len(cnAsc) >= 4 and GateStripHigh(onm) == cnAsc then return true end
+            return false
+        end
+        for id, _ in pairs(GAutoAdapter._cityNames or {}) do
+            if MatchOtherMap(id) then return nil, "TEN_THANH_KHAC" end
+        end
+        for id, _ in pairs(GAutoAdapter.CITY_NAMES or {}) do
+            if MatchOtherMap(id) then return nil, "TEN_THANH_KHAC" end
+        end
+    end
+    return o, nil
+end
+
+--- TN-28 (3.3 / 3.4): gọi ở đầu GoToMap và MoveTo để học tên thành khi đổi map và xoá đếm cổng khi rời map.
+function GAutoAdapter._OnGateSceneTick(curScene, nowMs)
+    nowMs = tonumber(nowMs) or 0
+    if GAutoAdapter._gateLastScene ~= nil and curScene ~= nil and curScene >= 0 and GAutoAdapter._gateLastScene ~= curScene then
+        GAutoAdapter._gateState = {}
+    end
+    if curScene ~= nil and curScene >= 0 then
+        GAutoAdapter._gateLastScene = curScene
+    end
+    local gl = GAutoAdapter._gateLearn
+    if not gl then return end
+    if not gl.at or nowMs < gl.at or (nowMs - gl.at) > 60000 then
+        GAutoAdapter._gateLearn = nil
+        return
+    end
+    if curScene == nil or curScene < 0 or curScene == gl.from then
+        return
+    end
+    local matched = false
+    if gl.name and gl.name ~= "" and GAutoSpecs and GAutoSpecs.AutoPaths then
+        for _, e in ipairs(GAutoSpecs.AutoPaths) do
+            if e.gatetype == "npc" and e.mapid == gl.from and e.tomapid == curScene
+               and e.gateposx == gl.gx and e.gateposy == gl.gy then
+                matched = true
+                break
+            end
+        end
+    end
+    if matched then
+        GAutoAdapter._cityNames = GAutoAdapter._cityNames or {}
+        GAutoAdapter._cityNames[curScene] = gl.name
+        GAutoAdapter.Log(string.format("Cong NPC: hoc ten thanh map %d = %s (tu map %d, muon vao %s)",
+            curScene, tostring(gl.name), tonumber(gl.from) or -1, tostring(gl.want)))
+    end
+    GAutoAdapter._gateLearn = nil
+end
+
+--- TN-28 (3.4): xoá đếm và kết luận của các cổng NPC (giữ tên đã học). QuenKet() không gọi hàm này.
+function GAutoAdapter.QuenCong()
+    GAutoAdapter._gateState = {}
+    GAutoAdapter._gate = { at = 0, step = 0, key = "" }
+    GAutoAdapter._gateLearn = nil
+end
+
+--- TN-28 (3.4): trả chuỗi tên các nút thành ở lần đọc cuối của cổng key ("from>to"), để module ghi log.
+function GAutoAdapter.CacThanhOCong(key)
+    local gs = GAutoAdapter._gateState and GAutoAdapter._gateState[key]
+    if gs and type(gs.lastCities) == "string" and gs.lastCities ~= "" then
+        return gs.lastCities
+    end
+    return ""
+end
+
+local function GateFormatOpts(opts)
+    local parts = {}
+    for idx, x in ipairs(opts or {}) do
+        table.insert(parts, string.format("[%d] %s/%s/%s %s",
+            tonumber(x.i) or idx, tostring(x.kind or ""), tostring(x.script or 0), tostring(x.opt or 0), tostring(x.text or "")))
+    end
+    if table.getn(parts) == 0 then return "(rong)" end
+    return table.concat(parts, " | ")
+end
+
+local function GateFinishClickRound(gs, hop, ui, nowMs, optsArg)
+    gs.clickRounds = (gs.clickRounds or 0) + 1
+    gs.clicks = 0
+    if gs.clickRounds >= 3 then
+        gs.conclude = "GATE_KHONG_VAO_DUOC"
+        gs.concludeAt = nowMs
+        if ui and ui.NpcClose and ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+        return "GATE_KHONG_VAO_DUOC"
+    end
+    local npcTxt = ""
+    if optsArg and table.getn(optsArg) > 0 then
+        npcTxt = " | NPC: " .. GateFormatOpts(optsArg)
+    elseif ui and ui.NpcDialogOpen and ui.NpcDialogOpen() and ui.NpcOptions then
+        local curOpts = ui.NpcOptions()
+        if table.getn(curOpts) > 0 then npcTxt = " | NPC: " .. GateFormatOpts(curOpts) end
+    end
+    GAutoAdapter.Log(string.format("Cong NPC %s -> %s: bam 8 lan khong doi map (vong %d/3), nghi 60 giay.%s",
+        tostring(hop.mapid), tostring(hop.tomapid), gs.clickRounds, npcTxt))
+    if ui and ui.NpcClose and ui.NpcDialogOpen and ui.NpcDialogOpen() then ui.NpcClose() end
+    gs.restStart = nowMs
+    gs.restUntil = nowMs + 60000
+    return "GATE_CHO_THU_LAI"
+end
+
+-- Cổng NPC (vào thành bang...): mở hội thoại NPC đứng ở cổng bằng hàm của game, chọn nút theo tên thành
+-- (TN-28) hoặc theo npcmenuindex1 với cổng không phải thành; bấm đủ 3 tham số, hộp xác nhận thì DoConfirm.
 GAutoAdapter._gate = GAutoAdapter._gate or { at = 0, step = 0, key = "" }
 function GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+    nowMs = tonumber(nowMs) or 0
     local g = GAutoAdapter._gate
     local key = tostring(hop.mapid) .. ">" .. tostring(hop.tomapid)
-    if g.key ~= key or nowMs < g.at or (nowMs - g.at) > 20000 then g.key, g.step, g.at = key, 0, nowMs end
+    GAutoAdapter._gateState = GAutoAdapter._gateState or {}
+    local gs = GAutoAdapter._gateState[key]
+    if not gs then
+        gs = { failCount = 0, clicks = 0, clickRounds = 0, lastCities = "" }
+        GAutoAdapter._gateState[key] = gs
+    end
+
+    -- Kết luận cũ: không mở hộp thoại trong 60 giây, sau đó đọc lại 1 lần. Đồng hồ lùi: đếm lại từ đầu.
+    if gs.conclude then
+        if not gs.concludeAt or nowMs < gs.concludeAt then
+            gs.conclude = nil
+            gs.concludeAt = nil
+            gs.recheck = nil
+            gs.failKind = nil
+            gs.failCount = 0
+            gs.failFirstAt = nil
+            gs.failLastAt = nil
+            gs.clicks = 0
+            gs.clickRounds = 0
+            gs.clickLastAt = nil
+        elseif (nowMs - gs.concludeAt) < 60000 then
+            return gs.conclude
+        else
+            gs.conclude = nil
+            gs.concludeAt = nil
+            gs.recheck = true
+            gs.failKind = nil
+            gs.failCount = 0
+            gs.failFirstAt = nil
+            gs.failLastAt = nil
+            gs.clicks = 0
+            gs.clickRounds = 0
+            gs.clickLastAt = nil
+        end
+    end
+
+    -- Đang nghỉ 60 giây sau 8 lần bấm không đổi map.
+    if gs.restUntil then
+        if not gs.restStart or nowMs < gs.restStart then
+            gs.restUntil = nil
+            gs.restStart = nil
+            gs.clicks = 0
+            gs.clickRounds = 0
+            gs.clickLastAt = nil
+            gs.failKind = nil
+            gs.failCount = 0
+            gs.failFirstAt = nil
+            gs.failLastAt = nil
+        elseif nowMs < gs.restUntil and (gs.restUntil - nowMs) <= 65000 then
+            return "GATE_CHO_THU_LAI"
+        else
+            gs.restUntil = nil
+            gs.restStart = nil
+            gs.clicks = 0
+            gs.clickLastAt = nowMs
+        end
+    end
+
+    -- Đồng hồ lùi hoặc quá 60 giây không đọc lần nào (trừ lúc đang nghỉ) thì đếm lại từ đầu.
+    if (gs.failCount or 0) > 0 and (not gs.failLastAt or nowMs < gs.failLastAt or (nowMs - gs.failLastAt) > 60000) then
+        gs.failKind = nil
+        gs.failCount = 0
+        gs.failFirstAt = nil
+        gs.failLastAt = nil
+    end
+    if ((gs.clicks or 0) > 0 or (gs.clickRounds or 0) > 0)
+       and (not gs.clickLastAt or nowMs < gs.clickLastAt or (nowMs - gs.clickLastAt) > 60000) then
+        gs.clicks = 0
+        gs.clickRounds = 0
+        gs.clickLastAt = nil
+    end
+    if gs.lastOptsLogAt and nowMs < gs.lastOptsLogAt then
+        gs.lastOptsLogAt = nil
+    end
+
     local ui = KL3DUI
     if not (ui and ui.NpcFind and ui.NpcTalk and ui.NpcOptions and ui.NpcClick) then return "GATE_KHONG_CO_API" end
+
     if not ui.NpcDialogOpen() then
+        -- Nếu đã bấm đủ 8 lần mà hộp thoại tự đóng nhưng vẫn chưa đổi map: chờ 800 ms rồi chuyển sang nghỉ / kết luận.
+        if (gs.clicks or 0) >= 8 then
+            if gs.clickLastAt and nowMs >= gs.clickLastAt and (nowMs - gs.clickLastAt) < 800 then
+                return "GATE_CHO"
+            end
+            return GateFinishClickRound(gs, hop, ui, nowMs, nil)
+        end
         local npc = ui.NpcFind("", gx, gy, 8)
         if not npc then return "GATE_KHONG_THAY_NPC" end
+        g.key, g.step, g.at = key, 0, nowMs
         ui.NpcTalk(npc, nowMs, "gate")
         return "GATE_MO_HOI_THOAI"
     end
+
+    if g.key ~= key or nowMs < g.at or (nowMs - g.at) > 20000 then g.key, g.step, g.at = key, 0, nowMs end
     if (nowMs - g.at) < 800 then return "GATE_CHO" end
+
     local opts = ui.NpcOptions()
     local btns = {}
     for _, x in ipairs(opts) do
         if x.kind == "id" then table.insert(btns, x) end
     end
-    local pool = (table.getn(btns) > 0) and btns or opts
-    local want = (tonumber(hop.npcmenuindex1) or 0) + 1
-    local o = pool[want]
+    if table.getn(btns) == 0 then
+        for _, x in ipairs(opts) do
+            if (tonumber(x.script) or 0) > 0 then table.insert(btns, x) end
+        end
+    end
+
+    local cityList = {}
+    local hasCityBtn = false
+    for _, x in ipairs(btns) do
+        local cn = GAutoAdapter.CityNameOf(x.text)
+        if cn then
+            hasCityBtn = true
+            table.insert(cityList, cn)
+        elseif x.text and x.text ~= "" then
+            table.insert(cityList, tostring(x.text))
+        end
+    end
+    gs.lastCities = table.concat(cityList, ", ")
+
+    local o, why = nil, "KHONG_CO_NUT"
+    if table.getn(btns) > 0 then
+        o, why = GAutoAdapter.ChonNutThanh(hop, btns)
+    end
     if not o then
-        GAutoAdapter.Log(string.format("Cong NPC %s -> %s: hoi thoai chi co %d nut bam, khong co nut %d.", tostring(hop.mapid), tostring(hop.tomapid), table.getn(pool), want))
+        local sig = GateFormatOpts(opts)
+        if gs.lastOptsSig ~= sig or not gs.lastOptsLogAt or (nowMs - gs.lastOptsLogAt) >= 60000 then
+            gs.lastOptsSig = sig
+            gs.lastOptsLogAt = nowMs
+            GAutoAdapter.Log(string.format("Cong NPC %s -> %s (%s): %s",
+                tostring(hop.mapid), tostring(hop.tomapid), tostring(why or "LOI"), sig))
+        end
         if ui.NpcClose then ui.NpcClose() end
+        g.step = 0
+        g.at = nowMs
+        local curKind = hasCityBtn and "city" or "other"
+        if gs.recheck then
+            gs.recheck = nil
+            gs.conclude = (curKind == "city") and "GATE_KHONG_CON_THANH" or "GATE_KHONG_VAO_DUOC"
+            gs.concludeAt = nowMs
+            return gs.conclude
+        end
+        if gs.failKind ~= curKind or (gs.failCount or 0) == 0 then
+            gs.failKind = curKind
+            gs.failCount = 1
+            gs.failFirstAt = nowMs
+            gs.failLastAt = nowMs
+        else
+            gs.failCount = gs.failCount + 1
+            gs.failLastAt = nowMs
+        end
+        local elapsed = nowMs - (gs.failFirstAt or nowMs)
+        if curKind == "city" and gs.failCount >= 4 and elapsed >= 8000 then
+            gs.conclude = "GATE_KHONG_CON_THANH"
+            gs.concludeAt = nowMs
+            return "GATE_KHONG_CON_THANH"
+        elseif curKind == "other" and gs.failCount >= 10 and elapsed >= 30000 then
+            gs.conclude = "GATE_KHONG_VAO_DUOC"
+            gs.concludeAt = nowMs
+            return "GATE_KHONG_VAO_DUOC"
+        end
         return "GATE_SAI_DONG"
     end
+
+    -- Chọn được nút -> xoá đếm đọc thất bại
+    gs.failKind = nil
+    gs.failCount = 0
+    gs.failFirstAt = nil
+    gs.failLastAt = nil
+    gs.recheck = nil
+
     if g.step == 0 then
+        if (gs.clicks or 0) >= 8 then
+            return GateFinishClickRound(gs, hop, ui, nowMs, opts)
+        end
         g.step, g.at = 1, nowMs
+        gs.clicks = (gs.clicks or 0) + 1
+        gs.clickLastAt = nowMs
+        local cname = GAutoAdapter.CityNameOf(o.text)
+        if cname then
+            GAutoAdapter._gateLearn = { from = hop.mapid, gx = hop.gateposx, gy = hop.gateposy, want = hop.tomapid, name = cname, at = nowMs }
+        else
+            GAutoAdapter._gateLearn = nil
+        end
         ui.NpcClick(o.i, o.script, o.opt)
-        GAutoAdapter.Log(string.format("Cong NPC -> map %s: bam nut %d (%s).", tostring(hop.tomapid), want, tostring(o.text or "")))
+        GAutoAdapter.Log(string.format("Cong NPC -> map %s: bam nut %s (%s).", tostring(hop.tomapid), tostring(o.i), tostring(o.text or "")))
         return "GATE_BAM"
     end
     if type(DoConfirm) == "function" then pcall(DoConfirm) end
     g.step = 0
+    if (gs.clicks or 0) >= 8 then
+        return GateFinishClickRound(gs, hop, ui, nowMs, opts)
+    end
     return "GATE"
 end
 
@@ -2854,6 +3240,7 @@ function GAutoAdapter.GoToMap(mapId, nowMs)
     mapId = tonumber(mapId) or -1
     local scene = -1
     pcall(function() scene = tonumber(GetSceneID()) or -1 end)
+    if GAutoAdapter._OnGateSceneTick then GAutoAdapter._OnGateSceneTick(scene, nowMs) end
     if mapId < 0 then return false, "BAD_MAP" end
     if scene == mapId then return true, "ARRIVED" end
     local path = GAutoAdapter.FindPathBetweenMaps(scene, mapId)
