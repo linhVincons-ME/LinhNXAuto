@@ -3630,3 +3630,17 @@ Theo [SPEC HK-01](2026-12-30_SPEC_HK01_COT_PHIM_TAT.md).
 - GUI (`Hotkeys.cs`, `MainForm.Hotkey.cs`): bảng 14 phím, cột bên phải, đổi phím, lưu nhóm `[Hotkey]` trong ini. Ban đầu dùng `RegisterHotKey` khi game ở trước mặt; Core thấy phím đầu tiên thì chuyển hẳn sang đường Core.
 - Menu ngựa, pet, tay nải, mời đội, triệu tập: tách lõi nhận danh sách nhân vật, hành vi menu giữ nguyên. Bỏ Ctrl+Delete khỏi mục chưa hỗ trợ.
 - Test: `tests/core/hotkey_test.cpp` (17), `GUI-HK-01`..`38`. CHƯA thử game.
+
+## SEQ-01 (30/12/2026): Auto chạy tuần tự nhiều nhiệm vụ (giai đoạn 1)
+Theo [SPEC SEQ-01 giai đoạn 1](2026-12-30_SPEC_SEQ01_CHAY_TUAN_TU_GIAI_DOAN_1.md) (đủ cả phần A Lua, phần B GUI và phần C test).
+- Phần 1 — Lua (`lua/kl3d_auto_main.lua`, `lua/kl3d_ui_helpers.lua`):
+  - Tách phần đặt cấu hình di chuyển thành hàm dùng chung `ApplyMoveCfg(code, rideDist)` cho cả chế độ cũ và chế độ tuần tự (giữ nguyên hành vi từng nhịp khi `KL3DAuto.Seq.on ~= true`).
+  - Thêm `KL3DAuto.Seq` (`on`, `order`, `cur`), bảng `SEQ_JOBS` (10 việc thường `ATAB, KC, TC, QB, TN, CD, SM, Q12, BTD, LT` và 2 việc nền `KNS, CP`), chuẩn hoá thứ tự `NormalizeSeqOrder`, kiểm tra điểm an toàn (coi thành bang 205..312 / 597..704 và Tiền Trang 181 là map thật) và nhận chủ phó bản theo 7 bước A4b.
+  - Thêm `KL3DAuto.PickSeq(nowMs)` (gom nhánh cầm phiếu / cảnh báo / chọn theo `order` vào hàm cục bộ dùng chung `PickSeqByOrder`), dọn dẹp A5 đúng 1 lần khi thôi `cur` (không gọi `Reset` của module), `KL3DAuto.SeqHetViec()` (xoá cả `_prevEnded` và `_pbWaitLogged` kể cả khi `cur` là `nil`), và dọn trạng thái `_pb*` / `Seq` khi bật/tắt chế độ giữa chừng.
+  - `KL3DUI.ResetTamThoi` xoá thêm `KL3DAuto.Seq.cur` và các cờ log của Seq, giữ nguyên `on` và `order`.
+- Phần 2 — GUI (`src/KL3DAuto.Gui/MainForm.cs`, `src/KL3DAuto.Gui/AccountContext.cs`):
+  - B1–B3: thêm `_cboxSeqOn` ("Chạy tuần tự", mặc định tắt, x = 225, y = 6), nút "Thứ tự chạy..." và `_txtSeqOrder` ẩn vào cuối tab Nhiệm vụ (lưu riêng từng nhân vật); mở bảng không chặn cửa sổ chính (STT, tên việc, trạng thái, nút Lên / Xuống / Mặc định, tự làm mới mỗi 1 giây theo nhân vật đang chọn, giữ dòng đang chọn, dừng timer khi đóng, chỉ hỏi `KL3DAuto.Seq.cur` khi bảng đang mở); việc nền (`KNS`, `CP`) cố định ở dưới.
+  - B4: `BuildModuleConfigLua` gửi `KL3DAuto.Seq.on` và `KL3DAuto.Seq.order` từ `cfg` của từng nhân vật, không ghi đè `cur`.
+  - B5: `AccountContext.SeqStopReasons` lưu lý do dừng theo từng ô con (`StopQBang`, `StopQuestBox`), phân loại Xong / Lỗi qua `ShouldReportModuleStop`, hỗ trợ việc nhiều ô (`ATAB`, `Q12`, `BTD`, `KNS`), tích lại ô nào xoá lý do của ô đó.
+  - B6–B9: khi chạy tuần tự: `TN_THIEU_ID` liên tục 30 giây thì bỏ tích Thương nhân (`TN_DUNG_THIEU_ID`), ghi lỗi và báo động; chết đã xác nhận thì báo động rồi tạm dừng auto của nhân vật (`PauseAccountForSeqDeath`, giữ tích các việc còn lại, Q bang vẫn bỏ tích theo luật cũ, 1 lần mỗi lần chết); `SEQ_CHO_RA_PHO_BAN` / `SEQ_CHO_NAP_MAP` quá 60 giây báo động 1 lần mỗi đợt; thêm `SEQ_CHO_` và `SEQ_HET_VIEC` vào `IdleWhitelistPrefixes`; gọi `KL3DAuto.SeqHetViec()` 1 lần khi `AnyModuleOn` chuyển từ có sang không.
+- Test: `tests/lua/pb01/t_seq01.lua` (32 phép thử), cập nhật `tests/lua/unit/t_cau_hinh.lua` (kiểm `Seq.on`, `Seq.order`), thêm `GUI-SEQ-01`..`GUI-SEQ-17` (17 phép thử) trong `tests/gui/GuiTests.cs`, cập nhật số phép thử trong `tests/run_tests.py`. Bộ test 1606 đạt, 0 hỏng. CHƯA thử game.

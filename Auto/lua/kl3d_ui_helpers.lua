@@ -6169,6 +6169,15 @@ function KL3DUI.ResetTamThoi(why)
         end
     end)
     pcall(function()
+        if KL3DAuto and type(KL3DAuto.Seq) == "table" then
+            KL3DAuto.Seq.cur = nil
+            KL3DAuto.Seq._prevEnded = nil
+            KL3DAuto.Seq._pbWaitLogged = nil
+            KL3DAuto.Seq._hetLogged = nil
+            KL3DAuto.Seq._tnWarned = nil
+        end
+    end)
+    pcall(function()
         local msg = "Đã dọn bộ nhớ tạm (" .. tag .. ")"
         if GAutoAdapter and GAutoAdapter.Log then
             GAutoAdapter.Log(KL3DUI.ToGame(msg))

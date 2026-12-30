@@ -105,7 +105,7 @@ def main():
         viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True, None))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
-            kq.append(cham("CSHARP don vi", *r, it_nhat=149))
+            kq.append(cham("CSHARP don vi", *r, it_nhat=166))
         if vc and rb["core"][0] == 0:
             viec.append(("CORE phim tat HK-01", [T("hotkey.exe")], 17, True, None))
         if game and rb["host"][0] == 0:
@@ -131,7 +131,7 @@ def main():
             them_lua("LUA buff tu dong BUFF-01", nen + [L("unit", "d_mo_ta_chieu.lua"), L("unit", "t_buff01.lua")], 135)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
-            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_keep01_loi": 23, "t_keep01_qb": 27, "t_logic02": 22, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
+            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_keep01_loi": 23, "t_keep01_qb": 27, "t_logic02": 22, "t_nhan": 16, "t_nhan13": 16, "t_seq01": 32, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
             for t, n in it.items(): them_lua("LUA pho ban " + t, mb + [L("pb01", t + ".lua")], n)
             for c in ("false", "true"):
                 with open(T("cancel_%s.lua" % c), "w") as f: f.write("CANCEL=%s\n" % c)
@@ -146,7 +146,7 @@ def main():
                 f = T("gui", "cfg_%s.lua" % c)
                 if os.path.exists(f):
                     with open(T("co_%s.lua" % c), "w") as h: h.write("CFG_BAT = %s\n" % ("true" if c == "bat" else "false"))
-                    them_lua("GUI->LUA cau hinh %s" % c, mb + [f, T("co_%s.lua" % c), L("unit", "t_cau_hinh.lua")], 3)
+                    them_lua("GUI->LUA cau hinh %s" % c, mb + [f, T("co_%s.lua" % c), L("unit", "t_cau_hinh.lua")], 4)
             viec.append(("LUA vang", [T("LuaHost.exe"), dll, "run"] + mb + [L("pb01", "t_khongdoi.lua")], -1, True, None))
             if vc and rb["core"][0] == 0: viec.append(("CORE mau do tren KL3DClient.exe", [T("core_sig.exe"), os.path.join(dll, "KL3DClient.exe")], 22, True, None))
         else:
