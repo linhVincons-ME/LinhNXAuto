@@ -70,6 +70,7 @@ echo [2/2] Dang build 1 file .exe duy nhat: "%OUT_EXE%" ...
     "%~dp0src\KL3DAuto.Gui\LogPack.cs" ^
     "%~dp0src\KL3DAuto.Gui\LoginProfiles.cs" ^
     "%~dp0src\KL3DAuto.Gui\GLogin.cs" ^
+    "%~dp0src\KL3DAuto.Gui\ShutdownGuard.cs" ^
     "%~dp0src\KL3DAuto.Gui\EmbeddedRuntime.cs" ^
     "%~dp0src\KL3DAuto.Bridge\KL3DMemory.cs"
 set "ERR=%ERRORLEVEL%"

@@ -137,3 +137,4 @@ Khi thêm file mới, thêm 1 dòng vào bảng mục lục bên dưới.
 | [2026-12-30_SPEC_HK01_COT_PHIM_TAT.md](2026-12-30_SPEC_HK01_COT_PHIM_TAT.md) | SPEC | HK-01 | Cột phím tắt 14 phím, đổi được, nhận phím qua Core; đã code, CHƯA thử game |
 | [2026-12-30_SPEC_SEQ01_CHAY_TUAN_TU_GIAI_DOAN_1.md](2026-12-30_SPEC_SEQ01_CHAY_TUAN_TU_GIAI_DOAN_1.md) | SPEC | SEQ-01 | Auto chạy tuần tự nhiều nhiệm vụ, giai đoạn 1: thứ tự riêng từng nhân vật, giữ một việc tới khi xong, đổi việc an toàn; CHƯA thử game |
 | [2026-12-30_SPEC_TN28_THANH_BAN_SAP.md](2026-12-30_SPEC_TN28_THANH_BAN_SAP.md) | SPEC | TN-28 | Thương nhân kẹt ở cổng thành vì thành bang bị sập: chọn nút thành theo tên, học tên, đếm/kết luận và dừng giữ nguyên phiếu, hàng, tiền |
+| [2026-12-30_SPEC_OFF01_TAT_MAY_KHI_HET_GAME.md](2026-12-30_SPEC_OFF01_TAT_MAY_KHI_HET_GAME.md) | SPEC | OFF-01 | Tắt máy khi thoát hết game: chờ L-Login, xác nhận trống 20 giây, tự huỷ khi game mở lại, ép đóng phần mềm khác; CHƯA thử tắt máy thật |
