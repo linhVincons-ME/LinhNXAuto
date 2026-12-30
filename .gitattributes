@@ -1,0 +1,2 @@
+# Update tai zip tu GitHub: file .bat phai la CRLF, giong file dang chay tren may (BUILD-01)
+*.bat text eol=crlf

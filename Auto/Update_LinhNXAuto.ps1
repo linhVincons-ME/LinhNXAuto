@@ -33,27 +33,63 @@ function Read-IniConfig([string]$path) {
     return $cfg
 }
 
-function Stop-LinhNXAuto {
-    $procs = Get-Process -Name "LinhNXAuto" -ErrorAction SilentlyContinue
-    if (-not $procs) { return $false }
+function Stop-LinhNXAuto([string]$exePath) {
+    $target = [IO.Path]::GetFullPath($exePath)
+    $getTargetProcs = {
+        $res = @()
+        $all = @(Get-Process -Name "LinhNXAuto" -ErrorAction SilentlyContinue)
+        foreach ($p in $all) {
+            try { if ($p.HasExited) { continue } } catch {}
+            $pPath = $null
+            try { $pPath = $p.Path } catch { $pPath = $null }
+            if ([string]::IsNullOrEmpty($pPath)) {
+                $res += $p
+            } elseif ([string]::Equals([IO.Path]::GetFullPath($pPath), $target, [StringComparison]::OrdinalIgnoreCase)) {
+                $res += $p
+            }
+        }
+        return $res
+    }
+
+    $procs = @(& $getTargetProcs)
+    if ($procs.Count -eq 0) { return $false }
+
     Write-Host "[*] Dang dong LinhNXAuto.exe..." -ForegroundColor Yellow
     foreach ($p in $procs) {
         try { $null = $p.CloseMainWindow() } catch {}
     }
-    Start-Sleep -Seconds 2
-    $procs = Get-Process -Name "LinhNXAuto" -ErrorAction SilentlyContinue
-    if ($procs) {
-        Write-Host "[*] Cho dong hoan tat (ep tat neu can)..." -ForegroundColor Yellow
-        $procs | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 1
+
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt 15) {
+        $procs = @(& $getTargetProcs)
+        if ($procs.Count -eq 0) { return $true }
+        Start-Sleep -Milliseconds 500
     }
-    return $true
+    $procs = @(& $getTargetProcs)
+    if ($procs.Count -eq 0) { return $true }
+
+    Write-Host "[!] Chua tu dong duoc LinhNXAuto.exe (co the dang chay quyen Admin). Hay dong Auto bang tay (cho toi da 120 giay)..." -ForegroundColor Yellow
+    $sw.Restart()
+    while ($sw.Elapsed.TotalSeconds -lt 120) {
+        $procs = @(& $getTargetProcs)
+        if ($procs.Count -eq 0) { return $true }
+        Start-Sleep -Milliseconds 1000
+    }
+    $procs = @(& $getTargetProcs)
+    if ($procs.Count -eq 0) { return $true }
+
+    throw "LinhNXAuto van dang chay, chua thay gi. Hay dong Auto roi chay lai."
 }
 
 function Copy-NeuKhac([string]$src, [string]$dst) {
     # Chay ngay trong thu muc Auto thi nguon va dich la mot file: bo qua.
     if (-not (Test-Path -LiteralPath $src)) { return }
-    if ([IO.Path]::GetFullPath($src) -eq [IO.Path]::GetFullPath($dst)) { return }
+    if ([string]::Equals([IO.Path]::GetFullPath($src), [IO.Path]::GetFullPath($dst), [StringComparison]::OrdinalIgnoreCase)) { return }
+    if (Test-Path -LiteralPath $dst) {
+        $h1 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
+        $h2 = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash
+        if ($h1 -eq $h2) { return }
+    }
     Copy-Item -LiteralPath $src -Destination $dst -Force
 }
 
@@ -176,6 +212,7 @@ function Invoke-BuildFromSource([string]$autoDir, [string]$targetOutDir, [string
 
     # Sao luu ban cu va chep ban moi neu dang build o thu muc tam
     if (([System.IO.Path]::GetFullPath($builtExe)).ToLowerInvariant() -ne ([System.IO.Path]::GetFullPath($destExe)).ToLowerInvariant()) {
+        if (Stop-LinhNXAuto $destExe) { $script:wasRunning = $true }
         if (Test-Path $destExe) {
             Copy-Item -Path $destExe -Destination $destPrev -Force
         }
@@ -215,9 +252,20 @@ Write-Host "Thu muc dich : $AppDir"
 Write-Host "Repo         : $($cfg['Repo']) ($($cfg['Branch']))"
 Write-Host ""
 
-$wasRunning = $false
+$script:wasRunning = $false
 $gitRoot = Find-GitRoot $AppDir
 
+function Start-LinhNXAutoIfNeeded {
+    if ($cfg["AutoStart"] -eq "1" -and $script:wasRunning) {
+        $exe = Join-Path $AppDir "LinhNXAuto.exe"
+        if (Test-Path -LiteralPath $exe) {
+            Write-Host "[*] Dang mo lai LinhNXAuto.exe..." -ForegroundColor Cyan
+            Start-Process -FilePath $exe -WorkingDirectory $AppDir
+        }
+    }
+}
+
+try {
 # ---------------------------------------------------------------------------
 # CHE DO 1: Co DirectZipUrl (khong can login GitHub, khong can token)
 # ---------------------------------------------------------------------------
@@ -247,7 +295,6 @@ if ($cfg["DirectZipUrl"]) {
             throw "File zip khong chua thu muc Auto\Build_Standalone.bat hop le."
         }
 
-        $wasRunning = Stop-LinhNXAuto
         Write-Host "[3/3] Dang build ban moi..." -ForegroundColor Green
         Invoke-BuildFromSource $autoDir $AppDir `
             (Join-Path $autoDir "Update_LinhNXAuto.bat") `
@@ -310,7 +357,6 @@ elseif ($cfg["Token"]) {
             throw "Khong tim thay thu muc Auto\Build_Standalone.bat trong goi tai ve."
         }
 
-        $wasRunning = Stop-LinhNXAuto
         Write-Host "[3/3] Dang build ban moi..." -ForegroundColor Green
         Invoke-BuildFromSource $autoDir $AppDir `
             (Join-Path $autoDir "Update_LinhNXAuto.bat") `
@@ -339,6 +385,7 @@ elseif ($gitRoot -and (Get-Command git -ErrorAction SilentlyContinue)) {
         $newHead = (git rev-parse "origin/$branch").Trim()
         $behind = [int](git rev-list --count "HEAD..origin/$branch").Trim()
 
+        $destExe = Join-Path $AppDir "LinhNXAuto.exe"
         if ($behind -eq 0 -and -not $Force) {
             Write-Host "[OK] Ma nguon da la ban moi nhat ($($oldHead.Substring(0,7)))." -ForegroundColor Green
             if ($CheckOnly) { exit 0 }
@@ -349,12 +396,12 @@ elseif ($gitRoot -and (Get-Command git -ErrorAction SilentlyContinue)) {
                 Write-Host "[CHE DO THU] Khong thay doi gi." -ForegroundColor Yellow
                 exit 0
             }
-            $wasRunning = Stop-LinhNXAuto
+            if (Stop-LinhNXAuto $destExe) { $script:wasRunning = $true }
             Update-GitRepo $gitRoot $branch
         }
 
         $autoDir = Join-Path $gitRoot "Auto"
-        if (Stop-LinhNXAuto) { $wasRunning = $true }
+        if (Stop-LinhNXAuto $destExe) { $script:wasRunning = $true }
         Write-Host "[2/3] Dang build ban moi..." -ForegroundColor Green
         Invoke-BuildFromSource $autoDir $AppDir `
             (Join-Path $autoDir "Update_LinhNXAuto.bat") `
@@ -376,12 +423,14 @@ else {
     Write-Host "     HOAC dien 'DirectZipUrl=' (link tai truc tiep file .zip tu VPS / R2 / Google Drive / Public Repo)." -ForegroundColor White
     exit 1
 }
-
-if ($cfg["AutoStart"] -eq "1" -and $wasRunning) {
-    $exe = Join-Path $AppDir "LinhNXAuto.exe"
-    if (Test-Path $exe) {
-        Write-Host "[*] Dang mo lai LinhNXAuto.exe..." -ForegroundColor Cyan
-        Start-Process -FilePath $exe -WorkingDirectory $AppDir
-    }
+} catch {
+    $msg = $_.Exception.Message
+    if (-not $msg) { $msg = [string]$_ }
+    if ($cfg["Token"] -and $msg) { $msg = $msg.Replace($cfg["Token"], "***") }
+    Write-Host "[LOI] $msg" -ForegroundColor Red
+    Start-LinhNXAutoIfNeeded
+    exit 1
 }
+
+Start-LinhNXAutoIfNeeded
 exit 0
