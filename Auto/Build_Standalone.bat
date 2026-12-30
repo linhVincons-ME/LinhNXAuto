@@ -63,6 +63,8 @@ echo [2/2] Dang build 1 file .exe duy nhat: "%OUT_EXE%" ...
     /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Security.dll /r:System.IO.Compression.dll ^
     /out:"%OUT_EXE%" ^
     "%~dp0src\KL3DAuto.Gui\MainForm.cs" ^
+    "%~dp0src\KL3DAuto.Gui\MainForm.Hotkey.cs" ^
+    "%~dp0src\KL3DAuto.Gui\Hotkeys.cs" ^
     "%~dp0src\KL3DAuto.Gui\AccountContext.cs" ^
     "%~dp0src\KL3DAuto.Gui\ErrorLog.cs" ^
     "%~dp0src\KL3DAuto.Gui\LogPack.cs" ^

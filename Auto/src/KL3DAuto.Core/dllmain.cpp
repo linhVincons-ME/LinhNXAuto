@@ -8,6 +8,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
@@ -3904,6 +3905,230 @@ static void ExecuteSharedLua(WPARAM wParam)
     }
 }
 
+// ============================================================================
+// HK-01: Phím tắt qua WndProc (Core <-> GUI qua FileMapping KL3DAuto_Hotkey_<pid>)
+// ============================================================================
+static const DWORD HK_MAGIC        = 0x4B484C4B;
+static const DWORD HK_VER          = 1;
+static const DWORD HK_MAX_DONG     = 64;
+static const DWORD HK_MAX_PROBE    = 20;
+static const DWORD HK_MAP_SIZE     = 4096;
+static const DWORD HK_MOD_CTRL     = 0x10000;
+static const DWORD HK_MOD_ALT      = 0x20000;
+static const DWORD HK_MOD_SHIFT    = 0x40000;
+static const DWORD HK_PROBE_MASKED = 0xFFFFFFFF;
+
+struct HkEntry
+{
+    DWORD combo;
+    DWORD id;
+};
+
+struct HkSharedTable
+{
+    DWORD   magic;        // 0: Core ghi cuối cùng
+    DWORD   ver;          // 4: phiên bản giao kèo (= 1)
+    DWORD   reserved0;    // 8
+    DWORD   keySeen;      // 12: đếm phím thật tới WndProc
+    DWORD   hwndGui;      // 16: cửa sổ GUI nhận tin
+    DWORD   pidGui;       // 20: PID của GUI
+    DWORD   count;        // 24: số dòng hợp lệ (0..64)
+    DWORD   probeOn;      // 28: 1 = bật dò phím
+    DWORD   probeCount;   // 32: số phím đã ghi (0..20)
+    DWORD   reserved1[3]; // 36..47
+    HkEntry dong[64];     // 48..559
+    DWORD   probe[20];    // 560..639
+};
+
+static_assert(offsetof(HkSharedTable, dong) == 48, "HkSharedTable::dong phai o offset 48");
+static_assert(offsetof(HkSharedTable, probe) == 560, "HkSharedTable::probe phai o offset 560");
+
+static UINT                    g_wmHotkey         = 0;
+static HANDLE                  g_hHkMap           = NULL;
+static volatile HkSharedTable* g_pHkTable         = NULL;
+static DWORD                   g_hkPid            = 0;
+static BYTE                    g_hkSwallowed[256] = { 0 };
+static BYTE                    g_hkEatChar        = 0;
+
+static int HkIsModifierVk(DWORD vk)
+{
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU ||
+           vk == VK_LSHIFT || vk == VK_RSHIFT ||
+           vk == VK_LCONTROL || vk == VK_RCONTROL ||
+           vk == VK_LMENU || vk == VK_RMENU ||
+           vk == VK_LWIN || vk == VK_RWIN;
+}
+
+static int HkIsPrintableVk(DWORD vk)
+{
+    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return 1;
+    if (vk == VK_SPACE) return 1;
+    if (vk >= VK_NUMPAD0 && vk <= VK_DIVIDE) return 1;
+    if ((vk >= VK_OEM_1 && vk <= VK_OEM_3) ||
+        (vk >= VK_OEM_4 && vk <= VK_OEM_8) ||
+        vk == VK_OEM_102)
+        return 1;
+    return 0;
+}
+
+static void HkCleanup()
+{
+    if (g_pHkTable)
+    {
+        UnmapViewOfFile(const_cast<const HkSharedTable*>(g_pHkTable));
+        g_pHkTable = NULL;
+    }
+    if (g_hHkMap)
+    {
+        CloseHandle(g_hHkMap);
+        g_hHkMap = NULL;
+    }
+    memset(g_hkSwallowed, 0, sizeof(g_hkSwallowed));
+    g_hkEatChar = 0;
+}
+
+static void HkInit(DWORD pid)
+{
+    g_hkPid = pid;
+    g_wmHotkey = RegisterWindowMessageA("WM_KL3D_HOTKEY");
+    memset(g_hkSwallowed, 0, sizeof(g_hkSwallowed));
+    g_hkEatChar = 0;
+
+    char mapName[64];
+    sprintf_s(mapName, "KL3DAuto_Hotkey_%lu", pid);
+    HANDLE hMap = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, HK_MAP_SIZE, mapName);
+    if (!hMap) return;
+    void* view = MapViewOfFile(hMap, FILE_MAP_ALL_ACCESS, 0, 0, HK_MAP_SIZE);
+    if (!view)
+    {
+        CloseHandle(hMap);
+        return;
+    }
+    memset(view, 0, HK_MAP_SIZE);
+    volatile HkSharedTable* tbl = (volatile HkSharedTable*)view;
+    tbl->ver = HK_VER;
+    MemoryBarrier();
+    tbl->magic = HK_MAGIC;
+    g_hHkMap = hMap;
+    g_pHkTable = tbl;
+}
+
+static int HkOnMessageSafe(UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_CHAR || msg == WM_SYSCHAR)
+        return g_hkEatChar ? 1 : 0;
+
+    if (msg == WM_KEYUP || msg == WM_SYSKEYUP)
+    {
+        if (wParam < 256 && g_hkSwallowed[wParam])
+        {
+            g_hkSwallowed[wParam] = 0;
+            g_hkEatChar = 0;
+            return 1;
+        }
+        return 0;
+    }
+
+    // WM_KEYDOWN / WM_SYSKEYDOWN
+    DWORD vk = (DWORD)wParam;
+    if (vk >= 256 || HkIsModifierVk(vk))
+        return 0;
+
+    DWORD mods = 0;
+    if (GetKeyState(VK_CONTROL) & 0x8000) mods |= HK_MOD_CTRL;
+    if (GetKeyState(VK_MENU)    & 0x8000) mods |= HK_MOD_ALT;
+    if (GetKeyState(VK_SHIFT)   & 0x8000) mods |= HK_MOD_SHIFT;
+    DWORD combo = vk | mods;
+    int isRepeat = ((lParam & 0x40000000) != 0) ? 1 : 0;
+
+    // Đếm phím thật không lặp và ghi dò nếu đang bật
+    if (!isRepeat && (GetKeyState((int)vk) & 0x8000))
+    {
+        DWORD ks = g_pHkTable->keySeen;
+        g_pHkTable->keySeen = ks + 1;
+        if (g_pHkTable->probeOn)
+        {
+            DWORD pc = g_pHkTable->probeCount;
+            if (pc < HK_MAX_PROBE)
+            {
+                DWORD val = ((mods & (HK_MOD_CTRL | HK_MOD_ALT)) == 0 && HkIsPrintableVk(vk))
+                            ? HK_PROBE_MASKED : combo;
+                g_pHkTable->probe[pc] = val;
+                MemoryBarrier();
+                g_pHkTable->probeCount = pc + 1;
+            }
+        }
+    }
+
+    // Giữ phím rồi thả phím phụ trước: lặp tiếp theo của phím đang nuốt vẫn nuốt
+    if (isRepeat && g_hkSwallowed[vk])
+    {
+        g_hkEatChar = 1;
+        return 1;
+    }
+
+    DWORD count = g_pHkTable->count;
+    DWORD matchedId = 0;
+    int matched = 0;
+    if (count > 0 && count <= HK_MAX_DONG)
+    {
+        for (DWORD i = 0; i < count; i++)
+        {
+            if (g_pHkTable->dong[i].combo == combo)
+            {
+                matchedId = g_pHkTable->dong[i].id;
+                matched = 1;
+                break;
+            }
+        }
+    }
+
+    if (matched)
+    {
+        HWND hwndGui = (HWND)(ULONG_PTR)g_pHkTable->hwndGui;
+        DWORD pidGui = g_pHkTable->pidGui;
+        DWORD actualPid = 0;
+        if (hwndGui && pidGui && IsWindow(hwndGui) &&
+            GetWindowThreadProcessId(hwndGui, &actualPid) != 0 &&
+            actualPid == pidGui)
+        {
+            if (isRepeat)
+            {
+                g_hkEatChar = 1;
+                return 1;
+            }
+            if (PostMessageA(hwndGui, g_wmHotkey, (WPARAM)matchedId, (LPARAM)g_hkPid))
+            {
+                g_hkSwallowed[vk] = 1;
+                g_hkEatChar = 1;
+                return 1;
+            }
+        }
+    }
+
+    g_hkSwallowed[vk] = 0;
+    g_hkEatChar = 0;
+    return 0;
+}
+
+static int HkOnMessage(UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN &&
+        msg != WM_KEYUP && msg != WM_SYSKEYUP &&
+        msg != WM_CHAR && msg != WM_SYSCHAR)
+        return 0;
+    if (!g_pHkTable || !g_wmHotkey)
+        return 0;
+    __try
+    {
+        return HkOnMessageSafe(msg, wParam, lParam);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
 static LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == g_wmDoString && g_wmDoString != 0)
@@ -3911,6 +4136,8 @@ static LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         ExecuteSharedLua(wParam);
         return 1;
     }
+    if (HkOnMessage(msg, wParam, lParam))
+        return 0;
     return CallWindowProcA(g_origWndProc, hwnd, msg, wParam, lParam);
 }
 
@@ -3962,6 +4189,7 @@ static DWORD WINAPI InitThread(LPVOID)
         g_pSharedBuf = (char*)MapViewOfFile(g_hMapFile, FILE_MAP_ALL_ACCESS, 0, 0, 65536);
         if (g_pSharedBuf) g_pSharedBuf[0] = '\0';
     }
+    HkInit(myPid);
     return 0;
 }
 
@@ -3977,6 +4205,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID)
     {
         if (g_gameHwnd && g_origWndProc && IsWindow(g_gameHwnd))
             SetWindowLongPtrA(g_gameHwnd, GWLP_WNDPROC, (LONG_PTR)g_origWndProc);
+        HkCleanup();
         if (g_pSharedBuf) UnmapViewOfFile(g_pSharedBuf);
         if (g_hMapFile) CloseHandle(g_hMapFile);
     }

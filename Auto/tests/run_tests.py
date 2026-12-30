@@ -78,6 +78,7 @@ def main():
         with open(T("core.bat"), "w", encoding="mbcs") as f:
             f.write('@echo off\ncall "%s" >nul 2>nul\ncd /d "%s"\n' % (vc, tmp))
             f.write('cl /nologo /utf-8 /W3 /O2 /MT "%s" /Fe:core_sig.exe /Fo:core_sig.obj /link user32.lib /BASE:0x20000000 /DYNAMICBASE:NO || exit /b 1\n' % os.path.join(HERE, "core", "core_sig_test.cpp"))
+            f.write('cl /nologo /utf-8 /W3 /O2 /MT "%s" /Fe:hotkey.exe /Fo:hotkey.obj /link user32.lib || exit /b 1\n' % os.path.join(HERE, "core", "hotkey_test.cpp"))
             f.write('cl /nologo /W3 /WX /O2 /LD /MT "%s" user32.lib /Fe:core.dll /Fo:core.obj\n' % os.path.join(ROOT, "src", "KL3DAuto.Core", "dllmain.cpp"))
         bd = {
             "host": [CSC, "-nologo", "-warnaserror", "-platform:x86", "-out:" + T("LuaHost.exe"), L("host", "LuaHost.cs")],
@@ -104,7 +105,9 @@ def main():
         viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True, None))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
-            kq.append(cham("CSHARP don vi", *r, it_nhat=110))
+            kq.append(cham("CSHARP don vi", *r, it_nhat=149))
+        if vc and rb["core"][0] == 0:
+            viec.append(("CORE phim tat HK-01", [T("hotkey.exe")], 17, True, None))
         if game and rb["host"][0] == 0:
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
