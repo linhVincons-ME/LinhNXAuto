@@ -117,6 +117,19 @@ namespace KL3DAuto.Gui
             return false;
         }
 
+        // OFF-01: kiểm tra L-Login có phiên đang đăng nhập hoặc còn chờ tự đăng nhập lại không.
+        public bool HasPendingLogin()
+        {
+            foreach (var r in _runs.Values)
+            {
+                if (r == null) continue;
+                if (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login) return true;
+                if (r.Phase == GLPhase.Playing && r.Profile != null && r.Profile.AutoRelog && r.Relogs < RELOG_MAX)
+                    return true;
+            }
+            return false;
+        }
+
         public void Start(LoginProfile p)
         {
             var r = RunOf(p);

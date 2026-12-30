@@ -842,13 +842,300 @@ namespace KiemThu
             }
         }
 
+        static void TestShutdown01()
+        {
+            // 1. Dong het game: du 20s -> StartCountdown, 60 lan CountdownSecond -> RunShutdown dung 1 lan
+            var g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            ShutdownAction act = ShutdownAction.None;
+            for (long t = 1000; t <= 21000; t += 1000)
+            {
+                act = g.Tick(t, true, false, false, false);
+                if (act != ShutdownAction.None) break;
+            }
+            int runCount = 0;
+            bool first59None = true;
+            for (int i = 0; i < 61; i++)
+            {
+                ShutdownAction ca = g.CountdownSecond(false, false);
+                if (i < 59 && ca != ShutdownAction.None) first59None = false;
+                if (ca == ShutdownAction.RunShutdown) runCount++;
+            }
+            EQ("GUI-OFF-01 dong het game du 20s va dem 60s -> RunShutdown dung 1 lan",
+                act == ShutdownAction.StartCountdown && first59None && runCount == 1 && !g.Counting, true);
+
+            // 2. loginPending -> khong dem; vao lai (gameAlive) -> khong dem
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            bool startedWithLogin = false;
+            for (long t = 1000; t <= 30000; t += 1000)
+                if (g.Tick(t, true, false, false, true) != ShutdownAction.None) startedWithLogin = true;
+            bool startedAfterRejoin = false;
+            for (long t = 31000; t <= 60000; t += 1000)
+                if (g.Tick(t, true, true, false, false) != ShutdownAction.None) startedAfterRejoin = true;
+            EQ("GUI-OFF-02 loginPending va vao lai game khong dem", !startedWithLogin && !startedAfterRejoin && !g.Counting, true);
+
+            // 3. Het lan thu (loginPending ve false), khong con game -> dem
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            for (long t = 1000; t <= 25000; t += 1000) g.Tick(t, true, false, false, true);
+            ShutdownAction afterStop = ShutdownAction.None;
+            for (long t = 26000; t <= 46000; t += 1000)
+            {
+                afterStop = g.Tick(t, true, false, false, false);
+                if (afterStop != ShutdownAction.None) break;
+            }
+            EQ("GUI-OFF-03 het lan thu L-Login, khong con game -> dem", afterStop == ShutdownAction.StartCountdown, true);
+
+            // 4. Vang khong bat tu dang nhap lai -> dem
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            ShutdownAction noRelog = ShutdownAction.None;
+            for (long t = 1000; t <= 21000; t += 1000)
+            {
+                noRelog = g.Tick(t, true, false, false, false);
+                if (noRelog != ShutdownAction.None) break;
+            }
+            EQ("GUI-OFF-04 vang khong bat tu dang nhap lai -> dem", noRelog == ShutdownAction.StartCountdown, true);
+
+            // 5. Co tien trinh game nhung chua gan duoc (gameAlive=true) -> khong dem
+            g = new ShutdownGuard();
+            bool aliveStarted = false;
+            for (long t = 0; t <= 30000; t += 1000)
+                if (g.Tick(t, true, true, false, false) != ShutdownAction.None) aliveStarted = true;
+            EQ("GUI-OFF-05 con tien trinh game (gameAlive) -> khong dem", !aliveStarted && g.HadGame, true);
+
+            // 6. Trong 19.9s -> chua dem; co game chen giua -> tinh lai tu dau
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            g.Tick(1000, true, false, false, false);
+            g.Tick(5000, true, false, false, false);
+            g.Tick(10000, true, false, false, false);
+            g.Tick(15000, true, false, false, false);
+            g.Tick(20000, true, false, false, false);
+            bool at199 = g.Tick(20900, true, false, false, false) == ShutdownAction.None;
+            g.Tick(21000, true, true, false, false); // game chen giua
+            bool resetAfterMid = g.Tick(22000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(26000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(30000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(35000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(40000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(41900, true, false, false, false) == ShutdownAction.None;
+            bool hit20AfterReset = g.Tick(42000, true, false, false, false) == ShutdownAction.StartCountdown;
+            EQ("GUI-OFF-06 trong 19.9s chua dem va game chen giua tinh lai tu dau", at199 && resetAfterMid && hit20AfterReset, true);
+
+            // 7. exitPending -> chua dem
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            bool startedExitPend = false;
+            for (long t = 1000; t <= 25000; t += 1000)
+                if (g.Tick(t, true, false, true, false) != ShutdownAction.None) startedExitPend = true;
+            EQ("GUI-OFF-07 exitPending -> chua dem", !startedExitPend && !g.Counting, true);
+
+            // 8. Game mo lai o giay 30 -> CancelCountdown, HadGame=true, thoat lai -> dem lai; giay cuoi cung huy; L-Login mo lai cung huy
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            for (long t = 1000; t <= 21000; t += 1000) g.Tick(t, true, false, false, false);
+            for (int i = 0; i < 30; i++) g.CountdownSecond(false, false);
+            bool cancelMid = g.CountdownSecond(true, false) == ShutdownAction.CancelCountdown && !g.Counting && g.HadGame;
+            ShutdownAction reStart = ShutdownAction.None;
+            for (long t = 22000; t <= 42000; t += 1000)
+            {
+                reStart = g.Tick(t, true, false, false, false);
+                if (reStart != ShutdownAction.None) break;
+            }
+            for (int i = 0; i < 59; i++) g.CountdownSecond(false, false);
+            bool cancelLast = g.Left == 1 && g.CountdownSecond(true, false) == ShutdownAction.CancelCountdown && !g.Counting && g.HadGame;
+            for (long t = 43000; t <= 63000; t += 1000) g.Tick(t, true, false, false, false);
+            bool cancelLogin = g.Counting && g.CountdownSecond(false, true) == ShutdownAction.CancelCountdown && !g.Counting && g.HadGame;
+            EQ("GUI-OFF-08 mo lai game giay 30, giay cuoi, hoac L-Login deu tu huy va dem lai duoc",
+                cancelMid && reStart == ShutdownAction.StartCountdown && cancelLast && cancelLogin, true);
+
+            // 9. Chua tung co game -> khong bao gio dem; chua tich -> khong dem; tich sau khi trong lau -> van cho du 20s
+            g = new ShutdownGuard();
+            bool neverHad = false;
+            for (long t = 0; t <= 30000; t += 1000)
+                if (g.Tick(t, true, false, false, false) != ShutdownAction.None) neverHad = true;
+            g.Tick(31000, false, true, false, false);
+            bool unarmedStarted = false;
+            for (long t = 32000; t <= 60000; t += 1000)
+                if (g.Tick(t, false, false, false, false) != ShutdownAction.None) unarmedStarted = true;
+            bool armedEarly = false;
+            for (long t = 61000; t <= 80000; t += 1000)
+                if (g.Tick(t, true, false, false, false) != ShutdownAction.None) armedEarly = true;
+            bool armedAt20 = g.Tick(81000, true, false, false, false) == ShutdownAction.StartCountdown;
+            EQ("GUI-OFF-09 chua tung co game / chua tich khong dem; tich sau khi trong lau van cho du 20s",
+                !neverHad && !unarmedStarted && !armedEarly && armedAt20, true);
+
+            // 10. Hen gio chay toi RunShutdown khi con game & loginPending; dang dem het game ma toi gio hen -> giu Left, khong tu huy
+            g = new ShutdownGuard();
+            g.Tick(0, false, true, false, false);
+            bool openSched = g.StartSchedule();
+            bool schedIgnore = true;
+            ShutdownAction schedEnd = ShutdownAction.None;
+            for (int i = 0; i < 60; i++)
+            {
+                schedEnd = g.CountdownSecond(true, true);
+                if (i < 59 && schedEnd != ShutdownAction.None) schedIgnore = false;
+            }
+            var g2 = new ShutdownGuard();
+            g2.Tick(0, true, true, false, false);
+            for (long t = 1000; t <= 21000; t += 1000) g2.Tick(t, true, false, false, false);
+            for (int i = 0; i < 20; i++) g2.CountdownSecond(false, false); // Left = 40
+            bool upgradeOpenNew = g2.StartSchedule();
+            bool keepLeft = g2.BySchedule && g2.Left == 40;
+            bool noCancelAfterUpgrade = g2.CountdownSecond(true, true) == ShutdownAction.None && g2.Left == 39;
+            EQ("GUI-OFF-10 hen gio bo qua game/L-Login; nang cap tu dem het game giu Left va khong tu huy",
+                openSched && schedIgnore && schedEnd == ShutdownAction.RunShutdown && !upgradeOpenNew && keepLeft && noCancelAfterUpgrade, true);
+
+            // 11. Hai nhip cach nhau qua 5s -> tinh lai; dong ho lui -> tinh lai; ResetEmpty -> tinh lai
+            g = new ShutdownGuard();
+            g.Tick(0, true, true, false, false);
+            g.Tick(1000, true, false, false, false);
+            g.Tick(5000, true, false, false, false);
+            g.Tick(10000, true, false, false, false);
+            g.Tick(16000, true, false, false, false); // gap 6000ms > 5000ms -> reset moc ve 16000
+            bool gapReset = g.Tick(21000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(26000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(31000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(35900, true, false, false, false) == ShutdownAction.None;
+            g.ResetEmpty();
+            bool resetEmptyWorks = g.Tick(36000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(41000, true, false, false, false) == ShutdownAction.None;
+            g.Tick(40000, true, false, false, false); // dong ho lui -> reset ve 40000
+            bool backClock = g.Tick(45000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(50000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(55000, true, false, false, false) == ShutdownAction.None
+                && g.Tick(59900, true, false, false, false) == ShutdownAction.None
+                && g.Tick(60000, true, false, false, false) == ShutdownAction.StartCountdown;
+            EQ("GUI-OFF-11 gap > 5s, ResetEmpty va dong ho lui deu tinh lai moc trong", gapReset && resetEmptyWorks && backClock, true);
+
+            // 12. UserCancel -> khong RunShutdown
+            g = new ShutdownGuard();
+            g.StartSchedule();
+            g.UserCancel();
+            EQ("GUI-OFF-12 UserCancel dung dem va khong RunShutdown",
+                !g.Counting && !g.BySchedule && g.CountdownSecond(false, false) == ShutdownAction.None, true);
+
+            // GLoginManager.HasPendingLogin (dung _runs bang reflection)
+            var glm = (GLoginManager)FormatterServices.GetUninitializedObject(typeof(GLoginManager));
+            var runsField = typeof(GLoginManager).GetField("_runs", BF);
+            var runs = new Dictionary<LoginProfile, GLRun>();
+            runsField.SetValue(glm, runs);
+            bool emptyPend = glm.HasPendingLogin();
+            var pIdle = new LoginProfile { Name = "P1", AutoRelog = true };
+            runs[pIdle] = new GLRun { Profile = pIdle, Phase = GLPhase.Idle };
+            bool idlePend = glm.HasPendingLogin();
+            var pStop = new LoginProfile { Name = "P2", AutoRelog = true };
+            runs[pStop] = new GLRun { Profile = pStop, Phase = GLPhase.Stopped };
+            bool stopPend = glm.HasPendingLogin();
+            EQ("GUI-OFF-13 HasPendingLogin false voi rong, Idle, Stopped", !emptyPend && !idlePend && !stopPend, true);
+
+            runs.Clear();
+            var pWait = new LoginProfile { Name = "P3", AutoRelog = false };
+            runs[pWait] = new GLRun { Profile = pWait, Phase = GLPhase.WaitGame };
+            bool waitPend = glm.HasPendingLogin();
+            runs.Clear();
+            var pLog = new LoginProfile { Name = "P4", AutoRelog = false };
+            runs[pLog] = new GLRun { Profile = pLog, Phase = GLPhase.Login };
+            bool loginPend = glm.HasPendingLogin();
+            EQ("GUI-OFF-14 HasPendingLogin true voi WaitGame va Login", waitPend && loginPend, true);
+
+            runs.Clear();
+            var pPlayOn = new LoginProfile { Name = "P5", AutoRelog = true };
+            runs[pPlayOn] = new GLRun { Profile = pPlayOn, Phase = GLPhase.Playing, Relogs = 0 };
+            bool play0 = glm.HasPendingLogin();
+            runs[pPlayOn].Relogs = 4;
+            bool play4 = glm.HasPendingLogin();
+            runs[pPlayOn].Relogs = 5;
+            bool play5 = glm.HasPendingLogin();
+            runs.Clear();
+            var pPlayOff = new LoginProfile { Name = "P6", AutoRelog = false };
+            runs[pPlayOff] = new GLRun { Profile = pPlayOff, Phase = GLPhase.Playing, Relogs = 0 };
+            bool playOff = glm.HasPendingLogin();
+            EQ("GUI-OFF-15 HasPendingLogin Playing theo AutoRelog va Relogs < 5", play0 && play4 && !play5 && !playOff, true);
+
+            // MainForm dung kieu test, ham gia, goi ShutdownCountdownStep truc tiep
+            ErrorLog.LogDir = Path.Combine(_tmp, "logs_off");
+            string iniPath = Path.Combine(_tmp, "off_test.ini");
+            if (File.Exists(iniPath)) File.Delete(iniPath);
+            using (var f = new MainForm(iniPath))
+            {
+                EQ("GUI-OFF-16 _runShutdownCommand mac dinh la null tren form test va GetUninitializedObject",
+                    f._runShutdownCommand == null && Form._runShutdownCommand == null, true);
+
+                int fakeCalls = 0;
+                f._runShutdownCommand = () => fakeCalls++;
+
+                var guard = (ShutdownGuard)typeof(MainForm).GetField("_shutdownGuard", BF).GetValue(f);
+                var mOff = (ToolStripMenuItem)typeof(MainForm).GetField("_mShutdownWhenNoGame", BF).GetValue(f);
+                var fFormField = typeof(MainForm).GetField("_shutdownForm", BF);
+                var txtLog = (TextBox)typeof(MainForm).GetField("_txtLog", BF).GetValue(f);
+
+                // Mo bang cho ca het game
+                mOff.Checked = true;
+                guard.Tick(0, true, true, false, false);
+                for (long t = 1000; t <= 21000; t += 1000) guard.Tick(t, true, false, false, false);
+                f.ShowShutdownCountdown();
+                var sf1 = (Form)fFormField.GetValue(f);
+                f.ShowShutdownCountdown(); // goi lan 2 khong mo 2 bang
+                var sf2 = (Form)fFormField.GetValue(f);
+                EQ("GUI-OFF-17 bang dem khong Owner, TopMost, ShowInTaskbar, khong hien trong test, giu tich, khong mo 2 bang",
+                    sf1 != null && sf1 == sf2 && sf1.Owner == null && sf1.TopMost && sf1.ShowInTaskbar && !sf1.Visible && mOff.Checked, true);
+
+                // Tu huy giu tich, khong goi ham gia
+                f.ShutdownCountdownStep(true, false);
+                EQ("GUI-OFF-18 tu huy dong bang, giu tich, khong goi ham gia",
+                    fFormField.GetValue(f) == null && mOff.Checked && fakeCalls == 0 && !guard.Counting, true);
+
+                // Bam nut Huy -> bo tich, khong goi ham gia, log 1 lan
+                for (long t = 22000; t <= 42000; t += 1000) guard.Tick(t, true, false, false, false);
+                f.ShowShutdownCountdown();
+                var sfCancel = (Form)fFormField.GetValue(f);
+                Button btnCancel = null;
+                foreach (Control c in sfCancel.Controls) { if (c is Button) { btnCancel = (Button)c; break; } }
+                int beforeCancelLogs = (txtLog.Text.Length - txtLog.Text.Replace("Đã huỷ tắt máy.", "").Length) / "Đã huỷ tắt máy.".Length;
+                typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(btnCancel, new object[] { EventArgs.Empty });
+                int afterCancelLogs = (txtLog.Text.Length - txtLog.Text.Replace("Đã huỷ tắt máy.", "").Length) / "Đã huỷ tắt máy.".Length;
+                EQ("GUI-OFF-19 bam nut Huy dong bang, bo tich, khong goi ham gia, log 1 lan",
+                    fFormField.GetValue(f) == null && !mOff.Checked && fakeCalls == 0 && !guard.Counting && (afterCancelLogs - beforeCancelLogs) == 1, true);
+
+                // Dong bang (X / Alt+F4) ca khi dang dem hen gio -> bo tich, khong goi ham gia
+                mOff.Checked = true;
+                guard.StartSchedule();
+                f.ShowShutdownCountdown();
+                var sfClose = (Form)fFormField.GetValue(f);
+                sfClose.Close();
+                EQ("GUI-OFF-20 dong bang truc tiep bo tich, dung dem, khong goi ham gia",
+                    fFormField.GetValue(f) == null && !mOff.Checked && fakeCalls == 0 && !guard.Counting, true);
+
+                // Het gio -> goi ham gia dung 1 lan va bo tich
+                mOff.Checked = true;
+                guard.Tick(50000, true, true, false, false);
+                for (long t = 51000; t <= 71000; t += 1000) guard.Tick(t, true, false, false, false);
+                f.ShowShutdownCountdown();
+                for (int i = 0; i < 61; i++) f.ShutdownCountdownStep(false, false);
+                EQ("GUI-OFF-21 het gio goi ham gia dung 1 lan, bo tich, dong bang",
+                    fakeCalls == 1 && !mOff.Checked && fFormField.GetValue(f) == null && !guard.Counting, true);
+
+                // SaveSettings loi van goi ham gia
+                typeof(MainForm).GetField("_settingsPath", BF).SetValue(f, Path.Combine(_tmp, "khong_ton_tai_off01", "sub", "bad.ini"));
+                mOff.Checked = true;
+                guard.StartSchedule();
+                f.ShowShutdownCountdown();
+                for (int i = 0; i < 60; i++) f.ShutdownCountdownStep(false, false);
+                EQ("GUI-OFF-22 SaveSettings loi van goi ham gia va bo tich",
+                    fakeCalls == 2 && !mOff.Checked && fFormField.GetValue(f) == null, true);
+            }
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm, TestSeq01 };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm, TestSeq01, TestShutdown01 };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

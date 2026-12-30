@@ -38,7 +38,15 @@ namespace KL3DAuto.Gui
         private const int KMNH_MAU = 70;
         private ToolStripMenuItem _mTrainSpeed, _mShutdownWhenNoGame;   // Tiện ích (06/12)
         private bool _accFrameCollapsed = false;                           // Thu khung tài khoản (06/12)
-        private bool _hadGame = false;
+        private readonly ShutdownGuard _shutdownGuard = new ShutdownGuard();
+        private readonly Stopwatch _shutdownClock = Stopwatch.StartNew();
+        internal Action _runShutdownCommand;
+        private Form _shutdownForm;
+        private Label _shutdownLabel;
+        private Timer _shutdownTimer;
+        private bool _shutdownProgrammaticClose = false;
+        private bool _enableTimers = false;
+        private bool _lastGameAlive = false;
 
         // Bảng thao tác nhanh [+], khung Log vàng & Tooltip
         private Button _btnQuickToggle, _btnCollapseToggle;
@@ -312,6 +320,7 @@ namespace KL3DAuto.Gui
 
         public MainForm()
         {
+            _runShutdownCommand = RunRealShutdown;
             InitForm(true, null);
         }
 
@@ -323,6 +332,7 @@ namespace KL3DAuto.Gui
 
         private void InitForm(bool startTimers, string settingsPathOverride)
         {
+            _enableTimers = startTimers;
             if (!string.IsNullOrEmpty(settingsPathOverride))
                 _settingsPath = settingsPathOverride;
 
@@ -402,7 +412,21 @@ namespace KL3DAuto.Gui
             mUtil.DropDownItems.Add("Cất đồ vào Thương khố (đang mở)...", null, (s, e) => ShowBankStoreDialog());
             mUtil.DropDownItems.Add(new ToolStripSeparator());
             _mShutdownWhenNoGame = new ToolStripMenuItem("Tắt máy khi thoát hết game") { CheckOnClick = true,
-                ToolTipText = "Khi game cuối cùng tắt: đếm ngược 60 giây (bấm Huỷ để thôi) rồi tắt máy. Tự bỏ tích sau mỗi lần dùng." };
+                ToolTipText = "Khi thoát hết game (chờ L-Login xong) và trống liên tục 20 giây: đếm ngược 60 giây (bấm Huỷ để thôi) rồi tắt máy, ép đóng phần mềm khác (file chưa lưu sẽ mất). Tự bỏ tích sau khi dùng." };
+            _mShutdownWhenNoGame.CheckedChanged += (s, e) =>
+            {
+                if (!_mShutdownWhenNoGame.Checked)
+                {
+                    _shutdownGuard.ResetEmpty();
+                    return;
+                }
+                if (!_shutdownGuard.HadGame)
+                    AppendLog("Chưa có game nào: sẽ tắt máy sau khi có game mở rồi thoát hết.");
+                else if (_lastGameAlive)
+                    AppendLog("Sẽ tắt máy sau khi thoát hết game.");
+                else
+                    AppendLog("Hiện không còn game: sẽ bắt đầu đếm sau khoảng 20 giây.");
+            };
             mUtil.DropDownItems.Add(_mShutdownWhenNoGame);
             mUtil.DropDownItems.Add(new ToolStripMenuItem("Thu gọn/mở rộng auto", null, (s, e) => ToggleCompactMode(), Keys.Control | Keys.M));
             mUtil.DropDownItems.Add(new ToolStripMenuItem("Thu khung tài khoản", null, (s, e) => { _accFrameCollapsed = !_accFrameCollapsed; RelayoutForm(); }, Keys.Control | Keys.Shift | Keys.G));
@@ -5891,7 +5915,14 @@ namespace KL3DAuto.Gui
 
         private void TickCore()
         {
-            int[] pids = KL3DMemory.EnumerateGameProcessIds();
+            int[] pids;
+            try { pids = KL3DMemory.EnumerateGameProcessIds(); }
+            catch
+            {
+                _shutdownGuard.ResetEmpty();
+                throw;
+            }
+            _lastGameAlive = pids.Length > 0;
             var pidSet = new HashSet<int>(pids);
 
             // FIX-27 F3.3: Quét bảng TCP ESTABLISHED một lần cho mọi game, mỗi 3 giây.
@@ -6017,14 +6048,15 @@ namespace KL3DAuto.Gui
             {
                 _shutdownAt = null;
                 if (_btnShutdown != null) _btnShutdown.Text = "Shutdown";
-                ShutdownCountdown("Tới giờ hẹn tắt máy.");
+                if (_shutdownGuard.StartSchedule())
+                    ShowShutdownCountdown();
+                else
+                    UpdateShutdownCountdownText();
             }
-            if (_accounts.Count > 0) _hadGame = true;
-            else if (_hadGame)
-            {
-                _hadGame = false;
-                if (_mShutdownWhenNoGame != null && _mShutdownWhenNoGame.Checked) ShutdownCountdown("Đã thoát hết game.");
-            }
+            bool shutdownArmed = _mShutdownWhenNoGame != null && _mShutdownWhenNoGame.Checked;
+            bool shutdownLoginPending = _glogin != null && _glogin.HasPendingLogin();
+            if (_shutdownGuard.Tick(_shutdownClock.ElapsedMilliseconds, shutdownArmed, pids.Length > 0, _choMaThoat.Count > 0, shutdownLoginPending) == ShutdownAction.StartCountdown)
+                ShowShutdownCountdown();
 
             if (_accounts.Count == 0)
             {
@@ -9845,38 +9877,155 @@ namespace KL3DAuto.Gui
             AppendLog(msg);
         }
 
-        // Tắt máy khi thoát hết game: đếm ngược 60 giây, có nút Huỷ. Dùng 1 lần rồi tự bỏ tích.
-        private void ShutdownCountdown(string why)
+        // OFF-01: lệnh tắt máy thật (chỉ gán trong hàm dựng chạy thật, ép đóng phần mềm khác).
+        private static void RunRealShutdown()
         {
-            _mShutdownWhenNoGame.Checked = false;
-            AppendLog(why + " Tắt máy sau 60 giây (bấm Huỷ để thôi).");
-            int left = 60;
-            var f = new Form { Text = "Tắt máy", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
-                               StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(300, 90), TopMost = true, Font = Font };
-            var lbl = new Label { Location = new Point(12, 14), Size = new Size(280, 32) };
-            var bCancel = new Button { Text = "Huỷ tắt máy", Location = new Point(100, 54), Size = new Size(100, 26) };
-            f.Controls.Add(lbl); f.Controls.Add(bCancel);
-            var t = new Timer { Interval = 1000 };
-            Action upd = () => lbl.Text = why + " Máy sẽ tắt sau " + left + " giây.";
-            upd();
-            bCancel.Click += (s, e) => { t.Stop(); AppendLog("Đã huỷ tắt máy."); f.Close(); };
-            t.Tick += (s, e) =>
+            Process.Start(new ProcessStartInfo("shutdown.exe", "/s /f /t 0") { CreateNoWindow = true, UseShellExecute = false });
+        }
+
+        private string ShutdownReasonText()
+        {
+            return _shutdownGuard.BySchedule ? "Tới giờ hẹn tắt máy." : "Đã thoát hết game.";
+        }
+
+        private void UpdateShutdownCountdownText()
+        {
+            if (_shutdownLabel == null || _shutdownLabel.IsDisposed) return;
+            _shutdownLabel.Text = ShutdownReasonText()
+                + "\r\nMáy sẽ tắt sau " + _shutdownGuard.Left + " giây."
+                + "\r\nPhần mềm khác sẽ bị đóng, file chưa lưu sẽ mất.";
+        }
+
+        private void StopShutdownTimer()
+        {
+            if (_shutdownTimer != null)
             {
-                left--;
-                upd();
-                if (left > 0) return;
-                t.Stop();
-                f.Close();
-                try
-                {
-                    SaveSettings();
-                    Process.Start(new ProcessStartInfo("shutdown", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
-                }
-                catch (Exception ex) { AppendLog("Tắt máy lỗi: " + ex.Message); }
+                _shutdownTimer.Stop();
+                _shutdownTimer.Dispose();
+                _shutdownTimer = null;
+            }
+        }
+
+        private void CloseShutdownFormProgrammatic()
+        {
+            StopShutdownTimer();
+            var f = _shutdownForm;
+            if (f != null && !f.IsDisposed)
+            {
+                _shutdownProgrammaticClose = true;
+                try { f.Close(); }
+                finally { _shutdownProgrammaticClose = false; }
+            }
+            _shutdownForm = null;
+            _shutdownLabel = null;
+        }
+
+        // OFF-01: bảng đếm ngược 60 giây, không owner, TopMost, có trên taskbar, chỉ 1 bảng tại một thời điểm.
+        internal void ShowShutdownCountdown()
+        {
+            if (_shutdownForm != null && !_shutdownForm.IsDisposed)
+            {
+                UpdateShutdownCountdownText();
+                return;
+            }
+            AppendLog(ShutdownReasonText() + " Tắt máy sau " + _shutdownGuard.Left + " giây (bấm Huỷ để thôi).");
+
+            var f = new Form
+            {
+                Text = "Tắt máy",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                StartPosition = FormStartPosition.CenterScreen,
+                ClientSize = new Size(340, 118),
+                TopMost = true,
+                ShowInTaskbar = true,
+                Icon = Icon,
+                Font = Font
             };
-            f.FormClosed += (s, e) => t.Dispose();
-            t.Start();
-            f.Show(this);
+            var lbl = new Label { Location = new Point(14, 12), Size = new Size(312, 60) };
+            var bCancel = new Button { Text = "Huỷ tắt máy", Location = new Point(115, 80), Size = new Size(110, 26) };
+            f.Controls.Add(lbl);
+            f.Controls.Add(bCancel);
+            f.CancelButton = bCancel;
+
+            _shutdownForm = f;
+            _shutdownLabel = lbl;
+            UpdateShutdownCountdownText();
+
+            bCancel.Click += (s, e) => f.Close();
+            f.FormClosed += (s, e) =>
+            {
+                StopShutdownTimer();
+                if (_shutdownForm == f)
+                {
+                    _shutdownForm = null;
+                    _shutdownLabel = null;
+                }
+                if (!_shutdownProgrammaticClose)
+                {
+                    _shutdownGuard.UserCancel();
+                    if (_mShutdownWhenNoGame != null && _mShutdownWhenNoGame.Checked)
+                        _mShutdownWhenNoGame.Checked = false;
+                    AppendLog("Đã huỷ tắt máy.");
+                }
+            };
+
+            StopShutdownTimer();
+            _shutdownTimer = new Timer { Interval = 1000 };
+            _shutdownTimer.Tick += (s, e) =>
+            {
+                bool gameAlive = false;
+                bool loginPending = false;
+                if (!_shutdownGuard.BySchedule)
+                {
+                    try { gameAlive = KL3DMemory.EnumerateGameProcessIds().Length > 0; }
+                    catch { gameAlive = true; }   // lỗi quét tiến trình = coi như còn game
+                    loginPending = _glogin != null && _glogin.HasPendingLogin();
+                }
+                ShutdownCountdownStep(gameAlive, loginPending);
+            };
+            if (_enableTimers)
+            {
+                _shutdownTimer.Start();
+                f.Show();
+            }
+            else
+            {
+                if (f.Handle == IntPtr.Zero) return;
+            }
+        }
+
+        // OFF-01: xử lý mỗi giây của bảng đếm (tách hàm để test gọi trực tiếp không cần chờ đồng hồ thật).
+        internal void ShutdownCountdownStep(bool gameAlive, bool loginPending)
+        {
+            ShutdownAction act = _shutdownGuard.CountdownSecond(gameAlive, loginPending);
+            if (act == ShutdownAction.CancelCountdown)
+            {
+                CloseShutdownFormProgrammatic();
+                AppendLog("Có game hoặc L-Login mở lại, tự huỷ tắt máy. Vẫn giữ dấu tích.");
+                return;
+            }
+            if (act == ShutdownAction.RunShutdown)
+            {
+                CloseShutdownFormProgrammatic();
+                if (_mShutdownWhenNoGame != null && _mShutdownWhenNoGame.Checked)
+                    _mShutdownWhenNoGame.Checked = false;
+                AppendLog("Hết thời gian đếm ngược, tiến hành tắt máy.");
+                try { SaveSettings(); }
+                catch (Exception ex) { AppendLog("Lưu cấu hình trước khi tắt máy lỗi: " + ex.Message); }
+                if (_runShutdownCommand == null)
+                {
+                    AppendLog("Bỏ qua lệnh tắt máy (chưa gán lệnh tắt máy).");
+                }
+                else
+                {
+                    try { _runShutdownCommand(); }
+                    catch (Exception ex) { AppendLog("Tắt máy lỗi: " + ex.Message); }
+                }
+                return;
+            }
+            UpdateShutdownCountdownText();
         }
 
         // Dự đoán tốc độ train: EXP/giờ trên cửa sổ trượt ~10 phút, lên cấp còn bao lâu (EXP, NEEDEXP của game).
@@ -10768,6 +10917,8 @@ namespace KL3DAuto.Gui
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _shutdownGuard.UserCancel();
+            CloseShutdownFormProgrammatic();
             if (_seqOrderForm != null && !_seqOrderForm.IsDisposed)
             {
                 try { _seqOrderForm.Close(); } catch { }

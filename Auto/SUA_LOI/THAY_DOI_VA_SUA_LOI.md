@@ -3644,3 +3644,14 @@ Theo [SPEC SEQ-01 giai đoạn 1](2026-12-30_SPEC_SEQ01_CHAY_TUAN_TU_GIAI_DOAN_1
   - B5: `AccountContext.SeqStopReasons` lưu lý do dừng theo từng ô con (`StopQBang`, `StopQuestBox`), phân loại Xong / Lỗi qua `ShouldReportModuleStop`, hỗ trợ việc nhiều ô (`ATAB`, `Q12`, `BTD`, `KNS`), tích lại ô nào xoá lý do của ô đó.
   - B6–B9: khi chạy tuần tự: `TN_THIEU_ID` liên tục 30 giây thì bỏ tích Thương nhân (`TN_DUNG_THIEU_ID`), ghi lỗi và báo động; chết đã xác nhận thì báo động rồi tạm dừng auto của nhân vật (`PauseAccountForSeqDeath`, giữ tích các việc còn lại, Q bang vẫn bỏ tích theo luật cũ, 1 lần mỗi lần chết); `SEQ_CHO_RA_PHO_BAN` / `SEQ_CHO_NAP_MAP` quá 60 giây báo động 1 lần mỗi đợt; thêm `SEQ_CHO_` và `SEQ_HET_VIEC` vào `IdleWhitelistPrefixes`; gọi `KL3DAuto.SeqHetViec()` 1 lần khi `AnyModuleOn` chuyển từ có sang không.
 - Test: `tests/lua/pb01/t_seq01.lua` (32 phép thử), cập nhật `tests/lua/unit/t_cau_hinh.lua` (kiểm `Seq.on`, `Seq.order`), thêm `GUI-SEQ-01`..`GUI-SEQ-17` (17 phép thử) trong `tests/gui/GuiTests.cs`, cập nhật số phép thử trong `tests/run_tests.py`. Bộ test 1606 đạt, 0 hỏng. CHƯA thử game.
+
+## OFF-01 (30/12/2026): Tắt máy khi thoát hết game chờ L-Login và ép đóng phần mềm
+Theo [SPEC OFF-01](2026-12-30_SPEC_OFF01_TAT_MAY_KHI_HET_GAME.md).
+- Lỗi cũ: game văng mà L-Login đang chờ đăng nhập lại thì máy vẫn tắt; game mở lại trong lúc đếm vẫn tắt; game chưa gắn được bị coi là hết game; bảng đếm ẩn theo khi thu nhỏ Auto; `shutdown` thiếu `/f` nên phần mềm khác có thể chặn tắt máy.
+- `ShutdownGuard.cs` (mới): lớp quyết định thuần. Hết game = từng có game, không còn tiến trình game, không còn mã thoát đang tra, L-Login không còn chờ, liên tục 20 giây.
+- `GLogin.cs`: thêm `HasPendingLogin()`.
+- `MainForm.cs`: bảng đếm 60 giây không có owner, luôn trên cùng. Game hoặc L-Login mở lại thì tự huỷ và giữ dấu tích; bấm Huỷ hoặc đóng bảng thì bỏ tích. Hết giờ chạy `shutdown.exe /s /f /t 0`: file chưa lưu ở phần mềm khác sẽ mất. Hẹn giờ tắt máy dùng chung bảng, không xét còn game.
+- Không qua Core.dll: tắt máy là việc của Windows, lúc đó không còn game để tiêm.
+- `Build_Auto.bat`, `Build_Standalone.bat`, csproj: thêm file mới. `bin/` chưa build lại.
+- Còn lại: L-Login không phân biệt game do Auto tự đóng ("Tự thoát game khi xong ngày") với game bị văng. Profile bật "Tự đăng nhập lại" thì game bị mở lại và máy không tắt.
+- Test: `GUI-OFF-01`..`22`. CHƯA thử với game và chưa thử tắt máy thật.
