@@ -132,7 +132,7 @@ def main():
             them_lua("LUA buff tu dong BUFF-01", nen + [L("unit", "d_mo_ta_chieu.lua"), L("unit", "t_buff01.lua")], 135)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
-            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_keep01_loi": 23, "t_keep01_qb": 27, "t_logic02": 22, "t_nhan": 16, "t_nhan13": 16, "t_seq01": 32, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
+            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_keep01_loi": 23, "t_keep01_qb": 27, "t_logic02": 22, "t_nhan": 16, "t_nhan13": 16, "t_qb20": 15, "t_seq01": 32, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
             for t, n in it.items(): them_lua("LUA pho ban " + t, mb + [L("pb01", t + ".lua")], n)
             for c in ("false", "true"):
                 with open(T("cancel_%s.lua" % c), "w") as f: f.write("CANCEL=%s\n" % c)

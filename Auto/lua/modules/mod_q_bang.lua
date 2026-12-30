@@ -4195,7 +4195,147 @@ function ModQBang._ScalePatrolPts(basePts, mapW, mapH)
     return out
 end
 
-function ModQBang._StepHoTongPatrol(P, pts, idxKey, atKey, stuckKey, px, py, scene, nowMs, timeoutMs)
+ModQBang.MUC_TRUONG = {
+    q = 600009,
+    w = 128,
+    h = 128,
+    dich = { x = 21, y = 103 },
+    duong = {
+        { x = 90, y = 90 },
+        { x = 88, y = 85 },
+        { x = 96, y = 84 },
+        { x = 109, y = 52 },
+        { x = 107, y = 43 },
+        { x = 108, y = 21 },
+        { x = 95, y = 20 },
+        { x = 76, y = 21 },
+        { x = 63, y = 28 },
+        { x = 50, y = 29 },
+        { x = 47, y = 20 },
+        { x = 32, y = 25 },
+        { x = 23, y = 21 },
+        { x = 20, y = 31 },
+        { x = 42, y = 40 },
+        { x = 42, y = 72 },
+        { x = 21, y = 94 },
+    },
+}
+
+function ModQBang._IsMucTruong(P)
+    local mt = ModQBang.MUC_TRUONG
+    return P ~= nil and tonumber(P.mapW) == mt.w and tonumber(P.mapH) == mt.h
+end
+
+function ModQBang._NpcDichPath()
+    if not (io and io.open) then return nil end
+    local dir = (KL3DUI and KL3DUI.DumpDir) or nil
+    if (not dir or dir == "") and os and os.getenv then dir = os.getenv("TEMP") or os.getenv("TMP") end
+    if not dir or dir == "" then return nil end
+    return string.gsub(dir, string.char(92), "/") .. "/kl3d_npc_dich.txt"
+end
+
+function ModQBang._DocNpcDich(P, qId, mw, mh)
+    local key = tostring(qId) .. ":" .. tostring(mw) .. "x" .. tostring(mh)
+    if P and P.htNpcDichLoaded then
+        return ModQBang._npcDich and ModQBang._npcDich[key] or nil
+    end
+    if P then P.htNpcDichLoaded = true end
+    local path = ModQBang._NpcDichPath()
+    if path then
+        local loaded = nil
+        pcall(function()
+            local f = io.open(path, "r")
+            if not f then return end
+            loaded = {}
+            for line in f:lines() do
+                local _, _, k, sx, sy = string.find(line, "^%s*([^=%s]+)%s*=%s*([%-%d%.]+)%s*,%s*([%-%d%.]+)%s*$")
+                if k and sx and sy then
+                    local _, _, sw, sh = string.find(k, ":(%d+)x(%d+)$")
+                    local nx, ny = tonumber(sx), tonumber(sy)
+                    local kw, kh = tonumber(sw), tonumber(sh)
+                    if nx and ny and kw and kh and nx > 0 and nx < kw and ny > 0 and ny < kh then
+                        loaded[k] = { x = nx, y = ny }
+                    end
+                end
+            end
+            f:close()
+        end)
+        if loaded then
+            ModQBang._npcDich = loaded
+        end
+    end
+    return ModQBang._npcDich and ModQBang._npcDich[key] or nil
+end
+
+function ModQBang._LuuNpcDich(P, qId, mw, mh, nx, ny)
+    local ix = tonumber(nx)
+    local iy = tonumber(ny)
+    local w = tonumber(mw)
+    local h = tonumber(mh)
+    if not (ix and iy and w and h) then return end
+    ix = math.floor(ix + 0.5)
+    iy = math.floor(iy + 0.5)
+    if ix <= 0 or ix >= w or iy <= 0 or iy >= h then return end
+    local cur = ModQBang._DocNpcDich(P, qId, w, h)
+    if cur and U().Dist(cur.x, cur.y, ix, iy) <= 3 then return end
+    local key = tostring(qId) .. ":" .. tostring(w) .. "x" .. tostring(h)
+    ModQBang._npcDich = ModQBang._npcDich or {}
+    ModQBang._npcDich[key] = { x = ix, y = iy }
+    local path = ModQBang._NpcDichPath()
+    if not path then return end
+    local nl = string.char(10)
+    local newLine = key .. "=" .. tostring(ix) .. "," .. tostring(iy)
+    pcall(function()
+        local lines = {}
+        local replaced = false
+        local rf = io.open(path, "r")
+        if rf then
+            for line in rf:lines() do
+                local _, _, k = string.find(line, "^%s*([^=%s]+)%s*=")
+                if k == key then
+                    if not replaced then
+                        table.insert(lines, newLine)
+                        replaced = true
+                    end
+                elseif line ~= "" then
+                    table.insert(lines, line)
+                end
+            end
+            rf:close()
+        end
+        if not replaced then
+            table.insert(lines, newLine)
+        end
+        local wf = io.open(path, "w")
+        if not wf then return end
+        for _, ln in ipairs(lines) do
+            wf:write(ln .. nl)
+        end
+        wf:close()
+    end)
+end
+
+function ModQBang._AdvanceHoTongIdx(P, idxKey, dirKey, nPts)
+    if nPts <= 1 then P[idxKey] = 1 return end
+    if dirKey then
+        local dir = P[dirKey] or 1
+        local nxt = (P[idxKey] or 1) + dir
+        if nxt > nPts then
+            dir = -1
+            nxt = nPts - 1
+        elseif nxt < 1 then
+            dir = 1
+            nxt = 2
+        end
+        P[dirKey] = dir
+        P[idxKey] = nxt
+    else
+        P[idxKey] = (P[idxKey] or 1) + 1
+        if P[idxKey] > nPts then P[idxKey] = 1 end
+    end
+end
+
+function ModQBang._StepHoTongPatrol(P, pts, idxKey, atKey, stuckKey, px, py, scene, nowMs, timeoutMs, dirKey)
     local nPts = table.getn(pts)
     if nPts == 0 then return end
     if (P[idxKey] or 1) > nPts then P[idxKey] = 1 end
@@ -4215,8 +4355,7 @@ function ModQBang._StepHoTongPatrol(P, pts, idxKey, atKey, stuckKey, px, py, sce
             if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck()
             elseif GAutoAdapter and GAutoAdapter._mv then GAutoAdapter._mv.stuckCount = 0 end
         end
-        P[idxKey] = P[idxKey] + 1
-        if P[idxKey] > nPts then P[idxKey] = 1 end
+        ModQBang._AdvanceHoTongIdx(P, idxKey, dirKey, nPts)
         P[atKey] = nowMs
         P[stuckKey] = 0
         pt = pts[P[idxKey]]
@@ -4228,8 +4367,7 @@ function ModQBang._StepHoTongPatrol(P, pts, idxKey, atKey, stuckKey, px, py, sce
     end
     if (P[stuckKey] or 0) >= 2 or mvStuck2 >= 2 then
         Log("Q bang: hộ tống 600009 - bỏ điểm (" .. tostring(pt.x) .. "," .. tostring(pt.y) .. ") kẹt 2 lần, sang điểm kế")
-        P[idxKey] = P[idxKey] + 1
-        if P[idxKey] > nPts then P[idxKey] = 1 end
+        ModQBang._AdvanceHoTongIdx(P, idxKey, dirKey, nPts)
         P[atKey] = nowMs
         P[stuckKey] = 0
         if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck()
@@ -4303,9 +4441,17 @@ function ModQBang._StepHoTong600009(P, m, scene, nowMs)
         end
         return "PB_HT_CHO_THU"
     end
-    -- Chưa thấy con thú: tuần tra bộ 5 điểm (scale theo kích thước map), KHÔNG chạy về điểm vào
+    -- Chưa thấy con thú: map 128x128 dùng đường 17 điểm (đi xuôi/ngược, 40 s/điểm), cỡ khác dùng 5 điểm như cũ
     if not P.htPts then
-        P.htPts = ModQBang._ScalePatrolPts(ModQBang.PB_POINT.KhuyechTruong.pts, P.mapW, P.mapH)
+        if ModQBang._IsMucTruong(P) then
+            P.htPts = ModQBang.MUC_TRUONG.duong
+            P.htDir = 1
+            P.htIsMT = true
+        else
+            P.htPts = ModQBang._ScalePatrolPts(ModQBang.PB_POINT.KhuyechTruong.pts, P.mapW, P.mapH)
+            P.htDir = nil
+            P.htIsMT = false
+        end
         local px0, py0 = U().GetPos()
         local bd = 99999
         P.htPi = 1
@@ -4317,7 +4463,11 @@ function ModQBang._StepHoTong600009(P, m, scene, nowMs)
     end
     local px, py = U().GetPos()
     KL3DUI.SetAutoTrain(false)
-    ModQBang._StepHoTongPatrol(P, P.htPts, "htPi", "htPtAt", "htCurStuck", px, py, scene, nowMs, 20000)
+    if P.htIsMT then
+        ModQBang._StepHoTongPatrol(P, P.htPts, "htPi", "htPtAt", "htCurStuck", px, py, scene, nowMs, 40000, "htDir")
+    else
+        ModQBang._StepHoTongPatrol(P, P.htPts, "htPi", "htPtAt", "htCurStuck", px, py, scene, nowMs, 20000)
+    end
     return "PB_HT_TIM_THU"
 end
 
@@ -4639,6 +4789,88 @@ function ModQBang._KtBoPhoBan(chu, m, nowMs, why)
     return "KET_ROI_PB_" .. tostring(why)
 end
 
+function ModQBang._DocMapPb(scene)
+    local w, h = -1, -1
+    if type(GetSceneSize) == "function" then pcall(function() w, h = GetSceneSize() end) end
+    -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
+    -- Đã chọn hệ số cho phó bản thì khoá lại để MoveTo không tự học đè sai khi kẹt.
+    w, h = tonumber(w) or -1, tonumber(h) or -1
+    if KL3DUI and ((KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE_NAME and KL3DUI.SCENE_SCALE_NAME[scene])) then
+        local oldScale = (KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE and KL3DUI.SCENE_SCALE[scene])
+        if KL3DUI.ClearSceneScaleLearned then
+            KL3DUI.ClearSceneScaleLearned(scene)
+        else
+            if KL3DUI.SCENE_SCALE_LEARNED then KL3DUI.SCENE_SCALE_LEARNED[scene] = nil end
+            if KL3DUI.SCENE_SCALE_NAME then KL3DUI.SCENE_SCALE_NAME[scene] = nil end
+            if KL3DUI._scaleLocked then KL3DUI._scaleLocked[scene] = nil end
+        end
+        Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
+    end
+    if GAutoAdapter and GAutoAdapter._qb10Relearned then
+        GAutoAdapter._qb10Relearned[scene] = nil
+    end
+    local scalePicked = (U().SceneScale(scene) ~= 1)
+    if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
+        local rx, ry = 0, 0
+        pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
+        -- QB-10 (4.1): đoán hệ số phó bản theo tỉ lệ toạ độ Core KL3D_SelfPos trước luật cũ
+        local coreMatched = false
+        local fx, fy = nil, nil
+        local cx, cy = nil, nil
+        if type(KL3D_SelfPos) == "function" then
+            local okC, rawC = pcall(KL3D_SelfPos)
+            if okC and type(rawC) == "string" and rawC ~= "" then
+                local _, _, sx, sy = string.find(rawC, "^([%-%d%.]+)|([%-%d%.]+)$")
+                cx, cy = tonumber(sx), tonumber(sy)
+            end
+        end
+        if cx and cy and cx > 0 and cy > 0 and rx > 0 and ry > 0 then
+            fx = rx / cx
+            fy = ry / cy
+            local bestF, bestErr = nil, 1e9
+            for _, cand in ipairs({ 1, 1.66, 2.5, 5, 8 }) do
+                local err = math.abs(fx - cand) + math.abs(fy - cand)
+                if err < bestErr then
+                    bestErr = err
+                    bestF = cand
+                end
+            end
+            if bestF and math.abs(fx - bestF) <= 0.1 * bestF and math.abs(fy - bestF) <= 0.1 * bestF then
+                if bestF ~= 1 then
+                    U().SetSceneScale(scene, bestF)
+                end
+                scalePicked = true
+                coreMatched = true
+                Log(string.format("QB-10 he so tu Core: rx/cx=%.2f ry/cy=%.2f -> %s", fx, fy, tostring(bestF)))
+            end
+        end
+        if not coreMatched then
+            if fx and fy then
+                Log(string.format("QB-10 doan he so khong co Core, co the sai (fx=%.2f, fy=%.2f)", fx, fy))
+            else
+                Log("QB-10 doan he so khong co Core, co the sai")
+            end
+            if rx > w or ry > h then
+                for _, f in ipairs({ 1.66, 2.5, 5, 8 }) do
+                    if rx / f <= w and ry / f <= h then
+                        U().SetSceneScale(scene, f)
+                        scalePicked = true
+                        Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
+                        break
+                    end
+                end
+            elseif rx > 0 or ry > 0 then
+                scalePicked = true
+            end
+        end
+    end
+    if scalePicked and U().LockSceneScale then
+        U().LockSceneScale(scene)
+    end
+    Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
+    return w, h, scalePicked
+end
+
 local function InstanceFight(chu, nowMs, m)
     local st = ModQBang.State
     if KL3DUI then KL3DUI._qbNoLootUntil = (tonumber(nowMs) or 0) + 3000 end
@@ -4646,84 +4878,7 @@ local function InstanceFight(chu, nowMs, m)
     if not st.pb or st.pb.scene ~= scene then
         -- 08/12: ID phó bản đổi theo lần vào => hệ số toạ độ không bám ID.
         -- Công địa đã có trong KL3DUI.SCALE_BY_NAME (= 5); phó bản khác (VD Thị tập) để khối đoán theo GetSceneSize bên dưới tự chọn 1 / 1.66 / 5 / 8.
-        local w, h = -1, -1
-        if type(GetSceneSize) == "function" then pcall(function() w, h = GetSceneSize() end) end
-        -- chưa có hệ số (phó bản lạ): thử 1 / 1.66 / 5 / 8, lấy hệ số nhỏ nhất đưa vị trí vào trong kích thước map.
-        -- Đã chọn hệ số cho phó bản thì khoá lại để MoveTo không tự học đè sai khi kẹt.
-        w, h = tonumber(w) or -1, tonumber(h) or -1
-        if KL3DUI and ((KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE_NAME and KL3DUI.SCENE_SCALE_NAME[scene])) then
-            local oldScale = (KL3DUI.SCENE_SCALE_LEARNED and KL3DUI.SCENE_SCALE_LEARNED[scene]) or (KL3DUI.SCENE_SCALE and KL3DUI.SCENE_SCALE[scene])
-            if KL3DUI.ClearSceneScaleLearned then
-                KL3DUI.ClearSceneScaleLearned(scene)
-            else
-                if KL3DUI.SCENE_SCALE_LEARNED then KL3DUI.SCENE_SCALE_LEARNED[scene] = nil end
-                if KL3DUI.SCENE_SCALE_NAME then KL3DUI.SCENE_SCALE_NAME[scene] = nil end
-                if KL3DUI._scaleLocked then KL3DUI._scaleLocked[scene] = nil end
-            end
-            Log("Q bang: phó bản - bỏ hệ số toạ độ cũ " .. tostring(oldScale) .. " của scene " .. tostring(scene) .. ", đoán lại")
-        end
-        if GAutoAdapter and GAutoAdapter._qb10Relearned then
-            GAutoAdapter._qb10Relearned[scene] = nil
-        end
-        local scalePicked = (U().SceneScale(scene) ~= 1)
-        if U().SceneScale(scene) == 1 and w > 4 and h > 4 and U().SetSceneScale then
-            local rx, ry = 0, 0
-            pcall(function() local a, b = Player:GetPos() rx = (tonumber(a) or 0) / 1.6 ry = (tonumber(b) or 0) / 1.6 end)
-            -- QB-10 (4.1): đoán hệ số phó bản theo tỉ lệ toạ độ Core KL3D_SelfPos trước luật cũ
-            local coreMatched = false
-            local fx, fy = nil, nil
-            local cx, cy = nil, nil
-            if type(KL3D_SelfPos) == "function" then
-                local okC, rawC = pcall(KL3D_SelfPos)
-                if okC and type(rawC) == "string" and rawC ~= "" then
-                    local _, _, sx, sy = string.find(rawC, "^([%-%d%.]+)|([%-%d%.]+)$")
-                    cx, cy = tonumber(sx), tonumber(sy)
-                end
-            end
-            if cx and cy and cx > 0 and cy > 0 and rx > 0 and ry > 0 then
-                fx = rx / cx
-                fy = ry / cy
-                local bestF, bestErr = nil, 1e9
-                for _, cand in ipairs({ 1, 1.66, 2.5, 5, 8 }) do
-                    local err = math.abs(fx - cand) + math.abs(fy - cand)
-                    if err < bestErr then
-                        bestErr = err
-                        bestF = cand
-                    end
-                end
-                if bestF and math.abs(fx - bestF) <= 0.1 * bestF and math.abs(fy - bestF) <= 0.1 * bestF then
-                    if bestF ~= 1 then
-                        U().SetSceneScale(scene, bestF)
-                    end
-                    scalePicked = true
-                    coreMatched = true
-                    Log(string.format("QB-10 he so tu Core: rx/cx=%.2f ry/cy=%.2f -> %s", fx, fy, tostring(bestF)))
-                end
-            end
-            if not coreMatched then
-                if fx and fy then
-                    Log(string.format("QB-10 doan he so khong co Core, co the sai (fx=%.2f, fy=%.2f)", fx, fy))
-                else
-                    Log("QB-10 doan he so khong co Core, co the sai")
-                end
-                if rx > w or ry > h then
-                    for _, f in ipairs({ 1.66, 2.5, 5, 8 }) do
-                        if rx / f <= w and ry / f <= h then
-                            U().SetSceneScale(scene, f)
-                            scalePicked = true
-                            Log("Q bang: phó bản - đoán hệ số toạ độ " .. f .. " theo kích thước map")
-                            break
-                        end
-                    end
-                elseif rx > 0 or ry > 0 then
-                    scalePicked = true
-                end
-            end
-        end
-        if scalePicked and U().LockSceneScale then
-            U().LockSceneScale(scene)
-        end
-        Log("Q bang: phó bản - tên map / kích thước / hệ số: ", (U().SceneName and U().SceneName() or "?") .. " / " .. tostring(w) .. "x" .. tostring(h) .. " / " .. tostring(U().SceneScale(scene)))
+        local w, h = ModQBang._DocMapPb(scene)
         local px, py = U().GetPos()
         st.pb = { scene = scene, x = px, y = py, enterAt = nowMs, mapW = w, mapH = h, tried = {}, talked = {} }   -- cfg / ph / pi đặt ngay dưới (điểm gần nhất)
         ResetPbFightState()
@@ -5417,6 +5572,182 @@ local function InstanceFight(chu, nowMs, m)
 end
 
 ModQBang.PB_EXIT_KEYS = { "rời khỏi", "ra khỏi", "rời công", "trở về", "về thành", "thành bang", "rời đi", "truyền tống" }
+function ModQBang._NextTimDichMT(P, T, nowMs, px, py)
+    local mt = ModQBang.MUC_TRUONG
+    T.choAt = nil
+    T.mocX = px
+    T.mocY = py
+    T.mocAt = nowMs
+    T.ketN = 0
+    T.ketX = nil
+    T.ketY = nil
+    T.lastTickAt = nowMs
+    if T.pha == "thang" then
+        if T.idx < table.getn(T.pts) then
+            T.idx = T.idx + 1
+            local np = T.pts[T.idx]
+            Log(string.format("Q bang: hộ tống Mục trường - đổi đích thẳng (%d,%d), đang đứng (%.0f,%.0f)", np.x, np.y, px, py))
+            return nil
+        end
+        local duongPts = {}
+        local nDuong = table.getn(mt.duong)
+        for i = 1, nDuong do
+            duongPts[i] = { x = mt.duong[i].x, y = mt.duong[i].y }
+        end
+        table.insert(duongPts, { x = mt.dich.x, y = mt.dich.y })
+        local bestI, bestD = 1, 99999
+        for i = 1, nDuong do
+            local d = U().Dist(px, py, duongPts[i].x, duongPts[i].y)
+            if d < bestD then bestD = d bestI = i end
+        end
+        T.pha = "duong"
+        T.pts = duongPts
+        T.idx = bestI
+        T.vong = 1
+        Log(string.format("Q bang: hộ tống Mục trường - sang giai đoạn đường vòng 1 từ điểm %d (%d,%d), đang đứng (%.0f,%.0f)",
+            bestI, duongPts[bestI].x, duongPts[bestI].y, px, py))
+        return nil
+    end
+    if T.idx < table.getn(T.pts) then
+        T.idx = T.idx + 1
+        local np = T.pts[T.idx]
+        Log(string.format("Q bang: hộ tống Mục trường - vòng %d sang điểm %d (%d,%d), đang đứng (%.0f,%.0f)",
+            T.vong, T.idx, np.x, np.y, px, py))
+        return nil
+    end
+    if T.vong < 2 then
+        T.vong = 2
+        T.idx = 1
+        local np = T.pts[1]
+        Log(string.format("Q bang: hộ tống Mục trường - sang vòng 2 từ điểm 1 (%d,%d), đang đứng (%.0f,%.0f)",
+            np.x, np.y, px, py))
+        return nil
+    end
+    local npcParts = {}
+    for _, n in ipairs(ListNpcs()) do
+        table.insert(npcParts, string.format("%s(%.0f,%.0f)", tostring(n.name or "?"), tonumber(n.x) or 0, tonumber(n.y) or 0))
+    end
+    local npcStr = (table.getn(npcParts) > 0) and table.concat(npcParts, ", ") or "khong_co"
+    Log("Q bang: hộ tống Mục trường - hết 2 vòng không thấy NPC đích, đang đứng (" .. math.floor(px) .. "," .. math.floor(py) .. ") NPC thấy: ", npcStr)
+    P.mtTim = nil
+    return ModQBang.ChoThuLai("KHONG_THAY_NPC_DICH muc truong (" .. math.floor(px) .. "," .. math.floor(py) .. ")", nowMs)
+end
+
+function ModQBang._StepTimDichMT(P, scene, nowMs, px, py)
+    local mt = ModQBang.MUC_TRUONG
+    if not P.mtTim then
+        local thangPts = {}
+        local mem = ModQBang._DocNpcDich(P, mt.q, P.mapW, P.mapH)
+        if mem then
+            table.insert(thangPts, { x = mem.x, y = mem.y })
+        end
+        if table.getn(thangPts) == 0 or U().Dist(thangPts[1].x, thangPts[1].y, mt.dich.x, mt.dich.y) > 3 then
+            table.insert(thangPts, { x = mt.dich.x, y = mt.dich.y })
+        end
+        P.mtTim = {
+            pha = "thang",
+            pts = thangPts,
+            idx = 1,
+            vong = 1,
+            choAt = nil,
+            mocX = px,
+            mocY = py,
+            mocAt = nowMs,
+            ketN = 0,
+            ketX = nil,
+            ketY = nil,
+            lastTickAt = nowMs,
+        }
+        Log(string.format("Q bang: hộ tống Mục trường - đi thẳng tới đích (%d,%d), đang đứng (%.0f,%.0f)",
+            thangPts[1].x, thangPts[1].y, px, py))
+    end
+    local T = P.mtTim
+    if T.choAt then
+        if nowMs < T.choAt then T.choAt = nowMs end
+        if (nowMs - T.choAt) < 5000 then
+            return "PB_HT_CHO_DICH"
+        end
+        local rEnd = ModQBang._NextTimDichMT(P, T, nowMs, px, py)
+        if rEnd then return rEnd end
+    end
+    local nPts = table.getn(T.pts)
+    local pt = T.pts[T.idx]
+    local isDichPt = (T.pha == "thang") or (T.idx == nPts)
+    local arriveR = isDichPt and 3 or 4
+    if U().Dist(px, py, pt.x, pt.y) <= arriveR then
+        if isDichPt then
+            T.choAt = nowMs
+            T.mocX = px
+            T.mocY = py
+            T.mocAt = nowMs
+            T.ketN = 0
+            T.ketX = nil
+            T.ketY = nil
+            T.lastTickAt = nowMs
+            return "PB_HT_CHO_DICH"
+        end
+        local rEnd = ModQBang._NextTimDichMT(P, T, nowMs, px, py)
+        if rEnd then return rEnd end
+        nPts = table.getn(T.pts)
+        pt = T.pts[T.idx]
+        isDichPt = (T.pha == "thang") or (T.idx == nPts)
+        arriveR = isDichPt and 3 or 4
+    end
+    local dt = 0
+    if T.lastTickAt and nowMs > T.lastTickAt then
+        dt = nowMs - T.lastTickAt
+    end
+    T.lastTickAt = nowMs
+    if T.ketX and T.ketY and U().Dist(px, py, T.ketX, T.ketY) > 12 then
+        T.ketN = 0
+        T.ketX = nil
+        T.ketY = nil
+    end
+    local castingRide = GAutoAdapter and GAutoAdapter._ride and GAutoAdapter._ride.castUntil
+        and GAutoAdapter._ride.castUntil ~= 0 and nowMs < GAutoAdapter._ride.castUntil
+    local pausedRide = false
+    if not T.mocX or not T.mocY or not T.mocAt or nowMs < T.mocAt or U().Dist(px, py, T.mocX, T.mocY) > 8 then
+        T.mocX = px
+        T.mocY = py
+        T.mocAt = nowMs
+    elseif castingRide then
+        T.mocAt = T.mocAt + dt
+        if T.mocAt > nowMs then T.mocAt = nowMs end
+        pausedRide = true
+    elseif (nowMs - T.mocAt) >= 10000 then
+        T.ketN = (T.ketN or 0) + 1
+        if T.ketN == 1 then
+            T.ketX = px
+            T.ketY = py
+        end
+        T.mocX = px
+        T.mocY = py
+        T.mocAt = nowMs
+        if GAutoAdapter and GAutoAdapter.ResetStuck then GAutoAdapter.ResetStuck()
+        elseif GAutoAdapter and GAutoAdapter._mv then GAutoAdapter._mv.stuckCount = 0 end
+        if T.ketN >= 3 then
+            Log(string.format("Q bang: hộ tống Mục trường - kẹt 3 lần 10s bỏ đích (%d,%d), đang đứng (%.0f,%.0f)",
+                pt.x, pt.y, px, py))
+            local rEnd = ModQBang._NextTimDichMT(P, T, nowMs, px, py)
+            if rEnd then return rEnd end
+            nPts = table.getn(T.pts)
+            pt = T.pts[T.idx]
+            isDichPt = (T.pha == "thang") or (T.idx == nPts)
+            arriveR = isDichPt and 3 or 4
+        end
+    end
+    local tol = isDichPt and 2 or 3
+    local _, ms = GAutoAdapter.MoveTo(pt.x, pt.y, scene, nowMs, tol)
+    if (not pausedRide) and (ms == "CASTING" or ms == "LEN_NGUA" or ms == "UNSTICK_XUONG_NGUA") then
+        if T.mocAt and T.mocAt < nowMs then
+            T.mocAt = T.mocAt + dt
+            if T.mocAt > nowMs then T.mocAt = nowMs end
+        end
+    end
+    if T.pha == "thang" then return "PB_HT_TOI_DICH" end
+    return "PB_HT_DUONG_" .. tostring(T.idx)
+end
+
 -- 46b: chữ thường + bỏ dấu cách, để so tên NPC với tên ghi trong mô tả Q
 function ModQBang._NoSpace(s)
     local r = string.gsub(U().GL(tostring(s or "")), " ", "")
@@ -5437,6 +5768,23 @@ local function LeaveInstance(nowMs, m, noStop)
     local isHT = m and (m.sub == "HO_TONG" or m.id == 600009 or StartsAny(U().GL(Clean(m.memo or "")), { "hộ tống" }))
     if isHT then
         KL3DUI.SetAutoTrain(false)
+        if not P.mapW or not P.mapH or P.mapW <= 4 or P.mapH <= 4 then
+            if not P.htDocMapAt or nowMs < P.htDocMapAt or (nowMs - P.htDocMapAt) >= 1000 then
+                P.htDocMapAt = nowMs
+                local w, h, scalePicked = ModQBang._DocMapPb(scene)
+                if w > 4 and h > 4 and scalePicked then
+                    P.mapW = w
+                    P.mapH = h
+                    local rx, ry = U().GetPos()
+                    P.x, P.y = rx, ry
+                    P.htDocMapAt = nil
+                else
+                    return "PB_HT_CHO_DOC_MAP"
+                end
+            else
+                return "PB_HT_CHO_DOC_MAP"
+            end
+        end
         if not P.htDestName then
             local _, dn = ModQBang._ParseHoTongMemo(m.memo or "")
             P.htDestName = dn or ""
@@ -5476,6 +5824,16 @@ local function LeaveInstance(nowMs, m, noStop)
                 end
             end
             if destNpc then
+                if not P.htDestLogged then
+                    P.htDestLogged = true
+                    local px0, py0 = U().GetPos()
+                    Log(string.format("Q bang: hộ tống xong - thấy NPC đích tại (%.0f,%.0f), mình=(%.0f,%.0f) tên=",
+                        tonumber(destNpc.x) or 0, tonumber(destNpc.y) or 0,
+                        tonumber(px0) or 0, tonumber(py0) or 0), tostring(destNpc.name or ""))
+                end
+                if ModQBang._IsMucTruong(P) then
+                    ModQBang._LuuNpcDich(P, ModQBang.MUC_TRUONG.q, P.mapW, P.mapH, destNpc.x, destNpc.y)
+                end
                 -- Dọn quái quanh NPC đích (vd con Hùng) trước khi nói chuyện để kích hoạt đếm ngược ra phó bản
                 local mobNearDest = PbMobsNear(destNpc.x, destNpc.y, 12, nowMs)
                 if mobNearDest > 0 then
@@ -5495,7 +5853,8 @@ local function LeaveInstance(nowMs, m, noStop)
                     if P.htDestTries <= 5 then
                         P.htDestTalkAt = nowMs
                         U().NpcTalk(destNpc, nowMs, "qb_ht_dest")
-                        Log("Q bang: hộ tống xong - nói NPC đích (lần " .. tostring(P.htDestTries) .. "): ", tostring(destNpc.name or ""))
+                        Log(string.format("Q bang: hộ tống xong - nói NPC đích (lần %d) tại (%.0f,%.0f): ",
+                            P.htDestTries, tonumber(destNpc.x) or 0, tonumber(destNpc.y) or 0), tostring(destNpc.name or ""))
                         return "PB_HT_NOI_DICH"
                     else
                         P.htDestDone = true
@@ -5504,28 +5863,36 @@ local function LeaveInstance(nowMs, m, noStop)
                     return "PB_HT_CHO_HOP_DICH"
                 end
             else
-                -- KEEP-01 mục 10: chưa thấy NPC đích -> tuần tra tiếp các điểm tới khi thấy NPC đích, bỏ điểm kẹt 2 lần, không Stop
-                if not P.htDestPts then
-                    P.htDestPts = ModQBang._ScalePatrolPts(ModQBang.PB_POINT.KhuyechTruong.pts, P.mapW, P.mapH)
-                    local px0, py0 = U().GetPos()
-                    local bd0 = 99999
-                    P.htDestPi = 1
-                    for i = 1, table.getn(P.htDestPts) do
-                        local d0 = U().Dist(px0, py0, P.htDestPts[i].x, P.htDestPts[i].y)
-                        if d0 < bd0 then bd0 = d0 P.htDestPi = i end
-                    end
-                    P.htDestPtAt = nowMs
-                    P.htDestCurStuck = 0
-                    Log("Q bang: hộ tống xong - chưa thấy NPC đích gần đây, tuần tra 5 điểm tìm: ", tostring(P.htDestName or ""))
-                end
                 local px, py = U().GetPos()
                 local mobNearMe = PbMobsNear(px, py, 8, nowMs)
                 if mobNearMe > 0 then
+                    if P.mtTim then
+                        P.mtTim.mocX = px
+                        P.mtTim.mocY = py
+                        P.mtTim.mocAt = nowMs
+                        P.mtTim.lastTickAt = nowMs
+                    end
                     local oldBk = C.BanKinh
                     C.BanKinh = 10
                     local okf, rf = pcall(Fight, { x = px, y = py, scene = scene, rad = 10, pb = true }, nowMs)
                     C.BanKinh = oldBk
                     if okf then return "PB_HT_DON_QUAI_TIM_" .. tostring(rf) end
+                end
+                if ModQBang._IsMucTruong(P) then
+                    return ModQBang._StepTimDichMT(P, scene, nowMs, px, py)
+                end
+                -- KEEP-01 mục 10: chưa thấy NPC đích -> tuần tra tiếp các điểm tới khi thấy NPC đích, bỏ điểm kẹt 2 lần, không Stop
+                if not P.htDestPts then
+                    P.htDestPts = ModQBang._ScalePatrolPts(ModQBang.PB_POINT.KhuyechTruong.pts, P.mapW, P.mapH)
+                    local bd0 = 99999
+                    P.htDestPi = 1
+                    for i = 1, table.getn(P.htDestPts) do
+                        local d0 = U().Dist(px, py, P.htDestPts[i].x, P.htDestPts[i].y)
+                        if d0 < bd0 then bd0 = d0 P.htDestPi = i end
+                    end
+                    P.htDestPtAt = nowMs
+                    P.htDestCurStuck = 0
+                    Log("Q bang: hộ tống xong - chưa thấy NPC đích gần đây, tuần tra 5 điểm tìm: ", tostring(P.htDestName or ""))
                 end
                 ModQBang._StepHoTongPatrol(P, P.htDestPts, "htDestPi", "htDestPtAt", "htDestCurStuck", px, py, scene, nowMs, 18000)
                 return "PB_HT_TIM_DICH"
@@ -5678,6 +6045,7 @@ end
 function ModQBang.Reset()
     if ModQBang._StopHai then ModQBang._StopHai() end
     ModQBang.State = {}
+    ModQBang._npcDich = nil
     Log("Q bang: đã xoá trạng thái.")
 end
 
