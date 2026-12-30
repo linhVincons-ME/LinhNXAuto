@@ -129,6 +129,16 @@ namespace KL3DAuto.Gui
 
         // FIX-21c: Tự thoát mềm (A4), Triệu tập theo nhóm (B2), log chưa đặt Key (A3)
         public DateTime SoftExitRequestedAt = DateTime.MinValue;
+        // KEEP-01: lý do hẹn thoát mềm & cờ trước khi đặt hẹn để hoàn tác nếu huỷ (mục 12),
+        // mốc chết liên tục >=3s (mục 6), theo dõi chờ thử lại QB/SM để báo động 1 lần/đợt khi n>=3 (mục 1)
+        public string SoftExitReason = string.Empty;
+        public bool SoftExitPrevDisconnectAlarmed = false;
+        public int SoftExitPrevAutoClosedAt = 0;
+        public DateTime DeadSince = DateTime.MinValue;
+        public int RetryWaitLastQB = 0;
+        public bool RetryWaitAlarmedQB = false;
+        public int RetryWaitLastSM = 0;
+        public bool RetryWaitAlarmedSM = false;
         public int SummonMap = -1;
         public int SummonX = 0;
         public int SummonY = 0;

@@ -241,13 +241,79 @@ namespace KiemThu
             EQ("GUI-BF-14 tich Moc Don tu bo tich Thuy Don", buffs[0].Enabled && !buffs[1].Enabled, true);
         }
 
+        static void TestKeep01()
+        {
+            // Muc 1: whitelist dung im + doc n tu trang thai cho thu lai + bao dong 1 lan/dot khi n>=3
+            EQ("GUI-K01-01 whitelist QB_CHO_THU_LAI_", Call("IsIdleWhitelisted", "QB_CHO_THU_LAI_1_59s"), true);
+            EQ("GUI-K01-02 whitelist SM_CHO_THU_LAI_", Call("IsIdleWhitelisted", "SM_CHO_THU_LAI_3_299s"), true);
+
+            string mod;
+            int n;
+            EQ("GUI-K01-03 parse QB retry", MainForm.TryParseRetryWaitStatus("QB_CHO_THU_LAI_3_59s", out mod, out n) && mod == "QB" && n == 3, true);
+            EQ("GUI-K01-04 parse SM retry", MainForm.TryParseRetryWaitStatus("SM_CHO_THU_LAI_12_300s", out mod, out n) && mod == "SM" && n == 12, true);
+            EQ("GUI-K01-05 khong nhan trang thai khac", MainForm.TryParseRetryWaitStatus("QB_CHO_NHAN_LAI_30s", out mod, out n), false);
+            EQ("GUI-K01-06 khong nhan n<=0", MainForm.TryParseRetryWaitStatus("QB_CHO_THU_LAI_0_60s", out mod, out n), false);
+            EQ("GUI-K01-07 DEAD_CHO_XAC_NHAN khong la retry", MainForm.TryParseRetryWaitStatus("DEAD_CHO_XAC_NHAN", out mod, out n), false);
+
+            int lastN = 0;
+            bool alarmed = false;
+            EQ("GUI-K01-08 n=1 chua bao", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_1_59s", "QB", ref lastN, ref alarmed), false);
+            EQ("GUI-K01-09 n=2 chua bao", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_2_119s", "QB", ref lastN, ref alarmed), false);
+            EQ("GUI-K01-10 n=3 bao 1 lan", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed), true);
+            EQ("GUI-K01-11 n=3 dem lui khong bao lap", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_3_298s", "QB", ref lastN, ref alarmed), false);
+            EQ("GUI-K01-12 n=4 cung dot khong bao lap", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_4_299s", "QB", ref lastN, ref alarmed), false);
+            EQ("GUI-K01-13 n nho lai reset dot", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_1_59s", "QB", ref lastN, ref alarmed) == false && !alarmed && lastN == 1, true);
+            EQ("GUI-K01-14 dot sau n=3 bao lai", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed), true);
+            EQ("GUI-K01-15 trang thai thuong khong xoa dot", MainForm.UpdateRetryWaitAlarmState("QB_XayDung_DI", "QB", ref lastN, ref alarmed) == false && alarmed && lastN == 3, true);
+            EQ("GUI-K01-16 sau trang thai thuong n=4 khong bao", MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_4_299s", "QB", ref lastN, ref alarmed) == false && alarmed && lastN == 4, true);
+            EQ("GUI-K01-16b trang thai thuong -> n=5 khong bao", MainForm.UpdateRetryWaitAlarmState("QB_DI_TRA", "QB", ref lastN, ref alarmed) == false && MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_5_299s", "QB", ref lastN, ref alarmed) == false && alarmed && lastN == 5, true);
+            EQ("GUI-K01-16c sau 5 -> 1 -> 2 -> 3 bao lai",
+                MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_1_59s", "QB", ref lastN, ref alarmed) == false && !alarmed && lastN == 1
+                && MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_2_119s", "QB", ref lastN, ref alarmed) == false && !alarmed && lastN == 2
+                && MainForm.UpdateRetryWaitAlarmState("QB_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed) == true && alarmed && lastN == 3, true);
+            EQ("GUI-K01-17 module khac khong bao nham va khong xoa QB", MainForm.UpdateRetryWaitAlarmState("SM_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed) == false && lastN == 3 && alarmed, true);
+            EQ("GUI-K01-17b bo tick xoa trang thai, tick lai n=3 bao lai",
+                MainForm.UpdateRetryWaitAlarmState(false, "QB_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed) == false && lastN == 0 && !alarmed
+                && MainForm.UpdateRetryWaitAlarmState(true, "QB_CHO_THU_LAI_3_299s", "QB", ref lastN, ref alarmed) == true && lastN == 3 && alarmed, true);
+            int smLastN = 0;
+            bool smAlarmed = false;
+            EQ("GUI-K01-17c SM 3 -> thuong -> 4 khong bao -> bo tick -> tick lai -> 3 bao",
+                MainForm.UpdateRetryWaitAlarmState(true, "SM_CHO_THU_LAI_3_299s", "SM", ref smLastN, ref smAlarmed) == true
+                && MainForm.UpdateRetryWaitAlarmState(true, "SM_NHAN_Q", "SM", ref smLastN, ref smAlarmed) == false && smLastN == 3 && smAlarmed
+                && MainForm.UpdateRetryWaitAlarmState(true, "SM_CHO_THU_LAI_4_299s", "SM", ref smLastN, ref smAlarmed) == false && smLastN == 4 && smAlarmed
+                && MainForm.UpdateRetryWaitAlarmState(false, "SM_NHAN_Q", "SM", ref smLastN, ref smAlarmed) == false && smLastN == 0 && !smAlarmed
+                && MainForm.UpdateRetryWaitAlarmState(true, "SM_CHO_THU_LAI_3_299s", "SM", ref smLastN, ref smAlarmed) == true && smLastN == 3 && smAlarmed, true);
+
+            // Muc 6: chet lien tuc >= 3s
+            DateTime t0 = new DateTime(2026, 12, 30, 8, 0, 0);
+            DateTime deadSince = DateTime.MinValue;
+            EQ("GUI-K01-18 moi chet 0s chua xac nhan", MainForm.IsDeadConfirmed(true, t0, ref deadSince, 3.0), false);
+            EQ("GUI-K01-19 chet 1s chua xac nhan", MainForm.IsDeadConfirmed(true, t0.AddSeconds(1.0), ref deadSince, 3.0), false);
+            EQ("GUI-K01-20 chet 2.9s chua xac nhan", MainForm.IsDeadConfirmed(true, t0.AddSeconds(2.9), ref deadSince, 3.0), false);
+            EQ("GUI-K01-21 chet 3.0s xac nhan", MainForm.IsDeadConfirmed(true, t0.AddSeconds(3.0), ref deadSince, 3.0), true);
+            EQ("GUI-K01-22 song lai xoa moc chet", MainForm.IsDeadConfirmed(false, t0.AddSeconds(3.5), ref deadSince, 3.0) == false && deadSince == DateTime.MinValue, true);
+            MainForm.IsDeadConfirmed(true, t0.AddSeconds(10.0), ref deadSince, 3.0);
+            EQ("GUI-K01-23 dong ho quay lui khong xac nhan nham", MainForm.IsDeadConfirmed(true, t0.AddSeconds(9.0), ref deadSince, 3.0) == false && deadSince == t0.AddSeconds(9.0), true);
+
+            // Muc 12: huy hen dong game xong ngay khi con module bat, khong huy ly do khac
+            EQ("GUI-K01-24 xong ngay + con module bat -> huy", MainForm.ShouldCancelSoftExit("XONG_NGAY", true), true);
+            EQ("GUI-K01-25 xong ngay + khong con module -> khong huy", MainForm.ShouldCancelSoftExit("XONG_NGAY", false), false);
+            EQ("GUI-K01-26 ly do khac + con module -> khong huy", MainForm.ShouldCancelSoftExit("HET_GIO", true), false);
+            EQ("GUI-K01-27 ly do rong -> khong huy", MainForm.ShouldCancelSoftExit("", true), false);
+
+            // Muc 13: dinh dang log doi o module
+            EQ("GUI-K01-28 log nguoi dung bat", MainForm.FormatModuleToggleLog("NV1", "Q bang hội", true, "người dùng", null), "[NV1] Ô module Q bang hội: BẬT (nguồn: người dùng).");
+            EQ("GUI-K01-29 log Auto tat co ly do", MainForm.FormatModuleToggleLog("NV1", "Quest Sư Môn", false, "Auto", "SM_DUNG_HET_LUOT_NGAY"), "[NV1] Ô module Quest Sư Môn: TẮT (nguồn: Auto - SM_DUNG_HET_LUOT_NGAY).");
+            EQ("GUI-K01-30 log chep cau hinh", MainForm.FormatModuleToggleLog("NV2", "Q bang hội", true, "người dùng", "chép cấu hình từ NV1"), "[NV2] Ô module Q bang hội: BẬT (nguồn: người dùng - chép cấu hình từ NV1).");
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01 };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01 };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

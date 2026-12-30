@@ -104,7 +104,7 @@ def main():
         viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True, None))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
-            kq.append(cham("CSHARP don vi", *r, it_nhat=57))
+            kq.append(cham("CSHARP don vi", *r, it_nhat=110))
         if game and rb["host"][0] == 0:
             with open(T("ds.txt"), "w") as f: f.write("\n".join(nap + [os.path.join(lua, "kl3d_glogin.lua")]))
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
@@ -117,13 +117,15 @@ def main():
             them_lua("LUA di vong tuong Nhan Nam", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_nhan_nam.lua")], 7)
             them_lua("LUA trong trot TT-01", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_trong_trot.lua")], 124)
             them_lua("LUA Su Mon EventSend", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_su_mon.lua"), L("unit", "t_su_mon_evt.lua")], 20)
+            them_lua("LUA Su Mon KEEP-01", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_su_mon.lua"), L("unit", "t_keep01_sm.lua")], 81)
+            them_lua("LUA cong KEEP-01", nen + [L("unit", "t_keep01_cong.lua")], 7)
             them_lua("LUA logic 01", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_q12_to_chau.lua"), L("unit", "t_logic01.lua")], 49)
             them_lua("LUA ve thanh", nen + [os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_ve_thanh.lua")], 30)
             them_lua("LUA buff Nga My", nen + [os.path.join(lua, "kl3d_auto_main.lua"), os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_buff_nm.lua")], 45)
             them_lua("LUA buff tu dong BUFF-01", nen + [L("unit", "d_mo_ta_chieu.lua"), L("unit", "t_buff01.lua")], 135)
             them_lua("LUA danh theo Key", [ui, L("key01", "t_key.lua")], 72)
             mb = [L("pb01", "mock.lua")] + nap + [L("pb01", "boot.lua")]
-            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_logic02": 21, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
+            it = {"t_bugio": 14, "t_chinhtuyen": 7, "t_keep01_loi": 23, "t_keep01_qb": 27, "t_logic02": 22, "t_nhan": 16, "t_nhan13": 16, "t_tin": 8, "t_trong": 16, "t_tuccau": 7, "t_tuchoi": 15, "t_uutien": 52}
             for t, n in it.items(): them_lua("LUA pho ban " + t, mb + [L("pb01", t + ".lua")], n)
             for c in ("false", "true"):
                 with open(T("cancel_%s.lua" % c), "w") as f: f.write("CANCEL=%s\n" % c)

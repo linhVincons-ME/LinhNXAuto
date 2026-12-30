@@ -774,6 +774,10 @@ local function IssueRun(x, y, scene, nowMs, force)
         -- Ở map phụ bản / thành bang (không nằm trong bản đồ thế giới KLMapGraph.Known hoặc SceneScale > 1),
         -- AutoRunToTarget 3 tham số thường bị game bỏ qua => dùng 2 tham số ngay khi chạy cùng map.
         local isSame = KL3DUI and KL3DUI.GetScene and KL3DUI.GetScene() == scene
+        local rx, ry = tonumber(x) or 0, tonumber(y) or 0
+        if not isSame and rx <= 0 and ry <= 0 then
+            return false
+        end
         local isInst = isSame and ((KL3DUI.IsInstScene and KL3DUI.IsInstScene(scene)) or (KL3DUI.SceneScale and KL3DUI.SceneScale(scene) > 1) or (KLMapGraph and KLMapGraph.Known and not KLMapGraph.Known[scene]))
         if isInst then
             return pcall(AutoRunToTarget, x, y)
@@ -1385,7 +1389,10 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
             if g0 then return true, g0 end
             return false, "KET_LO_TRINH_KHONG_CO_DUONG"
         end
-        -- Không có trong dữ liệu: nhờ auto-run của game tự tìm đường liên map
+        -- Không có trong dữ liệu: nhờ auto-run của game tự tìm đường liên map (trừ đích (0,0)/nil)
+        if (tonumber(nx) or 0) <= 0 and (tonumber(ny) or 0) <= 0 then
+            return false, "KET_LO_TRINH_KHONG_CO_DUONG"
+        end
         local stuck = TrackStuck(p, destKey, nowMs)
         if stuck then GAutoAdapter.Log(string.format("Ket tai (%d,%d) map %d (auto-path game -> map %d), lan %d", math.floor(p.X), math.floor(p.Y), p.SceneID, destScene, mv.stuckCount)) end
         IssueRun(nx, ny, destScene, nowMs, stuck)
@@ -1420,6 +1427,10 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
     local hk = p.SceneID .. ">" .. tostring(hop.tomapid)
     if mv.hopKey ~= hk then
         mv.hopKey = hk
+        mv.luiCongActive = nil
+        mv.luiCongHop = nil
+        mv.luiCongTried = nil
+        GAutoAdapter._luiCong = nil
         mv.expectScene = hop.tomapid
         -- FIX-22.1b
         mv.expectFrom = p.SceneID
@@ -1437,10 +1448,37 @@ local function DiToi(targetX, targetY, targetSceneId, nowMs, tol, npcName)
         end
         return true, dts
     end
+    -- KEEP-01 (mục 9): đang lùi khỏi cổng để bước lại vào cổng
+    if mv.luiCongActive and mv.luiCongHop == hk then
+        local ls = GAutoAdapter.LuiCong(nowMs, gx, gy, p.SceneID)
+        if ls == "LUI_XONG" then
+            mv.luiCongActive = nil
+            mv.since = nowMs
+            mv.lastCmd = nil
+            IssueRun(gx, gy, p.SceneID, nowMs, true)
+            return true, "GATE"
+        end
+        return true, ls
+    end
     local stuck = TrackStuck(p, "gate:" .. destKey, nowMs)
     if GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= GAutoAdapter.Config.GateTolerance then
         if hop.gatetype == "npc" then
             return true, GAutoAdapter.UseNpcGate(hop, gx, gy, nowMs)
+        end
+        -- KEEP-01 (mục 9): đứng ngay cổng (<= 2.5 ô) mà không đổi map -> lùi 5-8 ô rồi bước lại (tối đa 1 lần)
+        if mv.stuckCount >= 1 and GAutoAdapter.Distance(p.X, p.Y, gx, gy) <= 2.5 and mv.luiCongTried ~= hk then
+            mv.luiCongTried = hk
+            mv.luiCongHop = hk
+            mv.luiCongActive = true
+            local ls = GAutoAdapter.LuiCong(nowMs, gx, gy, p.SceneID)
+            if ls == "LUI_XONG" then
+                mv.luiCongActive = nil
+                mv.since = nowMs
+                mv.lastCmd = nil
+                IssueRun(gx, gy, p.SceneID, nowMs, true)
+                return true, "GATE"
+            end
+            return true, ls
         end
         -- Cổng Tiên nhân chỉ lộ: điểm dịch chuyển nằm đúng toạ độ, bước hẳn vào điểm đó (không đứng chờ ở rìa)
         if hop.gatetype == "kl" and mv.stuckCount < 4 then
@@ -2029,6 +2067,7 @@ end
 GAutoAdapter._gr = { failed = {} }
 function GAutoAdapter.GameRouteStart(p, destKey, nx, ny, destScene, nowMs, why)
     if not GAutoAdapter.Config.GameRouteFallback or type(AutoRunToTarget) ~= "function" then return nil end
+    if not nx or not ny or ((tonumber(nx) or 0) <= 0 and (tonumber(ny) or 0) <= 0) then return nil end
     local G = GAutoAdapter._gr
     local fk = p.SceneID .. ">" .. destKey
     if G.failed[fk] then return nil end
@@ -2043,6 +2082,10 @@ function GAutoAdapter.GameRouteStep(p, nx, ny, destScene, destKey, nowMs)
     local c = G.cur
     if not c then return nil end
     if c.key ~= destKey or c.scene ~= p.SceneID then G.cur = nil return nil end
+    if not nx or not ny or ((tonumber(nx) or 0) <= 0 and (tonumber(ny) or 0) <= 0) then
+        G.cur = nil
+        return "KET_LO_TRINH"
+    end
     local stuck = TrackStuck(p, "game:" .. destKey, nowMs)
     local mv = GAutoAdapter._mv
     if (stuck and mv.stuckCount >= 3) or nowMs < c.since or nowMs - c.since > 300000 then
@@ -2059,6 +2102,12 @@ end
 function GAutoAdapter.OnSceneChanged(scene)
     GAutoAdapter._gr.cur = nil   -- sang map mới: quay lại lộ trình của Auto
     GAutoAdapter._qb10Relearned = {}
+    GAutoAdapter._luiCong = nil
+    if GAutoAdapter._mv then
+        GAutoAdapter._mv.luiCongActive = nil
+        GAutoAdapter._mv.luiCongHop = nil
+        GAutoAdapter._mv.luiCongTried = nil
+    end
     local D = GAutoAdapter._dt
     if D.pending then
         if D.pending.isManDa then
@@ -2882,11 +2931,81 @@ function GAutoAdapter.DescribePathEx(fromId, toId, asTrader)
     return table.concat(lines, string.char(10))
 end
 
+-- KEEP-01 (mục 9): lùi 5-8 ô khỏi cổng (x,y) rồi trả "LUI_XONG" khi tới nơi hoặc sau tối đa 6 s,
+-- còn lại trả "LUI_DANG_DI". Gọi lặp mỗi nhịp.
+GAutoAdapter._luiCong = nil
+function GAutoAdapter.LuiCong(nowMs, x, y, scene)
+    nowMs = tonumber(nowMs) or 0
+    local p = GAutoAdapter.GetPlayerInfo()
+    if not p then
+        GAutoAdapter._luiCong = nil
+        return "LUI_XONG"
+    end
+    local gx = tonumber(x) or p.X
+    local gy = tonumber(y) or p.Y
+    local sc = tonumber(scene) or p.SceneID
+    if p.SceneID ~= sc then
+        GAutoAdapter._luiCong = nil
+        return "LUI_XONG"
+    end
+    local key = tostring(sc) .. ":" .. math.floor(gx) .. ":" .. math.floor(gy)
+    local lc = GAutoAdapter._luiCong
+    if not lc or lc.key ~= key or lc.sc ~= sc then
+        local cx, cy = 160, 160
+        if type(GetSceneSize) == "function" then
+            local okS, w, h = SafeCall(GetSceneSize)
+            if okS and tonumber(w) and tonumber(h) and tonumber(w) > 4 and tonumber(h) > 4 then
+                cx, cy = tonumber(w) / 2, tonumber(h) / 2
+            end
+        end
+        local dx, dy = cx - gx, cy - gy
+        local len = math.sqrt(dx * dx + dy * dy)
+        local tx, ty = gx, gy
+        if len >= 1.0 then
+            tx, ty = GAutoAdapter.NormalizeCoords(gx + dx / len * 7.0, gy + dy / len * 7.0)
+        end
+        if GAutoAdapter.Distance(gx, gy, tx, ty) < 5.0 then
+            local pi = math.pi
+            for k = 0, 7 do
+                local ang = k * pi / 4
+                local ax, ay = GAutoAdapter.NormalizeCoords(gx + math.cos(ang) * 7.0, gy + math.sin(ang) * 7.0)
+                if GAutoAdapter.Distance(gx, gy, ax, ay) >= 5.0 then
+                    tx, ty = ax, ay
+                    break
+                end
+            end
+        end
+        lc = { key = key, sc = sc, gx = gx, gy = gy, tx = tx, ty = ty, since = nowMs, lastCmd = nil }
+        GAutoAdapter._luiCong = lc
+        GAutoAdapter.Log(string.format("Lui cong: lui tu (%d,%d) ve (%d,%d) map %d",
+            math.floor(gx), math.floor(gy), math.floor(tx), math.floor(ty), sc))
+    end
+    if nowMs < lc.since then lc.since = nowMs end
+    if GAutoAdapter.Distance(p.X, p.Y, lc.tx, lc.ty) <= 2.0
+       or GAutoAdapter.Distance(p.X, p.Y, lc.gx, lc.gy) >= 5.0
+       or (nowMs - lc.since) >= 6000 then
+        GAutoAdapter._luiCong = nil
+        GAutoAdapter._mv.lastCmd = nil
+        return "LUI_XONG"
+    end
+    if not lc.lastCmd or nowMs < lc.lastCmd or (nowMs - lc.lastCmd) >= 1500 then
+        lc.lastCmd = nowMs
+        if type(AutoRunToTarget) == "function" then
+            pcall(AutoRunToTarget, lc.tx, lc.ty)
+        end
+    end
+    return "LUI_DANG_DI"
+end
+
 -- Xoá mọi nhớ kẹt của bộ đi đường để tìm lại lộ trình từ đầu.
 function GAutoAdapter.QuenKet()
     GAutoAdapter._dt.bad = {}
     GAutoAdapter._dt.ver = (GAutoAdapter._dt.ver or 0) + 1
     GAutoAdapter._mv.noPathKey = nil
+    GAutoAdapter._mv.luiCongActive = nil
+    GAutoAdapter._mv.luiCongHop = nil
+    GAutoAdapter._mv.luiCongTried = nil
+    GAutoAdapter._luiCong = nil
     GAutoAdapter._gr.failed = {}
     GAutoAdapter._gr.cur = nil
     GAutoAdapter.ResetStuck()
