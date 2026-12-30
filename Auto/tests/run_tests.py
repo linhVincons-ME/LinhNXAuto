@@ -115,6 +115,8 @@ def main():
             nen = [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_specs_data.lua"), os.path.join(lua, "gauto_adapter.lua")]
             them_lua("LUA hai duoc, khai khoang", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_ky_nang_song.lua")], 15)
             them_lua("LUA di vong tuong Nhan Nam", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_nhan_nam.lua")], 7)
+            them_lua("LUA trong trot TT-01", nen + [os.path.join(lua, "modules", "mod_ky_nang_song.lua"), L("unit", "t_trong_trot.lua")], 124)
+            them_lua("LUA Su Mon EventSend", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_su_mon.lua"), L("unit", "t_su_mon_evt.lua")], 20)
             them_lua("LUA logic 01", nen + [os.path.join(lua, "modules", "kl_quest.lua"), os.path.join(lua, "modules", "mod_q12_to_chau.lua"), L("unit", "t_logic01.lua")], 49)
             them_lua("LUA ve thanh", nen + [os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_ve_thanh.lua")], 30)
             them_lua("LUA buff Nga My", nen + [os.path.join(lua, "kl3d_auto_main.lua"), os.path.join(lua, "modules", "mod_ve_thanh.lua"), L("unit", "t_buff_nm.lua")], 45)

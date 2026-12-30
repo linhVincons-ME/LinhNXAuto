@@ -10,6 +10,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <string.h>
 #include <math.h>
@@ -1132,10 +1133,10 @@ static int __cdecl Lua_KL3D_ShopBuy(void* L)
 }
 
 // ---------------------------------------------------------------------------
-// Chọn dòng hội thoại NPC bằng gói CGEventRequest của chính game (09/12, Mục 3A-2).
-// Bố cục gói (xác minh từ CGEventRequest::Write & 2 điểm gọi 0x454915 / 0x41122c):
-//   +0x00 = vtable CGEventRequest (RTTI), +0x08 = scriptId (int32), +0x0C = eventType (int32),
-//   +0x10 = npcServerId (uint32, tra từ bảng +0x60), +0x14 = exIndex (int32).
+// Chọn dòng hội thoại NPC bằng gói CGEventRequest của chính game (TT-02, 30/12).
+// Bố cục gói (xác minh từ CGEventRequest::Write & điểm gọi 0x00455D36):
+//   +0x00 = vtable CGEventRequest (RTTI), +0x08 = script (int32), +0x0C = opt (int32, lựa chọn),
+//   +0x10 = npcServerId (uint32, tra từ bảng +0x60), +0x14 = hidden (int32, số ẩn).
 // Kích thước dây = 0x10 (16 byte), PacketID = 0x48. Dùng chung NetManager / ctor / send / dtor đã kiểm ở SellInit.
 // ---------------------------------------------------------------------------
 static const BYTE EVT_WR_08[] = { 0x6A, 0x04, 0x8D, 0x47, 0x08, 0x50, 0xE8 };
@@ -1185,58 +1186,315 @@ static void EvtReqInit()
     __except (EXCEPTION_EXECUTE_HANDLER) { g_evtReqInit = -1; strcpy_s(g_evtReqStatus, "TAT: loi khi do CGEventRequest"); }
 }
 
-// Trả "OK|svrId|script|ex|type" | "NOTFOUND" | "NO_SVRID" | "NO_NET" | "ERR"
-static const char* EventRequestSafe(int npcCid, int scriptId, int exIndex, int eventType, char* out, size_t cap)
+static int KeyScanExecPattern(DWORD base, IMAGE_NT_HEADERS* nt, const short* pat, int patLen, const BYTE** firstHit);
+
+static int   g_dlgInit = 0;       // 0 = chưa dò, 1 = OK, -1 = tắt
+static char  g_dlgStatus[128] = "CHUA_DO";
+static DWORD g_dlgListVar = 0;    // địa chỉ biến chứa con trỏ đối tượng (mẫu A byte 1)
+static DWORD g_dlgListOff = 0;    // offset tới con trỏ list (mẫu A byte 24, khớp mẫu B byte 107)
+static DWORD g_dlgHitARva = 0;    // RVA chỗ khớp mẫu A (dùng cho test hỏng byte)
+static DWORD g_dlgHitBRva = 0;    // RVA chỗ khớp mẫu B (dùng cho test hỏng byte)
+
+static void DlgInitSafe()
 {
-    void* net = *(void**)g_sellNetPtr;
-    if (!net) return "NO_NET";
+    if (g_evtReqInit != 1 || !g_vtEvtReq)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, "TAT:EVT_CHUA_SAN_SANG");
+        return;
+    }
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    if (!base) { g_dlgInit = -1; strcpy_s(g_dlgStatus, "TAT:NO_BASE"); return; }
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+
+    // Mẫu A (47 byte, GetNPCEventList_Item): var ở byte 1, off ở byte 24.
+    static const short DLG_PAT_A[47] = {
+        0xA1, -1, -1, -1, -1,
+        0x83, 0xC4, 0x08,
+        0xDD, 0x9D, -1, -1, -1, -1,
+        0xF2, 0x0F, 0x2C, 0x8D, -1, -1, -1, -1,
+        0x8B, 0x90, -1, -1, -1, -1,
+        0x3A, 0x4A, 0x04,
+        0x73, -1,
+        0x0F, 0xB6, 0xC1,
+        0x69, 0xD8, 0x18, 0x01, 0x00, 0x00,
+        0x83, 0xC3, 0x08,
+        0x03, 0xDA
+    };
+    // Mẫu B (126 byte, chỗ game dựng gói CGEventRequest): vtable ở byte 47, off ở byte 107.
+    static const short DLG_PAT_B[126] = {
+        0x8D, 0x70, 0x10,
+        0x8D, 0xB8, 0x18, 0x01, 0x00, 0x00,
+        0x03, 0xF2,
+        0x8D, 0x98, 0x1C, 0x01, 0x00, 0x00,
+        0x03, 0xFA,
+        0x03, 0xDA,
+        0xEB, 0x0D,
+        0xBF, 0x10, 0x01, 0x00, 0x00,
+        0xBE, 0x08, 0x00, 0x00, 0x00,
+        0x8D, 0x5F, 0x04,
+        0x8D, 0x4D, 0xD4,
+        0xE8, -1, -1, -1, -1,
+        0xC7, 0x45, 0xD4, -1, -1, -1, -1,
+        0xC7, 0x45, 0xE4, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xC7, 0x45, 0xDC, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xC7, 0x45, 0xE0, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xC7, 0x45, 0xE8, 0xFF, 0xFF, 0xFF, 0xFF,
+        0x8B, 0x06,
+        0x8B, 0x0D, -1, -1, -1, -1,
+        0x89, 0x45, 0xE0,
+        0x8B, 0x07,
+        0x89, 0x45, 0xDC,
+        0x8B, 0x45, 0xF0,
+        0xC7, 0x45, 0xFC, 0x00, 0x00, 0x00, 0x00,
+        0x8B, 0x80, -1, -1, -1, -1,
+        0x8B, 0x00,
+        0x89, 0x45, 0xE4,
+        0x8B, 0x03,
+        0x89, 0x45, 0xE8,
+        0x8D, 0x45, 0xD4,
+        0x50,
+        0xE8
+    };
+
+    const BYTE* hitA = NULL;
+    int cA = KeyScanExecPattern(base, nt, DLG_PAT_A, 47, &hitA);
+    if (cA != 1 || !hitA)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, cA == 0 ? "TAT:A_KHONG_THAY" : "TAT:A_NHIEU");
+        return;
+    }
+
+    DWORD var = *(const DWORD*)(hitA + 1);
+    DWORD offA = *(const DWORD*)(hitA + 24);
+    if (size < 4 || var < base || (var - base) > size - 4)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, "TAT:A_VAR_NGOAI_EXE");
+        return;
+    }
+    if ((offA & 3) != 0 || offA < 0x10 || offA > 0x2000)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, "TAT:A_OFF_SAI");
+        return;
+    }
+
+    const BYTE* hitB = NULL;
+    int cB = KeyScanExecPattern(base, nt, DLG_PAT_B, 126, &hitB);
+    if (cB != 1 || !hitB)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, cB == 0 ? "TAT:B_KHONG_THAY" : "TAT:B_NHIEU");
+        return;
+    }
+
+    DWORD vtB = *(const DWORD*)(hitB + 47);
+    if (vtB != (DWORD)g_vtEvtReq)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, "TAT:B_VT_SAI");
+        return;
+    }
+    DWORD offB = *(const DWORD*)(hitB + 107);
+    if (offB != offA)
+    {
+        g_dlgInit = -1;
+        strcpy_s(g_dlgStatus, "TAT:B_OFF_KHAC");
+        return;
+    }
+
+    g_dlgListVar = var;
+    g_dlgListOff = offA;
+    g_dlgHitARva = (DWORD)((DWORD)hitA - base);
+    g_dlgHitBRva = (DWORD)((DWORD)hitB - base);
+    g_dlgInit = 1;
+    sprintf_s(g_dlgStatus, "OK var=%06lX off=+0x%lX a=%06lX b=%06lX",
+        (unsigned long)(var - base),
+        (unsigned long)offA,
+        (unsigned long)g_dlgHitARva,
+        (unsigned long)g_dlgHitBRva);
+}
+
+static void DlgInit()
+{
+    if (g_dlgInit != 0) return;
+    EvtReqInit();
+    g_dlgListVar = 0;
+    g_dlgListOff = 0;
+    g_dlgHitARva = 0;
+    g_dlgHitBRva = 0;
+    __try { DlgInitSafe(); }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_dlgInit = -1;
+        g_dlgListVar = 0;
+        g_dlgListOff = 0;
+        g_dlgHitARva = 0;
+        g_dlgHitBRva = 0;
+        strcpy_s(g_dlgStatus, "TAT:SEH");
+    }
+}
+
+static int ParseStrictInt(const char* s, int* out)
+{
+    if (!s || !s[0]) return 0;
+    if (s[0] == ' ' || s[0] == '\t' || s[0] == '\r' || s[0] == '\n') return 0;
+    char* end = NULL;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (end == s || !end || *end != '\0' || errno == ERANGE) return 0;
+    *out = (int)v;
+    return 1;
+}
+
+// Tra mã NPC phía server từ npcCid (bảng +0x58 -> CObject_PlayerNPC* -> bảng +0x60).
+// Trả 1 nếu thấy (*outSvrId), 0 nếu NOTFOUND, -1 nếu NO_SVRID.
+static int ResolveNpcServerId(int npcCid, int* outSvrId)
+{
     NpcFindCtx c = { NULL, 0, 0, 0, -1, 0, 0, npcCid, 0 };
     WalkServerMap(VisitNpc, &c);
-    if (!c.bestObj) return "NOTFOUND";
+    if (!c.bestObj) return 0;
     SvrIdCtx sv = { c.bestObj, 0, 0 };
     WalkMap(OFF_OM_CLIENT_MAP, VisitFindKeyByObj, &sv);
-    if (!sv.found) return "NO_SVRID";
-    DWORD pkt[16];
-    memset(pkt, 0, sizeof(pkt));
-    g_sellCtor(pkt);
-    pkt[0] = (DWORD)g_vtEvtReq;
-    *(int*)((BYTE*)pkt + 0x08) = scriptId;
-    *(int*)((BYTE*)pkt + 0x0C) = eventType;
-    *(int*)((BYTE*)pkt + 0x10) = sv.key;
-    *(int*)((BYTE*)pkt + 0x14) = exIndex;
-    g_sellSend(net, pkt);
-    pkt[0] = (DWORD)g_vtEvtReq;
-    g_sellDtor(pkt);
-    sprintf_s(out, cap, "OK|%d|%d|%d|%d", sv.key, scriptId, exIndex, eventType);
+    if (!sv.found) return -1;
+    *outSvrId = sv.key;
+    return 1;
+}
+
+// Hàm thuần: tìm dòng hội thoại đầu tiên có kind==1 khớp cả script (+0x110) và opt (+0x08).
+static int DlgFindOption(const BYTE* list, int script, int opt, int* npcSvr, int* hidden)
+{
+    if (!list) return 0;
+    if (npcSvr) *npcSvr = *(const int*)(list + 0);
+    int count = (int)list[4];
+    for (int i = 0; i < count; i++)
+    {
+        const BYTE* rec = list + 8 + (size_t)i * 0x118;
+        if (*(const int*)(rec + 0) != 1) continue;
+        if (*(const int*)(rec + 0x110) == script && *(const int*)(rec + 0x08) == opt)
+        {
+            if (hidden) *hidden = *(const int*)(rec + 0x114);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Hàm thuần: điền đúng 4 trường của gói CGEventRequest (+08 script, +0C opt, +10 svrId, +14 hidden).
+static void EvtFillFields(DWORD* pkt, int svrId, int script, int opt, int hidden)
+{
+    *(int*)((BYTE*)pkt + 0x08) = script;
+    *(int*)((BYTE*)pkt + 0x0C) = opt;
+    *(int*)((BYTE*)pkt + 0x10) = svrId;
+    *(int*)((BYTE*)pkt + 0x14) = hidden;
+}
+
+// Trả "OK|npcSvr|hidden" | "NO_DLG" | "NOTFOUND" | "NO_SVRID" | "NPC_KHAC" | "NO_OPT"
+static const char* DlgOptionInfoSafe(int npcCid, int script, int opt, char* out, size_t cap)
+{
+    if (!g_dlgListVar) return "NO_DLG";
+    DWORD obj = *(const DWORD*)g_dlgListVar;
+    if (!obj) return "NO_DLG";
+    DWORD listAddr = *(const DWORD*)(obj + g_dlgListOff);
+    if (!listAddr) return "NO_DLG";
+    int svrId = 0;
+    int r = ResolveNpcServerId(npcCid, &svrId);
+    if (r == 0) return "NOTFOUND";
+    if (r < 0) return "NO_SVRID";
+    int listNpcSvr = 0;
+    int hidden = -1;
+    int found = DlgFindOption((const BYTE*)listAddr, script, opt, &listNpcSvr, &hidden);
+    if (listNpcSvr != svrId) return "NPC_KHAC";
+    if (!found) return "NO_OPT";
+    sprintf_s(out, cap, "OK|%d|%d", listNpcSvr, hidden);
     return out;
 }
 
-// KL3D_EventRequest(npcCid, scriptId [, exIndex, eventType]) -> "OK|..." | "NOTFOUND" | "NO_SVRID" | "BADARG" | "OFF" | "ERR", trạng thái dò.
-static int __cdecl Lua_KL3D_EventRequest(void* L)
+// KL3D_DlgOptionInfo(npcCid, script, opt) -> "OK|npcSvr|hidden" | lỗi, trạng thái dò.
+static int __cdecl Lua_KL3D_DlgOptionInfo(void* L)
 {
     NpcInit();
-    EvtReqInit();
+    DlgInit();
     static char out[64];
     const char* res = "OFF";
-    const char* aCid = ArgStr(L, 1);
-    const char* aScr = ArgStr(L, 2);
-    const char* aEx  = ArgStr(L, 3);
-    const char* aTyp = ArgStr(L, 4);
-    if (g_evtReqInit == 1 && g_npcInit == 1)
+    const char* st = (g_dlgInit != 1) ? g_dlgStatus
+                   : (g_npcInit != 1) ? g_npcStatus
+                   : g_dlgStatus;
+    if (g_dlgInit == 1 && g_npcInit == 1)
     {
-        if (!aCid || !aScr || !aCid[0] || !aScr[0]) res = "BADARG";
+        int cid = 0, scr = 0, opt = 0;
+        if (!ParseStrictInt(ArgStr(L, 1), &cid) ||
+            !ParseStrictInt(ArgStr(L, 2), &scr) ||
+            !ParseStrictInt(ArgStr(L, 3), &opt))
+        {
+            res = "BADARG";
+        }
         else
         {
-            int cid = atoi(aCid);
-            int scr = atoi(aScr);
-            int ex  = (aEx && aEx[0]) ? atoi(aEx) : -1;
-            int typ = (aTyp && aTyp[0]) ? atoi(aTyp) : 1;
-            __try { res = EventRequestSafe(cid, scr, ex, typ, out, sizeof(out)); }
+            __try { res = DlgOptionInfoSafe(cid, scr, opt, out, sizeof(out)); }
             __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
         }
     }
     g_luaPushString(L, res);
-    g_luaPushString(L, g_evtReqStatus);
+    g_luaPushString(L, st);
+    return 2;
+}
+
+// Trả "OK|svrId|script|opt|hidden" | "NOTFOUND" | "NO_SVRID" | "NO_NET"
+static const char* EventSendSafe(int npcCid, int script, int opt, int hidden, char* out, size_t cap)
+{
+    void* net = *(void**)g_sellNetPtr;
+    if (!net) return "NO_NET";
+    int svrId = 0;
+    int r = ResolveNpcServerId(npcCid, &svrId);
+    if (r == 0) return "NOTFOUND";
+    if (r < 0) return "NO_SVRID";
+    DWORD pkt[16];
+    memset(pkt, 0, sizeof(pkt));
+    g_sellCtor(pkt);
+    pkt[0] = (DWORD)g_vtEvtReq;
+    EvtFillFields(pkt, svrId, script, opt, hidden);
+    g_sellSend(net, pkt);
+    pkt[0] = (DWORD)g_vtEvtReq;
+    g_sellDtor(pkt);
+    sprintf_s(out, cap, "OK|%d|%d|%d|%d", svrId, script, opt, hidden);
+    return out;
+}
+
+// KL3D_EventSend(npcCid, script, opt, hidden) -> "OK|svrId|script|opt|hidden" | "NOTFOUND" | "NO_SVRID" | "NO_NET" | "BADARG" | "OFF" | "ERR", trạng thái dò.
+static int __cdecl Lua_KL3D_EventSend(void* L)
+{
+    NpcInit();
+    EvtReqInit();
+    DlgInit();
+    static char out[64];
+    const char* res = "OFF";
+    const char* st = (g_evtReqInit != 1) ? g_evtReqStatus
+                   : (g_dlgInit != 1)    ? g_dlgStatus
+                   : (g_npcInit != 1)    ? g_npcStatus
+                   : g_evtReqStatus;
+    if (g_evtReqInit == 1 && g_dlgInit == 1 && g_npcInit == 1)
+    {
+        int cid = 0, scr = 0, opt = 0, hid = 0;
+        if (!ParseStrictInt(ArgStr(L, 1), &cid) ||
+            !ParseStrictInt(ArgStr(L, 2), &scr) ||
+            !ParseStrictInt(ArgStr(L, 3), &opt) ||
+            !ParseStrictInt(ArgStr(L, 4), &hid))
+        {
+            res = "BADARG";
+        }
+        else
+        {
+            __try { res = EventSendSafe(cid, scr, opt, hid, out, sizeof(out)); }
+            __except (EXCEPTION_EXECUTE_HANDLER) { res = "ERR"; }
+        }
+    }
+    g_luaPushString(L, res);
+    g_luaPushString(L, st);
     return 2;
 }
 
@@ -3541,7 +3799,8 @@ static void RegisterTripperFunctions(void* L)
     RegisterOne(L, "KL3D_BagItemRaw", Lua_KL3D_BagItemRaw);
     RegisterOne(L, "KL3D_SwapBagItem", Lua_KL3D_SwapBagItem);
     RegisterOne(L, "KL3D_ShopBuy", Lua_KL3D_ShopBuy);
-    RegisterOne(L, "KL3D_EventRequest", Lua_KL3D_EventRequest);
+    RegisterOne(L, "KL3D_DlgOptionInfo", Lua_KL3D_DlgOptionInfo);
+    RegisterOne(L, "KL3D_EventSend", Lua_KL3D_EventSend);
     RegisterOne(L, "KL3D_MissionAbandon", Lua_KL3D_MissionAbandon);
     RegisterOne(L, "KL3D_MissionAccept", Lua_KL3D_MissionAccept);
     RegisterOne(L, "KL3D_MissionContinue", Lua_KL3D_MissionContinue);

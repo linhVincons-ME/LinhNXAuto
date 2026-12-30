@@ -51,6 +51,7 @@ C.TTNpc2X     = C.TTNpc2X or 0
 C.TTNpc2Y     = C.TTNpc2Y or 0
 
 ModKyNangSong._evLog = nil
+ModKyNangSong.GieoMem = ModKyNangSong.GieoMem or {}
 ModKyNangSong.Patrol = ModKyNangSong.Patrol or GAutoAdapter.Patrol.New("KNS")
 ModKyNangSong.TTState = ModKyNangSong.TTState or {
     slots = {
@@ -117,9 +118,13 @@ function ModKyNangSong.ResetTrongTrot()
     tt.talkTries = 0
     tt.noReply = 0
     tt.pauseUntil = nil
+    tt.choLuot = nil
+    tt.direct = nil
+    tt.directLo = nil
     tt.auto = nil
     tt.auto2 = nil
     tt.autoBad = {}
+    ModKyNangSong.GieoMem = {}
     ModKyNangSong.Gather.cur = nil
 end
 
@@ -135,6 +140,9 @@ function ModKyNangSong.ResetTrongTrotTam()
     tt.talkTries = 0
     tt.noReply = 0
     tt.pauseUntil = nil
+    tt.choLuot = nil
+    tt.direct = nil
+    tt.directLo = nil
     if ModKyNangSong.Gather then ModKyNangSong.Gather.cur = nil end
 end
 
@@ -1504,15 +1512,30 @@ local function ClickDialogOption(idx, scriptId, optVal)
     return false
 end
 
-local KEY_PLANT   = { "trồng", "trong", "gieo" }
-local KEY_PLANTED = { "bắt đầu trồng", "bat dau trong", "đã được trồng", "da duoc trong", "một lúc nữa", "mot luc nua" }
+local KEY_PLANT    = { "trồng", "trong", "gieo" }
+local KEY_BAT_DAU  = { "bắt đầu trồng", "bat dau trong" }
+local KEY_DA_TRONG = { "đã được trồng", "da duoc trong", "một lúc nữa", "mot luc nua" }
+local KEY_PLANTED  = { "bắt đầu trồng", "bat dau trong", "đã được trồng", "da duoc trong", "một lúc nữa", "mot luc nua" }
+local KEY_LIEN_TUC = { "trồng trọt liên tục", "trong trot lien tuc" }
 
 -- Đóng hộp hội thoại bằng hàm của game (Quest_Env.this:Hide(), giống nút X của hộp).
 local function CloseNpcDialog()
     if U() and U().NpcClose then U().NpcClose() end
 end
 
-local function ChoosePlantOption(spec, isEarly)
+local function ReadPlantHidden(npcSid, kind, scriptId, optVal)
+    if kind ~= "id" then return nil end
+    if not (scriptId >= 714000 and scriptId <= 714999 and optVal >= 1 and optVal <= 48) then return nil end
+    if not (npcSid and npcSid >= 0 and U() and U().DlgOptionInfo) then return nil end
+    local hidden = U().DlgOptionInfo(npcSid, scriptId, optVal)
+    if hidden ~= nil then
+        GAutoAdapter.Log(string.format("Trong trot: dong %d/%d so an %d", scriptId, optVal, hidden))
+        return { script = scriptId, opt = optVal, hidden = hidden }
+    end
+    return nil
+end
+
+local function ChoosePlantOption(spec, isEarly, npcSid)
     local n = DialogCount()
     local item = U() and U().Fn("GetNPCEventList_Item")
     if n <= 0 or not item then return false, false end
@@ -1529,6 +1552,8 @@ local function ChoosePlantOption(spec, isEarly)
     local evSig = ""
     local alreadyPlanted = false
     local plantedKeys = K(KEY_PLANTED)
+    local lienTucKeys = K(KEY_LIEN_TUC)
+    local isCropList, hasSubOpt, cropNames = false, false, {}
     for i = 0, n - 1 do
         local r = { pcall(item, i) }
         if r[1] then
@@ -1542,19 +1567,27 @@ local function ChoosePlantOption(spec, isEarly)
             evSig = evSig .. string.format("[Ev%d:%s|%s|%d|%d|%s] ", i, kind, tostring(r[3]), scriptId, optVal, text)
             if kind == "id" then
                 table.insert(idOpts, { i, scriptId, optVal, text })
+                if optVal == 254 or optVal == 255 then hasSubOpt = true end
+                if scriptId >= 714000 and scriptId <= 714999 and optVal >= 1 and optVal <= 48 then
+                    isCropList = true
+                    if text ~= "" then table.insert(cropNames, text) end
+                end
             end
             local lt = GL(text)
-            if kind == "text" and U().MatchAny(lt, plantedKeys) then
+            if kind == "text" and U().MatchAny(lt, plantedKeys) and not U().MatchAny(lt, lienTucKeys) then
                 alreadyPlanted = true
             end
             if plantKey ~= "" and string.find(lt, plantKey, 1, true) then
-                if U().MatchAny(lt, earlyKey) then return ClickDialogOption(i, scriptId, optVal), true end
-                if byName == nil then byName = { i, scriptId, optVal } end
+                if U().MatchAny(lt, earlyKey) then
+                    local mem = ReadPlantHidden(npcSid, kind, scriptId, optVal)
+                    return ClickDialogOption(i, scriptId, optVal), true, mem
+                end
+                if byName == nil then byName = { i, scriptId, optVal, kind } end
             end
             local farmScript = (scriptId == 0) or (scriptId >= 714000 and scriptId < 715000)
-            if optNum ~= nil and optVal == optNum and farmScript and byOpt == nil then byOpt = { i, scriptId, optVal } end
+            if optNum ~= nil and optVal == optNum and farmScript and byOpt == nil then byOpt = { i, scriptId, optVal, kind } end
             if optVal == subVal and farmScript and bySub == nil then bySub = { i, scriptId, optVal } end
-            if byPlantVerb == nil and U().MatchAny(lt, K(KEY_PLANT)) then byPlantVerb = { i, scriptId, optVal } end
+            if kind == "id" and farmScript and byPlantVerb == nil and U().MatchAny(lt, K(KEY_PLANT)) then byPlantVerb = { i, scriptId, optVal, kind } end
         end
     end
     if evSig ~= "" and evSig ~= ModKyNangSong._lastEvSig then
@@ -1567,10 +1600,19 @@ local function ChoosePlantOption(spec, isEarly)
         return true, "BUSY"
     end
     local pick = byName or byOpt
-    if pick then return ClickDialogOption(pick[1], pick[2], pick[3]), true end
+    if pick then
+        local mem = ReadPlantHidden(npcSid, pick[4], pick[2], pick[3])
+        return ClickDialogOption(pick[1], pick[2], pick[3]), true, mem
+    end
+    if isCropList and not hasSubOpt then
+        return false, "KHONG_CO_CAY", table.concat(cropNames, ", ")
+    end
     -- Menu cấp 1 (Sớm 254 / Muộn 255): bấm xong chưa phải là đã gieo.
     if bySub then return ClickDialogOption(bySub[1], bySub[2], bySub[3]), false end
-    if byPlantVerb then return ClickDialogOption(byPlantVerb[1], byPlantVerb[2], byPlantVerb[3]), true end
+    if byPlantVerb then
+        local mem = ReadPlantHidden(npcSid, byPlantVerb[4], byPlantVerb[2], byPlantVerb[3])
+        return ClickDialogOption(byPlantVerb[1], byPlantVerb[2], byPlantVerb[3]), true, mem
+    end
 
     -- Menu cấp 1 của Đạo Thảo Nhân (ví dụ #{ZZ_081104_1..4} với optVal 254=Sớm, 255=Muộn):
     -- Bấm chọn Sớm (mục 1) hoặc Muộn (mục 2).
@@ -1626,31 +1668,50 @@ end
 
 -- GAutoFree (CheckThuHoach): chín sau 305 s (Sớm) / 4205 s (Muộn); quá 300 s sau giờ chín mà chưa thu
 -- thì coi như mất vụ. Ở đây đọc bộ nhớ là chính, đồng hồ chỉ để biết khi nào quay lại ruộng.
-local TT_HARVEST_WINDOW_MS = 300000
 -- Đo trên game (Tô Châu 04/12): cây đang lớn chưa hiện ngay sau khi gieo (hiện sau vài phút) và
 -- chín sau ~7,5 phút. Nên quá giờ chín mà vẫn chưa thấy cây thì chờ thêm 2 phút rồi mới trồng bù.
-local TT_NOT_SEEN_GRACE_MS = 120000
-local TT_HARVEST_MAX_MS = 120000     -- 4 cây x (6,5 s thu + ~2 s nhặt) + chạy tới cây, dư nhiều
-local TT_ENERGY_MIN = 5              -- ~5 hoạt lực mỗi lần gieo (đo 28/11)
--- Nhặt lỗi: chờ cây tự mất; quá 6 phút cây vẫn còn thì chạm + nhặt lại.
-local TT_REHARVEST_MS = 360000
-local TT_FAIL_MAX = 3                -- 3 lần gieo liên tiếp không ra cây => dừng
+-- Gom hằng và hàm phụ vào bảng cục bộ TT để StepTrongTrot giữ thấp dưới giới hạn 32 upvalue của Lua 5.0.
+local TT = {
+    HARVEST_WINDOW_MS = 300000,
+    NOT_SEEN_GRACE_MS = 120000,
+    HARVEST_MAX_MS    = 120000,      -- 4 cây x (6,5 s thu + ~2 s nhặt) + chạy tới cây, dư nhiều
+    ENERGY_MIN        = 5,           -- ~5 hoạt lực mỗi lần gieo (đo 28/11)
+    REHARVEST_MS      = 360000,      -- Nhặt lỗi: chờ cây tự mất; quá 6 phút cây vẫn còn thì chạm + nhặt lại.
+    FAIL_MAX          = 3,           -- 3 lần gieo liên tiếp không ra cây => dừng
+    CROP_RADIUS       = 3.0,
+    KEY_OUT           = { "hết", "het ", "không đủ", "khong du", "không thể", "khong the", "giới hạn", "gioi han",
+                          "tối đa", "toi da", "đã dùng", "da dung", "ngày mai", "ngay mai", "không còn", "khong con" },
+    KEY_BAT_DAU       = KEY_BAT_DAU,
+    KEY_DA_TRONG      = KEY_DA_TRONG,
+    KEY_LIEN_TUC      = KEY_LIEN_TUC,
+}
 
--- Câu game trả lời khi không gieo được nữa (hết lệnh / hết hoạt lực / hết lượt...).
-local KEY_OUT = { "hết", "het ", "không đủ", "khong du", "không thể", "khong the", "giới hạn", "gioi han",
-                  "tối đa", "toi da", "đã dùng", "da dung", "ngày mai", "ngay mai", "không còn", "khong con" }
+local TT_CHO_LUOT_MIN_MS = 30000
+local TT_CHO_LUOT_MAX_MS = 4500000 -- 75 phút
+local function ChoLuot(tt, nowMs, text)
+    local low = GL(text or "")
+    local _, _, numStr = string.find(low, "(%d+)%s*ph")
+    local n = tonumber(numStr)
+    local ms = n and ((n + 1) * 60000) or 60000
+    if ms < TT_CHO_LUOT_MIN_MS then ms = TT_CHO_LUOT_MIN_MS end
+    if ms > TT_CHO_LUOT_MAX_MS then ms = TT_CHO_LUOT_MAX_MS end
+    tt.choLuot = { from = nowMs, ms = ms }
+    local sec = math.floor(ms / 1000)
+    local msg = (U().FromGame and U().FromGame(text or "")) or tostring(text or "")
+    GAutoAdapter.Log("Trong trot: cho luot " .. tostring(sec) .. "s - " .. msg)
+    return sec
+end
 
 -- Đọc bộ nhớ (Core.dll): cây quanh Người Rơm. Cây chín = vật thể tài nguyên có mã kỹ năng >= 0
 -- (đo trên game: chín = kỹ năng 10 / script 711002, đang lớn = kỹ năng -1 / script 711001; 4 cây mỗi lần gieo).
 -- Trả về ripe, grow (nil nếu không đọc được).
-local TT_CROP_RADIUS = 3.0
 local function CropsAt(cx, cy)
     if not ModKyNangSong.GatherAvailable() then return nil end
     local list, st = ModKyNangSong.ListTrippers()
     if string.sub(tostring(st), 1, 2) ~= "OK" then return nil end
     local ripe, grow = 0, 0
     for _, n in ipairs(list) do
-        if n.kind == "R" and U().Dist(cx, cy, n.x, n.y) <= TT_CROP_RADIUS then
+        if n.kind == "R" and U().Dist(cx, cy, n.x, n.y) <= TT.CROP_RADIUS then
             if n.abil >= 0 then ripe = ripe + 1 else grow = grow + 1 end
         end
     end
@@ -1714,6 +1775,216 @@ local function PickNearestNpc(tt, nowMs, skipSid)
     return best
 end
 
+local function GieoKey(map, nx, ny)
+    return tostring(map or -1) .. "|" .. tostring(math.floor(nx or 0)) .. "|" .. tostring(math.floor(ny or 0))
+        .. "|" .. tostring(C.TTPlantName or "") .. "|" .. (C.TTEarly and "som" or "muon")
+end
+
+local function LearnGieoMem(info)
+    if not info or not info.key or info.hidden == nil then return end
+    ModKyNangSong.GieoMem = ModKyNangSong.GieoMem or {}
+    local cur = ModKyNangSong.GieoMem[info.key]
+    if not cur then
+        ModKyNangSong.GieoMem[info.key] = {
+            script = info.script,
+            opt = info.opt,
+            hidden = info.hidden,
+            n = 1,
+            err = 0,
+            off = false,
+        }
+    elseif cur.script == info.script and cur.opt == info.opt and cur.hidden == info.hidden then
+        cur.n = (cur.n or 0) + 1
+    else
+        cur.off = true
+        GAutoAdapter.Log(string.format("Trong trot: so an doi %s -> %s, khong gieo thang",
+            tostring(cur.hidden), tostring(info.hidden)))
+    end
+end
+
+local function DirectLoHit(tt, slot, nowMs)
+    local dl = tt.directLo
+    if not dl or dl.slot ~= slot then return nil end
+    if nowMs < dl.at then dl.at = nowMs end
+    if (nowMs - dl.at) <= 60000 then return dl.at end
+    tt.directLo = nil
+    return nil
+end
+
+local function MarkPlanted(tt, targetIdx, plantedAt, growMs, opts)
+    local sl = tt.slots[targetIdx]
+    sl.status = "GROWING"
+    sl.plantedAt = plantedAt
+    sl.ripeAt = plantedAt + growMs
+    sl.seen = nil
+    sl.ripeSeenAt = nil
+    local other = (targetIdx == 1) and 2 or 1
+    if tt.slots[other].status ~= "GROWING" and tt.slots[other].status ~= "RIPE" then tt.slots[other].status = "EMPTY" end
+    tt.activeIdx = targetIdx
+    if not (opts and opts.noCount) then
+        tt.count = (tt.count or 0) + 1
+    end
+    local cay = (U().FromGame and U().FromGame(C.TTPlantName)) or tostring(C.TTPlantName or "")
+    if opts and opts.direct then
+        local hlAfter = ReadEnergy()
+        GAutoAdapter.Log(string.format("Trong trot: gieo thang %s tai NPC %d (lan %d, hoat luc %s -> %s)",
+            cay, targetIdx, tt.count or 0, tostring(opts.hlBefore or "?"), tostring(hlAfter or "?")))
+    elseif opts and opts.directLo then
+        GAutoAdapter.Log(string.format("Trong trot: gieo thang truoc da an tai NPC %d (lan %d)", targetIdx, tt.count or 0))
+    else
+        tt.verify = { slot = targetIdx, at = plantedAt, mem = opts and opts.mem or nil }
+        GAutoAdapter.Log(string.format("Trong trot: da gieo %s tai NPC %d (lan %d)", tostring(C.TTPlantName), targetIdx, tt.count))
+    end
+end
+
+local function HandleBusy(tt, targetIdx, npc, obj, sl, nowMs)
+    CloseNpcDialog()
+    if obj then
+        -- Người Rơm báo "Các hạ bắt đầu trồng trọt" / "đã được trồng" (đang giữ một vụ: của người khác,
+        -- hoặc vụ của mình vừa mất mà ô chưa trả lại). Còn lượt thì không đứng chờ: đánh dấu bận 5 phút,
+        -- gieo bù ở Người Rơm trống khác.
+        tt.autoBad = tt.autoBad or {}
+        tt.autoBad[obj.sid] = nowMs
+        local other = (targetIdx == 1) and 2 or 1
+        if npc.auto then
+            if targetIdx == 2 then tt.auto2 = nil else tt.auto = nil end
+            GAutoAdapter.Log(string.format("Trong trot: Nguoi Rom (%.0f, %.0f) dang ban, tim o khac.", obj.x, obj.y))
+            if HasNpc(other) and tt.slots[other].status == "EMPTY" and not (tt.autoBad[(FindNpcObj(GetNpcCfg(other)) or {}).sid or -1]) then
+                tt.activeIdx = other
+            end
+            return "TT_NPC_BAN", false
+        end
+        if HasNpc(other) and not GetNpcCfg(other).auto then
+            -- NPC còn lại do người chơi cài: sang đó (như GAutoFree xen kẽ NPC 1 / NPC 2).
+            if tt.slots[other].status == "EMPTY" then
+                tt.activeIdx = other
+                GAutoAdapter.Log("Trong trot: NPC " .. targetIdx .. " dang ban, gieo bu o NPC " .. other .. ".")
+                return "TT_NPC_BAN", false
+            end
+        elseif targetIdx == 1 and (not HasNpc(2) or tt.slots[2].status == "EMPTY") then
+            local a = PickNearestNpc(tt, nowMs, obj.sid)
+            if a then
+                tt.auto2 = a
+                tt.slots[2].status = "EMPTY"
+                tt.activeIdx = 2
+                GAutoAdapter.Log(string.format("Trong trot: NPC %d dang ban (chua tra o), gieo bu o Nguoi Rom trong gan nhat (%.0f, %.0f).",
+                    targetIdx, a.x, a.y))
+                return "TT_NPC_BAN", false
+            end
+        end
+    end
+    -- Người Rơm đang có cây: không đếm là đã gieo, chờ cây chín.
+    if sl.status ~= "GROWING" then
+        sl.status = "GROWING"
+        sl.plantedAt = nowMs
+        sl.ripeAt = nowMs + 60000
+        sl.seen = nil
+        GAutoAdapter.Log("Trong trot: NPC " .. targetIdx .. " dang co cay, cho chin roi thu hoach.")
+    end
+    return "TT_NPC" .. targetIdx .. "_DANG_CO_CAY", true
+end
+
+local function HandleDirectReply(tt, nowMs, growMs)
+    local d = tt.direct
+    if nowMs < d.at then d.at = nowMs end
+    local m = ModKyNangSong.GieoMem and ModKyNangSong.GieoMem[d.key] or nil
+    local function BumpErr()
+        if m then
+            m.err = (m.err or 0) + 1
+            if m.err >= 2 then m.off = true end
+        end
+    end
+    if DialogCount() > 0 then
+        local texts, allTexts = {}, {}
+        local hasId = false
+        for _, o in ipairs(U().NpcOptions()) do
+            if o.kind == "id" then hasId = true end
+            if o.text and o.text ~= "" then
+                table.insert(allTexts, o.text)
+                if o.kind == "text" then table.insert(texts, o.text) end
+            end
+        end
+        local rawText = table.concat(texts, " ")
+        local all = GL(rawText)
+        local allAny = GL(table.concat(allTexts, " "))
+        if not hasId and all ~= "" and U().MatchAny(all, K(TT.KEY_LIEN_TUC)) then
+            CloseNpcDialog()
+            tt.direct = nil
+            local sec = ChoLuot(tt, nowMs, rawText)
+            return "TT_CHO_LUOT_" .. tostring(sec) .. "s", true
+        elseif not hasId and all ~= "" and U().MatchAny(all, K(TT.KEY_DA_TRONG)) then
+            tt.direct = nil
+            local npc = GetNpcCfg(d.slot)
+            local _, _, obj = NpcPos(d.slot)
+            return HandleBusy(tt, d.slot, npc, obj, tt.slots[d.slot], nowMs)
+        elseif not hasId and all ~= "" and U().MatchAny(all, K(TT.KEY_BAT_DAU)) then
+            CloseNpcDialog()
+            tt.direct = nil
+            if m then m.err = 0 end
+            MarkPlanted(tt, d.slot, d.at, growMs, { direct = true, hlBefore = d.hl })
+            return "TT_TRONG_" .. tostring(d.slot), false
+        elseif string.find(allAny, "got error", 1, true) then
+            CloseNpcDialog()
+            tt.direct = nil
+            if m then m.off = true end
+            GAutoAdapter.Log("Trong trot: gieo thang Got Error, ve cach cu.")
+            return "TT_GIEO_THANG_LOI", false
+        elseif not hasId and all ~= "" and U().MatchAny(all, K(TT.KEY_OUT)) then
+            CloseNpcDialog()
+            tt.direct = nil
+            local msg = (U().FromGame and U().FromGame(texts[1])) or tostring(texts[1] or rawText)
+            StopTrongTrot(tt, "game bao: " .. msg)
+            return "TT_HET_LENH", true
+        else
+            CloseNpcDialog()
+            tt.direct = nil
+            BumpErr()
+            local rawAny = (rawText ~= "") and rawText or table.concat(allTexts, " ")
+            local msg = (U().FromGame and U().FromGame(rawAny)) or tostring(rawAny)
+            GAutoAdapter.Log("Trong trot: gieo thang tra loi la, ve cach cu: " .. msg)
+            return "TT_GIEO_THANG_LOI", false
+        end
+    elseif (nowMs - d.at) >= 3000 then
+        tt.direct = nil
+        BumpErr()
+        tt.directLo = { slot = d.slot, at = d.at }
+        GAutoAdapter.Log("Trong trot: gieo thang qua 3s khong thay hop, ve cach cu.")
+        return "TT_GIEO_THANG_QUA_GIO", false
+    end
+    return "TT_GIEO_THANG_" .. tostring(d.slot), false
+end
+
+local function TryDirectSend(tt, targetIdx, map, nx, ny, obj, dist, nowMs)
+    if not (obj and obj.sid and obj.sid >= 0 and dist <= 2.5) then return nil end
+    if DialogCount() > 0 or LootOpen() then return nil end
+    if tt.verify or tt.direct or tt.directLo then return nil end
+    local key = GieoKey(map, nx, ny)
+    local m = ModKyNangSong.GieoMem and ModKyNangSong.GieoMem[key] or nil
+    if not m or m.off then return nil end
+    if m.hidden ~= -1 and (m.n or 0) < 2 then return nil end
+    local r0, g0 = CropsAt(nx, ny)
+    if r0 == nil or (r0 + g0) > 0 then return nil end
+    local okSend, resSend = false, "NO_CORE"
+    if U() and U().EventSend then
+        okSend, resSend = U().EventSend(obj.sid, m.script, m.opt, m.hidden)
+    end
+    if okSend then
+        tt.direct = { at = nowMs, slot = targetIdx, key = key, sid = obj.sid, hl = ReadEnergy() }
+        return "TT_GIEO_THANG_" .. tostring(targetIdx)
+    end
+    m.off = true
+    GAutoAdapter.Log("Trong trot: gieo thang loi (" .. tostring(resSend) .. "), ve cach cu.")
+    return nil
+end
+
+TT.GieoKey = GieoKey
+TT.LearnGieoMem = LearnGieoMem
+TT.DirectLoHit = DirectLoHit
+TT.MarkPlanted = MarkPlanted
+TT.HandleBusy = HandleBusy
+TT.HandleDirectReply = HandleDirectReply
+TT.TryDirectSend = TryDirectSend
+
 -- Trả về: trạng thái, waiting (true = đang chờ cây chín, có thể làm việc khác)
 local function StepTrongTrot(nowMs)
     local tt = ModKyNangSong.TTState
@@ -1727,6 +1998,10 @@ local function StepTrongTrot(nowMs)
         -- Hết lệnh: đóng hộp còn treo rồi đứng yên (không gieo nữa).
         if DialogCount() > 0 and Every("tt_close", nowMs, 1500) then CloseNpcDialog() end
         return "TT_DUNG_" .. tostring(tt.stopped), true
+    end
+    if tt.directLo then
+        if nowMs < tt.directLo.at then tt.directLo.at = nowMs end
+        if (nowMs - tt.directLo.at) > 60000 then tt.directLo = nil end
     end
     local has1 = HasNpc(1)
     local has2 = HasNpc(2)
@@ -1768,9 +2043,41 @@ local function StepTrongTrot(nowMs)
             end
             local all = GL(table.concat(texts, " "))
             if not hasId and all ~= "" then
-                if U().MatchAny(all, K(KEY_PLANTED)) then
+                if U().MatchAny(all, K(TT.KEY_LIEN_TUC)) then
+                    local dAt = TT.DirectLoHit(tt, v.slot, nowMs)
+                    CloseNpcDialog()
+                    tt.verify = nil
+                    if dAt then
+                        tt.directLo = nil
+                        TT.MarkPlanted(tt, v.slot, dAt, growMs, { directLo = true, noCount = true })
+                        return "TT_TRONG_" .. tostring(v.slot), false
+                    end
+                    tt.count = math.max(0, (tt.count or 1) - 1)
+                    local slv = tt.slots[v.slot]
+                    if slv then
+                        slv.status = "EMPTY"
+                        slv.plantedAt = 0
+                        slv.ripeAt = 0
+                    end
+                    local sec = ChoLuot(tt, nowMs, table.concat(texts, " "))
+                    return "TT_CHO_LUOT_" .. tostring(sec) .. "s", true
+                elseif U().MatchAny(all, K(TT.KEY_BAT_DAU)) then
                     v.ok = true
-                elseif U().MatchAny(all, K(KEY_OUT)) then
+                    if v.mem and not v.learned then
+                        v.learned = true
+                        TT.LearnGieoMem(v.mem)
+                    end
+                elseif U().MatchAny(all, K(TT.KEY_DA_TRONG)) then
+                    local dAt = TT.DirectLoHit(tt, v.slot, nowMs)
+                    if dAt then
+                        CloseNpcDialog()
+                        tt.verify = nil
+                        tt.directLo = nil
+                        TT.MarkPlanted(tt, v.slot, dAt, growMs, { directLo = true, noCount = true })
+                        return "TT_TRONG_" .. tostring(v.slot), false
+                    end
+                    v.ok = true
+                elseif U().MatchAny(all, K(TT.KEY_OUT)) then
                     CloseNpcDialog()
                     tt.verify = nil
                     -- Lần gieo vừa rồi không thành: trả lại số lần và ô trống.
@@ -1794,6 +2101,10 @@ local function StepTrongTrot(nowMs)
         if tt.verify then return "TT_DONG_HOP", false end
     end
 
+    if tt.direct then
+        return TT.HandleDirectReply(tt, nowMs, growMs)
+    end
+
     -- Cập nhật trạng thái theo đồng hồ (chỉ để biết lúc quay lại ruộng)
     for idx = 1, 2 do
         local sl = tt.slots[idx]
@@ -1807,7 +2118,7 @@ local function StepTrongTrot(nowMs)
         elseif sl.status == "WAITGONE" then
             -- Đứng xa ruộng không quét được: quá 6 phút thì quay lại chạm/nhặt (không còn cây thì trồng lại).
             if not HasNpc(idx) then sl.status = "EMPTY"
-            elseif nowMs < (sl.goneSince or 0) then sl.goneSince = nowMs sl.ripeAt = nowMs + TT_REHARVEST_MS
+            elseif nowMs < (sl.goneSince or 0) then sl.goneSince = nowMs sl.ripeAt = nowMs + TT.REHARVEST_MS
             elseif nowMs >= sl.ripeAt then sl.status = "RIPE" end
         end
     end
@@ -1829,7 +2140,7 @@ local function StepTrongTrot(nowMs)
                     elseif ripe then
                         -- Bảng "Vật phẩm" còn mở: nhặt lại mỗi lần quét.
                         if LootOpen() then PickAll() end
-                        if ripe > 0 and nowMs >= (sl.goneSince or nowMs) + TT_REHARVEST_MS then
+                        if ripe > 0 and nowMs >= (sl.goneSince or nowMs) + TT.REHARVEST_MS then
                             GAutoAdapter.Log("Trong trot: NPC " .. idx .. " cay van con sau 6 phut, cham va nhat lai.")
                             ModKyNangSong.Gather.taken = {}
                             sl.status = "RIPE"
@@ -1851,7 +2162,7 @@ local function StepTrongTrot(nowMs)
                             sl.seen = true
                             tt.fails = 0
                         elseif grow > 0 and sl.plantedAt > 0 and
-                               nowMs >= sl.plantedAt + growMs + TT_HARVEST_WINDOW_MS + TT_NOT_SEEN_GRACE_MS then
+                               nowMs >= sl.plantedAt + growMs + TT.HARVEST_WINDOW_MS + TT.NOT_SEEN_GRACE_MS then
                             -- Ruộng dùng chung: quá lâu mà cây vẫn "đang lớn" thì đó là cây người khác vừa gieo,
                             -- cây của mình đã mất. Không chờ mãi, gieo lại.
                             sl.ripeSeenAt = nil
@@ -1872,12 +2183,12 @@ local function StepTrongTrot(nowMs)
                             end
                             sl.ripeSeenAt = nil
                             SlotEmpty(tt, idx, "khong con cay (het han hoac da bi lay)")
-                        elseif nowMs >= sl.ripeAt + TT_NOT_SEEN_GRACE_MS then
+                        elseif nowMs >= sl.ripeAt + TT.NOT_SEEN_GRACE_MS then
                             -- Quá giờ chín 2 phút mà chưa từng thấy cây: lần gieo không thành.
                             tt.fails = (tt.fails or 0) + 1
-                            if tt.fails >= TT_FAIL_MAX then
+                            if tt.fails >= TT.FAIL_MAX then
                                 sl.status = "EMPTY"
-                                StopTrongTrot(tt, TT_FAIL_MAX .. " lan gieo lien tiep khong thay cay (het lenh?)")
+                                StopTrongTrot(tt, TT.FAIL_MAX .. " lan gieo lien tiep khong thay cay (het lenh?)")
                                 return "TT_HET_LENH", true
                             end
                             SlotEmpty(tt, idx, "qua gio chin ma khong thay cay")
@@ -1896,7 +2207,7 @@ local function StepTrongTrot(nowMs)
         if sl.status == "RIPE" then
             if not C.TTHarvest then
                 SlotEmpty(tt, idx, nil)
-            elseif sl.ripeSeenAt or nowMs < sl.ripeAt + TT_HARVEST_WINDOW_MS + TT_NOT_SEEN_GRACE_MS then
+            elseif sl.ripeSeenAt or nowMs < sl.ripeAt + TT.HARVEST_WINDOW_MS + TT.NOT_SEEN_GRACE_MS then
                 targetIdx, action = idx, "HARVEST"
             else
                 SlotEmpty(tt, idx, "qua gio thu hoach")
@@ -1910,6 +2221,17 @@ local function StepTrongTrot(nowMs)
         return "TT_DOI_" .. tostring(left) .. "s", true
     end
     if not targetIdx then targetIdx, action = tt.activeIdx, "PLANT" end
+
+    if tt.choLuot and action == "PLANT" then
+        local cl = tt.choLuot
+        if nowMs < cl.from then cl.from = nowMs end
+        local rem = (cl.from + cl.ms) - nowMs
+        if rem > 0 then
+            local left = math.max(0, math.floor(rem / 1000))
+            return "TT_CHO_LUOT_" .. tostring(left) .. "s", true
+        end
+        tt.choLuot = nil
+    end
 
     if not onMap and map >= 0 then
         local _, st = GAutoAdapter.GoToMap(map, nowMs)
@@ -1981,7 +2303,7 @@ local function StepTrongTrot(nowMs)
         end
         if nowMs < hv.at then hv.at = nowMs end
         local G = ModKyNangSong.Gather
-        local gs, done = ModKyNangSong.StepGather(nowMs, function(n) return n.abil >= 0 end, nx, ny, TT_CROP_RADIUS)
+        local gs, done = ModKyNangSong.StepGather(nowMs, function(n) return n.abil >= 0 end, nx, ny, TT.CROP_RADIUS)
         if done then
             hv.got = hv.got + 1
             if G.lastPick == "OK" then hv.picked = (hv.picked or 0) + 1 end
@@ -1989,7 +2311,7 @@ local function StepTrongTrot(nowMs)
                 GAutoAdapter.Log("Trong trot: bang Vat pham van mo sau khi Nhat het (tui day?)")
             end
         end
-        local timeout = (nowMs - hv.at) >= TT_HARVEST_MAX_MS
+        local timeout = (nowMs - hv.at) >= TT.HARVEST_MAX_MS
         if gs and hv.got < 4 and not timeout then return "TT_THU_" .. targetIdx .. "_" .. gs, false end
         if timeout and G.cur then G.cur = nil end
         tt.hv = nil
@@ -2015,7 +2337,7 @@ local function StepTrongTrot(nowMs)
                 ModKyNangSong.Gather.taken = {}
                 return "TT_THU_" .. targetIdx .. "_THU_LAI", false
             end
-            if not sl.seen and nowMs < sl.ripeAt + TT_NOT_SEEN_GRACE_MS then
+            if not sl.seen and nowMs < sl.ripeAt + TT.NOT_SEEN_GRACE_MS then
                 return "TT_CHO_CAY_" .. targetIdx, true
             end
             SlotEmpty(tt, targetIdx, "khong thay cay chin")
@@ -2030,7 +2352,7 @@ local function StepTrongTrot(nowMs)
         if (hv.picked or 0) < hv.got or (r2 and (r2 + g2) > 0) then
             sl.status = "WAITGONE"
             sl.goneSince = nowMs
-            sl.ripeAt = nowMs + TT_REHARVEST_MS
+            sl.ripeAt = nowMs + TT.REHARVEST_MS
             GAutoAdapter.Log(string.format("Trong trot: NPC %d con cay chua nhat duoc, cho cay tu mat roi trong lai.", targetIdx))
             return "TT_CHO_CAY_MAT_" .. targetIdx, true
         end
@@ -2042,7 +2364,7 @@ local function StepTrongTrot(nowMs)
     -- Gieo: kiểm hoạt lực trước (mỗi lần gieo tốn ~5 hoạt lực).
     if Every("tt_energy", nowMs, 10000) then
         local e = ReadEnergy()
-        if e and e < TT_ENERGY_MIN then
+        if e and e < TT.ENERGY_MIN then
             StopTrongTrot(tt, "het hoat luc (" .. e .. ")")
             return "TT_HET_HOAT_LUC", true
         end
@@ -2054,6 +2376,10 @@ local function StepTrongTrot(nowMs)
         end
         tt.pauseUntil = nil
     end
+
+    local directSt = TT.TryDirectSend(tt, targetIdx, map, nx, ny, obj, dist, nowMs)
+    if directSt then return directSt, false end
+
     local opened, why = OpenNpcDialog(npc, nowMs)
     if opened then tt.talkTries = 0 tt.noReply = 0 end
     if not opened and why == "OK" then
@@ -2085,70 +2411,44 @@ local function StepTrongTrot(nowMs)
         return "TT_TRONG_" .. targetIdx, false
     end
     local spec = FindCropSpec(C.TTPlantName)
-    local clicked, planted, info = ChoosePlantOption(spec, C.TTEarly)
-    if clicked and planted == "BUSY" and obj then
-        -- Người Rơm báo "Các hạ bắt đầu trồng trọt" (đang giữ một vụ: của người khác, hoặc vụ của mình vừa mất
-        -- mà ô chưa trả lại). Còn lượt thì không đứng chờ: đánh dấu bận 5 phút, gieo bù ở Người Rơm trống khác.
-        tt.autoBad = tt.autoBad or {}
-        tt.autoBad[obj.sid] = nowMs
+    local clicked, planted, info = ChoosePlantOption(spec, C.TTEarly, obj and obj.sid or nil)
+    if planted == "KHONG_CO_CAY" then
         CloseNpcDialog()
-        local other = (targetIdx == 1) and 2 or 1
-        if npc.auto then
-            if targetIdx == 2 then tt.auto2 = nil else tt.auto = nil end
-            GAutoAdapter.Log(string.format("Trong trot: Nguoi Rom (%.0f, %.0f) dang ban, tim o khac.", obj.x, obj.y))
-            if HasNpc(other) and tt.slots[other].status == "EMPTY" and not (tt.autoBad[(FindNpcObj(GetNpcCfg(other)) or {}).sid or -1]) then
-                tt.activeIdx = other
-            end
-            return "TT_NPC_BAN", false
-        end
-        if HasNpc(other) and not GetNpcCfg(other).auto then
-            -- NPC còn lại do người chơi cài: sang đó (như GAutoFree xen kẽ NPC 1 / NPC 2).
-            if tt.slots[other].status == "EMPTY" then
-                tt.activeIdx = other
-                GAutoAdapter.Log("Trong trot: NPC " .. targetIdx .. " dang ban, gieo bu o NPC " .. other .. ".")
-                return "TT_NPC_BAN", false
-            end
-        elseif targetIdx == 1 and (not HasNpc(2) or tt.slots[2].status == "EMPTY") then
-            local a = PickNearestNpc(tt, nowMs, obj.sid)
-            if a then
-                tt.auto2 = a
-                tt.slots[2].status = "EMPTY"
-                tt.activeIdx = 2
-                GAutoAdapter.Log(string.format("Trong trot: NPC %d dang ban (chua tra o), gieo bu o Nguoi Rom trong gan nhat (%.0f, %.0f).",
-                    targetIdx, a.x, a.y))
-                return "TT_NPC_BAN", false
-            end
-        end
+        local cay = U().FromGame and U().FromGame(C.TTPlantName) or tostring(C.TTPlantName or "")
+        local co = U().FromGame and U().FromGame(info) or tostring(info or "")
+        StopTrongTrot(tt, "Nguoi Rom o day khong trong duoc " .. cay .. ". Dang co: " .. co)
+        return "TT_KHONG_CO_CAY", true
     end
     if clicked and planted == "BUSY" then
-        -- Người Rơm đang có cây (hộp chỉ có "Các hạ bắt đầu trồng trọt"): không đếm là đã gieo, chờ cây chín.
-        if sl.status ~= "GROWING" then
-            sl.status = "GROWING"
-            sl.plantedAt = nowMs
-            sl.ripeAt = nowMs + 60000
-            sl.seen = nil
-            GAutoAdapter.Log("Trong trot: NPC " .. targetIdx .. " dang co cay, cho chin roi thu hoach.")
+        local dAt = TT.DirectLoHit(tt, targetIdx, nowMs)
+        if dAt then
+            CloseNpcDialog()
+            tt.directLo = nil
+            TT.MarkPlanted(tt, targetIdx, dAt, growMs, { directLo = true })
+            return "TT_TRONG_" .. tostring(targetIdx), false
         end
-        return "TT_NPC" .. targetIdx .. "_DANG_CO_CAY", true
+        return TT.HandleBusy(tt, targetIdx, npc, obj, sl, nowMs)
     end
     if clicked and planted then
-        sl.status = "GROWING"
-        sl.plantedAt = nowMs
-        sl.ripeAt = nowMs + growMs
-        sl.seen = nil
-        sl.ripeSeenAt = nil
-        local other = (targetIdx == 1) and 2 or 1
-        if tt.slots[other].status ~= "GROWING" and tt.slots[other].status ~= "RIPE" then tt.slots[other].status = "EMPTY" end
-        tt.activeIdx = targetIdx
-        tt.count = (tt.count or 0) + 1
-        tt.verify = { slot = targetIdx, at = nowMs }
-        GAutoAdapter.Log(string.format("Trong trot: da gieo %s tai NPC %d (lan %d)", tostring(C.TTPlantName), targetIdx, tt.count))
+        if type(info) == "table" then info.key = TT.GieoKey(map, nx, ny) end
+        TT.MarkPlanted(tt, targetIdx, nowMs, growMs, { mem = type(info) == "table" and info or nil })
         return "TT_TRONG_" .. targetIdx, false
     end
     if not clicked then
         if info and info ~= "" then
             local lt = GL(info)
-            if U().MatchAny(lt, K(KEY_OUT)) then
+            if U().MatchAny(lt, K(TT.KEY_LIEN_TUC)) then
+                CloseNpcDialog()
+                local dAt = TT.DirectLoHit(tt, targetIdx, nowMs)
+                if dAt then
+                    tt.directLo = nil
+                    TT.MarkPlanted(tt, targetIdx, dAt, growMs, { directLo = true })
+                    return "TT_TRONG_" .. tostring(targetIdx), false
+                end
+                local sec = ChoLuot(tt, nowMs, info)
+                return "TT_CHO_LUOT_" .. tostring(sec) .. "s", true
+            end
+            if U().MatchAny(lt, K(TT.KEY_OUT)) then
                 CloseNpcDialog()
                 StopTrongTrot(tt, "game bao: " .. (U().FromGame and U().FromGame(info) or info))
                 return "TT_HET_LENH", true
