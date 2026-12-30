@@ -110,6 +110,9 @@ def main():
             r = chay([T("LuaHost.exe"), dll, "check", "@" + T("ds.txt")])
             kq.append(("LUA bien dich bang LuaPlus cua game", "DAT" if r[0] == 0 else "HONG", len(nap) + 1 - r[0], r[0], 0, r[2], r[1]))
             them_lua("LUA don vi ui_helpers", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_ui_helpers.lua")], 209)
+            with open(T("item03_pre.lua"), "w") as f:
+                f.write("KL3DUI = { _useMethod = 4, _useConfirmed = true, _useFails = 2, _cachedBtn = { _old = true }, _cachedBtnName = 'Packet_Env.Packet_Space_Line1_Row1_button' }\n")
+            them_lua("LUA kieu bam vat pham ITEM-03", [T("item03_pre.lua"), ui, L("unit", "t_item03.lua")], 61)
             them_lua("LUA thoi trang FIT-06", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), L("unit", "t_thoi_trang.lua")], 33)
             them_lua("LUA Thuong nhan", [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_adapter.lua"), os.path.join(lua, "modules", "mod_thuong_nhan.lua"), L("unit", "t_thuong_nhan.lua")], 21)
             nen = [L("unit", "mock.lua"), ui, L("unit", "boot.lua"), os.path.join(lua, "gauto_specs_data.lua"), os.path.join(lua, "gauto_adapter.lua")]

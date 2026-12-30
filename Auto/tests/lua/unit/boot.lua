@@ -1,5 +1,6 @@
 -- Nạp SAU file của Auto: hàm chấm điểm.
-KL3DUI._useMethod = 4 KL3DUI._useConfirmed = true   -- "tam:DoSubAction": cách dùng thật trên game
+KL3DUI._useState.THUOC.method = 4 KL3DUI._useState.THUOC.confirmed = true
+KL3DUI._useState.PET.method = 4 KL3DUI._useState.PET.confirmed = true
 OKN, BADN, KDN, NOW = 0, 0, 0, 1000000
 VN = KL3DUI.ToGame
 function Fresh()
@@ -8,6 +9,7 @@ function Fresh()
   G.bag, G.dropped, G.used, G.calls, G.train, G.shop, G.mobs, G.target = {}, {}, {}, {}, 0, false, "", ""
   G.inv, G.team, G.box, G.loot, G.talk, G.run, G.onPick, G.agree = {}, 0, "", false, nil, nil, nil, nil
   KL3DUI._last, KL3DUI._pendingUse, KL3DUI._boxTried = {}, {}, {}
+  KL3DUI._qUseState, KL3DUI._qPending, KL3DUI._borrowedBtns = {}, nil, {}
   KL3DUI._pendingLootFilter, KL3DUI._lootBusyUntil, KL3DUI._deadSince = nil, nil, nil
   __KL3D_OUT = nil
 end

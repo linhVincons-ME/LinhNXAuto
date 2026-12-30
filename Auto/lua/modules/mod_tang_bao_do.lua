@@ -1802,6 +1802,7 @@ local function StepQNgoGioi(nowMs)
             if sumWhy then
                 st.summoned = true
                 st.summonedAt = nowMs
+                if ui and ui.MarkUseWorked then ui.MarkUseWorked() end
                 Log("quái Q 229020 đã được gọi ra (" .. sumWhy .. ", v5=" .. tostring(vars[5]) .. ").")
             end
         end
@@ -1876,7 +1877,10 @@ local function StepQNgoGioi(nowMs)
                 st.mobsBefore = mobsBefore and SnapshotMobSids(mobsBefore) or nil
                 st.spawnedSid = nil
                 st.targetAt = nil
-                local okUse = ui.ActivateBagItem(cmdAct, cmdSlot)
+                local okUse, howUse = ui.ActivateBagItem(cmdAct, cmdSlot)
+                if not okUse and (howUse == "DANG_NIEM" or howUse == "CHO_KET_QUA" or howUse == "CHO_10S") then
+                    return "BTD_XAI_LENH"
+                end
                 st.cmdLastUseAt = nowMs
                 st.cmdUseCount = (st.cmdUseCount or 0) + 1
                 st.cmdCx, st.cmdCy = ui.GetPos()
@@ -2029,7 +2033,10 @@ local function StepQNgoGioi(nowMs)
     st.targetAt = nil
     st.patrolIdx = nil
     st.patrolAt = nil
-    local okUse = ui.ActivateBagItem(act, slot)
+    local okUse, howUse = ui.ActivateBagItem(act, slot)
+    if not okUse and (howUse == "DANG_NIEM" or howUse == "CHO_KET_QUA" or howUse == "CHO_10S") then
+        return "BTD_XAI_LENH"
+    end
     st.cmdUsedAt = nowMs
     st.cmdLastUseAt = nowMs
     st.cmdUseCount = (st.cmdUseCount or 0) + 1

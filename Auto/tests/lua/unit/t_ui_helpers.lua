@@ -168,13 +168,16 @@ Hai() mount = 7 U.AutoEat(50, 50, 0, NOW) EQ("LUA-HEAL-01 cuoi ngua khong uong",
 mount = -1 U.AutoEat(50, 50, 0, NOW + 100) EQ("LUA-HEAL-02 xuong ngua uong ngay", Used(), "K;N")
 Hai() mount = 7 U.AutoEat(50, 50, 0, NOW, true) EQ("LUA-HEAL-03 nut Hoi phuc khi cuoi ngua", Used() .. "|" .. tostring(__KL3D_OUT), "|MOUNTED")
 Hai() G.hp = 1000 G.mp = 500 mount = 7 U.AutoEat(50, 50, 0, NOW, true) EQ("LUA-HEAL-03b mau day thi khong bao cuoi ngua", __KL3D_OUT, "")
-local m0 = U._useMethod
+local stT = U._useState.THUOC
+local m0 = stT.method
 local function Hong(kind, n)
-  for k = 1, n do U._pendingUse = { [kind] = { slot = 0, itemId = 11, num = 5, hp = 10, mp = 2, t = NOW, m = U._useMethod, name = "K" } } NOW = NOW + 1600 U.VerifyUse(NOW) end end
-Hai() mount = 7 U._useConfirmed = true U._useFails = 0 Hong("hp", 5) EQ("LUA-HEAL-04 dang cuoi ngua khong doi cach bam", U._useMethod .. tostring(U._useConfirmed), m0 .. "true")
-Hai() mount = -1 U._useConfirmed = true U._useFails = 0 Hong("pet", 5) EQ("LUA-HEAL-05 do an thu khong lam doi cach bam", U._useMethod .. tostring(U._useConfirmed), m0 .. "true")
-Hai() U._useConfirmed = true U._useFails = 0 Hong("hp", 2) EQ("LUA-HEAL-06a hong 2 lan van giu", U._useMethod, m0) Hong("hp", 1) EQ("LUA-HEAL-06b hong 3 lan thi do cach khac", U._useMethod, math.mod(m0, 5) + 1)
-U._useMethod = m0 U._useConfirmed = true U._useFails = 0
+  local uk = (kind == "pet") and "PET" or "THUOC"
+  local st = U._useState[uk]
+  for k = 1, n do U._pendingUse = { [kind] = { useKind = uk, slot = 0, itemId = 11, num = 5, hp = 10, mp = 2, t = NOW, m = st.method, name = "K" } } NOW = NOW + 1600 U.VerifyUse(NOW) end end
+Hai() mount = 7 stT.confirmed = true stT.fails = 0 Hong("hp", 5) EQ("LUA-HEAL-04 dang cuoi ngua khong doi cach bam", stT.method .. tostring(stT.confirmed), m0 .. "true")
+Hai() mount = -1 stT.confirmed = true stT.fails = 0 Hong("pet", 5) EQ("LUA-HEAL-05 do an thu khong lam doi cach bam", stT.method .. tostring(stT.confirmed), m0 .. "true")
+Hai() stT.confirmed = true stT.fails = 0 Hong("hp", 2) EQ("LUA-HEAL-06a hong 2 lan van giu", stT.method, m0) Hong("hp", 1) EQ("LUA-HEAL-06b hong 3 lan thi do cach khac", stT.method, math.mod(m0, 5) + 1)
+stT.method = m0 stT.confirmed = true stT.fails = 0
 Hai() mount = 0 U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07a ma ngua 0 la dang cuoi", Used(), "")
 Hai() GetMountID = nil U.AutoEat(50, 0, 0, NOW) EQ("LUA-HEAL-07b khong co ham GetMountID thi uong binh thuong", Used(), "K")
 -- ===== FIT-08: FitVisInfo =====
