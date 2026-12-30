@@ -647,13 +647,208 @@ namespace KiemThu
             }
         }
 
+        static void TestSeq01()
+        {
+            // B3: chuan hoa va chuyen vi tri order, viec nen khong vuot len
+            var defOrd = MainForm.SeqOrderList(null);
+            EQ("GUI-SEQ-01 SeqOrderList null tra du 12 viec dung thu tu mac dinh",
+                defOrd.Count == 12 && defOrd[0] == "ATAB" && defOrd[9] == "CD" && defOrd[10] == "KNS" && defOrd[11] == "CP", true);
+
+            var normOrd = MainForm.SeqOrderList("KNS, MA_LA, SM, CP, SM, QB");
+            EQ("GUI-SEQ-02 SeqOrderList bo ma la, bo trung, day viec nen xuong cuoi",
+                normOrd.Count == 12 && normOrd[0] == "SM" && normOrd[1] == "QB"
+                && normOrd[10] == "KNS" && normOrd[11] == "CP"
+                && new HashSet<string>(normOrd).Count == 12, true);
+
+            string moved1 = MainForm.SeqMove("ATAB,KC,TC,QB,TN,SM,Q12,LT,BTD,CD,KNS,CP", "KC", -1);
+            string moved2 = MainForm.SeqMove(moved1, "CP", -1);
+            EQ("GUI-SEQ-03 SeqMove doi vi tri trong cung nhom thuong va nhom nen",
+                moved1.StartsWith("KC,ATAB,", StringComparison.Ordinal)
+                && moved2.EndsWith(",CP,KNS", StringComparison.Ordinal), true);
+
+            string baseOrd = "ATAB,KC,TC,QB,TN,SM,Q12,LT,BTD,CD,KNS,CP";
+            EQ("GUI-SEQ-04 SeqMove khong cho viec nen vuot len viec thuong hoac vuot bien",
+                MainForm.SeqMove(baseOrd, "KNS", -1) == baseOrd
+                && MainForm.SeqMove(baseOrd, "CD", +1) == baseOrd
+                && MainForm.SeqMove(baseOrd, "ATAB", -1) == baseOrd
+                && MainForm.SeqMove(baseOrd, "CP", +1) == baseOrd, true);
+
+            // B4: BuildModuleConfigLua gui dung on/order, khong ghi de cur
+            Type tc = typeof(MainForm).GetNestedType("AccountRuntimeConfig", BF);
+            object cfg = Activator.CreateInstance(tc, true);
+            tc.GetField("SeqOn", BF).SetValue(cfg, true);
+            tc.GetField("SeqOrder", BF).SetValue(cfg, "SM,QB");
+            var rec = typeof(MainForm).GetField("_cdRecipes", BF);
+            rec.SetValue(Form, Activator.CreateInstance(rec.FieldType));
+            string luaOn = (string)Call("BuildModuleConfigLua", cfg);
+            EQ("GUI-SEQ-05 BuildModuleConfigLua gui Seq.on=true, Seq.order dung va khong ghi cur",
+                luaOn.Contains("KL3DAuto.Seq.on = true")
+                && luaOn.Contains("KL3DAuto.Seq.order = { \"SM\", \"QB\",")
+                && !luaOn.Contains("KL3DAuto.Seq.cur"), true);
+
+            tc.GetField("SeqOn", BF).SetValue(cfg, false);
+            string luaOff = (string)Call("BuildModuleConfigLua", cfg);
+            EQ("GUI-SEQ-06 BuildModuleConfigLua khi tat gui Seq.on=false",
+                luaOff.Contains("KL3DAuto.Seq.on = false"), true);
+
+            // B5: Xong / Loi / Cho / Dang lam / Khong tich (ca viec nhieu o)
+            var reasons = new Dictionary<string, string>();
+            EQ("GUI-SEQ-09 trang thai don o: Khong tich, Cho, Dang lam, Xong, Loi",
+                MainForm.GetSeqJobStatus("SM", false, null, reasons) == "Không tích"
+                && MainForm.GetSeqJobStatus("SM", true, "QB", reasons) == "Chờ"
+                && MainForm.GetSeqJobStatus("SM", true, "SM", reasons) == "Đang làm"
+                && MainForm.GetSeqJobStatus("SM", false, null, new Dictionary<string, string> { { "SM", "SM_DUNG_HET_LUOT_NGAY" } }) == "Xong"
+                && MainForm.GetSeqJobStatus("SM", false, null, new Dictionary<string, string> { { "SM", "SM_DUNG_DU_VONG" } }) == "Xong"
+                && MainForm.GetSeqJobStatus("CD", false, null, new Dictionary<string, string> { { "CD", "CD_XONG" } }) == "Xong"
+                && MainForm.GetSeqJobStatus("TN", false, null, new Dictionary<string, string> { { "TN", "TN_XONG" } }) == "Xong"
+                && MainForm.GetSeqJobStatus("QB", false, null, new Dictionary<string, string> { { "QB", "QB_DUNG_CHET" } }) == "Lỗi: QB_DUNG_CHET", true);
+
+            var multiReasons = new Dictionary<string, string> { { "Q1", "đủ số vòng" }, { "Q3", "Q12_Q3_KHONG_RA_DUOC" } };
+            bool multiWaitWhileChecked = MainForm.GetSeqJobStatus("Q12", true, null, multiReasons) == "Chờ";
+            bool multiErrWhenAllOff = MainForm.GetSeqJobStatus("Q12", false, null, multiReasons) == "Lỗi: Q12_Q3_KHONG_RA_DUOC";
+            multiReasons.Remove("Q3");
+            bool multiDoneAfterClearErr = MainForm.GetSeqJobStatus("Q12", false, null, multiReasons) == "Xong";
+            EQ("GUI-SEQ-10 viec nhieu o: con o tich van Cho, tat het co o Loi -> Loi, xoa Loi -> Xong",
+                multiWaitWhileChecked && multiErrWhenAllOff && multiDoneAfterClearErr, true);
+
+            // B6: TN_THIEU_ID 30 giay (ket qua rong khong mat moc, trang thai khac dem lai)
+            DateTime t0 = new DateTime(2026, 12, 30, 10, 0, 0);
+            DateTime tnSince = DateTime.MinValue;
+            bool tn0 = MainForm.UpdateSeqTnThieuIdState(true, true, "TN_THIEU_ID", t0, ref tnSince, 30.0);
+            bool tn15 = MainForm.UpdateSeqTnThieuIdState(true, true, "", t0.AddSeconds(15), ref tnSince, 30.0);
+            bool tnKeepSince = (tnSince == t0);
+            bool tn29 = MainForm.UpdateSeqTnThieuIdState(true, true, "TN_THIEU_ID", t0.AddSeconds(29.5), ref tnSince, 30.0);
+            bool tn30 = MainForm.UpdateSeqTnThieuIdState(true, true, "TN_THIEU_ID", t0.AddSeconds(30.0), ref tnSince, 30.0);
+            MainForm.UpdateSeqTnThieuIdState(true, true, "TN_THIEU_ID", t0.AddSeconds(40.0), ref tnSince, 30.0);
+            MainForm.UpdateSeqTnThieuIdState(true, true, "TN_DI_BAN", t0.AddSeconds(50.0), ref tnSince, 30.0);
+            bool tnResetOther = (tnSince == DateTime.MinValue);
+            DateTime tnOffSince = DateTime.MinValue;
+            MainForm.UpdateSeqTnThieuIdState(false, true, "TN_THIEU_ID", t0, ref tnOffSince, 30.0);
+            bool tnOff = MainForm.UpdateSeqTnThieuIdState(false, true, "TN_THIEU_ID", t0.AddSeconds(40.0), ref tnOffSince, 30.0);
+            EQ("GUI-SEQ-12 TN_THIEU_ID 30 giay chi kich khi seqOn, rong giu moc, trang thai khac dem lai",
+                !tn0 && !tn15 && tnKeepSince && !tn29 && tn30 && tnResetOther && !tnOff, true);
+
+            // B6: chet khi chay tuan tu -> tam dung 1 lan/lan chet; o tat -> khong tam dung
+            bool pausedDead = false;
+            bool dOff = MainForm.UpdateSeqDeathPauseState(false, true, true, ref pausedDead);
+            bool dNotConf = MainForm.UpdateSeqDeathPauseState(true, false, true, ref pausedDead);
+            bool dFirst = MainForm.UpdateSeqDeathPauseState(true, true, true, ref pausedDead);
+            bool dSecond = MainForm.UpdateSeqDeathPauseState(true, true, true, ref pausedDead);
+            bool dRevive = MainForm.UpdateSeqDeathPauseState(true, false, false, ref pausedDead);
+            bool dNextDeath = MainForm.UpdateSeqDeathPauseState(true, true, true, ref pausedDead);
+            EQ("GUI-SEQ-13 chet khi chay tuan tu tam dung 1 lan moi lan chet, o tat khong tam dung",
+                !dOff && !dNotConf && dFirst && !dSecond && !dRevive && dNextDeath, true);
+
+            // B6: bao dong 60 giay 1 lan moi dot cho SEQ_CHO_RA_PHO_BAN / SEQ_CHO_NAP_MAP
+            DateTime wSince = DateTime.MinValue;
+            string wSt = "";
+            bool wAlm = false;
+            bool w0 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_RA_PHO_BAN", t0, ref wSince, ref wSt, ref wAlm, 60.0);
+            bool wEmpty = MainForm.UpdateSeqWaitAlarmState(true, "", t0.AddSeconds(30), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool w59 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_RA_PHO_BAN", t0.AddSeconds(59.5), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool w60 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_RA_PHO_BAN", t0.AddSeconds(60.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool w65 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_RA_PHO_BAN", t0.AddSeconds(65.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            MainForm.UpdateSeqWaitAlarmState(true, "SM_DI", t0.AddSeconds(70.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool wNap0 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_NAP_MAP", t0.AddSeconds(80.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool wNap60 = MainForm.UpdateSeqWaitAlarmState(true, "SEQ_CHO_NAP_MAP", t0.AddSeconds(140.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            bool wOff = MainForm.UpdateSeqWaitAlarmState(false, "SEQ_CHO_NAP_MAP", t0.AddSeconds(210.0), ref wSince, ref wSt, ref wAlm, 60.0);
+            EQ("GUI-SEQ-15 bao dong 60 giay 1 lan moi dot cho SEQ_CHO_*",
+                !w0 && !wEmpty && !w59 && w60 && !w65 && !wNap0 && wNap60 && !wOff, true);
+
+            // B7: mien dung im
+            EQ("GUI-SEQ-16 SEQ_CHO_* va SEQ_HET_VIEC duoc mien dung im",
+                (bool)Call("IsIdleWhitelisted", "SEQ_CHO_RA_PHO_BAN")
+                && (bool)Call("IsIdleWhitelisted", "SEQ_CHO_NAP_MAP")
+                && (bool)Call("IsIdleWhitelisted", "SEQ_HET_VIEC")
+                && !(bool)Call("IsIdleWhitelisted", "SM_DANH"), true);
+
+            // B9: kich SeqHetViec dung 1 lan khi AnyModuleOn chuyen tu co sang khong
+            bool hadAny = false;
+            bool h1 = MainForm.UpdateSeqHetViecTrigger(true, false, ref hadAny);
+            bool h2 = MainForm.UpdateSeqHetViecTrigger(true, true, ref hadAny);
+            bool h3 = MainForm.UpdateSeqHetViecTrigger(true, true, ref hadAny);
+            bool h4 = MainForm.UpdateSeqHetViecTrigger(true, false, ref hadAny);
+            bool h5 = MainForm.UpdateSeqHetViecTrigger(true, false, ref hadAny);
+            bool hadOff = true;
+            bool hOff = MainForm.UpdateSeqHetViecTrigger(false, false, ref hadOff);
+            EQ("GUI-SEQ-17 SeqHetViec chi kich 1 lan khi chuyen tu co viec sang het viec",
+                !h1 && !h2 && !h3 && h4 && !h5 && !hOff, true);
+
+            // Kiem thu tren MainForm that: 2 nhan vat khong anh huong nhau, tich lai xoa ly do, tam dung khi chet giu o con lai
+            ErrorLog.LogDir = Path.Combine(_tmp, "logs_seq");
+            string iniPath = Path.Combine(_tmp, "seq_test.ini");
+            if (File.Exists(iniPath)) File.Delete(iniPath);
+            using (var f = new MainForm(iniPath))
+            {
+                var accounts = (List<AccountContext>)typeof(MainForm).GetField("_accounts", BF).GetValue(f);
+                var lvChars = (ListView)typeof(MainForm).GetField("_lvChars", BF).GetValue(f);
+                var controlKeys = (Dictionary<Control, string>)typeof(MainForm).GetField("_controlKeys", BF).GetValue(f);
+                var globalControls = (HashSet<Control>)typeof(MainForm).GetField("_globalControls", BF).GetValue(f);
+                var cboxSeqOn = (CheckBox)typeof(MainForm).GetField("_cboxSeqOn", BF).GetValue(f);
+                var txtSeqOrder = (TextBox)typeof(MainForm).GetField("_txtSeqOrder", BF).GetValue(f);
+                var cboxQSM = (CheckBox)typeof(MainForm).GetField("_cboxQSM", BF).GetValue(f);
+                var cboxTN = (CheckBox)typeof(MainForm).GetField("_cboxTNFullAuto", BF).GetValue(f);
+                var resetDef = typeof(MainForm).GetMethod("ResetToDefaults", BF);
+                var switchAcc = typeof(MainForm).GetMethod("SwitchSelectedAccount", BF);
+                var readCfg = typeof(MainForm).GetMethod("ReadConfigForAccount", BF);
+                var pauseDeath = typeof(MainForm).GetMethod("PauseAccountForSeqDeath", BF);
+
+                EQ("GUI-SEQ-08 _cboxSeqOn va _txtSeqOrder nam trong _controlKeys rieng tung nhan vat",
+                    controlKeys.ContainsKey(cboxSeqOn) && controlKeys.ContainsKey(txtSeqOrder)
+                    && !globalControls.Contains(cboxSeqOn) && !globalControls.Contains(txtSeqOrder)
+                    && !cboxSeqOn.Checked, true);
+
+                var a1 = new AccountContext(201) { CharName = "NV_A", ProfileCharName = "NV_A", HasLoadedSavedProfile = true, IsAutoEnabled = true };
+                var a2 = new AccountContext(202) { CharName = "NV_B", ProfileCharName = "NV_B", HasLoadedSavedProfile = true, IsAutoEnabled = true };
+                resetDef.Invoke(f, new object[] { a1, true });
+                resetDef.Invoke(f, new object[] { a2, true });
+                string kSeqOn = controlKeys[cboxSeqOn];
+                string kSeqOrd = controlKeys[txtSeqOrder];
+                a1.Settings[kSeqOn] = "1";
+                a1.Settings[kSeqOrd] = "SM,QB";
+                a2.Settings[kSeqOn] = "0";
+                a2.Settings[kSeqOrd] = "TN,BTD";
+                accounts.Add(a1);
+                accounts.Add(a2);
+                lvChars.Items.Add(new ListViewItem("NV_A") { Checked = true, Tag = 201 });
+                lvChars.Items.Add(new ListViewItem("NV_B") { Checked = true, Tag = 202 });
+
+                switchAcc.Invoke(f, new object[] { 201 });
+                switchAcc.Invoke(f, new object[] { 202 });
+                switchAcc.Invoke(f, new object[] { 201 });
+                object cfg2 = readCfg.Invoke(f, new object[] { a2 });
+                bool cfg2SeqOn = (bool)tc.GetField("SeqOn", BF).GetValue(cfg2);
+                string cfg2SeqOrd = (string)tc.GetField("SeqOrder", BF).GetValue(cfg2);
+                EQ("GUI-SEQ-07 hai nhan vat thu tu khac nhau, doi qua lai khong ghi de nhau",
+                    a1.Settings[kSeqOn] == "1" && a1.Settings[kSeqOrd] == "SM,QB"
+                    && a2.Settings[kSeqOn] == "0" && a2.Settings[kSeqOrd] == "TN,BTD"
+                    && !cfg2SeqOn && cfg2SeqOrd == "TN,BTD", true);
+
+                // Tich lai o SM -> xoa ly do dung cua SM tren NV_A
+                a1.SeqStopReasons["SM"] = "SM_DUNG_LOI";
+                cboxQSM.Checked = true;
+                EQ("GUI-SEQ-11 tich lai o module xoa ly do dung cua o do",
+                    !a1.SeqStopReasons.ContainsKey("SM"), true);
+
+                // Tam dung vi chet: IsAutoEnabled=false, dong bo tich, cac o nhiem vu con lai van tich
+                string kQsm = controlKeys[cboxQSM];
+                string kTn = controlKeys[cboxTN];
+                a1.Settings[kQsm] = "1";
+                a1.Settings[kTn] = "1";
+                pauseDeath.Invoke(f, new object[] { a1 });
+                EQ("GUI-SEQ-14 PauseAccountForSeqDeath tam dung auto va giu tich cac viec con lai",
+                    !a1.IsAutoEnabled && !lvChars.Items[0].Checked
+                    && a1.Settings[kQsm] == "1" && a1.Settings[kTn] == "1", true);
+            }
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm, TestSeq01 };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

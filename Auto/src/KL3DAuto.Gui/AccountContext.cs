@@ -175,6 +175,15 @@ namespace KL3DAuto.Gui
         public string HotkeyRoute = "DU_PHONG";
         public int HotkeyProbeLogged = 0;
 
+        // SEQ-01: trạng thái chạy tuần tự nhiều nhiệm vụ theo từng nhân vật
+        public readonly Dictionary<string, string> SeqStopReasons = new Dictionary<string, string>();
+        public DateTime SeqTnThieuIdSince = DateTime.MinValue;
+        public DateTime SeqWaitSince = DateTime.MinValue;
+        public string SeqWaitStatus = string.Empty;
+        public bool SeqWaitAlarmed = false;
+        public bool SeqDeathPaused = false;
+        public bool SeqHadAnyModule = false;
+
         public AccountContext(int pid)
         {
             Pid = pid;
@@ -194,6 +203,11 @@ namespace KL3DAuto.Gui
             VeThanhStatus = string.Empty;
             KeyStatus = string.Empty;
             KeyTargetName = string.Empty;
+            SeqTnThieuIdSince = DateTime.MinValue;
+            SeqWaitSince = DateTime.MinValue;
+            SeqWaitStatus = string.Empty;
+            SeqWaitAlarmed = false;
+            SeqHadAnyModule = false;
         }
 
         public void Dispose()

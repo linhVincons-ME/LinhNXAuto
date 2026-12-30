@@ -126,7 +126,11 @@ namespace KL3DAuto.Gui
         private Label _lblTNHomNay, _lblTNChieu;
 
         // Tab Nhiệm vụ (Ưu tiên 2 & 3 + Kỹ năng sống mở rộng)
-        private CheckBox _cboxDatLich, _cboxNVAutoPK;
+        private CheckBox _cboxDatLich, _cboxNVAutoPK, _cboxSeqOn;
+        private Button _btnSeqOrder;
+        private TextBox _txtSeqOrder;
+        private Form _seqOrderForm;
+        private Action _seqOrderRefresh;
         private CheckBox _cboxKhoangDuoc, _cboxNhatTuyet, _cboxDungIm, _cboxTrongTrot, _cboxCheDuoc;
         private CheckBox _cboxKhaiKhoang, _cboxHaiDuoc, _cboxTTThuHoach;
         private ComboBox _cboKhoangDuocMaps, _cboTTMap, _cboTTPlant, _cboKDLocDuoc;
@@ -1599,6 +1603,30 @@ namespace KL3DAuto.Gui
             btnDoBoc.Click += (s, e) => DiagTrippers();
             _pnlKnsDetail.Controls.AddRange(new Control[] { grpKK, grpTT, btnCloseKns, btnDoBoc, grpCD });
             tab.Controls.Add(_pnlKnsDetail);
+
+            // SEQ-01 (B1, B3): thêm vào CUỐI tab Nhiệm vụ (quy tắc 5: không lệch thứ tự ô .ini cũ)
+            _cboxSeqOn = new CheckBox
+            {
+                Text = "Chạy tuần tự",
+                Checked = false,
+                Location = new Point(225, 6),
+                AutoSize = true,
+                ForeColor = Color.DarkBlue,
+                Font = new Font("Tahoma", 8.25f, FontStyle.Bold)
+            };
+            _btnSeqOrder = new Button
+            {
+                Text = "Thứ tự chạy...",
+                Location = new Point(332, 3),
+                Size = new Size(88, 22),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(225, 240, 255)
+            };
+            _btnSeqOrder.Click += (s, e) => ShowSeqOrderForm();
+            _txtSeqOrder = new TextBox { Visible = false, Text = string.Join(",", SeqDefaultOrder) };
+            _toolTip.SetToolTip(_cboxSeqOn, "Chạy tuần tự từng nhiệm vụ theo bảng thứ tự của nhân vật này.\nGiữ một việc tới khi xong/tắt rồi mới sang việc kế; việc nền (Kỹ năng sống, Cầu Phúc) luôn chạy sau cùng.\nTắt (mặc định): chạy theo ưu tiên cũ.");
+            _toolTip.SetToolTip(_btnSeqOrder, "Mở bảng xếp thứ tự và xem trạng thái các nhiệm vụ của nhân vật đang chọn.");
+            tab.Controls.AddRange(new Control[] { _cboxSeqOn, _btnSeqOrder, _txtSeqOrder });
 
             return tab;
         }
@@ -3193,6 +3221,13 @@ namespace KL3DAuto.Gui
             acc.BuffInAtkWarned = false;
             acc.KmnhMocDonWarned = false;
             acc.FSlotNames.Clear();
+            acc.SeqStopReasons.Clear();
+            acc.SeqTnThieuIdSince = DateTime.MinValue;
+            acc.SeqWaitSince = DateTime.MinValue;
+            acc.SeqWaitStatus = string.Empty;
+            acc.SeqWaitAlarmed = false;
+            acc.SeqDeathPaused = false;
+            acc.SeqHadAnyModule = false;
             if (!string.IsNullOrEmpty(q12Dem)) acc.Settings[KeyQ12Dem] = q12Dem;
         }
 
@@ -3301,6 +3336,11 @@ namespace KL3DAuto.Gui
                 a.Settings[key] = v;
                 if (c == _cboxQBang && !newOn) { a.RetryWaitLastQB = 0; a.RetryWaitAlarmedQB = false; }
                 if (c == _cboxQSM && !newOn) { a.RetryWaitLastSM = 0; a.RetryWaitAlarmedSM = false; }
+                if (newOn)
+                {
+                    string seqSub = SeqSubKeyForBox(c);
+                    if (seqSub != null) a.SeqStopReasons.Remove(seqSub);
+                }
                 if (isModule && (!hadPrev || prevOn != newOn))
                     AppendLog(FormatModuleToggleLog(a.CharName, modLabel, newOn, "người dùng", null));
             }
@@ -3375,6 +3415,7 @@ namespace KL3DAuto.Gui
                 RefreshThuongNhanGuiInfo(next);
             }
             UpdateEditingLabel();
+            if (_seqOrderRefresh != null) _seqOrderRefresh();
         }
 
         private void RefreshThuongNhanGuiInfo(AccountContext acc)
@@ -4864,6 +4905,8 @@ namespace KL3DAuto.Gui
             public bool[] QBChu = new bool[8];
             public string QBOrder = "";
             public int QBCityScene = -1;
+            public bool SeqOn;
+            public string SeqOrder = "";
             public bool AnyModuleOn { get { return QBang || TNFullAuto || TrongTrot || KhoangDuoc || KhaiKhoang || HaiDuoc || CheDuoc || AcTac || AcBa || QSM || KyCuoc || TucCau || LinhThu || BTD || MoBTD || CauPhuc || Q1 || Q2 || Q3; } }
         }
 
@@ -5339,6 +5382,8 @@ namespace KL3DAuto.Gui
                 QBXaPhu = GetB(map, _cboxQBXaPhu, false),
                 QBLuonCuoi = GetB(map, _cboxQBLuonCuoi, true),
                 QBOrder = GetS(map, _txtQBOrder, ""),
+                SeqOn = _cboxSeqOn != null && GetB(map, _cboxSeqOn, false),
+                SeqOrder = _txtSeqOrder != null ? GetS(map, _txtSeqOrder, "") : "",
                 KDNguaDist = GetI(map, _numKDNguaDist, 25),
                 TTMapId = ParseMapComboId(GetS(map, _cboTTMap), -1),
                 TTPlantName = CropName(GetS(map, _cboTTPlant, "Lúa mì")),
@@ -6619,6 +6664,8 @@ namespace KL3DAuto.Gui
                 bool deadConfirmed = IsDeadConfirmed(acc.IsDead, DateTime.Now, ref acc.DeadSince, 3.0);
                 CheckDeathAlarm(acc, cfg);
                 if (deadConfirmed && cfg.QBang) StopQBang(acc, "QB_DUNG_CHET");
+                if (UpdateSeqDeathPauseState(cfg.SeqOn, deadConfirmed, acc.IsDead, ref acc.SeqDeathPaused))
+                    PauseAccountForSeqDeath(acc);
             }
             if (acc.IsDead) { ResetIdleTrack(acc); ResetIdleLogTrack(acc); acc.FightWasOn = false; acc.VeThanhStatus = string.Empty; return; }
 
@@ -6933,6 +6980,18 @@ namespace KL3DAuto.Gui
 
             if (!cfg.QBang) { acc.RetryWaitLastQB = 0; acc.RetryWaitAlarmedQB = false; }
             if (!cfg.QSM) { acc.RetryWaitLastSM = 0; acc.RetryWaitAlarmedSM = false; }
+            if (!cfg.SeqOn || !cfg.TNFullAuto) acc.SeqTnThieuIdSince = DateTime.MinValue;
+            if (!cfg.SeqOn || !cfg.AnyModuleOn)
+            {
+                acc.SeqWaitSince = DateTime.MinValue;
+                acc.SeqWaitStatus = string.Empty;
+                acc.SeqWaitAlarmed = false;
+            }
+            if (UpdateSeqHetViecTrigger(cfg.SeqOn, cfg.AnyModuleOn, ref acc.SeqHadAnyModule))
+            {
+                if (acc.LuaBootstrapped)
+                    acc.Mem.ExecuteLua("if KL3DAuto and KL3DAuto.SeqHetViec then pcall(KL3DAuto.SeqHetViec) end");
+            }
 
             if (veThanhActive)
             {
@@ -6993,6 +7052,25 @@ namespace KL3DAuto.Gui
                             acc.ModuleStatus = st;
                             if (st != "DEAD_CHO_XAC_NHAN")
                                 CheckRetryWaitAlarm(acc, cfg, st);
+                        }
+                    }
+                    if (cfg.SeqOn)
+                    {
+                        DateTime nowSeq = DateTime.Now;
+                        if (UpdateSeqTnThieuIdState(cfg.SeqOn, cfg.TNFullAuto, st, nowSeq, ref acc.SeqTnThieuIdSince, 30.0))
+                        {
+                            if (StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", "TN_DUNG_THIEU_ID"))
+                            {
+                                ReportError("MODULE_DUNG", acc, cfg, "Thương nhân: TN_DUNG_THIEU_ID");
+                                RaiseAlarm(acc, cfg, "Chạy tuần tự: Thương nhân thiếu ID thành bang 30 giây -> đã bỏ tích để chạy tiếp");
+                            }
+                        }
+                        if (UpdateSeqWaitAlarmState(cfg.SeqOn, st, nowSeq, ref acc.SeqWaitSince, ref acc.SeqWaitStatus, ref acc.SeqWaitAlarmed, 60.0))
+                        {
+                            string waitMsg = st == "SEQ_CHO_RA_PHO_BAN"
+                                ? "Chạy tuần tự: chờ ra khỏi phó bản quá 60 giây"
+                                : "Chạy tuần tự: chờ nạp bản đồ quá 60 giây";
+                            RaiseAlarm(acc, cfg, waitMsg);
                         }
                     }
                     if (st != null && st.StartsWith("QB_DUNG"))
@@ -7472,7 +7550,7 @@ namespace KL3DAuto.Gui
                 "; if ModCauPhuc then ModCauPhuc.Config.Enabled = " + B(cfg.CauPhuc) + " end" +
                 "; if ModQ12 then local c = ModQ12.Config; c.Q1 = " + B(cfg.Q1) + "; c.Q2 = " + B(cfg.Q2) + "; c.Q3 = " + B(cfg.Q3) + "; c.Nhan = " + B(cfg.Q12Nhan) + "; c.Tra = " + B(cfg.Q12Tra) + "; c.SoVong = " + cfg.Q12SoVong + "; c.Dem1 = " + cfg.Q12Dem1 + "; c.Dem2 = " + cfg.Q12Dem2 + "; c.Dem3 = " + cfg.Q12Dem3 + "; c.DemTra = true; c.CheDo = \"NHAN_TRA\" end" +
                 "; if ModVeThanh then local c = ModVeThanh.Config; c.DayTui = " + B(cfg.DayThungVeThanh) + "; c.MuaThieu = " + B(cfg.VeThieuDo) + "; c.SuaDo = " + B(cfg.VeSuaDo) + "; c.TriLieu = " + B(cfg.VeTriLieu) + "; c.Ban = " + B(cfg.DanhSachBan) + "; c.City = " + cfg.VeThanhCity + "; c.SuaPct = " + cfg.VeSuaPct + "; c.TriLieuPct = " + cfg.VeTriLieuPct + "; c.SellList = " + LuaStr(cfg.SellList) + "; c.BuyList = " + LuaStr(cfg.BuyList) + "; c.Protect = " + LuaStr(ProtectCsv(cfg)) + "; c.NpcBan = " + LuaStr(cfg.NpcBan) + "; c.NpcSua = " + LuaStr(cfg.NpcSua) + "; c.NpcMua = " + LuaStr(cfg.NpcMua) + "; c.RideDist = " + (cfg.KDNgua ? cfg.KDNguaDist : 0) + " end" +
-                "; if KL3DAuto then KL3DAuto.RunFast = " + B(cfg.ChayNhanh) + " end";
+                "; if KL3DAuto then KL3DAuto.RunFast = " + B(cfg.ChayNhanh) + " end; " + BuildSeqLua(cfg);
         }
 
         private bool[] QBChuFrom(Dictionary<string, string> map)
@@ -7554,6 +7632,7 @@ namespace KL3DAuto.Gui
             string cur;
             if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return false;
             acc.Settings[k] = "0";
+            acc.SeqStopReasons["QB"] = why ?? string.Empty;
             _settingsDirty = true;
             acc.LastModuleCfg = string.Empty;
             try { acc.Mem.ExecuteLua("if ModQBang then ModQBang.Config.Enabled = false end; if KL3DUI and KL3DUI.SetAutoTrain then pcall(KL3DUI.SetAutoTrain, false) end"); } catch { }
@@ -7576,6 +7655,8 @@ namespace KL3DAuto.Gui
             string cur;
             if (acc.Settings.TryGetValue(k, out cur) && cur == "0") return false;
             acc.Settings[k] = "0";
+            string seqSub = SeqSubKeyForBox(box);
+            if (seqSub != null) acc.SeqStopReasons[seqSub] = why ?? string.Empty;
             _settingsDirty = true;
             acc.LastModuleCfg = string.Empty;
             try { acc.Mem.ExecuteLua("if " + luaModule + " then " + (luaOff ?? (luaModule + ".Config.Enabled = false")) + " end; if KL3DUI and KL3DUI.SetAutoTrain then pcall(KL3DUI.SetAutoTrain, false) end"); } catch { }
@@ -8666,6 +8747,8 @@ namespace KL3DAuto.Gui
             "SM_TT_",             // mod_su_mon.lua: nhặt điểm thu thập (đứng thao tác/chờ bảng nhặt)
             "KEY_CHO",            // KEY-01: đứng chờ đội trưởng đánh
             "KEY_XA",             // KEY-01: đội trưởng ở xa (máy khác), đứng chờ
+            "SEQ_CHO_",           // SEQ-01: kl3d_auto_main.lua chờ nạp map / chờ ra phó bản
+            "SEQ_HET_VIEC",       // SEQ-01: kl3d_auto_main.lua hết việc
         };
 
         private static bool IsIdleWhitelisted(string status)
@@ -8769,6 +8852,472 @@ namespace KL3DAuto.Gui
             if (!string.IsNullOrEmpty(reason))
                 return string.Format("[{0}] Ô module {1}: {2} (nguồn: {3} - {4}).", who, mod, state, src, reason);
             return string.Format("[{0}] Ô module {1}: {2} (nguồn: {3}).", who, mod, state, src);
+        }
+
+        // ---- SEQ-01: Chạy tuần tự nhiều nhiệm vụ (B2, B3, B4, B5, B6, B9) ----
+
+        internal static readonly string[] SeqDefaultOrder = { "ATAB", "KC", "TC", "QB", "TN", "SM", "Q12", "LT", "BTD", "CD", "KNS", "CP" };
+
+        internal static bool IsSeqBgJob(string code)
+        {
+            return code == "KNS" || code == "CP";
+        }
+
+        internal static List<string> SeqOrderList(string order)
+        {
+            var norm = new List<string>();
+            var bg = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (!string.IsNullOrEmpty(order))
+            {
+                string[] parts = order.Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string id = parts[i].Trim();
+                    if (Array.IndexOf(SeqDefaultOrder, id) < 0 || !seen.Add(id)) continue;
+                    if (IsSeqBgJob(id)) bg.Add(id);
+                    else norm.Add(id);
+                }
+            }
+            for (int i = 0; i < SeqDefaultOrder.Length; i++)
+            {
+                string id = SeqDefaultOrder[i];
+                if (!seen.Add(id)) continue;
+                if (IsSeqBgJob(id)) bg.Add(id);
+                else norm.Add(id);
+            }
+            var res = new List<string>(norm.Count + bg.Count);
+            res.AddRange(norm);
+            res.AddRange(bg);
+            return res;
+        }
+
+        internal static string SeqMove(string order, string code, int dir)
+        {
+            var list = SeqOrderList(order);
+            if (string.IsNullOrEmpty(code) || dir == 0) return string.Join(",", list.ToArray());
+            int i = list.IndexOf(code);
+            int step = dir < 0 ? -1 : 1;
+            int j = i + step;
+            if (i < 0 || j < 0 || j >= list.Count) return string.Join(",", list.ToArray());
+            if (IsSeqBgJob(list[i]) != IsSeqBgJob(list[j])) return string.Join(",", list.ToArray());
+            string tmp = list[i];
+            list[i] = list[j];
+            list[j] = tmp;
+            return string.Join(",", list.ToArray());
+        }
+
+        private static string BuildSeqLua(AccountRuntimeConfig cfg)
+        {
+            var sb = new StringBuilder();
+            sb.Append("if KL3DAuto then KL3DAuto.Seq = KL3DAuto.Seq or {}; KL3DAuto.Seq.on = ").Append(B(cfg.SeqOn));
+            sb.Append("; KL3DAuto.Seq.order = {");
+            var ord = SeqOrderList(cfg.SeqOrder);
+            for (int i = 0; i < ord.Count; i++)
+                sb.Append(i > 0 ? ", \"" : " \"").Append(ord[i]).Append('"');
+            sb.Append(" } end");
+            return sb.ToString();
+        }
+
+        private string SeqSubKeyForBox(Control c)
+        {
+            if (c == null) return null;
+            if (c == _cboxAcTac) return "AT";
+            if (c == _cboxAcBa) return "AB";
+            if (c == _cboxKyCuoc) return "KC";
+            if (c == _cboxTucCau) return "TC";
+            if (c == _cboxQBang) return "QB";
+            if (c == _cboxTNFullAuto) return "TN";
+            if (c == _cboxCheDuoc) return "CD";
+            if (c == _cboxQSM) return "SM";
+            if (c == _cboxQ1) return "Q1";
+            if (c == _cboxQ2) return "Q2";
+            if (c == _cboxQ3) return "Q3";
+            if (c == _cboxBTD) return "BTD";
+            if (c == _cboxMoBTD) return "MOBTD";
+            if (c == _cboxLinhThu) return "LT";
+            if (c == _cboxKhoangDuoc) return "KNS_KD";
+            if (c == _cboxKhaiKhoang) return "KNS_KK";
+            if (c == _cboxHaiDuoc) return "KNS_HD";
+            if (c == _cboxTrongTrot) return "KNS_TT";
+            if (c == _cboxCauPhuc) return "CP";
+            return null;
+        }
+
+        internal static string[] SeqSubKeysForJob(string code)
+        {
+            switch (code)
+            {
+                case "ATAB": return new[] { "AT", "AB" };
+                case "KC": return new[] { "KC" };
+                case "TC": return new[] { "TC" };
+                case "QB": return new[] { "QB" };
+                case "TN": return new[] { "TN" };
+                case "CD": return new[] { "CD" };
+                case "SM": return new[] { "SM" };
+                case "Q12": return new[] { "Q1", "Q2", "Q3" };
+                case "BTD": return new[] { "BTD", "MOBTD" };
+                case "LT": return new[] { "LT" };
+                case "KNS": return new[] { "KNS_KD", "KNS_KK", "KNS_HD", "KNS_TT" };
+                case "CP": return new[] { "CP" };
+                default: return new string[0];
+            }
+        }
+
+        private static bool IsSeqJobEnabled(AccountRuntimeConfig cfg, string code)
+        {
+            if (cfg == null) return false;
+            switch (code)
+            {
+                case "ATAB": return cfg.AcTac || cfg.AcBa;
+                case "KC": return cfg.KyCuoc;
+                case "TC": return cfg.TucCau;
+                case "QB": return cfg.QBang;
+                case "TN": return cfg.TNFullAuto;
+                case "CD": return cfg.CheDuoc;
+                case "SM": return cfg.QSM;
+                case "Q12": return cfg.Q1 || cfg.Q2 || cfg.Q3;
+                case "BTD": return cfg.BTD || cfg.MoBTD;
+                case "LT": return cfg.LinhThu;
+                case "KNS": return cfg.KhoangDuoc || cfg.KhaiKhoang || cfg.HaiDuoc || cfg.TrongTrot;
+                case "CP": return cfg.CauPhuc;
+                default: return false;
+            }
+        }
+
+        private static string SeqJobDisplayName(string code)
+        {
+            switch (code)
+            {
+                case "ATAB": return "Ác Tặc / Ác Bá";
+                case "KC": return "Kỳ Cuộc";
+                case "TC": return "Túc Cầu";
+                case "QB": return "Q Bang hội";
+                case "TN": return "Thương nhân";
+                case "CD": return "Chế Dược";
+                case "SM": return "Quest Sư Môn";
+                case "Q12": return "Q1 / Q2 / Q3 Tô Châu";
+                case "BTD": return "Tàng Bảo Đồ / Mở BTĐ";
+                case "LT": return "Linh Thú";
+                case "KNS": return "[Nền] Kỹ năng sống";
+                case "CP": return "[Nền] Cầu Phúc";
+                default: return code ?? string.Empty;
+            }
+        }
+
+        internal static string GetSeqJobStatus(string code, bool anyChecked, string curCode, IDictionary<string, string> stopReasons)
+        {
+            if (anyChecked)
+                return string.Equals(curCode, code, StringComparison.Ordinal) ? "Đang làm" : "Chờ";
+            if (stopReasons != null)
+            {
+                string[] subKeys = SeqSubKeysForJob(code);
+                bool hasAnyStop = false;
+                string firstErr = null;
+                for (int i = 0; i < subKeys.Length; i++)
+                {
+                    string why;
+                    if (stopReasons.TryGetValue(subKeys[i], out why) && !string.IsNullOrEmpty(why))
+                    {
+                        hasAnyStop = true;
+                        if (firstErr == null && ShouldReportModuleStop(why))
+                            firstErr = why;
+                    }
+                }
+                if (firstErr != null) return "Lỗi: " + firstErr;
+                if (hasAnyStop) return "Xong";
+            }
+            return "Không tích";
+        }
+
+        internal static bool UpdateSeqTnThieuIdState(bool seqOn, bool tnEnabled, string status, DateTime now, ref DateTime since, double timeoutSeconds)
+        {
+            if (!seqOn || !tnEnabled)
+            {
+                since = DateTime.MinValue;
+                return false;
+            }
+            if (string.IsNullOrEmpty(status)) return false;
+            if (!string.Equals(status, "TN_THIEU_ID", StringComparison.Ordinal))
+            {
+                since = DateTime.MinValue;
+                return false;
+            }
+            if (since == DateTime.MinValue || now < since)
+            {
+                since = now;
+                return false;
+            }
+            if ((now - since).TotalSeconds >= timeoutSeconds)
+            {
+                since = DateTime.MinValue;
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool UpdateSeqDeathPauseState(bool seqOn, bool deadConfirmed, bool isDead, ref bool pausedForDeath)
+        {
+            if (!isDead)
+            {
+                pausedForDeath = false;
+                return false;
+            }
+            if (!seqOn || !deadConfirmed || pausedForDeath) return false;
+            pausedForDeath = true;
+            return true;
+        }
+
+        internal static bool UpdateSeqWaitAlarmState(bool seqOn, string status, DateTime now, ref DateTime since, ref string waitStatus, ref bool alarmed, double timeoutSeconds)
+        {
+            if (!seqOn)
+            {
+                since = DateTime.MinValue;
+                waitStatus = string.Empty;
+                alarmed = false;
+                return false;
+            }
+            if (string.IsNullOrEmpty(status)) return false;
+            bool isWait = string.Equals(status, "SEQ_CHO_RA_PHO_BAN", StringComparison.Ordinal)
+                || string.Equals(status, "SEQ_CHO_NAP_MAP", StringComparison.Ordinal);
+            if (!isWait)
+            {
+                since = DateTime.MinValue;
+                waitStatus = string.Empty;
+                alarmed = false;
+                return false;
+            }
+            if (since == DateTime.MinValue || now < since || !string.Equals(waitStatus, status, StringComparison.Ordinal))
+            {
+                since = now;
+                waitStatus = status;
+                alarmed = false;
+                return false;
+            }
+            if (!alarmed && (now - since).TotalSeconds >= timeoutSeconds)
+            {
+                alarmed = true;
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool UpdateSeqHetViecTrigger(bool seqOn, bool anyModuleOn, ref bool hadAnyModule)
+        {
+            if (!seqOn)
+            {
+                hadAnyModule = anyModuleOn;
+                return false;
+            }
+            bool fire = hadAnyModule && !anyModuleOn;
+            hadAnyModule = anyModuleOn;
+            return fire;
+        }
+
+        private void PauseAccountForSeqDeath(AccountContext acc)
+        {
+            if (acc == null) return;
+            acc.IsAutoEnabled = false;
+            StopFightIfNeeded(acc);
+            var row = FindRow(acc.Pid);
+            if (row != null && row.Checked)
+            {
+                _suppressPauseLog = true;
+                try { row.Checked = false; } finally { _suppressPauseLog = false; }
+            }
+            AppendLog("[" + acc.CharName + "] Chạy tuần tự: nhân vật đã chết, tạm dừng auto (giữ các việc còn lại) — hãy hồi sinh rồi bật lại bằng tay.");
+        }
+
+        private void ShowSeqOrderForm()
+        {
+            if (_seqOrderForm != null && !_seqOrderForm.IsDisposed)
+            {
+                if (_seqOrderForm.WindowState == FormWindowState.Minimized)
+                    _seqOrderForm.WindowState = FormWindowState.Normal;
+                _seqOrderForm.BringToFront();
+                _seqOrderForm.Activate();
+                if (_seqOrderRefresh != null) _seqOrderRefresh();
+                return;
+            }
+
+            var dlg = new Form
+            {
+                Text = "Thứ tự chạy tuần tự",
+                ClientSize = new Size(460, 390),
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                StartPosition = FormStartPosition.CenterParent,
+                ShowInTaskbar = false,
+                Font = Font,
+                Icon = Icon
+            };
+
+            var lblChar = new Label
+            {
+                Location = new Point(10, 8),
+                Size = new Size(440, 18),
+                Font = new Font("Tahoma", 8.25f, FontStyle.Bold),
+                ForeColor = Color.DarkBlue
+            };
+
+            var lv = new ListView
+            {
+                Location = new Point(10, 30),
+                Size = new Size(440, 272),
+                View = View.Details,
+                FullRowSelect = true,
+                MultiSelect = false,
+                HideSelection = false,
+                GridLines = true
+            };
+            lv.Columns.Add("STT", 38);
+            lv.Columns.Add("Nhiệm vụ", 164);
+            lv.Columns.Add("Trạng thái", 214);
+
+            var lblNote = new Label
+            {
+                Location = new Point(10, 308),
+                Size = new Size(440, 32),
+                ForeColor = Color.DimGray,
+                Text = "Việc nền (Kỹ năng sống, Cầu Phúc) luôn ở dưới, không kéo lên trên việc thường.\r\nChỉ việc nền đầu tiên đang bật được chạy khi hết việc thường."
+            };
+
+            var btnUp = new Button { Text = "Lên", Location = new Point(10, 350), Size = new Size(76, 26), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            var btnDown = new Button { Text = "Xuống", Location = new Point(92, 350), Size = new Size(76, 26), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(225, 240, 255) };
+            var btnDefault = new Button { Text = "Mặc định", Location = new Point(174, 350), Size = new Size(88, 26), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 243, 205) };
+            var btnClose = new Button { Text = "Đóng", Location = new Point(374, 350), Size = new Size(76, 26), FlatStyle = FlatStyle.Flat };
+            btnClose.Click += (s, e) => dlg.Close();
+
+            Action<string> setOrderForActive = newOrder =>
+            {
+                var acc = ActiveAccount;
+                string key;
+                if (acc == null || _txtSeqOrder == null || !_controlKeys.TryGetValue(_txtSeqOrder, out key)) return;
+                acc.Settings[key] = newOrder;
+                acc.LastModuleCfg = string.Empty;
+                _settingsDirty = true;
+                bool old = _suppressUiSync;
+                _suppressUiSync = true;
+                try { _txtSeqOrder.Text = newOrder; } finally { _suppressUiSync = old; }
+            };
+
+            Action refresh = () =>
+            {
+                if (dlg.IsDisposed) return;
+                string selCode = lv.SelectedItems.Count > 0 ? (lv.SelectedItems[0].Tag as string) : null;
+                var acc = ActiveAccount;
+                if (acc == null)
+                {
+                    lblChar.Text = "Nhân vật: (chưa chọn)";
+                    btnUp.Enabled = false;
+                    btnDown.Enabled = false;
+                    btnDefault.Enabled = false;
+                    lv.BeginUpdate();
+                    lv.Items.Clear();
+                    var defOrd = SeqOrderList(string.Empty);
+                    for (int i = 0; i < defOrd.Count; i++)
+                    {
+                        string code = defOrd[i];
+                        var it = new ListViewItem((i + 1).ToString());
+                        it.SubItems.Add(SeqJobDisplayName(code));
+                        it.SubItems.Add("Không tích");
+                        it.Tag = code;
+                        if (IsSeqBgJob(code)) it.BackColor = Color.FromArgb(242, 246, 252);
+                        lv.Items.Add(it);
+                    }
+                    lv.EndUpdate();
+                    return;
+                }
+
+                var cfg = ReadConfigForAccount(acc);
+                lblChar.Text = string.Format("Nhân vật: {0}  (Chạy tuần tự: {1})", acc.CharName, cfg.SeqOn ? "BẬT" : "TẮT");
+                btnUp.Enabled = true;
+                btnDown.Enabled = true;
+                btnDefault.Enabled = true;
+
+                string curCode = null;
+                if (cfg.SeqOn && acc.LuaBootstrapped && acc.Mem != null && acc.Mem.IsCoreInjected())
+                {
+                    try
+                    {
+                        string r = acc.Mem.QueryLua("__KL3D_OUT = (KL3DAuto and KL3DAuto.Seq and KL3DAuto.Seq.cur) or ''");
+                        if (!string.IsNullOrEmpty(r)) curCode = r.Trim();
+                    }
+                    catch { }
+                }
+
+                var order = SeqOrderList(cfg.SeqOrder);
+                lv.BeginUpdate();
+                lv.Items.Clear();
+                ListViewItem toSelect = null;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    string code = order[i];
+                    string st = GetSeqJobStatus(code, IsSeqJobEnabled(cfg, code), curCode, acc.SeqStopReasons);
+                    var it = new ListViewItem((i + 1).ToString());
+                    it.SubItems.Add(SeqJobDisplayName(code));
+                    it.SubItems.Add(st);
+                    it.Tag = code;
+                    if (IsSeqBgJob(code)) it.BackColor = Color.FromArgb(242, 246, 252);
+                    if (st == "Đang làm") it.ForeColor = Color.DarkGreen;
+                    else if (st.StartsWith("Lỗi:", StringComparison.Ordinal)) it.ForeColor = Color.DarkRed;
+                    else if (st == "Không tích") it.ForeColor = Color.Gray;
+                    lv.Items.Add(it);
+                    if (selCode != null && string.Equals(code, selCode, StringComparison.Ordinal))
+                        toSelect = it;
+                }
+                if (toSelect != null)
+                {
+                    toSelect.Selected = true;
+                    toSelect.Focused = true;
+                }
+                lv.EndUpdate();
+            };
+
+            Action<int> moveSel = dir =>
+            {
+                var acc = ActiveAccount;
+                if (acc == null || lv.SelectedItems.Count == 0) return;
+                string code = lv.SelectedItems[0].Tag as string;
+                if (string.IsNullOrEmpty(code)) return;
+                var cfg = ReadConfigForAccount(acc);
+                string nextOrd = SeqMove(cfg.SeqOrder, code, dir);
+                if (!string.Equals(nextOrd, string.Join(",", SeqOrderList(cfg.SeqOrder).ToArray()), StringComparison.Ordinal))
+                {
+                    setOrderForActive(nextOrd);
+                    refresh();
+                }
+            };
+
+            btnUp.Click += (s, e) => moveSel(-1);
+            btnDown.Click += (s, e) => moveSel(+1);
+            btnDefault.Click += (s, e) =>
+            {
+                setOrderForActive(string.Join(",", SeqDefaultOrder));
+                refresh();
+            };
+
+            var tmr = new Timer { Interval = 1000 };
+            tmr.Tick += (s, e) => refresh();
+            dlg.FormClosed += (s, e) =>
+            {
+                tmr.Stop();
+                tmr.Dispose();
+                if (_seqOrderForm == dlg)
+                {
+                    _seqOrderForm = null;
+                    _seqOrderRefresh = null;
+                }
+            };
+
+            dlg.Controls.AddRange(new Control[] { lblChar, lv, lblNote, btnUp, btnDown, btnDefault, btnClose });
+            dlg.CancelButton = btnClose;
+            _seqOrderForm = dlg;
+            _seqOrderRefresh = refresh;
+            refresh();
+            tmr.Start();
+            dlg.Show(this);
         }
 
         private void CheckRetryWaitAlarm(AccountContext acc, AccountRuntimeConfig cfg, string status)
@@ -10219,6 +10768,10 @@ namespace KL3DAuto.Gui
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            if (_seqOrderForm != null && !_seqOrderForm.IsDisposed)
+            {
+                try { _seqOrderForm.Close(); } catch { }
+            }
             OnHotkeyFormClosed();
             _timer.Stop();
             try { SaveSettings(); } catch { }
