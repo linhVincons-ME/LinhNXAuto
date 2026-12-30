@@ -6879,10 +6879,12 @@ namespace KL3DAuto.Gui
                     acc.SoftExitReason = string.Empty;
                     acc.DisconnectAlarmed = acc.SoftExitPrevDisconnectAlarmed;
                     acc.AutoClosedAt = acc.SoftExitPrevAutoClosedAt;
+                    if (_glogin != null) _glogin.UnmarkClosedOnPurpose(acc.Pid);
                     AppendLog("[" + acc.CharName + "] Huỷ hẹn tự thoát game (xong ngày): có module đang bật (" + ActiveModules(exitCheckCfg) + ").");
                 }
                 else if ((nowExit - acc.SoftExitRequestedAt).TotalSeconds >= 10.0)
                 {
+                    bool isDoneDayExit = string.Equals(acc.SoftExitReason, "XONG_NGAY", StringComparison.Ordinal);
                     acc.SoftExitRequestedAt = DateTime.MinValue;
                     acc.SoftExitReason = string.Empty;
                     try
@@ -6892,6 +6894,7 @@ namespace KL3DAuto.Gui
                             if (!proc.HasExited)
                             {
                                 MarkAutoClosed(acc);
+                                if (isDoneDayExit && _glogin != null) _glogin.MarkClosedOnPurpose(acc.Pid);
                                 proc.Kill();
                                 AppendLog("[" + acc.CharName + "] Tự thoát game: sau 10 s tiến trình chưa thoát -> đã Kill (PID=" + acc.Pid + ").");
                             }
@@ -6899,6 +6902,24 @@ namespace KL3DAuto.Gui
                     }
                     catch (Exception ex)
                     {
+                        if (isDoneDayExit && _glogin != null)
+                        {
+                            bool stillAlive = false;
+                            try
+                            {
+                                using (var pCheck = Process.GetProcessById(acc.Pid))
+                                    stillAlive = !pCheck.HasExited;
+                            }
+                            catch (ArgumentException)
+                            {
+                                stillAlive = false;
+                            }
+                            catch
+                            {
+                                stillAlive = true;
+                            }
+                            if (stillAlive) _glogin.UnmarkClosedOnPurpose(acc.Pid);
+                        }
                         AppendLog("[" + acc.CharName + "] Tự thoát game: lỗi Kill tiến trình (" + ex.Message + ").");
                     }
                     return;
@@ -7723,6 +7744,7 @@ namespace KL3DAuto.Gui
                             acc.SoftExitReason = string.Empty;
                             acc.DisconnectAlarmed = acc.SoftExitPrevDisconnectAlarmed;
                             acc.AutoClosedAt = acc.SoftExitPrevAutoClosedAt;
+                            if (_glogin != null) _glogin.UnmarkClosedOnPurpose(acc.Pid);
                         }
                         AppendLog("[" + acc.CharName + "] Xong ngày (" + label + ") nhưng vẫn còn module khác đang bật (" + ActiveModules(afterCfg) + "), chưa thoát game.");
                     }
@@ -7747,6 +7769,7 @@ namespace KL3DAuto.Gui
                                     if (!proc.HasExited)
                                     {
                                         MarkAutoClosed(acc);
+                                        if (_glogin != null) _glogin.MarkClosedOnPurpose(acc.Pid);
                                         proc.CloseMainWindow();
                                     }
                             }

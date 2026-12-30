@@ -49,6 +49,9 @@ namespace KL3DAuto.Gui
         public int LauncherGoneAt;
         public int LastLauncherCheck;
         public bool LauncherRunningCached;
+        // OFF-01 (mục 6): Auto đóng game vì xong ngày -> thôi tự đăng nhập lại lần này
+        public bool ClosedOnPurpose;
+        public int ClosedOnPurposeAt;
     }
 
     internal sealed class GLoginManager
@@ -70,7 +73,7 @@ namespace KL3DAuto.Gui
         public event Action Changed;               // form cập nhật cột Trạng thái
 
         private int _lastTick, _lastLaunch;
-        private const int RELOG_WAIT_MS = 30000, RELOG_MAX = 5, LAUNCH_GAP_MS = 20000, RESUME_WAIT_MS = 10000;
+        private const int RELOG_WAIT_MS = 30000, RELOG_MAX = 5, LAUNCH_GAP_MS = 20000, RESUME_WAIT_MS = 10000, CLOSE_MARK_MS = 60000;
         private const int LAUNCHER_CHECK_MS = 2000, LAUNCHER_COOLDOWN_MS = 8000, LAUNCHER_MAX_WAIT_MS = 600000;
         // SAFE-02 (46d): nhớ trạng thái IsAutoEnabled gần nhất theo tên nhân vật trước khi rớt
         private readonly Dictionary<string, bool> _wasAutoByChar = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -124,15 +127,51 @@ namespace KL3DAuto.Gui
             {
                 if (r == null) continue;
                 if (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login) return true;
-                if (r.Phase == GLPhase.Playing && r.Profile != null && r.Profile.AutoRelog && r.Relogs < RELOG_MAX)
+                if (r.Phase == GLPhase.Playing && !r.ClosedOnPurpose && r.Profile != null && r.Profile.AutoRelog && r.Relogs < RELOG_MAX)
                     return true;
             }
             return false;
         }
 
+        // OFF-01 (mục 6): đánh dấu game sắp bị Auto đóng vì đã xong ngày để không tự đăng nhập lại lần này.
+        public bool MarkClosedOnPurpose(int pid)
+        {
+            if (pid <= 0) return false;
+            int now = Now();
+            bool marked = false;
+            foreach (var r in _runs.Values)
+            {
+                if (r != null && r.Phase == GLPhase.Playing && r.Pid == pid)
+                {
+                    bool wasMarked = r.ClosedOnPurpose;
+                    r.ClosedOnPurpose = true;
+                    r.ClosedOnPurposeAt = now;
+                    marked = true;
+                    if (!wasMarked && r.Profile != null && r.Profile.AutoRelog)
+                        Say("[" + r.Profile.Name + "] Auto đóng game vì đã xong ngày, sẽ không tự đăng nhập lại lần này.");
+                }
+            }
+            return marked;
+        }
+
+        public void UnmarkClosedOnPurpose(int pid)
+        {
+            if (pid <= 0) return;
+            foreach (var r in _runs.Values)
+                if (r != null && r.Pid == pid)
+                    ClearClosedOnPurpose(r);
+        }
+
+        private static void ClearClosedOnPurpose(GLRun r)
+        {
+            r.ClosedOnPurpose = false;
+            r.ClosedOnPurposeAt = 0;
+        }
+
         public void Start(LoginProfile p)
         {
             var r = RunOf(p);
+            ClearClosedOnPurpose(r);
             if (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login) return;
             if (r.Phase == GLPhase.Playing && r.Pid != 0 && InGame(FindAcc(r.Pid))) { SetStatus(r, "Đang chơi"); return; }
             if (string.IsNullOrEmpty(p.PassEnc)) { Stop(r, "Chưa có mật khẩu"); return; }
@@ -144,13 +183,16 @@ namespace KL3DAuto.Gui
         public void StopAll()
         {
             foreach (var r in _runs.Values)
-                if (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login || r.Phase == GLPhase.Playing)
+            {
+                if (r != null) ClearClosedOnPurpose(r);
+                if (r != null && (r.Phase == GLPhase.WaitGame || r.Phase == GLPhase.Login || r.Phase == GLPhase.Playing))
                 {
                     r.Phase = GLPhase.Idle;
                     r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
                     ClearLauncherWait(r);
                     SetStatus(r, "Đã dừng");
                 }
+            }
             Say("L-Login: đã dừng tất cả (game đang mở giữ nguyên).");
         }
 
@@ -229,6 +271,7 @@ namespace KL3DAuto.Gui
         private void BeginLogin(GLRun r, bool keepPid, bool isAutoLaunch)
         {
             if (!keepPid) r.Pid = 0;
+            ClearClosedOnPurpose(r);
             r.IsAutoLaunch = isAutoLaunch;
             ClearLauncherWait(r);
             r.Phase = GLPhase.WaitGame;
@@ -446,6 +489,32 @@ namespace KL3DAuto.Gui
         {
             var acc = FindAcc(r.Pid);
             bool alive = acc != null || ProcessAlive(r.Pid);
+            if (r.ClosedOnPurpose)
+            {
+                if (!alive)
+                {
+                    ClearClosedOnPurpose(r);
+                    r.Phase = GLPhase.Idle;
+                    r.LostSince = 0;
+                    r.LostNotified = false;
+                    r.PendingResume = false;
+                    r.PendingResumeChar = "";
+                    r.ResumeReadySince = 0;
+                    SetStatus(r, "Đã đóng vì xong ngày");
+                    return;
+                }
+                if (unchecked(now - r.ClosedOnPurposeAt) >= CLOSE_MARK_MS)
+                {
+                    ClearClosedOnPurpose(r);
+                    r.LostSince = 0;
+                    if (r.Profile != null)
+                        Say("[" + r.Profile.Name + "] Game vẫn còn sau khi đóng, bật lại tự đăng nhập lại.");
+                }
+                else if (acc == null || !InGame(acc))
+                {
+                    return;
+                }
+            }
             if (acc != null && InGame(acc))
             {
                 if (r.LostSince != 0 && !r.PendingResume)
@@ -530,6 +599,7 @@ namespace KL3DAuto.Gui
 
         private void EnterPlaying(GLRun r, AccountContext acc, int now)
         {
+            ClearClosedOnPurpose(r);
             r.Phase = GLPhase.Playing;
             r.PlayingSince = now;
             r.LostSince = 0;
@@ -575,6 +645,7 @@ namespace KL3DAuto.Gui
 
         private void Stop(GLRun r, string why)
         {
+            ClearClosedOnPurpose(r);
             r.Phase = GLPhase.Stopped;
             r.PendingResume = false; r.PendingResumeChar = ""; r.ResumeReadySince = 0;
             ClearLauncherWait(r);

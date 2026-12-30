@@ -91,3 +91,30 @@ Lớp thuần, đồng hồ giả:
 Trên `MainForm` dựng kiểu test, hàm giả, gọi hàm xử lý mỗi giây trực tiếp (không chờ đồng hồ thật): `_runShutdownCommand` mặc định là null; tự huỷ giữ tích; Huỷ và đóng bảng bỏ tích, không gọi hàm giả; hết giờ gọi hàm giả đúng 1 lần và bỏ tích; bảng không có Owner, TopMost; không mở hai bảng; `SaveSettings` lỗi vẫn gọi hàm giả nếu dựng được ca này.
 
 Cập nhật số phép thử tối thiểu của "CSHARP don vi" trong `tests/run_tests.py`.
+
+## 6. Bổ sung (Sandy chốt 30/12): game do Auto đóng vì xong ngày thì L-Login thôi mở lại
+Chỉ áp dụng cho "Tự thoát game khi xong ngày". Văng, đứng im (SAFE-01), "Thoát + đăng nhập lại" giữ nguyên. Không đổi ô "Tự đăng nhập lại", không ghi file tài khoản: dấu chỉ nằm trong bộ nhớ (`GLRun`).
+
+`GLogin.cs`:
+- `GLRun` thêm `bool ClosedOnPurpose; int ClosedOnPurposeAt;`.
+- `public bool MarkClosedOnPurpose(int pid)`: `pid <= 0` → false. Với run `Phase == Playing` và `Pid == pid`: đặt dấu, ghi mốc `Now()`; trả true nếu có run nào được đánh. Log một dòng khi dấu chuyển từ chưa có sang có: "Auto đóng game vì đã xong ngày, sẽ không tự đăng nhập lại lần này." (chỉ khi `Profile.AutoRelog`). Gọi lại thì chỉ làm mới mốc, không log.
+- `public void UnmarkClosedOnPurpose(int pid)`: bỏ dấu của run có `Pid == pid`.
+- `HasPendingLogin`: run Playing đang có dấu không tính là chờ.
+- `TickPlaying`, đặt NGAY SAU khi tính `alive`, trước mọi `return` khác, khi run có dấu:
+  - `!alive` → bỏ dấu, `Phase = Idle`, xoá `LostSince`, `LostNotified`, `PendingResume*`, `ResumeReadySince`, trạng thái "Đã đóng vì xong ngày"; `return`. Không gọi `BeginLogin`, không tăng `Relogs`.
+  - còn sống và đã quá `CLOSE_MARK_MS = 60000` từ mốc → đóng không thành công: bỏ dấu, `LostSince = 0`, log "Game vẫn còn sau khi đóng, bật lại tự đăng nhập lại.", rồi chạy tiếp bình thường.
+  - còn sống, chưa quá hạn → nếu không InGame thì `return` (không đăng nhập lại vào game đang đóng); nếu còn InGame thì chạy tiếp nhánh cũ.
+- Bỏ dấu ở: đầu `Start` (người dùng bấm đăng nhập), `BeginLogin`, `EnterPlaying`, `StopAll`, `Stop`.
+
+`MainForm.cs`:
+- Gọi `MarkClosedOnPurpose(acc.Pid)` ngay TRƯỚC `CloseMainWindow()` (nhánh `XONG_NGAY`) và ngay TRƯỚC `Kill()` sau 10 giây khi lý do là `XONG_NGAY` (đọc `SoftExitReason` trước khi nó bị xoá).
+- Bỏ dấu khi huỷ hẹn thoát vì có module bật lại (cả hai chỗ), và khi `Kill` ném lỗi mà tiến trình vẫn còn (`GetProcessById` báo không có tiến trình = đã thoát, giữ dấu).
+
+Test `GUI-OFF-23` trở đi (PID giả không tồn tại = game đã tắt; PID của chính tiến trình test = còn sống; KHÔNG Kill, KHÔNG CloseMainWindow tiến trình thật nào):
+1. Đóng thường: có dấu, game mất → Idle, `HasPendingLogin` false ngay từ lúc đánh dấu, Relogs không tăng, sau hơn 30 giây (lùi mốc) vẫn không sang WaitGame.
+2. Kill: đánh dấu lại lần hai rồi game mất → như trên, log chỉ 1 dòng.
+3. Văng (không dấu) → vẫn chờ và sang WaitGame sau 30 giây.
+4. Hai profile, chỉ profile đúng PID bị bỏ, profile kia vẫn chờ đăng nhập lại.
+5. `Start` xoá dấu; `AutoRelog` của profile không đổi.
+6. Đóng không thành công: còn sống quá 60 giây → bỏ dấu, `HasPendingLogin` lại true. `UnmarkClosedOnPurpose` cũng vậy.
+7. Nhân vật cuối xong ngày: `HasPendingLogin()` đưa vào `ShutdownGuard.Tick` → đủ 20 giây thì `StartCountdown`; cùng kịch bản nhưng văng → không đếm.

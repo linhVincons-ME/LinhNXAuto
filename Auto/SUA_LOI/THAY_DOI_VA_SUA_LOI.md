@@ -3653,5 +3653,5 @@ Theo [SPEC OFF-01](2026-12-30_SPEC_OFF01_TAT_MAY_KHI_HET_GAME.md).
 - `MainForm.cs`: bảng đếm 60 giây không có owner, luôn trên cùng. Game hoặc L-Login mở lại thì tự huỷ và giữ dấu tích; bấm Huỷ hoặc đóng bảng thì bỏ tích. Hết giờ chạy `shutdown.exe /s /f /t 0`: file chưa lưu ở phần mềm khác sẽ mất. Hẹn giờ tắt máy dùng chung bảng, không xét còn game.
 - Không qua Core.dll: tắt máy là việc của Windows, lúc đó không còn game để tiêm.
 - `Build_Auto.bat`, `Build_Standalone.bat`, csproj: thêm file mới. `bin/` chưa build lại.
-- Còn lại: L-Login không phân biệt game do Auto tự đóng ("Tự thoát game khi xong ngày") với game bị văng. Profile bật "Tự đăng nhập lại" thì game bị mở lại và máy không tắt.
-- Test: `GUI-OFF-01`..`22`. CHƯA thử với game và chưa thử tắt máy thật.
+- Bổ sung (Sandy chốt 30/12, mục 6 của SPEC): "Tự thoát game khi xong ngày" đánh dấu phiên L-Login của đúng PID trước khi đóng (cả `CloseMainWindow` lẫn `Kill`), nên L-Login không mở lại game đó và máy tắt được. Dấu chỉ nằm trong bộ nhớ, không đổi ô "Tự đăng nhập lại". Bấm đăng nhập bằng tay, có module bật lại, hoặc game vẫn còn sau 60 giây thì bỏ dấu. Game văng, đứng im, "Thoát + đăng nhập lại" giữ nguyên.
+- Test: `GUI-OFF-01`..`29`. CHƯA thử với game và chưa thử tắt máy thật.

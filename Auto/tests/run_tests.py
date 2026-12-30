@@ -105,7 +105,7 @@ def main():
         viec.append(("STATIC tu kiem lint", py("tu_kiem.py"), 9, True, None))
         if rb["gui"][0] == 0:
             r = chay([T("GuiTests.exe"), T("gui"), lua] + ([game] if game else []))
-            kq.append(cham("CSHARP don vi", *r, it_nhat=188))
+            kq.append(cham("CSHARP don vi", *r, it_nhat=195))
         if vc and rb["core"][0] == 0:
             viec.append(("CORE phim tat HK-01", [T("hotkey.exe")], 17, True, None))
         if game and rb["host"][0] == 0:
