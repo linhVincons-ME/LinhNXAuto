@@ -56,4 +56,31 @@ Thử trên bản sao với kho giả, không thử trên thư mục Auto đang 
 
 ## 5. Kết quả lần này
 
-(điền sau khi thử)
+Bản build từ main `c3ef556`: `KL3DAuto.Gui.exe` và `LinhNXAuto.exe` có OFF-01, SEQ-01, TN-28, QB-20. `KL3DAuto.Core.dll` và `KL3DAuto.Bridge.exe` giữ nguyên file đang có trong git, vì mã nguồn của chúng không đổi và Core này đang chạy thật trong game.
+
+Thử ngày 30/12/2026 trên bản sao với kho giả, bản cũ là `697125b`:
+
+| Bài thử | Kết quả |
+|---|---|
+| `Update_Auto.bat`: bản cũ lên bản mới, có file trùng tên | Đạt, file trùng chuyển vào `_sao_luu_update` |
+| `Update_LinhNXAuto.bat` kiểu git: bản cũ lên bản mới | Đạt, mã 0 |
+| Kiểu zip, zip thật từ GitHub, script cũ | Trước khi sửa: xong nhưng báo hỏng (L1). Sau khi sửa: đạt, mã 0 |
+| Chạy lại `/thu` cả hai file | Đạt, báo đã mới nhất |
+| Bản mới lên bản sau giả, kiểu git và zip | Đạt, mã 0 |
+| Dữ liệu ini, accounts, `kl3d_*.txt`, logs | Còn nguyên |
+| Mất mạng, zip hỏng, build lỗi | Mã 1, exe cũ còn nguyên, Auto đang mở vẫn mở |
+| `Update_Auto.bat` khi build lỗi | Dùng exe trong git |
+| Core đang bị giữ (giả lập khoá file) | Đạt, đổi tên file cũ rồi cập nhật |
+| Auto đang mở (exe giả) | Đóng bình thường, không ép tắt; Auto ở thư mục khác không bị đóng |
+| Auto không chịu đóng (exe giả) | Dừng, chưa thay gì |
+| Có lỗi sau khi đã đóng Auto | Mở lại Auto cũ |
+
+Bộ test: 1685 đạt, 1 hỏng (`CORE-SIG-13`, đã hỏng sẵn trên main). `CORE-HK-13` và `CORE-HK-15` lúc đạt lúc hỏng, không ổn định từ trước.
+
+Khi review đã sửa thêm 1 chỗ trong code agy viết: danh sách tiến trình rỗng bị đếm thành 1, làm Update chờ rồi báo lỗi dù Auto không mở.
+
+**Chưa thử:**
+- Kiểu `Token`: dùng chung đoạn giải nén, build và chép với kiểu zip, nhưng chưa chạy với token thật.
+- Đóng và mở lại Auto thật, Auto thật chạy quyền Admin (chỉ thử bằng exe giả).
+- Máy không có Visual C++.
+- Trang GitHub Releases vẫn là bản v2026.12.29; Update không dùng trang này.

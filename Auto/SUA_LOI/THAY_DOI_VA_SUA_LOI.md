@@ -3678,3 +3678,10 @@ Theo [SPEC QB-20](2026-12-30_SPEC_QB20_MUC_TRUONG_TOI_NPC_DICH.md).
   - Nhớ toạ độ NPC đích vào `ModQBang._npcDich` và file `kl3d_npc_dich.txt` trong `KL3DUI.DumpDir` (`_DocNpcDich` 1 lần/phó bản, `_LuuNpcDich` khi chưa có hoặc lệch > 3 ô, giữ khoá khác, kiểm biên `(0, cỡ map)`); log 1 lần khi thấy NPC đích và bổ sung toạ độ NPC vào dòng log nói NPC đích.
 - `.gitignore`: thêm `kl3d_npc_dich.txt`.
 - Test: cập nhật điều kiện test `11b` trong `tests/lua/pb01/t_keep01_qb.lua` (giữ map 128 và 12 nhịp x 10 s), thêm `tests/lua/pb01/t_qb20.lua` (15 phép thử, gồm 3 phép thử sau review lần 1: niệm ngựa định kỳ, dao động lệch 6 ô, rời vị trí kẹt 15 ô; và phép thử 14 sau review lần 2: đứng 9 s lệch 6 ô 1 s lặp lại vẫn bỏ đích trong 40 s) và đăng ký vào `tests/run_tests.py`. Trong game: 1 lượt chạy đúng (log 14:37 30/12, thấy NPC đích ở (20,106), nói chuyện rồi sang bước trả Q); các nhánh dự phòng chưa gặp.
+
+## BUILD-01 (30/12/2026): Build lại và bảo đảm Update chạy được
+Theo [SPEC BUILD-01](2026-12-30_SPEC_BUILD01_BUILD_VA_UPDATE.md).
+- `.gitattributes` (mới): file `.bat` luôn là CRLF, kể cả trong zip của GitHub. Trước đó Update ghi đè file `.bat` đang chạy bằng bản LF nên báo "Cap nhat that bai" dù đã xong.
+- `Update_LinhNXAuto.ps1`: không ép tắt Auto (chờ 15 giây, rồi nhắc đóng tay tối đa 120 giây, vẫn mở thì dừng, chưa thay gì); chỉ đóng Auto của đúng thư mục đang cập nhật; kiểu zip / Token build xong mới đóng Auto; có lỗi thì mở lại Auto cũ; file giống nhau thì không ghi đè.
+- Build lại `bin/KL3DAuto.Gui.exe` và `Release/LinhNXAuto.exe` từ main `c3ef556` (có OFF-01).
+- Không sửa `Update_LinhNXAuto.bat`: đổi file này sẽ làm bản cũ báo hỏng giả một lần.
