@@ -500,14 +500,20 @@ T("11a Ho tong 600009 diem ket 2 lan sang diem ke, khong Stop",
     tostring(rHt3) .. " pt1=" .. tostring(pt1 and pt1.x) .. "," .. tostring(pt1 and pt1.y)
     .. " pt2=" .. tostring(pt2 and pt2.x) .. "," .. tostring(pt2 and pt2.y))
 
--- 11b PB_HT_TIM_DICH qua 90s van tuan tra tim NPC dich, khong roi xuong Stop
+-- 11b PB_HT qua 90s van tim NPC dich, khong dung / khong ChoThuLai
 S.missions = { { id = 600009, name = G("Phát Triển"), memo = G("Hộ tống #RTiểu Mã#W đến gần Dương Lâm"), v0 = 1 } }
 local rDich = ""
+local ok11b = true
 for _ = 1, 12 do
     rDich = Step(10000) -- tong 120s > 90s
+    if string.sub(rDich, 1, 19) ~= "QB_PhatTrien_PB_HT_"
+       or string.find(rDich, "DUNG", 1, true)
+       or string.find(rDich, "CHO_THU_LAI", 1, true) then
+        ok11b = false
+    end
 end
-T("11b PB_HT_TIM_DICH qua 90s van tuan tra tim NPC dich",
-    rDich == "QB_PhatTrien_PB_HT_TIM_DICH", rDich)
+T("11b PB_HT qua 90s van tim NPC dich, khong dung",
+    ok11b, rDich)
 
 -- ===== 12. Chet 1 s khong dung, 3 s dung =====
 Fresh({ "XayDung" })

@@ -24,6 +24,7 @@
     <Compile Include="AccountContext.cs" />
     <Compile Include="ErrorLog.cs" />
     <Compile Include="LogPack.cs" />
+    <Compile Include="ShutdownGuard.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

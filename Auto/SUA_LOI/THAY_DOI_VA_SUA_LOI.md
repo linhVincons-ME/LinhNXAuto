@@ -3656,3 +3656,25 @@ Theo [SPEC TN-28](2026-12-30_SPEC_TN28_THANH_BAN_SAP.md).
   - `GoNpc` bắt `GATE_KHONG_CON_THANH` / `GATE_KHONG_VAO_DUOC`, đặt `st.cityStop`, log đúng 1 lần tiếng Việt có dấu (thành mình/bạn, ID, tên nếu biết, các thành ở cổng, số hàng đang cầm, giữ nguyên phiếu/hàng/tiền, hướng dẫn đổi ID thành bạn; riêng `KHONG_VAO_DUOC` nêu rõ chưa kết luận thành sập), trả thẳng `TN_DUNG_THANH_KHONG_CON` / `TN_DUNG_KHONG_VAO_DUOC_THANH` tại cả 2 chỗ gọi `GoNpc` trong `Step`.
   - Đầu `Step` giữ nguyên trạng thái dừng khi ID chưa đổi, đổi ID hoặc tích lại ô (> 3000 ms) / `ResetTam` / `StartGo` / `StartBack` thì xoá `cityStop` và gọi `QuenCong()`. Không lưu `cityStop` ra file trạng thái. Đổi `TN_VER` thành `"TN-28 chon thanh theo ten (30/12)"`.
 - Test: thêm `tests/lua/unit/t_tn28.lua` (12 kịch bản theo spec + kiểm `QuenKet`/`QuenCong`), đăng ký trong `tests/run_tests.py`. Đã thấy chạy đúng trong game (log 30/12, 16:04): 2 nhân vật tự chọn "Thành phố 2  TrungNguyên" khi cổng chỉ còn 1 nút và vào được 295. Tình huống thành cần tới mất hẳn mới chỉ kiểm bằng test.
+
+## OFF-01 (30/12/2026): Tắt máy khi thoát hết game chờ L-Login và ép đóng phần mềm
+Theo [SPEC OFF-01](2026-12-30_SPEC_OFF01_TAT_MAY_KHI_HET_GAME.md).
+- Lỗi cũ: game văng mà L-Login đang chờ đăng nhập lại thì máy vẫn tắt; game mở lại trong lúc đếm vẫn tắt; game chưa gắn được bị coi là hết game; bảng đếm ẩn theo khi thu nhỏ Auto; `shutdown` thiếu `/f` nên phần mềm khác có thể chặn tắt máy.
+- `ShutdownGuard.cs` (mới): lớp quyết định thuần. Hết game = từng có game, không còn tiến trình game, không còn mã thoát đang tra, L-Login không còn chờ, liên tục 20 giây.
+- `GLogin.cs`: thêm `HasPendingLogin()`.
+- `MainForm.cs`: bảng đếm 60 giây không có owner, luôn trên cùng. Game hoặc L-Login mở lại thì tự huỷ và giữ dấu tích; bấm Huỷ hoặc đóng bảng thì bỏ tích. Hết giờ chạy `shutdown.exe /s /f /t 0`: file chưa lưu ở phần mềm khác sẽ mất. Hẹn giờ tắt máy dùng chung bảng, không xét còn game.
+- Không qua Core.dll: tắt máy là việc của Windows, lúc đó không còn game để tiêm.
+- `Build_Auto.bat`, `Build_Standalone.bat`, csproj: thêm file mới. `bin/` chưa build lại.
+- Bổ sung (Sandy chốt 30/12, mục 6 của SPEC): "Tự thoát game khi xong ngày" đánh dấu phiên L-Login của đúng PID trước khi đóng (cả `CloseMainWindow` lẫn `Kill`), nên L-Login không mở lại game đó và máy tắt được. Dấu chỉ nằm trong bộ nhớ, không đổi ô "Tự đăng nhập lại". Bấm đăng nhập bằng tay, có module bật lại, hoặc game vẫn còn sau 60 giây thì bỏ dấu. Game văng, đứng im, "Thoát + đăng nhập lại" giữ nguyên.
+- Test: `GUI-OFF-01`..`29`. CHƯA thử với game và chưa thử tắt máy thật.
+
+## QB-20 (30/12/2026): Q bang Mục trường (hộ tống 600009) xong thì tới thẳng NPC đích
+Theo [SPEC QB-20](2026-12-30_SPEC_QB20_MUC_TRUONG_TOI_NPC_DICH.md).
+- `lua/modules/mod_q_bang.lua`:
+  - Thêm hằng `ModQBang.MUC_TRUONG` (Q 600009, map 128x128, đích `(21,103)`, đường 17 điểm của iAuto) và `ModQBang._IsMucTruong(P)` nhận diện theo hộ tống + cỡ map 128x128 (không dùng số scene/tên map; cỡ khác giữ nguyên 5 điểm cũ).
+  - Tách `ModQBang._DocMapPb(scene)` từ đầu `InstanceFight` trả `w, h, scalePicked`; `LeaveInstance` (nhánh `isHT`) gọi lại `_DocMapPb` khi nạp lại giữa phó bản (`mapW`/`mapH` thiếu hoặc `<= 4`), chưa đọc được thì trả `PB_HT_CHO_DOC_MAP` (thử lại tối đa 1 lần/giây, không chạy mù).
+  - Thêm `ModQBang._StepTimDichMT(P, scene, nowMs, px, py)` + `ModQBang._NextTimDichMT`: giai đoạn thẳng đi tới toạ độ đã nhớ (nếu có) rồi `(21,103)` (chờ 5 s, không giới hạn thời gian), tách riêng mốc đứng yên (`mocX`, `mocY`, `mocAt`) với bộ đếm kẹt (`ketN`, `ketX`, `ketY`): rời > 8 ô hoặc đánh quái (`mobNearMe`) chỉ đặt lại mốc đứng yên, đang niệm ngựa (`castUntil` hoặc `LEN_NGUA`/`UNSTICK_XUONG_NGUA`/`CASTING`) chỉ tạm ngưng đồng hồ `mocAt`, `ketN` chỉ về 0 khi rời vị trí kẹt > 12 ô hoặc đổi đích, đủ 3 lần x 10 s thì bỏ đích; giai đoạn đường đi 17 điểm + `(21,103)` thành điểm 18 (2 vòng), hết 2 vòng log NPC đang thấy, xoá `P.mtTim` và gọi `ModQBang.ChoThuLai("KHONG_THAY_NPC_DICH ...")`.
+  - `_StepHoTong600009` (tìm con thú): map 128x128 dùng 17 điểm đi xuôi/ngược (`ModQBang._AdvanceHoTongIdx`, không nhảy 17 -> 1), 40 s/điểm, bỏ điểm kẹt 2 lần.
+  - Nhớ toạ độ NPC đích vào `ModQBang._npcDich` và file `kl3d_npc_dich.txt` trong `KL3DUI.DumpDir` (`_DocNpcDich` 1 lần/phó bản, `_LuuNpcDich` khi chưa có hoặc lệch > 3 ô, giữ khoá khác, kiểm biên `(0, cỡ map)`); log 1 lần khi thấy NPC đích và bổ sung toạ độ NPC vào dòng log nói NPC đích.
+- `.gitignore`: thêm `kl3d_npc_dich.txt`.
+- Test: cập nhật điều kiện test `11b` trong `tests/lua/pb01/t_keep01_qb.lua` (giữ map 128 và 12 nhịp x 10 s), thêm `tests/lua/pb01/t_qb20.lua` (15 phép thử, gồm 3 phép thử sau review lần 1: niệm ngựa định kỳ, dao động lệch 6 ô, rời vị trí kẹt 15 ô; và phép thử 14 sau review lần 2: đứng 9 s lệch 6 ô 1 s lặp lại vẫn bỏ đích trong 40 s) và đăng ký vào `tests/run_tests.py`. Trong game: 1 lượt chạy đúng (log 14:37 30/12, thấy NPC đích ở (20,106), nói chuyện rồi sang bước trả Q); các nhánh dự phòng chưa gặp.
