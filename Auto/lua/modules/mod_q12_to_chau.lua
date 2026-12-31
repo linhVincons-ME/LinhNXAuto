@@ -2097,10 +2097,44 @@ local function StepNhanTra(nowMs)
 
     st.activeOp = nil
 
-    -- Q thất bại: ghi log, KHÔNG tự hủy
+    -- Q thất bại: tự hủy Q, tính là 1 lượt, để vòng sau tự nhận Q mới / chuyển lượt tiếp theo
     for _, qName in ipairs(ModQ12.ORDER) do
         if C[qName] and states[qName] == "THAT_BAI" then
-            return SetIdleWait(st, "Q12_" .. qName .. "_THAT_BAI_CHO_TAY", nowMs)
+            local m = foundM[qName]
+            st.failAbandonAt = st.failAbandonAt or {}
+            local lastTry = tonumber(st.failAbandonAt[qName]) or 0
+            if m and (nowMs < lastTry or (nowMs - lastTry) >= 3000) then
+                st.failAbandonAt[qName] = nowMs
+                local okCore = false
+                if m.id and tonumber(m.id) > 0 and U().MissionAbandon then
+                    okCore = U().MissionAbandon(m.id)
+                end
+                if not okCore and DataPool and type(DataPool.Mission_Abnegate_Popup) == "function" then
+                    pcall(function() DataPool:Mission_Abnegate_Popup(m.idx, m.name) end)
+                end
+                -- Tránh đếm trùng cùng một mission đã gửi hủy trong 15s
+                st.failCountedAt = st.failCountedAt or {}
+                local cKey = tostring(qName) .. ":" .. tostring(m.id or m.idx or 0)
+                local lastCnt = tonumber(st.failCountedAt[cKey]) or 0
+                if nowMs < lastCnt or (nowMs - lastCnt) >= 15000 then
+                    st.failCountedAt[cKey] = nowMs
+                    st.rounds = (st.rounds or 0) + 1
+                    st.lastState[qName] = "KHONG_CO"
+                    st.nextCheckAt = nowMs + 1500
+                    if C.DemTra == true then
+                        if qName == "Q1" then C.Dem1 = (tonumber(C.Dem1) or 0) + 1
+                        elseif qName == "Q2" then C.Dem2 = (tonumber(C.Dem2) or 0) + 1
+                        elseif qName == "Q3" then C.Dem3 = (tonumber(C.Dem3) or 0) + 1
+                        end
+                    end
+                    local sv = tonumber(C.SoVong) or 5
+                    if sv < 1 then sv = 1 end
+                    Log(qName .. " thất bại -> đã hủy Q (id=" .. tostring(m.id) .. ", " .. (okCore and "Core" or "UI") .. "), tính 1 lượt (" .. tostring(GetDem(qName)) .. "/" .. tostring(sv) .. "), chuyển lượt tiếp theo.")
+                    return "Q12_" .. qName .. "_DA_TRA"
+                end
+                return "Q12_" .. qName .. "_HUY_THAT_BAI"
+            end
+            return "Q12_" .. qName .. "_CHO_HUY_THAT_BAI"
         end
     end
 

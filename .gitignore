@@ -20,6 +20,9 @@ update_config.ini
 version.txt
 LinhNXAuto.prev.exe
 
+# Thu muc tham khao ben ngoai (giu tren may, khong dua vao repo)
+GAuto_Auto_Full/
+
 # Log chay Auto va goi phat hanh
 Auto/bin/logs/
 Release/logs/

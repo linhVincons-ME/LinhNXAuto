@@ -3424,7 +3424,45 @@ static void KeyInitSafe()
     if (c2 < 1 || c2 > 4 || !hit2) { g_keyInit = -1; sprintf_s(g_keyStatus, "TAT:M2(%d)", c2); return; }
 
     int c3 = KeyScanExecPattern(base, nt, PAT_M3, 40, &hit3);
-    if (c3 != 1 || !hit3) { g_keyInit = -1; sprintf_s(g_keyStatus, "TAT:M3(%d)", c3); return; }
+    DWORD offSkill = 0, offTarget = 0, offSeq = 0;
+    if (c3 == 1 && hit3)
+    {
+        offSkill = *(const DWORD*)(hit3 + 5);
+        offTarget = *(const DWORD*)(hit3 + 14);
+        offSeq = *(const DWORD*)(hit3 + 36);
+    }
+    else
+    {
+        // Biến thể compiler trên KL3DClient.exe (0x436A8D..0x436AF7):
+        //   lea eax,[ebx+0x14]; lea ecx,[edi+offTarget] ...
+        //   mov eax,[ebx+0x10]; mov ecx,[ebp+0x08]; mov [edi+offSkill],eax; mov eax,[edx];
+        //   mov [edi+offZero],0; mov [ecx],eax; mov eax,[ebx+0x0C]; mov [edi+offSeq],eax
+        static const short PAT_M3_HEAD[15] = {
+            0x8D,0x43,0x14,0x8D,0x8F,-1,-1,-1,-1,
+            0x83,0x7D,0xFC,0x00,0x8B,0xD0
+        };
+        static const short PAT_M3_TAIL[35] = {
+            0x8B,0x43,0x10,0x8B,0x4D,0x08,0x89,0x87,-1,-1,-1,-1,
+            0x8B,0x02,0xC7,0x87,-1,-1,-1,-1,0x00,0x00,0x00,0x00,
+            0x89,0x01,0x8B,0x43,0x0C,0x89,0x87,-1,-1,-1,-1
+        };
+        const BYTE* hHead = NULL;
+        const BYTE* hTail = NULL;
+        int ch = KeyScanExecPattern(base, nt, PAT_M3_HEAD, 15, &hHead);
+        int ct = KeyScanExecPattern(base, nt, PAT_M3_TAIL, 35, &hTail);
+        if (ch == 1 && hHead && ct == 1 && hTail && hTail > hHead && (hTail - hHead) < 0x100)
+        {
+            offTarget = *(const DWORD*)(hHead + 5);
+            offSkill = *(const DWORD*)(hTail + 8);
+            offSeq = *(const DWORD*)(hTail + 31);
+        }
+        else
+        {
+            g_keyInit = -1;
+            sprintf_s(g_keyStatus, "TAT:M3(%d,%d,%d)", c3, ch, ct);
+            return;
+        }
+    }
 
     int c4 = KeyScanExecPattern(base, nt, PAT_M4, 30, &hit4);
     if (c4 != 1 || !hit4) { g_keyInit = -1; sprintf_s(g_keyStatus, "TAT:M4(%d)", c4); return; }
@@ -3434,10 +3472,6 @@ static void KeyInitSafe()
     DWORD omVar = *(const DWORD*)(hit1 + 42);
     int offGuidSigned = (int)(signed char)hit1[57];
     DWORD vtGuidOff = *(const DWORD*)(hit1 + 60);
-
-    DWORD offSkill = *(const DWORD*)(hit3 + 5);
-    DWORD offTarget = *(const DWORD*)(hit3 + 14);
-    DWORD offSeq = *(const DWORD*)(hit3 + 36);
 
     DWORD relVar = *(const DWORD*)(hit4 + 2);
     DWORD vtRelOff = *(const DWORD*)(hit4 + 14);

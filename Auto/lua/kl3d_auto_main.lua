@@ -771,13 +771,24 @@ local function PickSeqByOrder(seq, order, nowMs)
     else
         seq._tnWarned = nil
     end
+    local fallback = nil
     for i = 1, table.getn(order) do
         local c = order[i]
         local j = SEQ_JOBS[c]
         if j and j.enabled() then
-            return c, "order"
+            local skipAt = seq.skipUntil and seq.skipUntil[c]
+            if skipAt and nowMs >= skipAt then
+                seq.skipUntil[c] = nil
+                skipAt = nil
+            end
+            if not skipAt then
+                return c, "order"
+            elseif not fallback then
+                fallback = c
+            end
         end
     end
+    if fallback then return fallback, "fallback_wait" end
     return nil, nil
 end
 
@@ -919,6 +930,31 @@ function KL3DAuto.Step(nowMs)
             ranMod = true
             KL3DAuto._viec = pick
             status = job.step(nowMs)
+            -- Khi Q Bang đang chờ/nghỉ (QB_CHO_NHAN_LAI_<N>s) và còn việc khác đang bật: tạm bỏ qua QB để chạy việc tiếp theo
+            if pick == "QB" and type(status) == "string" and string.sub(status, 1, 16) == "QB_CHO_NHAN_LAI_" then
+                local order = NormalizeSeqOrder(seq.order)
+                local hasOther = false
+                for i = 1, table.getn(order) do
+                    local oc = order[i]
+                    local oj = SEQ_JOBS[oc]
+                    if oc ~= "QB" and oj and oj.enabled() then
+                        local sk = seq.skipUntil and seq.skipUntil[oc]
+                        if not sk or nowMs >= sk then hasOther = true break end
+                    end
+                end
+                if hasOther then
+                    local waitStr = string.gsub(string.sub(status, 17), "s$", "")
+                    local waitSec = tonumber(waitStr) or 60
+                    if waitSec < 10 then waitSec = 10 end
+                    if waitSec > 600 then waitSec = 600 end
+                    seq.skipUntil = seq.skipUntil or {}
+                    seq.skipUntil["QB"] = nowMs + (waitSec * 1000)
+                    PbLog("[SEQ] Q Bang đang chờ/nghỉ (" .. tostring(waitSec) .. "s) -> tạm chuyển sang việc tiếp theo.")
+                    SeqCleanup()
+                    seq._prevEnded = "QB (tạm nghỉ)"
+                    seq.cur = nil
+                end
+            end
         elseif reason == "SEQ_HET_VIEC" then
             KL3DAuto.SeqHetViec()
             if not seq._hetLogged then

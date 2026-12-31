@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 
 function Read-IniConfig([string]$path) {
     $cfg = @{
-        Repo         = "linhVincons-ME/Auto_free_mk_123456"
+        Repo         = "linhVincons-ME/LinhNXAuto"
         Branch       = "main"
         Token        = ""
         DirectZipUrl = ""
