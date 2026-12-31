@@ -886,6 +886,7 @@ function KL3DAuto.Step(nowMs)
     local seq = KL3DAuto.Seq
     local seqOn = (type(seq) == "table" and seq.on == true)
     local ranMod = false
+    KL3DAuto._viec = nil
 
     if seqOn then
         if not KL3DAuto._seqWasOn then
@@ -916,6 +917,7 @@ function KL3DAuto.Step(nowMs)
             local job = SEQ_JOBS[pick]
             job.moveCfg(rideDist)
             ranMod = true
+            KL3DAuto._viec = pick
             status = job.step(nowMs)
         elseif reason == "SEQ_HET_VIEC" then
             KL3DAuto.SeqHetViec()
@@ -1004,6 +1006,7 @@ function KL3DAuto.Step(nowMs)
 
         if dg then
             ranMod = true
+            KL3DAuto._viec = dg
             ApplyMoveCfg(dg, rideDist)
             if dg == "ATAB" then
                 status = ModAcTacAcBa.Step(nowMs)
@@ -1014,53 +1017,64 @@ function KL3DAuto.Step(nowMs)
             end
         elseif ModQBang and ModQBang.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "QB"
             ApplyMoveCfg("QB", rideDist)
             status = ModQBang.Step(nowMs)
         elseif ModThuongNhan and ModThuongNhan.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "TN"
             ApplyMoveCfg("TN", rideDist)
             status = ModThuongNhan.Step(nowMs)
         elseif ModKyNangSong and (ModKyNangSong.Config.Enabled or ModKyNangSong.Config.KhaiKhoang or ModKyNangSong.Config.HaiDuoc or ModKyNangSong.Config.TrongTrot) then
             ranMod = true
+            KL3DAuto._viec = "KNS"
             ApplyMoveCfg("KNS", rideDist)
             status = ModKyNangSong.Step(nowMs)
         elseif ModCheDuoc and ModCheDuoc.Config and ModCheDuoc.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "CD"
             -- FIX-21b: Chế Dược là module Kỹ năng sống, đặt ngay sau ModKyNangSong (trước các module nhiệm vụ/tuần tra)
             ApplyMoveCfg("CD", rideDist)
             status = ModCheDuoc.Step(nowMs)
         elseif ModTrungAc and ModTrungAc.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "TA"
             -- Trừng Ác (06/12, demo): đi liên map theo sơ đồ Tiên nhân chỉ lộ
             ApplyMoveCfg("TA", rideDist)
             status = ModTrungAc.Step(nowMs)
         elseif ModSuMon and ModSuMon.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "SM"
             -- Quest Sư Môn (06/12, demo)
             ApplyMoveCfg("SM", rideDist)
             status = ModSuMon.Step(nowMs)
         elseif ModChinhTuyen and ModChinhTuyen.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "CT"
             -- Lv28-40 (06/12, demo): theo sổ Q, gọi Kỳ Cuộc / Ác Bá / Ác Tặc
             ApplyMoveCfg("CT", rideDist)
             status = ModChinhTuyen.Step(nowMs)
         elseif ModQ12 and (ModQ12.Config.Q1 or ModQ12.Config.Q2 or ModQ12.Config.Q3) then
             ranMod = true
+            KL3DAuto._viec = "Q12"
             -- Q1 / Q2 Tô Châu (06/12, demo)
             ApplyMoveCfg("Q12", rideDist)
             status = ModQ12.Step(nowMs)
         elseif ModCauPhuc and ModCauPhuc.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "CP"
             -- Cầu Phúc (06/12, demo)
             ApplyMoveCfg("CP", rideDist)
             status = ModCauPhuc.Step(nowMs)
         elseif ModLinhThu and ModLinhThu.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "LT"
             -- Linh Thú - Dã Trư ở Nha Môn (06/12, demo)
             ApplyMoveCfg("LT", rideDist)
             status = ModLinhThu.Step(nowMs)
         elseif ModTangBaoDo and ModTangBaoDo.Config.Enabled then
             ranMod = true
+            KL3DAuto._viec = "BTD"
             -- Mở Tàng Bảo Đồ (06/12, demo)
             ApplyMoveCfg("BTD", rideDist)
             status = ModTangBaoDo.Step(nowMs)
@@ -1069,6 +1083,99 @@ function KL3DAuto.Step(nowMs)
     if ranMod then KL3DAuto._nmModAt = nowMs end
     status = CanhKetDuong(status, nowMs)
     __KL3D_OUT = tostring(status)
+    return __KL3D_OUT
+end
+
+-- QB-21: Trả mã việc đang chạy gần nhất (hoặc "") qua __KL3D_OUT.
+function KL3DAuto.ViecDangChay()
+    local seq = KL3DAuto.Seq
+    local code = nil
+    if type(seq) == "table" and seq.on == true then
+        if type(seq.cur) == "string" and seq.cur ~= "" then
+            code = seq.cur
+        end
+    elseif type(KL3DAuto._viec) == "string" and KL3DAuto._viec ~= "" then
+        code = KL3DAuto._viec
+    end
+    __KL3D_OUT = code or ""
+    return __KL3D_OUT
+end
+
+-- QB-21: Tự gỡ khi đứng im; chỉ đụng việc đang chạy, không gọi Reset(), không đổi Seq.cur hay bật/tắt việc nào.
+function KL3DAuto.TuGo(nowMs)
+    nowMs = tonumber(nowMs) or 0
+    local code = ""
+    pcall(function() code = KL3DAuto.ViecDangChay() end)
+    pcall(SeqCleanup)
+    pcall(function()
+        if code == "QB" then
+            if ModQBang and type(ModQBang.TuGoDungIm) == "function" then
+                ModQBang.TuGoDungIm(nowMs)
+            end
+        elseif code == "TN" then
+            if ModThuongNhan and type(ModThuongNhan.ResetTam) == "function" then
+                ModThuongNhan.ResetTam()
+            end
+        elseif code == "KNS" then
+            if ModKyNangSong then
+                if type(ModKyNangSong.ResetKhoangDuoc) == "function" then ModKyNangSong.ResetKhoangDuoc() end
+                if type(ModKyNangSong.ResetTrongTrotTam) == "function" then ModKyNangSong.ResetTrongTrotTam() end
+            end
+        elseif code ~= "" then
+            -- R3: chỉ xoá hàng đợi dở và các trường đi kèm đúng như từng module tự bỏ hàng đợi;
+            -- module không có hàng đợi (CD) chỉ làm bước chung SeqCleanup. Không xoá lượt, vòng, Q đang giữ.
+            local m = nil
+            local extra = nil
+            local clearQ = true
+            if code == "Q12" then
+                m = ModQ12
+                extra = { "pending", "activeOp", "clickAt" }
+            elseif code == "SM" then
+                m = ModSuMon
+                extra = { "accepting", "returning", "retGoneAt", "returnIdx", "stopReason" }
+            elseif code == "KC" then
+                m = ModKyCuoc
+                extra = { "clickAt" }
+            elseif code == "TC" then
+                m = ModTucCau
+                extra = { "clickAt" }
+            elseif code == "TA" then
+                m = ModTrungAc
+                extra = { "accepting" }
+            elseif code == "CT" then
+                m = ModChinhTuyen
+            elseif code == "CP" then
+                m = ModCauPhuc
+                extra = { "clickAt" }
+            elseif code == "LT" then
+                m = ModLinhThu
+                extra = { "clickAt" }
+            elseif code == "BTD" then
+                m = ModTangBaoDo
+                extra = { "pendingAccept", "pendingReturn" }
+            elseif code == "ATAB" then
+                m = ModAcTacAcBa
+                clearQ = false
+                extra = { "clickQ", "clickQi", "clickQAt", "npcWaitUntil", "npcWaitLog" }
+            end
+            if type(m) == "table" and type(m.State) == "table" then
+                local st = m.State
+                if clearQ then
+                    st.q = nil
+                    st.qi = nil
+                    st.qAt = nil
+                    st.qWait = nil
+                    st.qTag = nil
+                end
+                if extra then
+                    for i = 1, table.getn(extra) do
+                        st[extra[i]] = nil
+                    end
+                end
+            end
+        end
+    end)
+    __KL3D_OUT = tostring(code or "") .. "|OK"
     return __KL3D_OUT
 end
 

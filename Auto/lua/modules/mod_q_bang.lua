@@ -6958,6 +6958,25 @@ function ModQBang.ResetTam()
     }
 end
 
+-- QB-21: Tự gỡ khi GUI thấy đứng im; giữ nguyên memoAt, stuck, rest, pbQ, ht, pbStill, thuLai*.
+function ModQBang.TuGoDungIm(nowMs)
+    local st = ModQBang.State
+    if not st then return "NO_STATE" end
+    if st.thuLaiAt then return "CHO_THU_LAI" end
+    st.q = nil
+    st.exit = nil
+    st.gateAlt = 1
+    st.gateKetAt = nil
+    local sc = (U() and U().GetScene) and U().GetScene() or -1
+    local leaving = (st.leaveStuck ~= nil) or (type(st.ht) == "table" and st.ht.thoat ~= nil)
+    if sc >= 0 and InInstance(sc) and not leaving then
+        st.pb = nil
+        ResetPbFightState()
+        return "OK_PB"
+    end
+    return "OK"
+end
+
 function ModQBang._ClearChoThuLai(nowMs)
     local st = ModQBang.State
     st.thuLaiAt = nil

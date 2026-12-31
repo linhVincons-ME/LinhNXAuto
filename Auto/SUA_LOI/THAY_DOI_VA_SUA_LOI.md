@@ -3729,3 +3729,21 @@ Theo [SPEC QB-23](2026-12-31_SPEC_QB23_CONG_THANH_BANG_DU_PHONG.md). Chỉ sửa
 - QB-22: 3 lượt hộ tống Mục trường (map 44, 91, 95) đều tới NPC đích (20,106) và trả Q xong, mỗi lượt khoảng 3-4,5 phút. 1 lượt mất dấu thú rồi vẫn hoàn thành.
 - QB-22: 28 lần vào phó bản có log giữ đúng Q (Phát Triển, Khuếch Trương, Công Trình, Thương Nghiệp).
 - Chưa gặp trong game: chạy ra cổng (80,117) khi mất hẳn thú, canh đứng yên 90 s, toạ độ cổng thành bang dự phòng (QB-23).
+
+## QB-21 (31/12/2026): Đứng im tự gỡ 3 lần trước, "Dừng module" chỉ bỏ tích việc đang kẹt
+Theo [SPEC QB-21](2026-12-31_SPEC_QB21_GUI_DUNG_IM_TU_GO.md). Không đổi Core, không thêm ô GUI mới, không đổi khoá `.ini`.
+- `src/KL3DAuto.Gui/IdleGuard.cs` (mới): lớp thuần C# `IdleGuard` (`Update`, `Count`, `FirstOfEpisode`, `Reset`, `NormalizeStatus`) chuẩn hoá các trạng thái `_MOVING`, `_DI_VONG`, `_LEN_NGUA`, `_KET_HAN`, `_KET_CUNG` thành `DI_CHUYEN`; đứng im trong bán kính <= 2 ô cùng scene và trạng thái chuẩn hoá; tự gỡ 3 lần (`Unstick`) trước khi `Act` đúng 1 lần; đặt lại `Count` và cờ `Act` khi đổi scene, rời > 5 ô, qua 2 x `idleMin` chưa `Act`, đã `Act` mà đổi trạng thái, hoặc đồng hồ lùi.
+- `src/KL3DAuto.Gui/MainForm.cs`:
+  - Giữ một `IdleGuard` riêng cho từng `AccountContext`; `CheckIdleAlarm` dùng `IdleGuard` (gọi `KL3DAuto.TuGo(nowMs)` trong `try/catch` khi `Unstick`, `RaiseAlarm` lần đầu của đợt và khi `Act` kèm "đã tự gỡ 3 lần không được"); `CheckIdleReport` dùng chung `IdleGuard.NormalizeStatus`.
+  - Thêm `IdleStopKeys` và `StopStuckModuleForIdle`; `StopActiveModulesForIdle` thêm tham số `List<string> keys = null` để "Dừng module" (và nhánh "Thoát game" không có Tự đăng nhập lại) chỉ bỏ tích việc đang kẹt, giữ nhân vật chạy tiếp nếu còn việc khác (trừ Thương nhân đang cầm ngân phiếu, không rõ việc, không tắt được ô nào, `SAFE_KET_LAP` hoặc `Process.Kill` thất bại thì dừng tất cả như cũ).
+  - Bổ sung 5 trạng thái chờ có chủ ý vào `IdleWhitelistPrefixes` (`KC_CHO_THU_LAI`, `TC_CHO_THU_LAI`, `BTD_CHO_THU_LAI`, `TT_CHO_LUOT_`, `Q12_CHO_CHU_NHOM`); không thêm `Q12_Q1_THAT_BAI_CHO_TAY`. Cập nhật chú thích ô "Khi đứng im".
+- `lua/kl3d_auto_main.lua`, `lua/modules/mod_q_bang.lua`:
+  - `KL3DAuto.Step` ghi `KL3DAuto._viec` (giữ giá trị cũ khi chết / ghost / chờ niệm; không chạy việc nào thì `nil`); thêm `KL3DAuto.ViecDangChay()` và `KL3DAuto.TuGo(nowMs)` (dùng lại `SeqCleanup`, chỉ xử lý việc đang chạy, không gọi `Reset()`, không đổi `Seq.cur`).
+  - Thêm `ModQBang.TuGoDungIm(nowMs)` xoá `q`, `exit`, `gateAlt = 1`, `gateKetAt = nil` (trong phó bản và không đang rời thì xoá `pb` + `ResetPbFightState()`), giữ nguyên `memoAt`, `stuck`, `rest`, `pbQ`, `ht`, `pbStill`, `thuLai*`, và bỏ qua khi đang chờ thử lại (`st.thuLaiAt`).
+- Test: thêm 18 phép thử `GUI-QB21-01`..`18` trong `tests/gui/GuiTests.cs`, thêm `tests/lua/pb01/t_qb21.lua` (10 phép thử), cập nhật `tests/run_tests.py`. Chưa thử trong game.
+- Sửa theo [REVIEW QB-21 GUI lần 1](2026-12-31_REVIEW_QB21_GUI_LAN1.md) (R1–R5):
+  - **R1**: thêm `"%~dp0src\KL3DAuto.Gui\IdleGuard.cs"` ngay sau `AccountContext.cs` trong `Build_Auto.bat` và `Build_Standalone.bat` (giữ CRLF).
+  - **R2**: `AccountContext.cs` xoá `IdleSince`, `IdleSig`, `IdleAlarmed`, thêm `public readonly IdleGuard Idle = new IdleGuard();`; `MainForm.cs` bỏ `_idleGuards` / `GetIdleGuard` và các chỗ dọn từ điển, đưa `ResetIdleTrack` về `static` dùng `acc.Idle.Reset()`.
+  - **R3**: `KL3DAuto.TuGo` dọn hàng đợi và các trường đi kèm đúng theo từng module (Q12: `q*`, `pending`, `activeOp`, `clickAt`; SM: `q*`, `accepting`, `returning`, `retGoneAt`, `returnIdx`, `stopReason`; KC/TC/CP/LT: `q*`, `clickAt`; TA: `q*`, `accepting`; CT: `q*`; BTD: `q*`, `pendingAccept`, `pendingReturn`; ATAB: `clickQ`, `clickQi`, `clickQAt`, `npcWaitUntil`, `npcWaitLog`; CD không có hàng đợi nên chỉ làm bước chung `SeqCleanup`). Không xoá đếm lượt, vòng, Q đang giữ.
+  - **R4**: thêm `GUI-QB21-19`..`23` trong `tests/gui/GuiTests.cs` chạy `StopActiveModulesForIdle` qua `MainForm` thật; nâng ngưỡng `CSHARP don vi` trong `tests/run_tests.py` lên 218.
+  - **R5**: cập nhật test 9 (Sư Môn giữ `State.rounds` và `Mem.byChar.*.rounds`) và thêm test 11 (Q12 xoá `q`/`pending`/`activeOp`/`clickAt`, giữ số vòng & Q đang giữ), test 12 (ATAB & CD) trong `tests/lua/pb01/t_qb21.lua`; nâng ngưỡng `t_qb21` lên 12 trong `tests/run_tests.py`. Chưa thử trong game.
