@@ -3747,3 +3747,9 @@ Theo [SPEC QB-21](2026-12-31_SPEC_QB21_GUI_DUNG_IM_TU_GO.md). Không đổi Core
   - **R3**: `KL3DAuto.TuGo` dọn hàng đợi và các trường đi kèm đúng theo từng module (Q12: `q*`, `pending`, `activeOp`, `clickAt`; SM: `q*`, `accepting`, `returning`, `retGoneAt`, `returnIdx`, `stopReason`; KC/TC/CP/LT: `q*`, `clickAt`; TA: `q*`, `accepting`; CT: `q*`; BTD: `q*`, `pendingAccept`, `pendingReturn`; ATAB: `clickQ`, `clickQi`, `clickQAt`, `npcWaitUntil`, `npcWaitLog`; CD không có hàng đợi nên chỉ làm bước chung `SeqCleanup`). Không xoá đếm lượt, vòng, Q đang giữ.
   - **R4**: thêm `GUI-QB21-19`..`23` trong `tests/gui/GuiTests.cs` chạy `StopActiveModulesForIdle` qua `MainForm` thật; nâng ngưỡng `CSHARP don vi` trong `tests/run_tests.py` lên 218.
   - **R5**: cập nhật test 9 (Sư Môn giữ `State.rounds` và `Mem.byChar.*.rounds`) và thêm test 11 (Q12 xoá `q`/`pending`/`activeOp`/`clickAt`, giữ số vòng & Q đang giữ), test 12 (ATAB & CD) trong `tests/lua/pb01/t_qb21.lua`; nâng ngưỡng `t_qb21` lên 12 trong `tests/run_tests.py`. Chưa thử trong game.
+
+### Kiểm trước khi phát hành theo BUILD-01 (31/12/2026, bản build `563574c`, bản cũ `2fc6e39`)
+- Bộ test: 1764 đạt, 1 hỏng có sẵn (`CORE-SIG-13`).
+- Update thử trong bản sao với kho giả, 20/20 ca đạt: `Update_Auto.bat` (cả khi game giữ Core và khi có file trùng tên), `Update_LinhNXAuto.bat` kiểu git và kiểu zip với zip thật của GitHub, `/thu`, bản mới lên bản sau, mất mạng, zip hỏng, build lỗi, Auto đang mở, Auto không chịu đóng; ini, accounts, `kl3d_*.txt`, logs còn nguyên; `Update_LinhNXAuto.bat` không đổi byte nào.
+- Auto đang mở chỉ thử bằng exe giả. Trong `Update_Auto.bat` bản thử, lệnh đóng và mở Auto được thay bằng lệnh rỗng để không đụng Auto đang chạy. Kiểu `Token` chưa thử.
+- `KL3DAuto.Core.dll`, `KL3DAuto.Bridge.exe` giữ nguyên vì mã nguồn không đổi. Phần "Khi đứng im" chưa thử trong game.
