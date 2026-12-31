@@ -1528,7 +1528,23 @@ function ModQBang._CheckDialogOutOfTurns(chu)
             st.outLyDo = st.outLyDo or {}
             st.out[chu.id] = true
             st.outLyDo[chu.id] = "DU_LUOT_HOM_NAY"
-            Log("Q bang: " .. chu.ten .. " - đủ lượt hôm nay: ", tostring(o.text or ""))
+            local msg = tostring(o.text or "")
+            if msg == "" then
+                msg = "Xin lỗi, nhiệm vụ hôm nay của các hạ đã hoàn thành 50 lần, chắc chắn rất mệt rồi, hay là đi nghỉ một lúc rồi mai quay lại tìm tại hạ."
+            end
+            Log("Q bang: " .. chu.ten .. " - đủ lượt hôm nay: ", msg)
+            -- Không tính Nghiên cứu / Xây dựng (chữ Nha): hết 50/50 lượt các chữ còn lại => đánh dấu xong ngày để bỏ tích Q bang
+            if chu.chu ~= "Nha" then
+                st.hetLuot50 = true
+                st.hetLuot50Text = msg
+                for _, c in ipairs(ModQBang.CHU) do
+                    if c.chu ~= "Nha" then
+                        st.out[c.id] = true
+                        st.outLyDo[c.id] = "DU_LUOT_HOM_NAY"
+                    end
+                end
+                Log("Q bang: ĐÃ XONG 50/50 LƯỢT Q BANG HÔM NAY (không tính Nghiên cứu / Xây dựng chữ Nha): " .. msg)
+            end
             U().NpcClose()
             return true
         end
@@ -2714,7 +2730,8 @@ local function BuyAtAim(chu, rawMemo, seller, nowMs)
     if preMoney then return preMoney end
     if (st.buyAttempts or 0) >= 3 then
         st.buyAttempts = 0
-        return ModQBang._NghiChu(chu.id, "MUA_KHONG_TANG_TUI " .. tostring(want), nowMs, false)
+        Log("Q bang: mua " .. tostring(want) .. " không tăng túi 3 lần (có thể do không mang đủ vàng không khóa trong game) -> tạm ngừng Q " .. tostring(chu.ten or chu.id) .. ".")
+        return ModQBang._NghiChu(chu.id, "MUA_KHONG_TANG_TUI " .. tostring(want) .. " (thieu vang khong khoa?)", nowMs, false)
     end
     local npcName = seller.name or ""
     local beforeQty = have
@@ -2806,8 +2823,11 @@ local function BuyAtAim(chu, rawMemo, seller, nowMs)
                             return "STOP"
                         else
                             st.buyAttempts = (st.buyAttempts or 0) + 1
-                            Log("Q bang: đã gửi lệnh mua nhưng túi chưa tăng (lần " .. tostring(st.buyAttempts) .. "/3): ", want)
-                            if st.buyAttempts >= 3 then st.buyStop = { chu = chu.id, why = "MUA_KHONG_TANG_TUI " .. tostring(want) } end
+                            Log("Q bang: đã gửi lệnh mua nhưng túi chưa tăng (lần " .. tostring(st.buyAttempts) .. "/3, kiểm tra lại vàng không khóa trong game): ", want)
+                            if st.buyAttempts >= 3 then
+                                Log("Q bang: mua " .. tostring(want) .. " không tăng túi 3 lần (có thể do không mang đủ vàng không khóa trong game) -> tạm ngừng Q " .. tostring(chu.ten or chu.id) .. ".")
+                                st.buyStop = { chu = chu.id, why = "MUA_KHONG_TANG_TUI " .. tostring(want) .. " (thieu vang khong khoa?)" }
+                            end
                         end
                     end
                 end
@@ -3409,7 +3429,8 @@ local function Tim(chu, m, list, nowMs)
         if preMoney then return preMoney end
         if (st.buyAttempts or 0) >= 3 then
             st.buyAttempts = 0
-            return ModQBang._NghiChu(chu.id, "MUA_KHONG_TANG_TUI " .. tostring(want), nowMs, false)
+            Log("Q bang: mua Tôn Tiến Bảo " .. tostring(want) .. " không tăng túi 3 lần (có thể do không mang đủ vàng không khóa trong game) -> tạm ngừng Q " .. tostring(chu.ten or chu.id) .. ".")
+            return ModQBang._NghiChu(chu.id, "MUA_KHONG_TANG_TUI " .. tostring(want) .. " (thieu vang khong khoa?)", nowMs, false)
         end
     else
         local preMoney = ModQBang._CheckPreBuyMoney(chu, m, Clean(m.memo), 0, needQty, nowMs)
@@ -3541,8 +3562,11 @@ local function Tim(chu, m, list, nowMs)
                                 }
                             else
                                 st.buyAttempts = (st.buyAttempts or 0) + 1
-                                Log("Q bang: đã gửi lệnh mua Tôn Tiến Bảo nhưng túi chưa tăng (lần " .. tostring(st.buyAttempts) .. "/3): ", sentName)
-                                if st.buyAttempts >= 3 then st.buyStop = { chu = chu.id, why = "MUA_KHONG_TANG_TUI " .. tostring(want) } end
+                                Log("Q bang: đã gửi lệnh mua Tôn Tiến Bảo nhưng túi chưa tăng (lần " .. tostring(st.buyAttempts) .. "/3, kiểm tra lại vàng không khóa trong game): ", sentName)
+                                if st.buyAttempts >= 3 then
+                                    Log("Q bang: mua Tôn Tiến Bảo " .. tostring(want) .. " không tăng túi 3 lần (có thể do không mang đủ vàng không khóa trong game) -> tạm ngừng Q " .. tostring(chu.ten or chu.id) .. ".")
+                                    st.buyStop = { chu = chu.id, why = "MUA_KHONG_TANG_TUI " .. tostring(want) .. " (thieu vang khong khoa?)" }
+                                end
                             end
                         end
                     end
@@ -7487,6 +7511,13 @@ StepInner = function(nowMs)
     if not chu then chu = chuSan or chuChoRetry end
     if not chu then
         ModQBang._StopHai()
+        if st.hetLuot50 then
+            local msg50 = st.hetLuot50Text or "Xin lỗi, nhiệm vụ hôm nay của các hạ đã hoàn thành 50 lần, chắc chắn rất mệt rồi, hay là đi nghỉ một lúc rồi mai quay lại tìm tại hạ."
+            st.hetLuot50 = nil
+            st.hetLuot50Text = nil
+            Log("Q bang: XONG 50/50 lượt Q bang hôm nay (không tính Nghiên cứu / Xây dựng chữ Nha). Tự bỏ tích Q Bang hội. (" .. msg50 .. ")")
+            return Stop("HET_LUOT_50")
+        end
         if hasWaiting then
             KL3DUI.SetAutoTrain(false)
             if not InCity(scene) then return "QB_VE_" .. GoCity(nowMs) end
