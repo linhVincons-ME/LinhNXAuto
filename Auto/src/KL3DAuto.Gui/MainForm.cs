@@ -2511,7 +2511,7 @@ namespace KL3DAuto.Gui
             _cboAlarmIdleAction = new ComboBox { Location = new Point(98, 88), Width = 132, DropDownStyle = ComboBoxStyle.DropDownList };
             _cboAlarmIdleAction.Items.AddRange(new object[] { "Chỉ báo", "Dừng module", "Thoát game" });
             _cboAlarmIdleAction.SelectedIndex = 0;
-            tt.SetToolTip(_cboAlarmIdleAction, "Hành động khi đứng im quá N phút.\nThoát game chỉ có tác dụng khi profile L-Login của cửa sổ này có bật Tự đăng nhập lại; nếu không sẽ tự chuyển sang Dừng module.");
+            tt.SetToolTip(_cboAlarmIdleAction, "Hành động khi đứng im quá N phút: Auto tự gỡ 3 lần trước, sau đó mới làm theo lựa chọn.\n\"Dừng module\" chỉ bỏ tích việc đang kẹt để việc khác chạy tiếp (trừ khi Thương nhân đang cầm ngân phiếu hoặc hết việc).\n\"Thoát game\" chỉ có tác dụng khi profile L-Login của cửa sổ này có bật Tự đăng nhập lại; nếu không sẽ tự chuyển sang Dừng module.");
             gAlarm.Controls.AddRange(new Control[] { _cboxAlarmOn, _cboxAlarmMute, _cboxAlarmDisconnect, _cboxAlarmDead, _cboxAlarmIdle, _numAlarmIdleMin, lblAlarmPhut, lblAlarmAct, _cboAlarmIdleAction });
 
             foreach (var g in _tiGroups) tab.Controls.Add(g);
@@ -3849,9 +3849,7 @@ namespace KL3DAuto.Gui
             acc.SoftExitReason = string.Empty;
             acc.PauseFightUntil = 0;
             acc.AutoTrainOn = false;
-            acc.IdleSince = DateTime.MinValue;
-            acc.IdleSig = string.Empty;
-            acc.IdleAlarmed = false;
+            ResetIdleTrack(acc);
             acc.IdleLogSince = DateTime.MinValue;
             acc.IdleLogSig = string.Empty;
             acc.IdleLogged = false;
@@ -8783,23 +8781,29 @@ namespace KL3DAuto.Gui
             };
         }
 
-        // ---- SAFE-01 (46c/46f): Báo động mất kết nối / tử vong / đứng im ----
+        // ---- SAFE-01 (46c/46f) & QB-21: Báo động mất kết nối / tử vong / đứng im ----
         private readonly Dictionary<string, KeyValuePair<DateTime, int>> _idleExitCount = new Dictionary<string, KeyValuePair<DateTime, int>>();
+
         private static readonly string[] IdleWhitelistPrefixes =
         {
             "QB_CHO_THU_LAI_",    // KEEP-01: mod_q_bang.lua chờ thử lại (QB_CHO_THU_LAI_<n>_<s>s)
             "SM_CHO_THU_LAI_",    // KEEP-01: mod_su_mon.lua chờ thử lại (SM_CHO_THU_LAI_<n>_<s>s)
+            "KC_CHO_THU_LAI",     // QB-21: mod_ky_cuoc.lua chờ 3 s trước khi thử bấm vào lại
+            "TC_CHO_THU_LAI",     // QB-21: mod_tuc_cau.lua chờ 3 s trước khi thử bấm vào lại
+            "BTD_CHO_THU_LAI",    // QB-21: mod_tang_bao_do.lua chờ 1,5 s trước khi thử nhận/trả Q lại
             "QB_CHO_",            // mod_q_bang.lua: QB_CHO_NHAN_LAI_<n>s (chờ sau huỷ/nghỉ), QB_CHO_MON_<id> (chờ món/thiếu tiền)
             "TT_DOI_",            // mod_ky_nang_song.lua: TT_DOI_<n>s (trồng trọt chờ cây chín 5p / 70p; chỉ miễn khi không chứa '+' chạy kèm KNS)
             "TT_CHUA_CHIN_",      // mod_ky_nang_song.lua: cây còn đang lớn, chờ chín
             "TT_CHO_CAY_",        // mod_ky_nang_song.lua: TT_CHO_CAY_<idx> (chờ cây mọc), TT_CHO_CAY_MAT_<idx> (chờ cây tự mất)
             "TT_CHO_NPC",         // mod_ky_nang_song.lua: TT_CHO_NPC<idx>_<n>s (chờ Người Rơm 30s)
+            "TT_CHO_LUOT_",       // QB-21: mod_ky_nang_song.lua chờ hết phút game báo không cho trồng liên tục
             "KNS_CHO_TINH_LUC",   // mod_ky_nang_song.lua: hết tinh lực/hoạt lực, chờ hồi
             "TN_CHO_",            // mod_thuong_nhan.lua: TN_CHO_GIA (chờ max giá), TN_CHO_HANG_CHINH (chờ hàng/giá thấp), TN_CHO_XAC_NHAN_MUA
             "TN_CHUA_PHIEU",      // mod_thuong_nhan.lua: chờ nhận ngân phiếu (khi tắt Tự nhận phiếu)
             "BTD_CHO_NHAN_LAI_",  // mod_tang_bao_do.lua: chờ 960s sau khi huỷ Q 229020 tại Ngô Giới
             "SM_CHO_15_PHUT",     // mod_su_mon.lua: chờ khung 15 phút sau hủy Q / server từ chối
             "SM_TT_",             // mod_su_mon.lua: nhặt điểm thu thập (đứng thao tác/chờ bảng nhặt)
+            "Q12_CHO_CHU_NHOM",   // QB-21: mod_q12_to_chau.lua chờ chủ nhóm kéo vào phó bản
             "KEY_CHO",            // KEY-01: đứng chờ đội trưởng đánh
             "KEY_XA",             // KEY-01: đội trưởng ở xa (máy khác), đứng chờ
             "SEQ_CHO_",           // SEQ-01: kl3d_auto_main.lua chờ nạp map / chờ ra phó bản
@@ -9583,9 +9587,7 @@ namespace KL3DAuto.Gui
         private static void ResetIdleTrack(AccountContext acc)
         {
             if (acc == null) return;
-            acc.IdleSince = DateTime.MinValue;
-            acc.IdleSig = string.Empty;
-            acc.IdleAlarmed = false;
+            acc.Idle.Reset();
         }
 
         private static void ResetIdleLogTrack(AccountContext acc)
@@ -9608,7 +9610,7 @@ namespace KL3DAuto.Gui
                 ResetIdleLogTrack(acc);
                 return;
             }
-            string sig = string.Format("{0}|{1}|{2}|{3}", acc.LastSceneId, acc.LastPosX, acc.LastPosY, acc.ModuleStatus ?? string.Empty);
+            string sig = string.Format("{0}|{1}|{2}|{3}", acc.LastSceneId, acc.LastPosX, acc.LastPosY, IdleGuard.NormalizeStatus(acc.ModuleStatus));
             DateTime now = DateTime.Now;
             if (sig != acc.IdleLogSig || acc.IdleLogSince == DateTime.MinValue)
             {
@@ -9635,30 +9637,216 @@ namespace KL3DAuto.Gui
                 ResetIdleTrack(acc);
                 return;
             }
-            if (IsIdleWhitelisted(acc.ModuleStatus) || (cfg.DanhTheoKey && (acc.KeyStatus == "KEY_CHO" || acc.KeyStatus == "KEY_XA")))
-            {
-                ResetIdleTrack(acc);
-                return;
-            }
-            string sig = string.Format("{0}|{1}|{2}|{3}", acc.LastSceneId, acc.LastPosX, acc.LastPosY, acc.ModuleStatus ?? string.Empty);
-            DateTime now = DateTime.Now;
-            if (sig != acc.IdleSig || acc.IdleSince == DateTime.MinValue)
-            {
-                acc.IdleSig = sig;
-                acc.IdleSince = now;
-                acc.IdleAlarmed = false;
-                return;
-            }
-            if (acc.IdleAlarmed) return;
+            bool waiting = IsIdleWhitelisted(acc.ModuleStatus) || (cfg.DanhTheoKey && (acc.KeyStatus == "KEY_CHO" || acc.KeyStatus == "KEY_XA"));
             int idleMin = Math.Max(3, Math.Min(60, cfg.AlarmIdleMin));
-            if ((now - acc.IdleSince).TotalMinutes < idleMin) return;
+            IdleGuard guard = acc.Idle;
+            IdleStep step = guard.Update(DateTime.Now, acc.LastSceneId, acc.LastPosX, acc.LastPosY, acc.ModuleStatus, waiting, idleMin);
+            if (step == IdleStep.None) return;
 
-            acc.IdleAlarmed = true;
             string mapName = !string.IsNullOrEmpty(acc.LastSceneName) ? acc.LastSceneName : ("map " + acc.LastSceneId);
             string st = string.IsNullOrEmpty(acc.ModuleStatus) ? "(trống)" : acc.ModuleStatus;
-            string reason = string.Format("ĐỨNG IM {0} phút tại {1} ({2},{3}), trạng thái {4}", idleMin, mapName, acc.LastPosX, acc.LastPosY, st);
-            RaiseAlarm(acc, cfg, reason);
+            if (step == IdleStep.Unstick)
+            {
+                if (guard.FirstOfEpisode)
+                {
+                    string reason = string.Format("ĐỨNG IM {0} phút tại {1} ({2},{3}), trạng thái {4}", idleMin, mapName, acc.LastPosX, acc.LastPosY, st);
+                    RaiseAlarm(acc, cfg, reason);
+                }
+                string viec = string.Empty;
+                string kq = "chưa nạp Lua";
+                if (acc.LuaBootstrapped && acc.Mem != null && acc.Mem.IsCoreInjected())
+                {
+                    try
+                    {
+                        string raw = acc.Mem.QueryLua(string.Format("if KL3DAuto and KL3DAuto.TuGo then KL3DAuto.TuGo({0}) else __KL3D_OUT = '|NO_TUGO' end", NowMs()));
+                        if (string.IsNullOrEmpty(raw))
+                        {
+                            kq = "không có kết quả";
+                        }
+                        else
+                        {
+                            int sep = raw.IndexOf('|');
+                            if (sep >= 0)
+                            {
+                                viec = raw.Substring(0, sep);
+                                kq = raw.Substring(sep + 1);
+                            }
+                            else
+                            {
+                                kq = raw;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        kq = "lỗi: " + ex.Message;
+                    }
+                }
+                AppendLog(string.Format("[Đứng im][{0}] tự gỡ lần {1}/3: {2} - {3}, trạng thái {4}, ({5},{6})",
+                    AlarmCharName(acc), guard.Count, string.IsNullOrEmpty(viec) ? "(không rõ)" : viec, kq, st, acc.LastPosX, acc.LastPosY));
+                return;
+            }
+
+            string actReason = string.Format("ĐỨNG IM {0} phút tại {1} ({2},{3}), trạng thái {4} (đã tự gỡ 3 lần không được)", idleMin, mapName, acc.LastPosX, acc.LastPosY, st);
+            RaiseAlarm(acc, cfg, actReason);
             HandleIdleAction(acc, cfg);
+        }
+
+        // QB-21: Xác định danh sách khoá ô cần bỏ tích khi đứng im (ưu tiên mã KL3DAuto.ViecDangChay(), sau đó tiền tố trạng thái).
+        internal static List<string> IdleStopKeys(
+            string code,
+            string status,
+            bool acTacOn = true,
+            bool acBaOn = true,
+            bool q1On = true,
+            bool q2On = true,
+            bool q3On = true,
+            bool btdOn = true,
+            bool moBtdOn = true,
+            bool khoangDuocOn = true,
+            bool khaiKhoangOn = true,
+            bool haiDuocOn = true,
+            bool trongTrotOn = true)
+        {
+            var res = new List<string>();
+            string c = (code ?? string.Empty).Trim();
+            string s = (status ?? string.Empty).Trim();
+
+            if (c.Length > 0)
+            {
+                if (c == "QB" || c == "TN" || c == "SM" || c == "KC" || c == "TC" || c == "LT" || c == "CP" || c == "CD")
+                {
+                    res.Add(c);
+                    return res;
+                }
+                if (c == "ATAB")
+                {
+                    if (s.StartsWith("ATAB_AT", StringComparison.Ordinal)) { res.Add("AT"); return res; }
+                    if (s.StartsWith("ATAB_AB", StringComparison.Ordinal)) { res.Add("AB"); return res; }
+                    if (acTacOn) res.Add("AT");
+                    if (acBaOn) res.Add("AB");
+                    return res;
+                }
+                if (c == "Q12")
+                {
+                    if (s.StartsWith("Q12_Q1", StringComparison.Ordinal)) { res.Add("Q1"); return res; }
+                    if (s.StartsWith("Q12_Q2", StringComparison.Ordinal)) { res.Add("Q2"); return res; }
+                    if (s.StartsWith("Q12_Q3", StringComparison.Ordinal)) { res.Add("Q3"); return res; }
+                    if (q1On) res.Add("Q1");
+                    if (q2On) res.Add("Q2");
+                    if (q3On) res.Add("Q3");
+                    return res;
+                }
+                if (c == "BTD")
+                {
+                    if (btdOn) res.Add("BTD");
+                    if (moBtdOn) res.Add("MOBTD");
+                    return res;
+                }
+                if (c == "KNS")
+                {
+                    if (s.StartsWith("TT_", StringComparison.Ordinal) && s.IndexOf("+KNS_", StringComparison.Ordinal) < 0)
+                    {
+                        res.Add("KNS_TT");
+                        return res;
+                    }
+                    if (s.StartsWith("KNS_", StringComparison.Ordinal) || s.IndexOf("+KNS_", StringComparison.Ordinal) >= 0)
+                    {
+                        if (khoangDuocOn) res.Add("KNS_KD");
+                        if (khaiKhoangOn) res.Add("KNS_KK");
+                        if (haiDuocOn) res.Add("KNS_HD");
+                        return res;
+                    }
+                    if (khoangDuocOn) res.Add("KNS_KD");
+                    if (khaiKhoangOn) res.Add("KNS_KK");
+                    if (haiDuocOn) res.Add("KNS_HD");
+                    if (trongTrotOn) res.Add("KNS_TT");
+                    return res;
+                }
+                return res;
+            }
+
+            if (s.Length == 0) return res;
+            if (s.StartsWith("QB_", StringComparison.Ordinal)) { res.Add("QB"); return res; }
+            if (s.StartsWith("TN_", StringComparison.Ordinal)) { res.Add("TN"); return res; }
+            if (s.StartsWith("SM_", StringComparison.Ordinal)) { res.Add("SM"); return res; }
+            if (s.StartsWith("KC_", StringComparison.Ordinal)) { res.Add("KC"); return res; }
+            if (s.StartsWith("TC_", StringComparison.Ordinal)) { res.Add("TC"); return res; }
+            if (s.StartsWith("ATAB_AT", StringComparison.Ordinal)) { res.Add("AT"); return res; }
+            if (s.StartsWith("ATAB_AB", StringComparison.Ordinal)) { res.Add("AB"); return res; }
+            if (s.StartsWith("ATAB_", StringComparison.Ordinal))
+            {
+                if (acTacOn) res.Add("AT");
+                if (acBaOn) res.Add("AB");
+                return res;
+            }
+            if (s.StartsWith("LT_", StringComparison.Ordinal)) { res.Add("LT"); return res; }
+            if (s.StartsWith("CP_", StringComparison.Ordinal)) { res.Add("CP"); return res; }
+            if (s.StartsWith("BTD_", StringComparison.Ordinal) || s.StartsWith("SORT_", StringComparison.Ordinal))
+            {
+                if (btdOn) res.Add("BTD");
+                if (moBtdOn) res.Add("MOBTD");
+                return res;
+            }
+            if (s.StartsWith("Q12_Q1", StringComparison.Ordinal)) { res.Add("Q1"); return res; }
+            if (s.StartsWith("Q12_Q2", StringComparison.Ordinal)) { res.Add("Q2"); return res; }
+            if (s.StartsWith("Q12_Q3", StringComparison.Ordinal)) { res.Add("Q3"); return res; }
+            if (s.StartsWith("Q12_", StringComparison.Ordinal))
+            {
+                if (q1On) res.Add("Q1");
+                if (q2On) res.Add("Q2");
+                if (q3On) res.Add("Q3");
+                return res;
+            }
+            if (s.StartsWith("CD_", StringComparison.Ordinal)) { res.Add("CD"); return res; }
+            if (s.StartsWith("KNS_", StringComparison.Ordinal) || s.IndexOf("+KNS_", StringComparison.Ordinal) >= 0)
+            {
+                if (khoangDuocOn) res.Add("KNS_KD");
+                if (khaiKhoangOn) res.Add("KNS_KK");
+                if (haiDuocOn) res.Add("KNS_HD");
+                return res;
+            }
+            if (s.StartsWith("TT_", StringComparison.Ordinal)) { res.Add("KNS_TT"); return res; }
+            return res;
+        }
+
+        private void StopStuckModuleForIdle(AccountContext acc, AccountRuntimeConfig cfg, string why)
+        {
+            if (acc == null || cfg == null) return;
+            string code = string.Empty;
+            if (acc.LuaBootstrapped && acc.Mem != null && acc.Mem.IsCoreInjected())
+            {
+                try
+                {
+                    code = acc.Mem.QueryLua("if KL3DAuto and KL3DAuto.ViecDangChay then KL3DAuto.ViecDangChay() else __KL3D_OUT = '' end") ?? string.Empty;
+                }
+                catch { code = string.Empty; }
+            }
+            List<string> keys = IdleStopKeys(code, acc.ModuleStatus,
+                cfg.AcTac, cfg.AcBa, cfg.Q1, cfg.Q2, cfg.Q3,
+                cfg.BTD, cfg.MoBTD, cfg.KhoangDuoc, cfg.KhaiKhoang, cfg.HaiDuoc, cfg.TrongTrot);
+            if (keys.Count == 0)
+            {
+                StopActiveModulesForIdle(acc, cfg, why, null);
+                return;
+            }
+            if (keys.Contains("TN") && acc.LuaBootstrapped && acc.Mem != null && acc.Mem.IsCoreInjected())
+            {
+                bool camPhieu = false;
+                try
+                {
+                    string r = acc.Mem.QueryLua(string.Format("if ModThuongNhan and ModThuongNhan.DangCamPhieu then __KL3D_OUT = ModThuongNhan.DangCamPhieu({0}) and '1' or '0' else __KL3D_OUT = '0' end", NowMs()));
+                    camPhieu = (r == "1");
+                }
+                catch { camPhieu = false; }
+                if (camPhieu)
+                {
+                    AppendLog(string.Format("[Đứng im][{0}] Thương nhân đang cầm ngân phiếu -> dừng tất cả module.", AlarmCharName(acc)));
+                    StopActiveModulesForIdle(acc, cfg, why, null);
+                    return;
+                }
+            }
+            StopActiveModulesForIdle(acc, cfg, why, keys);
         }
 
         private void HandleIdleAction(AccountContext acc, AccountRuntimeConfig cfg)
@@ -9666,7 +9854,7 @@ namespace KL3DAuto.Gui
             if (acc == null || cfg == null || cfg.AlarmIdleAction == 0) return;   // 0 = Chỉ báo
             if (cfg.AlarmIdleAction == 1)
             {
-                StopActiveModulesForIdle(acc, cfg, "SAFE_DUNG_IM");
+                StopStuckModuleForIdle(acc, cfg, "SAFE_DUNG_IM");
                 return;
             }
             // 2 = Thoát game (chỉ chạy khi profile L-Login của cửa sổ này có bật Tự đăng nhập lại)
@@ -9674,7 +9862,7 @@ namespace KL3DAuto.Gui
             if (!canRelog)
             {
                 AppendLog(string.Format("[BÁO ĐỘNG][{0}] Khi đứng im chọn \"Thoát game\" nhưng profile L-Login chưa bật Tự đăng nhập lại -> chuyển sang Dừng module.", AlarmCharName(acc)));
-                StopActiveModulesForIdle(acc, cfg, "SAFE_DUNG_IM");
+                StopStuckModuleForIdle(acc, cfg, "SAFE_DUNG_IM");
                 return;
             }
             string charKey = AlarmCharName(acc);
@@ -9688,7 +9876,7 @@ namespace KL3DAuto.Gui
                 const string ketLapMsg = "KẸT LẶP: đã thoát do đứng im 2 lần hôm nay, dừng module";
                 ReportError("DUNG_IM", acc, cfg, ketLapMsg);
                 RaiseAlarm(acc, cfg, ketLapMsg);
-                StopActiveModulesForIdle(acc, cfg, "SAFE_KET_LAP");
+                StopActiveModulesForIdle(acc, cfg, "SAFE_KET_LAP", null);
                 return;
             }
             _idleExitCount[charKey] = new KeyValuePair<DateTime, int>(today, todayCount + 1);
@@ -9729,7 +9917,7 @@ namespace KL3DAuto.Gui
             {
                 acc.DisconnectAlarmed = false;
                 AppendLog(string.Format("[BÁO ĐỘNG][{0}] Thoát game thất bại ({1}) -> chuyển sang Dừng module.", charKey, ex.Message));
-                StopActiveModulesForIdle(acc, cfg, "SAFE_DUNG_IM");
+                StopActiveModulesForIdle(acc, cfg, "SAFE_DUNG_IM", null);
             }
         }
 
@@ -9752,32 +9940,69 @@ namespace KL3DAuto.Gui
             AppendLog("[" + acc.CharName + "] Đang sắp xếp BTĐ theo cụm Lạc Dương -> Tô Châu -> Đại Lý...");
         }
 
-        private void StopActiveModulesForIdle(AccountContext acc, AccountRuntimeConfig cfg, string why)
+        private void StopActiveModulesForIdle(AccountContext acc, AccountRuntimeConfig cfg, string why, List<string> keys = null)
         {
             if (acc == null || cfg == null) return;
-            if (cfg.QBang) StopQBang(acc, why);
-            if (cfg.TNFullAuto) StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", why);
-            if (cfg.KhoangDuoc) StopQuestBox(acc, _cboxKhoangDuoc, "ModKyNangSong", "Khoáng + Dược", why);
-            if (cfg.KhaiKhoang) StopQuestBox(acc, _cboxKhaiKhoang, "ModKyNangSong", "Khai khoáng", why, "ModKyNangSong.Config.KhaiKhoang = false");
-            if (cfg.HaiDuoc) StopQuestBox(acc, _cboxHaiDuoc, "ModKyNangSong", "Hái dược", why, "ModKyNangSong.Config.HaiDuoc = false");
-            if (cfg.TrongTrot) StopQuestBox(acc, _cboxTrongTrot, "ModKyNangSong", "Trồng trọt", why, "ModKyNangSong.Config.TrongTrot = false");
-            if (cfg.CheDuoc) StopQuestBox(acc, _cboxCheDuoc, "ModCheDuoc", "Chế Dược", why);
-            if (cfg.AcTac) StopQuestBox(acc, _cboxAcTac, "ModAcTacAcBa", "Ác Tặc", why, "ModAcTacAcBa.Config.EnabledAcTac = false");
-            if (cfg.AcBa) StopQuestBox(acc, _cboxAcBa, "ModAcTacAcBa", "Ác Bá", why, "ModAcTacAcBa.Config.EnabledAcBa = false");
-            if (cfg.QSM) StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", why);
-            if (cfg.KyCuoc) StopQuestBox(acc, _cboxKyCuoc, "ModKyCuoc", "Kỳ Cuộc", why);
-            if (cfg.TucCau) StopQuestBox(acc, _cboxTucCau, "ModTucCau", "Túc Cầu", why);
-            if (cfg.LinhThu) StopQuestBox(acc, _cboxLinhThu, "ModLinhThu", "Linh Thú", why);
-            if (cfg.BTD) StopQuestBox(acc, _cboxBTD, "ModTangBaoDo", "Tàng Bảo Đồ", why);
-            if (cfg.MoBTD) StopQuestBox(acc, _cboxMoBTD, "ModTangBaoDo", "Mở Bảo Tàng Đồ", why);
-            if (cfg.CauPhuc) StopQuestBox(acc, _cboxCauPhuc, "ModCauPhuc", "Cầu Phúc", why);
-            if (cfg.Q1 || cfg.Q2 || cfg.Q3)
+            bool stopAll = (keys == null);
+            HashSet<string> target = stopAll ? null : new HashSet<string>(keys, StringComparer.Ordinal);
+            var stoppedNames = new List<string>();
+
+            if (cfg.QBang && (stopAll || target.Contains("QB")) && StopQBang(acc, why))
+                stoppedNames.Add("Q bang hội");
+            if (cfg.TNFullAuto && (stopAll || target.Contains("TN")) && StopQuestBox(acc, _cboxTNFullAuto, "ModThuongNhan", "Thương nhân", why))
+                stoppedNames.Add("Thương nhân");
+            if (cfg.KhoangDuoc && (stopAll || target.Contains("KNS_KD")) && StopQuestBox(acc, _cboxKhoangDuoc, "ModKyNangSong", "Khoáng + Dược", why))
+                stoppedNames.Add("Khoáng + Dược");
+            if (cfg.KhaiKhoang && (stopAll || target.Contains("KNS_KK")) && StopQuestBox(acc, _cboxKhaiKhoang, "ModKyNangSong", "Khai khoáng", why, "ModKyNangSong.Config.KhaiKhoang = false"))
+                stoppedNames.Add("Khai khoáng");
+            if (cfg.HaiDuoc && (stopAll || target.Contains("KNS_HD")) && StopQuestBox(acc, _cboxHaiDuoc, "ModKyNangSong", "Hái dược", why, "ModKyNangSong.Config.HaiDuoc = false"))
+                stoppedNames.Add("Hái dược");
+            if (cfg.TrongTrot && (stopAll || target.Contains("KNS_TT")) && StopQuestBox(acc, _cboxTrongTrot, "ModKyNangSong", "Trồng trọt", why, "ModKyNangSong.Config.TrongTrot = false"))
+                stoppedNames.Add("Trồng trọt");
+            if (cfg.CheDuoc && (stopAll || target.Contains("CD")) && StopQuestBox(acc, _cboxCheDuoc, "ModCheDuoc", "Chế Dược", why))
+                stoppedNames.Add("Chế Dược");
+            if (cfg.AcTac && (stopAll || target.Contains("AT")) && StopQuestBox(acc, _cboxAcTac, "ModAcTacAcBa", "Ác Tặc", why, "ModAcTacAcBa.Config.EnabledAcTac = false"))
+                stoppedNames.Add("Ác Tặc");
+            if (cfg.AcBa && (stopAll || target.Contains("AB")) && StopQuestBox(acc, _cboxAcBa, "ModAcTacAcBa", "Ác Bá", why, "ModAcTacAcBa.Config.EnabledAcBa = false"))
+                stoppedNames.Add("Ác Bá");
+            if (cfg.QSM && (stopAll || target.Contains("SM")) && StopQuestBox(acc, _cboxQSM, "ModSuMon", "Quest Sư Môn", why))
+                stoppedNames.Add("Quest Sư Môn");
+            if (cfg.KyCuoc && (stopAll || target.Contains("KC")) && StopQuestBox(acc, _cboxKyCuoc, "ModKyCuoc", "Kỳ Cuộc", why))
+                stoppedNames.Add("Kỳ Cuộc");
+            if (cfg.TucCau && (stopAll || target.Contains("TC")) && StopQuestBox(acc, _cboxTucCau, "ModTucCau", "Túc Cầu", why))
+                stoppedNames.Add("Túc Cầu");
+            if (cfg.LinhThu && (stopAll || target.Contains("LT")) && StopQuestBox(acc, _cboxLinhThu, "ModLinhThu", "Linh Thú", why))
+                stoppedNames.Add("Linh Thú");
+            if (cfg.BTD && (stopAll || target.Contains("BTD")) && StopQuestBox(acc, _cboxBTD, "ModTangBaoDo", "Tàng Bảo Đồ", why))
+                stoppedNames.Add("Tàng Bảo Đồ");
+            if (cfg.MoBTD && (stopAll || target.Contains("MOBTD")) && StopQuestBox(acc, _cboxMoBTD, "ModTangBaoDo", "Mở Bảo Tàng Đồ", why))
+                stoppedNames.Add("Mở Bảo Tàng Đồ");
+            if (cfg.CauPhuc && (stopAll || target.Contains("CP")) && StopQuestBox(acc, _cboxCauPhuc, "ModCauPhuc", "Cầu Phúc", why))
+                stoppedNames.Add("Cầu Phúc");
+            if (cfg.Q1 && (stopAll || target.Contains("Q1")) && StopQuestBox(acc, _cboxQ1, "ModQ12", "Q1 Tô Châu", why, "ModQ12.Config.Q1 = false"))
+                stoppedNames.Add("Q1 Tô Châu");
+            if (cfg.Q2 && (stopAll || target.Contains("Q2")) && StopQuestBox(acc, _cboxQ2, "ModQ12", "Q2 Tô Châu", why, "ModQ12.Config.Q2 = false"))
+                stoppedNames.Add("Q2 Tô Châu");
+            if (cfg.Q3 && (stopAll || target.Contains("Q3")) && StopQuestBox(acc, _cboxQ3, "ModQ12", "Q3 Tô Châu", why, "ModQ12.Config.Q3 = false"))
+                stoppedNames.Add("Q3 Tô Châu");
+
+            if (!stopAll)
             {
-                const string q12Off = "ModQ12.Config.Q1 = false; ModQ12.Config.Q2 = false; ModQ12.Config.Q3 = false";
-                if (cfg.Q1) StopQuestBox(acc, _cboxQ1, "ModQ12", "Q1 Tô Châu", why, q12Off);
-                if (cfg.Q2) StopQuestBox(acc, _cboxQ2, "ModQ12", "Q2 Tô Châu", why, q12Off);
-                if (cfg.Q3) StopQuestBox(acc, _cboxQ3, "ModQ12", "Q3 Tô Châu", why, q12Off);
+                if (stoppedNames.Count == 0)
+                {
+                    StopActiveModulesForIdle(acc, cfg, why, null);
+                    return;
+                }
+                AccountRuntimeConfig afterCfg = ReadConfigForAccount(acc);
+                if (afterCfg.AnyModuleOn)
+                {
+                    ResetIdleTrack(acc);
+                    AppendLog(string.Format("[Đứng im][{0}] đã bỏ tích {1}, chạy tiếp: {2}.",
+                        AlarmCharName(acc), string.Join(", ", stoppedNames.ToArray()), ActiveModules(afterCfg)));
+                    return;
+                }
             }
+
             acc.IsAutoEnabled = false;
             StopFightIfNeeded(acc);
             var row = FindRow(acc.Pid);

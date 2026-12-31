@@ -79,10 +79,8 @@ namespace KL3DAuto.Gui
         public double ExpPerHour;
         public string TrainSpeedText = string.Empty;
 
-        // SAFE-01 (46c): Báo động đứng im / tử vong / mất kết nối
-        public DateTime IdleSince = DateTime.MinValue;
-        public string IdleSig = string.Empty;
-        public bool IdleAlarmed = false;
+        // SAFE-01 (46c) / QB-21: Báo động đứng im / tử vong / mất kết nối
+        public readonly IdleGuard Idle = new IdleGuard();
         public bool WasInGame = false;
         public bool DisconnectAlarmed = false;
         public DateTime NotInGameSince = DateTime.MinValue;

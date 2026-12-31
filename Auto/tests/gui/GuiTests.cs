@@ -1312,13 +1312,321 @@ namespace KiemThu
             }
         }
 
+        static void TestQB21()
+        {
+            DateTime t0 = new DateTime(2026, 12, 31, 10, 0, 0);
+
+            // 1. Du 3 lan tu go (FirstOfEpisode chi true o lan 1) roi Act dung 1 lan
+            {
+                var g = new IdleGuard();
+                IdleStep s0 = g.Update(t0, 0, 100, 100, "QB_DI", false, 10);
+                IdleStep s1 = g.Update(t0.AddMinutes(10), 0, 100, 100, "QB_DI", false, 10);
+                bool f1 = g.FirstOfEpisode;
+                int c1 = g.Count;
+                IdleStep s2 = g.Update(t0.AddMinutes(20), 0, 100, 100, "QB_DI", false, 10);
+                bool f2 = g.FirstOfEpisode;
+                int c2 = g.Count;
+                IdleStep s3 = g.Update(t0.AddMinutes(30), 0, 100, 100, "QB_DI", false, 10);
+                bool f3 = g.FirstOfEpisode;
+                int c3 = g.Count;
+                IdleStep s4 = g.Update(t0.AddMinutes(40), 0, 100, 100, "QB_DI", false, 10);
+                IdleStep s5 = g.Update(t0.AddMinutes(50), 0, 100, 100, "QB_DI", false, 10);
+                EQ("GUI-QB21-01 IdleGuard 3 lan Unstick roi Act dung 1 lan",
+                    s0 == IdleStep.None
+                    && s1 == IdleStep.Unstick && f1 && c1 == 1
+                    && s2 == IdleStep.Unstick && !f2 && c2 == 2
+                    && s3 == IdleStep.Unstick && !f3 && c3 == 3
+                    && s4 == IdleStep.Act && s5 == IdleStep.None, true);
+            }
+
+            // 2. MOVING / DI_VONG / LEN_NGUA / KET_HAN / KET_CUNG xen ke van tinh dung im
+            {
+                var g = new IdleGuard();
+                g.Update(t0, 0, 233, 218, "QB_GATE_DI_MOVING", false, 10);
+                g.Update(t0.AddMinutes(3), 0, 233, 218, "QB_GATE_DI_DI_VONG", false, 10);
+                g.Update(t0.AddMinutes(6), 0, 233, 218, "QB_GATE_DI_LEN_NGUA", false, 10);
+                g.Update(t0.AddMinutes(8), 0, 233, 218, "QB_GATE_DI_KET_HAN", false, 10);
+                IdleStep s = g.Update(t0.AddMinutes(10), 0, 233, 218, "QB_GATE_DI_KET_CUNG", false, 10);
+                EQ("GUI-QB21-02 MOVING/DI_VONG/LEN_NGUA/KET_HAN/KET_CUNG xen ke van tinh dung im",
+                    s == IdleStep.Unstick && g.Count == 1, true);
+            }
+
+            // 3. Nhich <= 2 o van tinh dung im; nhich > 2 o dat neo moi
+            {
+                var g = new IdleGuard();
+                g.Update(t0, 0, 100, 100, "SM_DI", false, 10);
+                IdleStep sNear = g.Update(t0.AddMinutes(10), 0, 102, 100, "SM_DI", false, 10);
+                IdleStep sFar = g.Update(t0.AddMinutes(15), 0, 105, 100, "SM_DI", false, 10);
+                IdleStep sWait = g.Update(t0.AddMinutes(24), 0, 105, 100, "SM_DI", false, 10);
+                EQ("GUI-QB21-03 nhich <= 2 o van dung im, > 2 o dat neo moi",
+                    sNear == IdleStep.Unstick && sFar == IdleStep.None && sWait == IdleStep.None && g.Count == 1, true);
+            }
+
+            // 4. Di > 5 o khoi diem tu go hoac doi map -> Count ve 0
+            {
+                var g1 = new IdleGuard();
+                g1.Update(t0, 0, 100, 100, "SM_DI", false, 10);
+                g1.Update(t0.AddMinutes(10), 0, 100, 100, "SM_DI", false, 10);
+                int beforeMove = g1.Count;
+                g1.Update(t0.AddMinutes(11), 0, 106, 100, "SM_DI", false, 10);
+                int afterMove = g1.Count;
+
+                var g2 = new IdleGuard();
+                g2.Update(t0, 0, 100, 100, "SM_DI", false, 10);
+                g2.Update(t0.AddMinutes(10), 0, 100, 100, "SM_DI", false, 10);
+                g2.Update(t0.AddMinutes(11), 1, 100, 100, "SM_DI", false, 10);
+                EQ("GUI-QB21-04 di > 5 o hoac doi map dua Count ve 0",
+                    beforeMove == 1 && afterMove == 0 && g2.Count == 0, true);
+            }
+
+            // 5. Chua Act va qua 2*idleMin khong dung im -> Count ve 0; da Act va doi trang thai -> ve 0
+            {
+                var g1 = new IdleGuard();
+                g1.Update(t0, 0, 100, 100, "SM_A", false, 10);
+                g1.Update(t0.AddMinutes(10), 0, 100, 100, "SM_A", false, 10);
+                g1.Update(t0.AddMinutes(18), 0, 100, 100, "SM_B", false, 10);
+                g1.Update(t0.AddMinutes(25), 0, 100, 100, "SM_A", false, 10);
+                g1.Update(t0.AddMinutes(30), 0, 100, 100, "SM_B", false, 10);
+
+                var g2 = new IdleGuard();
+                g2.Update(t0, 0, 100, 100, "SM_A", false, 10);
+                g2.Update(t0.AddMinutes(10), 0, 100, 100, "SM_A", false, 10);
+                g2.Update(t0.AddMinutes(20), 0, 100, 100, "SM_A", false, 10);
+                g2.Update(t0.AddMinutes(30), 0, 100, 100, "SM_A", false, 10);
+                IdleStep act = g2.Update(t0.AddMinutes(40), 0, 100, 100, "SM_A", false, 10);
+                g2.Update(t0.AddMinutes(41), 0, 100, 100, "SM_B", false, 10);
+                EQ("GUI-QB21-05 qua 2*idleMin chua Act hoac da Act doi trang thai -> ve 0",
+                    g1.Count == 0 && act == IdleStep.Act && g2.Count == 0, true);
+            }
+
+            // 6. waiting == true: dem gio lai tu dau, giu Count, tra None
+            {
+                var g = new IdleGuard();
+                g.Update(t0, 0, 100, 100, "QB_DI", false, 10);
+                g.Update(t0.AddMinutes(10), 0, 100, 100, "QB_DI", false, 10);
+                IdleStep sw = g.Update(t0.AddMinutes(15), 0, 100, 100, "QB_CHO_MON_1", true, 10);
+                IdleStep sAfter = g.Update(t0.AddMinutes(20), 0, 100, 100, "QB_DI", false, 10);
+                EQ("GUI-QB21-06 waiting giu Count, dem gio lai va tra None",
+                    sw == IdleStep.None && sAfter == IdleStep.None && g.Count == 1, true);
+            }
+
+            // 7. Hai doi tuong IdleGuard khong anh huong nhau
+            {
+                var ga = new IdleGuard();
+                var gb = new IdleGuard();
+                ga.Update(t0, 0, 10, 10, "QB_A", false, 10);
+                gb.Update(t0, 1, 20, 20, "SM_B", false, 10);
+                IdleStep sa = ga.Update(t0.AddMinutes(10), 0, 10, 10, "QB_A", false, 10);
+                IdleStep sb = gb.Update(t0.AddMinutes(5), 1, 20, 20, "SM_B", false, 10);
+                EQ("GUI-QB21-07 hai doi tuong IdleGuard doc lap",
+                    sa == IdleStep.Unstick && ga.Count == 1 && sb == IdleStep.None && gb.Count == 0, true);
+            }
+
+            // 8. Dong ho lui -> Reset()
+            {
+                var g = new IdleGuard();
+                g.Update(t0, 0, 10, 10, "QB_A", false, 10);
+                g.Update(t0.AddMinutes(10), 0, 10, 10, "QB_A", false, 10);
+                IdleStep back = g.Update(t0.AddMinutes(9), 0, 10, 10, "QB_A", false, 10);
+                EQ("GUI-QB21-08 dong ho lui goi Reset", back == IdleStep.None && g.Count == 0, true);
+            }
+
+            // 9. Danh tai cho nhung trang thai doi that -> khong tinh dung im
+            {
+                var g = new IdleGuard();
+                g.Update(t0, 0, 50, 50, "QB_DANH_TRAIN_QuaiA", false, 10);
+                IdleStep s1 = g.Update(t0.AddMinutes(6), 0, 50, 50, "QB_DANH_TRAIN_QuaiB", false, 10);
+                IdleStep s2 = g.Update(t0.AddMinutes(12), 0, 50, 50, "QB_DANH_TRAIN_QuaiA", false, 10);
+                EQ("GUI-QB21-09 danh tai cho co trang thai doi that khong tinh dung im",
+                    s1 == IdleStep.None && s2 == IdleStep.None && g.Count == 0, true);
+            }
+
+            // 10. IdleStopKeys: ma Lua uu tien hon trang thai
+            {
+                var k = MainForm.IdleStopKeys("SM", "QB_DI_MOVING");
+                EQ("GUI-QB21-10 IdleStopKeys ma Lua uu tien hon trang thai",
+                    string.Join(",", k.ToArray()), "SM");
+            }
+
+            // 11. IdleStopKeys: tung tien to don
+            {
+                string[][] pairs = {
+                    new[] { "QB_DI", "QB" }, new[] { "TN_DI", "TN" }, new[] { "SM_DI", "SM" },
+                    new[] { "KC_DI", "KC" }, new[] { "TC_DI", "TC" }, new[] { "LT_DI", "LT" },
+                    new[] { "CP_DI", "CP" }, new[] { "CD_DI", "CD" }
+                };
+                bool allOk = true;
+                for (int i = 0; i < pairs.Length; i++)
+                {
+                    var k = MainForm.IdleStopKeys("", pairs[i][0]);
+                    if (string.Join(",", k.ToArray()) != pairs[i][1]) allOk = false;
+                }
+                EQ("GUI-QB21-11 IdleStopKeys tung tien to don", allOk, true);
+            }
+
+            // 12. IdleStopKeys: nhom ATAB
+            {
+                var kAt = MainForm.IdleStopKeys("ATAB", "ATAB_AT_DI", true, true);
+                var kAb = MainForm.IdleStopKeys("", "ATAB_AB_DI", true, true);
+                var kOnlyAb = MainForm.IdleStopKeys("ATAB", "ATAB_TIM", false, true);
+                EQ("GUI-QB21-12 IdleStopKeys nhom ATAB dung loai",
+                    string.Join(",", kAt.ToArray()) == "AT"
+                    && string.Join(",", kAb.ToArray()) == "AB"
+                    && string.Join(",", kOnlyAb.ToArray()) == "AB", true);
+            }
+
+            // 13. IdleStopKeys: nhom Q12
+            {
+                var k1 = MainForm.IdleStopKeys("Q12", "Q12_Q1_NHAN", true, true, true, true, true);
+                var k2 = MainForm.IdleStopKeys("", "Q12_Q2_TRA", true, true, true, true, true);
+                var k3 = MainForm.IdleStopKeys("", "Q12_Q3_PB_RA", true, true, true, true, true);
+                var kGen = MainForm.IdleStopKeys("Q12", "Q12_KHONG_O_TO_CHAU_CHO", true, true, false, true, true);
+                EQ("GUI-QB21-13 IdleStopKeys nhom Q12 dung loai",
+                    string.Join(",", k1.ToArray()) == "Q1"
+                    && string.Join(",", k2.ToArray()) == "Q2"
+                    && string.Join(",", k3.ToArray()) == "Q3"
+                    && string.Join(",", kGen.ToArray()) == "Q2,Q3", true);
+            }
+
+            // 14. IdleStopKeys: BTD_/SORT_, TT_, KNS_
+            {
+                var kBtd = MainForm.IdleStopKeys("", "BTD_DI", true, true, true, true, true, true, false);
+                var kSort = MainForm.IdleStopKeys("", "SORT_CHAY", true, true, true, true, true, false, true);
+                var kTt = MainForm.IdleStopKeys("", "TT_GIEO", true, true, true, true, true, true, true, true, true, true, true);
+                var kKns = MainForm.IdleStopKeys("", "KNS_DAO", true, true, true, true, true, true, true, true, false, true, true);
+                EQ("GUI-QB21-14 IdleStopKeys BTD/SORT/TT/KNS",
+                    string.Join(",", kBtd.ToArray()) == "BTD"
+                    && string.Join(",", kSort.ToArray()) == "MOBTD"
+                    && string.Join(",", kTt.ToArray()) == "KNS_TT"
+                    && string.Join(",", kKns.ToArray()) == "KNS_KD,KNS_HD", true);
+            }
+
+            // 15. IdleStopKeys: khong ro -> rong
+            {
+                var k1 = MainForm.IdleStopKeys("", "");
+                var k2 = MainForm.IdleStopKeys("", "IDLE");
+                var k3 = MainForm.IdleStopKeys("UNKNOWN", "LA_GI");
+                EQ("GUI-QB21-15 IdleStopKeys khong ro tra rong",
+                    k1.Count == 0 && k2.Count == 0 && k3.Count == 0, true);
+            }
+
+            // 16. Whitelist moi
+            {
+                bool ok = (bool)Call("IsIdleWhitelisted", "KC_CHO_THU_LAI")
+                    && (bool)Call("IsIdleWhitelisted", "TC_CHO_THU_LAI")
+                    && (bool)Call("IsIdleWhitelisted", "BTD_CHO_THU_LAI")
+                    && (bool)Call("IsIdleWhitelisted", "TT_CHO_LUOT_120s")
+                    && (bool)Call("IsIdleWhitelisted", "Q12_CHO_CHU_NHOM");
+                EQ("GUI-QB21-16 whitelist moi gom 5 trang thai cho co chu y", ok, true);
+            }
+
+            // 17. Q12_Q1_THAT_BAI_CHO_TAY KHONG duoc whitelist
+            EQ("GUI-QB21-17 Q12_Q1_THAT_BAI_CHO_TAY khong whitelist",
+                Call("IsIdleWhitelisted", "Q12_Q1_THAT_BAI_CHO_TAY"), false);
+
+            // 18. NormalizeStatus
+            EQ("GUI-QB21-18 NormalizeStatus chuan hoa 5 hau to di chuyen",
+                IdleGuard.NormalizeStatus("QB_MOVING") == "DI_CHUYEN"
+                && IdleGuard.NormalizeStatus("TN_DI_VONG") == "DI_CHUYEN"
+                && IdleGuard.NormalizeStatus("SM_LEN_NGUA") == "DI_CHUYEN"
+                && IdleGuard.NormalizeStatus("QB_KET_HAN") == "DI_CHUYEN"
+                && IdleGuard.NormalizeStatus("QB_KET_CUNG") == "DI_CHUYEN"
+                && IdleGuard.NormalizeStatus("QB_DANH_TRAIN") == "QB_DANH_TRAIN", true);
+
+            // 19..23 (R4): StopActiveModulesForIdle qua MainForm that
+            ErrorLog.LogDir = Path.Combine(_tmp, "logs_qb21");
+            string iniPath = Path.Combine(_tmp, "qb21_test.ini");
+            if (File.Exists(iniPath)) File.Delete(iniPath);
+            using (var f = new MainForm(iniPath))
+            {
+                var accounts = (List<AccountContext>)typeof(MainForm).GetField("_accounts", BF).GetValue(f);
+                var lvChars = (ListView)typeof(MainForm).GetField("_lvChars", BF).GetValue(f);
+                var controlKeys = (Dictionary<Control, string>)typeof(MainForm).GetField("_controlKeys", BF).GetValue(f);
+                var cboxQB = (CheckBox)typeof(MainForm).GetField("_cboxQBang", BF).GetValue(f);
+                var cboxSM = (CheckBox)typeof(MainForm).GetField("_cboxQSM", BF).GetValue(f);
+                var cboxQ1 = (CheckBox)typeof(MainForm).GetField("_cboxQ1", BF).GetValue(f);
+                var cboxQ2 = (CheckBox)typeof(MainForm).GetField("_cboxQ2", BF).GetValue(f);
+                var cboxQ3 = (CheckBox)typeof(MainForm).GetField("_cboxQ3", BF).GetValue(f);
+                var resetDef = typeof(MainForm).GetMethod("ResetToDefaults", BF);
+                var readCfg = typeof(MainForm).GetMethod("ReadConfigForAccount", BF);
+                var stopIdle = typeof(MainForm).GetMethod("StopActiveModulesForIdle", BF);
+
+                string kQB = controlKeys[cboxQB];
+                string kSM = controlKeys[cboxSM];
+                string kQ1 = controlKeys[cboxQ1];
+                string kQ2 = controlKeys[cboxQ2];
+                string kQ3 = controlKeys[cboxQ3];
+
+                Func<int, string, AccountContext> makeAcc = (pid, name) =>
+                {
+                    var a = new AccountContext(pid) { CharName = name, ProfileCharName = name, HasLoadedSavedProfile = true, IsAutoEnabled = true };
+                    resetDef.Invoke(f, new object[] { a, true });
+                    accounts.Add(a);
+                    lvChars.Items.Add(new ListViewItem(name) { Checked = true, Tag = pid });
+                    return a;
+                };
+
+                // 19. Q bang + Su Mon dang bat, khoa QB: chi QB ve "0", SM van "1", IsAutoEnabled van true, SeqStopReasons["QB"] co ly do
+                var a19 = makeAcc(301, "NV_QB21_19");
+                a19.Settings[kQB] = "1";
+                a19.Settings[kSM] = "1";
+                a19.Idle.Update(t0, 0, 100, 100, "QB_DI", false, 10);
+                a19.Idle.Update(t0.AddMinutes(10), 0, 100, 100, "QB_DI", false, 10);
+                stopIdle.Invoke(f, new object[] { a19, readCfg.Invoke(f, new object[] { a19 }), "SAFE_DUNG_IM", new List<string> { "QB" } });
+                EQ("GUI-QB21-19 QB+SM bat, khoa QB: chi QB ve 0, SM giu 1, IsAutoEnabled true, co ly do",
+                    a19.Settings[kQB] == "0" && a19.Settings[kSM] == "1"
+                    && a19.IsAutoEnabled && lvChars.Items[0].Checked
+                    && a19.Idle.Count == 0
+                    && a19.SeqStopReasons.ContainsKey("QB") && a19.SeqStopReasons["QB"] == "SAFE_DUNG_IM", true);
+
+                // 20. Goi tiep khoa SM: het viec thi IsAutoEnabled false
+                stopIdle.Invoke(f, new object[] { a19, readCfg.Invoke(f, new object[] { a19 }), "SAFE_DUNG_IM", new List<string> { "SM" } });
+                EQ("GUI-QB21-20 goi tiep khoa SM: het viec -> IsAutoEnabled false",
+                    a19.Settings[kSM] == "0" && !a19.IsAutoEnabled && !lvChars.Items[0].Checked
+                    && a19.SeqStopReasons.ContainsKey("SM") && a19.SeqStopReasons["SM"] == "SAFE_DUNG_IM", true);
+
+                // 21. keys = null: tat het nhu cu
+                var a21 = makeAcc(302, "NV_QB21_21");
+                a21.Settings[kQB] = "1";
+                a21.Settings[kSM] = "1";
+                stopIdle.Invoke(f, new object[] { a21, readCfg.Invoke(f, new object[] { a21 }), "SAFE_DUNG_IM", null });
+                EQ("GUI-QB21-21 keys=null tat het va tam dung",
+                    a21.Settings[kQB] == "0" && a21.Settings[kSM] == "0"
+                    && !a21.IsAutoEnabled && !lvChars.Items[1].Checked, true);
+
+                // 22. Khoa khong khop o nao dang bat: tat het
+                var a22 = makeAcc(303, "NV_QB21_22");
+                a22.Settings[kQB] = "1";
+                a22.Settings[kSM] = "1";
+                stopIdle.Invoke(f, new object[] { a22, readCfg.Invoke(f, new object[] { a22 }), "SAFE_DUNG_IM", new List<string> { "KC" } });
+                EQ("GUI-QB21-22 khoa khong khop o nao dang bat -> tat het",
+                    a22.Settings[kQB] == "0" && a22.Settings[kSM] == "0"
+                    && !a22.IsAutoEnabled && !lvChars.Items[2].Checked, true);
+
+                // 23. Q1 + Q2 + Q3, khoa Q1: chi Q1 ve "0"
+                var a23 = makeAcc(304, "NV_QB21_23");
+                a23.Settings[kQ1] = "1";
+                a23.Settings[kQ2] = "1";
+                a23.Settings[kQ3] = "1";
+                stopIdle.Invoke(f, new object[] { a23, readCfg.Invoke(f, new object[] { a23 }), "SAFE_DUNG_IM", new List<string> { "Q1" } });
+                EQ("GUI-QB21-23 Q1+Q2+Q3 bat, khoa Q1: chi Q1 ve 0, con Q2+Q3 van chay",
+                    a23.Settings[kQ1] == "0" && a23.Settings[kQ2] == "1" && a23.Settings[kQ3] == "1"
+                    && a23.IsAutoEnabled && lvChars.Items[3].Checked, true);
+
+                a19.Dispose();
+                a21.Dispose();
+                a22.Dispose();
+                a23.Dispose();
+            }
+        }
+
         [STAThread]
         static int Main(string[] a)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             _tmp = a[0];
             Directory.CreateDirectory(_tmp);
-            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm, TestSeq01, TestShutdown01, TestShutdown02 };
+            Action[] ts = { TestViscii, TestText, TestTables, TestErrorLog, () => TestLogin(a.Length > 2 ? a[2] : null), () => TestConfig(a[1]), TestBuff01, TestKeep01, TestHotkey01, TestHotkeyMainForm, TestSeq01, TestShutdown01, TestShutdown02, TestQB21 };
             foreach (Action t in ts)
                 try { t(); }
                 catch (Exception ex) { _bad++; Console.WriteLine("HONG  vang loi: " + (ex.InnerException ?? ex)); }

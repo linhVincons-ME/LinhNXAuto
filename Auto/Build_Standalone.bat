@@ -66,6 +66,7 @@ echo [2/2] Dang build 1 file .exe duy nhat: "%OUT_EXE%" ...
     "%~dp0src\KL3DAuto.Gui\MainForm.Hotkey.cs" ^
     "%~dp0src\KL3DAuto.Gui\Hotkeys.cs" ^
     "%~dp0src\KL3DAuto.Gui\AccountContext.cs" ^
+    "%~dp0src\KL3DAuto.Gui\IdleGuard.cs" ^
     "%~dp0src\KL3DAuto.Gui\ErrorLog.cs" ^
     "%~dp0src\KL3DAuto.Gui\LogPack.cs" ^
     "%~dp0src\KL3DAuto.Gui\LoginProfiles.cs" ^
