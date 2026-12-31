@@ -23,6 +23,9 @@ LinhNXAuto.prev.exe
 # Thu muc tham khao ben ngoai (giu tren may, khong dua vao repo)
 GAuto_Auto_Full/
 
+# Thu muc xuat build doc lap (giu tren may; phat hanh qua GitHub Releases)
+Release/
+
 # Log chay Auto va goi phat hanh
 Auto/bin/logs/
 Release/logs/
