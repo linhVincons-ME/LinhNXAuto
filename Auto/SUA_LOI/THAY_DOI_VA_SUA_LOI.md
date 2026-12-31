@@ -3685,3 +3685,47 @@ Theo [SPEC BUILD-01](2026-12-30_SPEC_BUILD01_BUILD_VA_UPDATE.md).
 - `Update_LinhNXAuto.ps1`: không ép tắt Auto (chờ 15 giây, rồi nhắc đóng tay tối đa 120 giây, vẫn mở thì dừng, chưa thay gì); chỉ đóng Auto của đúng thư mục đang cập nhật; kiểu zip / Token build xong mới đóng Auto; có lỗi thì mở lại Auto cũ; file giống nhau thì không ghi đè.
 - Build lại `bin/KL3DAuto.Gui.exe` và `Release/LinhNXAuto.exe` từ main `c3ef556` (có OFF-01).
 - Không sửa `Update_LinhNXAuto.bat`: đổi file này sẽ làm bản cũ báo hỏng giả một lần.
+
+## QB-22 (31/12/2026): Q bang giữ đúng Q trong phó bản, hộ tống không bỏ thú, tránh cổng và có lối thoát
+Theo [SPEC QB-22](2026-12-31_SPEC_QB22_GIU_Q_TRONG_PHO_BAN_HO_TONG.md). Chỉ sửa Lua, không build Core/GUI.
+- `lua/modules/mod_q_bang.lua`:
+  - **2.1 Giữ Q của phó bản**: thêm `st.pbQ` (`scene, w, h, chuId, qId, at`) qua `_EnsurePbQ` (lấy `prevScene` trước khi cập nhật `st.lastScene`, theo thứ tự: từ map ngoài vào -> file nhớ `kl3d_qb_pb_<tên>.txt` trong `KL3DUI.DumpDir` -> đoán `PhatTrien` 600009 khi map 128x128 -> để trống thử lại). Trong phó bản ưu tiên giữ chữ của `st.pbQ` (bỏ qua nghỉ/kẹt/thiếu/hết lượt của các chữ khác); nếu Q đó không còn trong sổ thì không làm chữ khác mà chờ 60 s (`PB_CHO_GAME_DUA_RA`) rồi rời phó bản. Xoá `st.pbQ`, `st.ht`, `st.pbStill` và ghi `scene=-1` ra file nhớ khi đã ra khỏi phó bản; `ResetTam` giữ lại `pbQ`, `ht`, `htTen`.
+  - **2.2 Không ra được phó bản**: nhánh `st.leaveStuck` khi `KHONG_RA_DUOC_PHO_BAN` quay lại đúng chữ của `st.pbQ`; riêng Mục trường (`128x128`, Q `600009`) mọi lần cần rời khi Q chưa xong (`leaveStuck`, Q không còn trong sổ) đi qua cổng ra 2.5 thay vì tìm NPC trong `LeaveInstance`.
+  - **2.3 Bám thú kiểu iAuto (`_StepHoTong600009`)**: tách trạng thái hộ tống sang `st.ht` (sống qua việc tạo lại `st.pb`). Thấy thú -> cập nhật chỗ thấy cuối, xoá mất dấu/thoát, log toạ độ + máu (từ `ListMobs`) khi đổi > 2 ô hoặc đổi máu (tối đa 1 dòng/5 s); cách > 2 ô luôn chạy theo kể cả có quái và bấm thú >= 2 s; cách <= 2 ô có quái quanh thú <= 8 ô hoặc quanh mình <= 5 ô thì `Fight` `rad = 8`; không có quái thì bấm thú mỗi 2 s (`PB_HT_BAM_THU`/`PB_HT_CHO_THU`, log lần 1 và mỗi 10 lần). Mất dấu -> tới chỗ thấy cuối trước (<= 3 ô, tối đa 15 s hoặc kẹt 2 lần), sau đó 17 điểm (đánh quái <= 8 ô tối đa 20 s một chỗ, trạng thái `PB_HT_TIM_THU`).
+  - **2.3b Tránh cổng ra**: thêm `MUC_TRUONG.cong = (80,117)`, `tranh = 5`, `vong = (74,101)` và `ModQBang._MoveMT` / `_PushFromCong` / `_SegDistToPoint` cho mọi `MoveTo` hộ tống (bám thú, chỗ thấy cuối, 17 điểm, `_StepTimDichMT`, đi tới NPC đích) và đẩy tâm `Fight` ra ngoài bán kính 5 ô quanh cổng; thú đứng trong 5 ô quanh cổng thì chờ ở mép 5 ô, vẫn bấm thú, không tính mất dấu/kẹt.
+  - **2.4 Không đánh thú và NPC đích**: `ReadMissions` cập nhật `st.htTen = { thu, dich }` cho Q 600009 (không phụ thuộc `st.pb`); `BuildMobSkipSet` gắn metatable `__index` so qua `_NoSpace` (khớp chứa, tên rỗng không khớp).
+  - **2.5 Lối thoát khi mất thú**: vào giai đoạn thoát (`_StepThoatCongMT`, `PB_HT_THOAT_CONG`) khi đủ 2 lượt 17 điểm, quá 6 phút, hộp thoại KimCầm có "không thấy nữa" + "tìm nó về", kẹt 15 phút, hoặc Q báo hỏng (`m.fail`) trong phó bản; thử bước vào cổng `(80,117)` tối đa 3 lần (lùi 6 ô theo hướng `(69,113)` giữa các lần, quá 90 s tính 1 lần); đủ 3 lần mới hủy đúng Q 600009 (`Abandon` tối đa 3 lần cách >= 5 s), `LogLoi` 1 dòng, log mốc 5/15/30/60 s rồi `ChoThuLai` 60 s thử lại cổng 3 lần, không tuần tra và không làm chữ khác trong phó bản. Map hộ tống cỡ khác 128x128 sau 6 phút gọi `LeaveInstance(nowMs, nil, true)` rồi mới hủy.
+  - **2.6 Đồng hồ kẹt**: cùng memo mà Q chuyển từ chưa xong sang xong thì đặt lại `st.memoAt = nowMs`.
+  - **2.7 (QB-21)**: mọi chữ khác `QuocPhong` không dùng `SPECIAL` nữa mà vào `InstanceFight` (`QuocPhong` giữ đường cũ, gọi `_DocMapPb(scene)` 1 lần khi vào); bổ sung cho Phát Triển không phải hộ tống: 5 s không quái trong 15 ô thì nói NPC gần nhất trong 20 ô (bỏ pet, mỗi sid >= 30 s), bấm hết rồi đóng (đệ tử Khuếch Trương đã có sẵn trong nhánh `isKT` của `InstanceFight`). Thêm `_WatchPbStill` quanh `InstanceFight`: đứng yên 90 s (không nhích > 2 ô, không quái giảm máu, không hộp thoại/niệm ngựa/chờ có chủ ý) lần 1–2 xoá `st.pb` + `ResetPbFightState()` + `QuenKet()` (giữ `st.pbQ`, `st.ht`); lần 3 `LogLoi("QB_PB_DUNG_YEN", ...)` và đặt `st.leaveStuck`, không ra được thì `ChoThuLai`.
+- `.gitignore`: thêm `kl3d_qb_pb_*.txt`.
+- Test: thêm `tests/lua/pb01/t_qb22.lua` (33 phép thử bao phủ 2.1–2.7 và R1–R10) và đăng ký trong `tests/run_tests.py`.
+- Sửa theo [REVIEW QB-22 lần 1](2026-12-31_REVIEW_QB22_LAN1.md) (R1–R10):
+  - **R1**: `_HasLostPetDialog` kiểm `U().NpcDialogOpen()` trước khi đọc `Options()`.
+  - **R2**: `st.leaveStuck` trong Mục trường nếu Q đã xong thì xoá `leaveStuck`, `leaveStuckStill`, dấu kẹt của chữ đó, đặt `st.memoAt = nowMs` rồi đi tiếp tìm NPC đích.
+  - **R3**: đang hộ tống thấy thú trong 60 s gần nhất (`st.ht.lostAt == nil`) dùng trần 30 phút như `activeFight`.
+  - **R4**: nhánh tạm dừng > 30 s / `prevStepAt == nil` ở đầu `StepInner` đặt lại `st.pbStill`, `st.ht.lostAt`, `goLastSince`, `ptAt`, `fightAt`, và các mốc `tryAt`, `nearAt`, `stillAt`, `luiAt` trong `st.ht.thoat`.
+  - **R5**: `_EnsurePbQ` xét sổ có 600009 + map 128x128 + tên map "Mục trường" trước nhánh `(a)`.
+  - **R6**: `hasPbQ` ngoài Mục trường chỉ cần `pbM ~= nil` (chịu Q con 600036/600037 đổi id); chỉ Mục trường so đúng id.
+  - **R7**: `_MoveMT` dùng 2 điểm vòng `(74,101)` và `(90,90)` (chọn điểm có cả 2 đoạn cách cổng >= 5 ô với tổng đường ngắn nhất; dự phòng điểm có đoạn đầu an toàn), tránh dao động khi đích ở phía đông cổng.
+  - **R8**: thấy lại thú trong `_StepHoTong600009` xoá `ht.pi`, `ht.dir`, `ht.curStuck` để lần mất dấu sau bắt đầu từ điểm gần nhất.
+  - **R9**: Phát Triển không hộ tống (2.7a) bỏ qua dòng khớp `ModQBang.PB_EXIT_KEYS` thay vì `ClickAll()`.
+  - **R10**: thêm `_FightRadMT` giới hạn `rad = min(8, dCong - 3)` (không dưới 2) cho mọi lệnh `Fight` hộ tống trong Mục trường.
+  - Test: sửa `2b` (cho khớp R3), `5a` (đặt lại `W.x, W.y = 50, 50`, `W.tx, W.ty = nil, nil`), `6c` (kiểm `try` đúng nhịp hủy đầu tiên), thêm 10 phép thử `9a`–`9j` (R1–R10) và cập nhật số lượng thành 33 trong `tests/run_tests.py`.
+- Sửa theo [REVIEW QB-22 lần 2](2026-12-31_REVIEW_QB22_LAN2.md) (R11–R12):
+  - **R11**: `LeaveInstance` gọi `_FightRadMT(fx, fy, 12)` khi dọn quái quanh NPC đích và `_FightRadMT(fx, fy, 10)` khi dọn quái quanh mình (bán kính gốc trước QB-22).
+  - **R12**: `_StepHoTong600009` bước 3 tính `fRad` trước rồi đếm quái quanh tâm đánh `(tx, ty)` trong `fRad` và quanh mình trong `min(5, fRad)`; không có thì sang bước 4 bấm thú.
+  - Test: bổ sung `5b` (kiểm tên thú/đích rỗng không làm `BuildMobSkipSet` bỏ qua quái thường), thêm `9k` (R11) và `9l` (R12) trong `tests/lua/pb01/t_qb22.lua`, cập nhật số lượng thành 35 trong `tests/run_tests.py`. Chưa thử trong game.
+
+## QB-23 (31/12/2026): Q bang không kẹt ở toạ độ cổng thành bang dự phòng
+Theo [SPEC QB-23](2026-12-31_SPEC_QB23_CONG_THANH_BANG_DU_PHONG.md). Chỉ sửa `GoCity` trong `lua/modules/mod_q_bang.lua`.
+- `lua/modules/mod_q_bang.lua` (`GoCity`):
+  - `VAO_THANH` thành công: đặt lại `st.gateAlt = 1` và xoá `st.gateKetAt`.
+  - `MoveTo` tới cổng trả `KET_HAN`, hoặc `KET_CUNG` khi đang ở toạ độ 2: đổi toạ độ `1 <-> 2`, xoá `st.gateKetAt`, gọi `GAutoAdapter.QuenKet()` (nếu có), tăng `st.gateFail`, log 1 dòng toạ độ cũ -> mới, trả `GATE_DOI_TOA_DO` (không còn trả `GATE_DI_KET_HAN`); đủ 4 lần đặt `st.gateFail = 0`, `st.gateAlt = 1` và trả `KHONG_VAO_DUOC_THANH_BANG`. Riêng `KET_CUNG` khi đang ở toạ độ 1 giữ nguyên trả `GATE_DI_KET_CUNG` để `Step` gọi `ChoThuLai` ngay.
+  - Đang dùng toạ độ 2 (`st.gateAlt == 2`) mà đi quá 60 s chưa tới: đổi về toạ độ 1, xoá `st.gateKetAt`, gọi `QuenKet()`, log 1 dòng và trả `GATE_DOI_TOA_DO`; mốc `st.gateKetAt` đặt lại khi đổi toạ độ, đổi scene (`st.gateScene`), hoặc hơn 30 s không gọi `GoCity` (`st.gateCallAt`); nạp lại Lua với `st.gateAlt = 2` chưa có mốc giờ vẫn tự đặt mốc và đưa về 1 trong 60 s.
+  - Đổi sang thành khác (`st.gateHome ~= nil and st.gateHome ~= home`): bắt đầu lại từ toạ độ 1 (`st.gateAlt = 1`, `st.gateKetAt = nil`).
+- Test: thêm `tests/lua/pb01/t_qb23.lua` (9 phép thử theo 5 mục spec, gồm ca Hà Nhi ở Lạc Dương và ca `KET_CUNG` ở toạ độ 1) và đăng ký trong `tests/run_tests.py`. Chưa thử trong game.
+
+### Kết quả trong game của QB-22 và QB-23 (31/12/2026, đọc log tới 13:35)
+- QB-22: 3 lượt hộ tống Mục trường (map 44, 91, 95) đều tới NPC đích (20,106) và trả Q xong, mỗi lượt khoảng 3-4,5 phút. 1 lượt mất dấu thú rồi vẫn hoàn thành.
+- QB-22: 28 lần vào phó bản có log giữ đúng Q (Phát Triển, Khuếch Trương, Công Trình, Thương Nghiệp).
+- Chưa gặp trong game: chạy ra cổng (80,117) khi mất hẳn thú, canh đứng yên 90 s, toạ độ cổng thành bang dự phòng (QB-23).

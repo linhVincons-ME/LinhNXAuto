@@ -6,6 +6,7 @@
 *.new.dll
 LoiDuLieu.txt
 kl3d_npc_dich.txt
+kl3d_qb_pb_*.txt
 .vs/
 Thumbs.db
 
